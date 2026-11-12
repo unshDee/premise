@@ -76,9 +76,9 @@ broken = subprocess.run([sys.executable, "-c", "import refunds; refunds.refund_t
                         cwd=REPO, capture_output=True, text=True)
 
 NAIVE = """
-MATCH (:Session {branch: $landed})-[:MADE]->(:ToolCall)-[:REPLACED]->(old:SymbolVersion)
-MATCH (s:Session {branch: $branch})-[:MADE]->(r:ToolCall)-[:READ]->(old)
-MATCH (s)-[:MADE]->(e:ToolCall)-[:WROTE]->() WHERE e.ts > r.ts
+MATCH (:ToolCall {branch: $landed})-[:REPLACED]->(old:SymbolVersion)
+MATCH (s:Session)-[:MADE]->(r:ToolCall {branch: $branch})-[:READ]->(old)
+MATCH (s)-[:MADE]->(e:ToolCall {branch: $branch})-[:WROTE]->() WHERE e.ts > r.ts
 RETURN DISTINCT e.id AS edit ORDER BY edit
 """
 conn = relate.connect(str(STORE), read_only=True)

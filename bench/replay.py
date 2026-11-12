@@ -38,10 +38,10 @@ def read(cwd, sid, tid, store, path, **span):
 def edit(cwd, sid, tid, store, path, old, new):
     f = Path(cwd) / path
     inp = {"file_path": str(f), "old_string": old, "new_string": new, "replace_all": False}
-    src = f.read_text()
+    src = f.read_bytes().decode()  # bytes, so CRLF survives the round trip
     assert src.count(old) == 1, f"{path}: old_string must match exactly once"
-    f.write_text(src.replace(old, new))
-    return hook("PostToolUse", "Edit", inp, cwd, sid, tid, store, {"filePath": str(f), "originalFile": src})
+    f.write_bytes(src.replace(old, new).encode())
+    return hook("PostToolUse", "Edit", inp, cwd, sid, tid, store, {"filePath": str(f), "originalFile": src.replace("\r\n", "\n")})  # as live
 
 
 def write(cwd, sid, tid, store, path, content):

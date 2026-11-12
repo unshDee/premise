@@ -28,8 +28,9 @@ SCHEMA = [
 
 # The relationship type is substituted from fixed strings in main(), never from input.
 LINK = """
-MERGE (s:Session {id: $sid}) SET s.branch = $branch, s.cwd = $cwd
-MERGE (t:ToolCall {id: $tid}) ON CREATE SET t.tool = $tool, t.ts = $ts, t.path = $path
+MERGE (s:Session {id: $sid}) SET s.cwd = $cwd
+MERGE (t:ToolCall {id: $tid})
+  ON CREATE SET t.tool = $tool, t.ts = $ts, t.path = $path, t.branch = $branch
 MERGE (s)-[:MADE]->(t)
 WITH t UNWIND $syms AS y
 MERGE (sym:Symbol {key: y.skey}) ON CREATE SET sym.path = y.path, sym.name = y.name
@@ -75,6 +76,8 @@ def symbols(src, suffix, rel):
     not Python. `src` is None when the file does not exist."""
     if src is None:
         return []
+    # Claude Code hands originalFile over with LF endings even for CRLF files.
+    src = src.replace(b"\r\n", b"\n")
 
     def entry(name, start, end, digest, kind, calls=()):
         return {"skey": f"{rel}#{name}", "vkey": f"{rel}#{name}@{digest}", "path": rel,
@@ -91,14 +94,16 @@ def symbols(src, suffix, rel):
         return [entry("<file>", 1, src.count(b"\n") + 1, sha(src), "file")]
 
     def calls(node, out):
-        if node.type == "call":
-            fn = node.child_by_field_name("function")
-            if fn.type == "attribute":
-                fn = fn.child_by_field_name("attribute")
-            if fn.type == "identifier":
-                out.add(fn.text.decode())
-        for c in node.children:
-            calls(c, out)
+        stack = [node]  # iterative: long expressions nest thousands deep
+        while stack:
+            n = stack.pop()
+            if n.type == "call":
+                fn = n.child_by_field_name("function")
+                if fn.type == "attribute":
+                    fn = fn.child_by_field_name("attribute")
+                if fn.type == "identifier":
+                    out.add(fn.text.decode())
+            stack.extend(n.children)
         return out
 
     out, loose, loose_calls = [], [], set()
@@ -127,12 +132,12 @@ def init_store(store):
     1.0.1: the loser fails with "ambiguous legacy storage role ... migration required"."""
     import fcntl
     ready = store.with_name(store.name + ".ready")
-    if ready.exists():
+    if ready.exists() and store.exists():
         return
     store.parent.mkdir(parents=True, exist_ok=True)
     with open(store.with_name(store.name + ".init.lock"), "w") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
-        if not ready.exists():
+        if not (ready.exists() and store.exists()):
             conn = relate.connect(str(store))
             for stmt in SCHEMA:
                 conn.execute(stmt)
@@ -167,40 +172,6 @@ def main():
     cwd = Path(p["cwd"])
     root, main_root, branch = git_context(cwd)
     store = Path(os.environ.get("PREMISE_STORE") or main_root / ".premise" / "store")
-    path = Path(p["tool_input"]["file_path"])
-    rel = str(path.relative_to(root)) if path.is_relative_to(root) else str(path)
-
-    response = p.get("tool_response") or {}
-
-    def drop():  # never lose an event: keep the payload for replay
-        store.parent.mkdir(parents=True, exist_ok=True)
-        with open(store.parent / "dropped.jsonl", "a") as f:
-            f.write(raw.strip() + "\n")
-
-    syms = symbols(path.read_bytes() if path.exists() else None, path.suffix, rel)
-    if tool == "Read":
-        # Prefer the lines the tool reports it returned; fall back to the request.
-        got = response.get("file") or {}
-        if got.get("numLines"):
-            lo, hi = got["startLine"], got["startLine"] + got["numLines"] - 1
-        else:
-            lo = p["tool_input"].get("offset") or 1
-            hi = lo + p["tool_input"]["limit"] - 1 if p["tool_input"].get("limit") else 10**9
-        syms = [s for s in syms if s["start"] <= hi and s["end"] >= lo]
-    else:
-        # originalFile is the content before the edit, or null for a new file.
-        # A missing key means the payload shape changed: fail loudly, keep the payload.
-        if "originalFile" not in response:
-            drop()
-            raise KeyError("tool_response.originalFile")
-        before = response["originalFile"]
-        pre = symbols(None if before is None else before.encode(), path.suffix, rel)
-        pre_keys, post_keys = {s["vkey"] for s in pre}, {s["vkey"] for s in syms}
-        gone = [s for s in pre if s["vkey"] not in post_keys]
-        syms = [s for s in syms if s["vkey"] not in pre_keys]
-
-    args = {"sid": p["session_id"], "branch": branch, "cwd": str(cwd), "tid": p["tool_use_id"],
-            "tool": tool, "ts": time.time_ns(), "path": rel, "syms": syms}
     retries = 0
 
     def log():
@@ -209,6 +180,31 @@ def main():
                                 "ms": round((time.perf_counter() - T0) * 1000, 2)}) + "\n")
 
     try:
+        path = Path(p["tool_input"]["file_path"])
+        rel = str(path.relative_to(root)) if path.is_relative_to(root) else str(path)
+        response = p.get("tool_response") or {}
+        syms = symbols(path.read_bytes() if path.exists() else None, path.suffix, rel)
+        if tool == "Read":
+            # Prefer the lines the tool reports it returned; fall back to the request.
+            got = response.get("file") or {}
+            if got.get("numLines"):
+                lo, hi = got["startLine"], got["startLine"] + got["numLines"] - 1
+            else:
+                lo = p["tool_input"].get("offset") or 1
+                hi = lo + p["tool_input"]["limit"] - 1 if p["tool_input"].get("limit") else 10**9
+            syms = [s for s in syms if s["start"] <= hi and s["end"] >= lo]
+        else:
+            # originalFile is the content before the edit, or null for a new file.
+            # A missing key (KeyError) means the payload shape changed: fail loudly.
+            before = response["originalFile"]
+            pre = symbols(None if before is None else before.encode(), path.suffix, rel)
+            pre_keys, post_keys = {s["vkey"] for s in pre}, {s["vkey"] for s in syms}
+            gone = [s for s in pre if s["vkey"] not in post_keys]
+            syms = [s for s in syms if s["vkey"] not in pre_keys]
+
+        args = {"sid": p["session_id"], "branch": branch, "cwd": str(cwd),
+                "tid": p["tool_use_id"], "tool": tool, "ts": time.time_ns(), "path": rel,
+                "syms": syms}
         conn, retries = connect(store)
         conn.autocommit = False
         if tool == "Read":
@@ -227,7 +223,10 @@ def main():
             os._exit(0)
         conn.close()
     except Exception:
-        drop()
+        # Never lose an event: whatever failed, keep the payload for replay.
+        store.parent.mkdir(parents=True, exist_ok=True)
+        with open(store.parent / "dropped.jsonl", "a") as f:
+            f.write(raw.strip() + "\n")
         log()
         raise
     log()

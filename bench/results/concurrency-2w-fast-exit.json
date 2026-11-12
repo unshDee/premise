@@ -2,10 +2,10 @@
   "mode": "fast-exit",
   "writers": 2,
   "hook_processes": 360,
-  "lock_conflicts": 9,
-  "calls_that_hit_a_conflict": 9,
+  "lock_conflicts": 6,
+  "calls_that_hit_a_conflict": 6,
   "max_retries_one_call": 1,
-  "max_hook_ms": 72.39,
+  "max_hook_ms": 64.61,
   "hook_failures": 0,
   "dropped_payloads": 0,
   "expected": {
@@ -22,5 +22,5 @@
   },
   "writes_lost": false,
   "deadlock": false,
-  "wall_s": 8.8
+  "wall_s": 8.5
 }

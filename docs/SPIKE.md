@@ -35,9 +35,9 @@ raw output is in `bench/results/`. All hook input was synthesized payloads
 | Measure | Value |
 | --- | --- |
 | Relate version | CLI v1.0.1, `relate-db` 1.0.1 (tree-sitter 0.26.1, tree-sitter-python 0.25.0) |
-| Median hook latency | 85.9 ms per hook call, p95 93.7 ms, max 150.6 ms (n=360). Bare Python process floor: 14.5 ms. An Edit is one hook call: 86.5 ms median |
-| Median hook latency, no checkpoint on exit | 43.1 ms, p95 48.8 ms (n=360) with `PREMISE_FAST_EXIT=1`; `close()` alone costs about 46 ms |
-| Lock conflicts seen / retried successfully | 2 writers, 360 hook calls: 618 / 618, 0 writes lost, no deadlock, worst call 186 ms. With fast exit: 9 / 9, worst call 72 ms. 4 writers, 720 calls: 1829 / 1829, 0 lost, worst call 4.7 s |
+| Median hook latency | 87.6 ms per hook call, p95 91.5 ms, max 162.3 ms (n=360). Bare Python process floor: 14.5 ms. An Edit is one hook call: 88.4 ms median. The committed hook command adds about 13 ms on top for a `git rev-parse` that finds the main checkout |
+| Median hook latency, no checkpoint on exit | 42.3 ms, p95 46.9 ms (n=360) with `PREMISE_FAST_EXIT=1`; `close()` alone costs about 46 ms |
+| Lock conflicts seen / retried successfully | 2 writers, 360 hook calls: 719 / 719, 0 writes lost, no deadlock, worst call 467 ms. With fast exit: 6 / 6, worst call 65 ms. 4 writers, 720 calls: 2038 / 2038, 0 lost, worst call 5.8 s |
 | Stale callers flagged / expected | 3 / 3, all at symbol granularity (`pricing.py#total`), git merged A, B and control with exit 0 and the merged code raises `TypeError` |
 | False positives | 0. Control (edits `format_money` in the same file) not flagged; B's unrelated edit not flagged |
 
@@ -74,6 +74,29 @@ Live validation (one Claude Code 2.1.322 session, this repo, hook enabled via
   pseudo-symbol spans the whole file.
 - The headless `claude -p` route could not be used (CLI login expired), so the
   live session was the interactive one that ran the spike.
+
+Fixed after an audit on 2026-11-13 (`bench/checks.py` covers each one):
+
+- The hook command resolves the main checkout through `git rev-parse
+  --git-common-dir`, so it runs from a linked worktree where `.venv` does not exist.
+- Line endings are normalized before hashing. `originalFile` arrives with LF
+  even for a CRLF file, which made every symbol in such a file look rewritten.
+- Branch is stored on each ToolCall, not on the Session, so a checkout in the
+  middle of a session no longer re-attributes earlier calls.
+- Call collection is iterative (a 3000-term expression raised `RecursionError`),
+  and any failure after the payload is parsed keeps it in `dropped.jsonl`.
+- A store deleted while its `.ready` marker survives is recreated with constraints.
+
+Known gaps, not fixed:
+
+- Reads and edits made through Bash (`cat`, `grep`, `sed`, scripts) are not recorded.
+- A stale caller is missed if the session never used Read on the definition.
+- Any text change to a symbol counts as a replacement: a docstring edit, a
+  change that is later reverted, or a syntax error in the same file all flag
+  callers.
+- Callees are matched by bare name, so same-named functions in different files collide.
+- `bench/stale.cypher` compares branch names; a real check needs a
+  commit-based notion of what has landed.
 
 **Decision:** Go. Both parts pass on the stated criteria. Conditions for the
 build: skip the checkpoint on hook exit and checkpoint from the Stop hook
