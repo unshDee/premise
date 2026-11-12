@@ -46,7 +46,7 @@ Things the numbers do not show:
 - Two processes creating the same store at once is not safe in Relate 1.0.1.
   The loser failed with `ambiguous legacy storage role ... explicit offline
   migration required` and its event did not reach the graph (1 of 360). The
-  hook now creates the store once under an OS file lock; no loss in 5 runs since.
+  hook now creates the store once under an OS file lock; no loss in the 6 runs since.
 - The lock conflict surfaces in Python as `relate.OperationalError`
   (`storage locked`, `retryable` is `False`), not an exit code. The CLI does
   exit 5. The hook matches on the message text.
