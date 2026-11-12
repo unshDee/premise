@@ -164,6 +164,9 @@ def connect(store):
 def main():
     raw = sys.stdin.read()
     p = json.loads(raw)
+    if os.environ.get("PREMISE_CAPTURE"):  # debugging aid: keep raw payloads
+        with open(os.environ["PREMISE_CAPTURE"], "a") as f:
+            f.write(raw.strip() + "\n")
     event, tool = p.get("hook_event_name"), p.get("tool_name")
     if (event, tool) not in {("PreToolUse", "Edit"), ("PreToolUse", "Write"),
                              ("PostToolUse", "Read"), ("PostToolUse", "Edit"),
@@ -177,10 +180,13 @@ def main():
 
     syms = symbols(path, rel)
     if tool == "Read":
-        # ponytail: an unbounded Read counts as the whole file; Claude Code caps at
-        # 2000 lines, so longer files over-record. Use tool_response if that matters.
-        lo = p["tool_input"].get("offset") or 1
-        hi = lo + p["tool_input"]["limit"] - 1 if p["tool_input"].get("limit") else 10**9
+        # Prefer the lines the tool reports it returned; fall back to the request.
+        got = (p.get("tool_response") or {}).get("file") or {}
+        if got.get("numLines"):
+            lo, hi = got["startLine"], got["startLine"] + got["numLines"] - 1
+        else:
+            lo = p["tool_input"].get("offset") or 1
+            hi = lo + p["tool_input"]["limit"] - 1 if p["tool_input"].get("limit") else 10**9
         syms = [s for s in syms if s["start"] <= hi and s["end"] >= lo]
 
     args = {"sid": p["session_id"], "branch": branch, "cwd": str(cwd), "tid": p["tool_use_id"],

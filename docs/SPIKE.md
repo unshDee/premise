@@ -57,7 +57,22 @@ Things the numbers do not show:
 - Contention is flat out with no think time, which is far harsher than two
   real sessions. The default mode holds the lock about 55 ms per call.
 
+Live validation (one Claude Code 2.1.322 session, this repo, hook enabled via
+`.claude/settings.json`): 2 Reads, 1 Write and 1 Edit produced 6 hook calls,
+0 errors, and the expected READ / PRE / WROTE / REPLACED / RESTS_ON edges.
+
+- Every field the hook reads is present with the documented name and type.
+- Read's `tool_response.file` carries `startLine`, `numLines` and `totalLines`;
+  the hook now uses them for the span instead of the requested offset and limit.
+- Edit's and Write's `tool_response` carry `originalFile`. The PreToolUse hook
+  is therefore not needed: PostToolUse alone can derive the before state, which
+  would halve the cost of an edit. Not implemented in the spike.
+- A span Read is still recorded as a read of `<module>`, because that
+  pseudo-symbol spans the whole file.
+- The headless `claude -p` route could not be used (CLI login expired), so the
+  live session was the interactive one that ran the spike.
+
 **Decision:** Go. Both parts pass on the stated criteria. Conditions for the
 build: skip the checkpoint on hook exit and checkpoint from the Stop hook
-instead, keep store creation serialized, and validate the payload shapes
-against one live Claude Code session before relying on them.
+instead, keep store creation serialized, and drop the PreToolUse hook in
+favour of `originalFile`.
