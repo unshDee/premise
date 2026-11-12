@@ -1,11 +1,11 @@
 {
   "mode": "default",
   "writers": 4,
-  "hook_processes": 840,
-  "lock_conflicts": 2202,
-  "calls_that_hit_a_conflict": 813,
-  "max_retries_one_call": 30,
-  "max_hook_ms": 5359.79,
+  "hook_processes": 720,
+  "lock_conflicts": 1829,
+  "calls_that_hit_a_conflict": 685,
+  "max_retries_one_call": 28,
+  "max_hook_ms": 4701.42,
   "hook_failures": 0,
   "dropped_payloads": 0,
   "expected": {
@@ -22,5 +22,5 @@
   },
   "writes_lost": false,
   "deadlock": false,
-  "wall_s": 48.5
+  "wall_s": 41.3
 }

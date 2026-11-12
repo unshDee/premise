@@ -35,9 +35,9 @@ raw output is in `bench/results/`. All hook input was synthesized payloads
 | Measure | Value |
 | --- | --- |
 | Relate version | CLI v1.0.1, `relate-db` 1.0.1 (tree-sitter 0.26.1, tree-sitter-python 0.25.0) |
-| Median hook latency | 87.6 ms per hook process, p95 91.2 ms, max 140.7 ms (n=480). Bare Python process floor: 14.1 ms. An Edit fires two hooks: 174 ms median |
-| Median hook latency, no checkpoint on exit | 42.2 ms, p95 46.8 ms (n=480) with `PREMISE_FAST_EXIT=1`; `close()` alone costs about 46 ms |
-| Lock conflicts seen / retried successfully | 2 writers, 420 hook calls: 786 / 786, 0 writes lost, no deadlock, worst call 609 ms. With fast exit: 7 / 7, worst call 71 ms. 4 writers, 840 calls: 2202 / 2202, 0 lost, worst call 5.4 s |
+| Median hook latency | 85.9 ms per hook call, p95 93.7 ms, max 150.6 ms (n=360). Bare Python process floor: 14.5 ms. An Edit is one hook call: 86.5 ms median |
+| Median hook latency, no checkpoint on exit | 43.1 ms, p95 48.8 ms (n=360) with `PREMISE_FAST_EXIT=1`; `close()` alone costs about 46 ms |
+| Lock conflicts seen / retried successfully | 2 writers, 360 hook calls: 618 / 618, 0 writes lost, no deadlock, worst call 186 ms. With fast exit: 9 / 9, worst call 72 ms. 4 writers, 720 calls: 1829 / 1829, 0 lost, worst call 4.7 s |
 | Stale callers flagged / expected | 3 / 3, all at symbol granularity (`pricing.py#total`), git merged A, B and control with exit 0 and the merged code raises `TypeError` |
 | False positives | 0. Control (edits `format_money` in the same file) not flagged; B's unrelated edit not flagged |
 
@@ -46,7 +46,7 @@ Things the numbers do not show:
 - Two processes creating the same store at once is not safe in Relate 1.0.1.
   The loser failed with `ambiguous legacy storage role ... explicit offline
   migration required` and its event did not reach the graph (1 of 360). The
-  hook now creates the store once under an OS file lock; no loss in the 6 runs since.
+  hook now creates the store once under an OS file lock; no loss in any run since.
 - The lock conflict surfaces in Python as `relate.OperationalError`
   (`storage locked`, `retryable` is `False`), not an exit code. The CLI does
   exit 5. The hook matches on the message text.
@@ -64,9 +64,12 @@ Live validation (one Claude Code 2.1.322 session, this repo, hook enabled via
 - Every field the hook reads is present with the documented name and type.
 - Read's `tool_response.file` carries `startLine`, `numLines` and `totalLines`;
   the hook now uses them for the span instead of the requested offset and limit.
-- Edit's and Write's `tool_response` carry `originalFile`. The PreToolUse hook
-  is therefore not needed: PostToolUse alone can derive the before state, which
-  would halve the cost of an edit. Not implemented in the spike.
+- Edit's and Write's `tool_response` carry `originalFile`. The hook now derives
+  the before state from it, so the PreToolUse hook and the `PRE` edge are gone
+  and an edit costs one hook call. Rechecked with a live Write and Edit: the
+  edit recorded only the changed function. The numbers in the table are from
+  this version. A payload without `originalFile` is kept in `dropped.jsonl`
+  and the hook exits 1.
 - A span Read is still recorded as a read of `<module>`, because that
   pseudo-symbol spans the whole file.
 - The headless `claude -p` route could not be used (CLI login expired), so the
@@ -74,5 +77,4 @@ Live validation (one Claude Code 2.1.322 session, this repo, hook enabled via
 
 **Decision:** Go. Both parts pass on the stated criteria. Conditions for the
 build: skip the checkpoint on hook exit and checkpoint from the Stop hook
-instead, keep store creation serialized, and drop the PreToolUse hook in
-favour of `originalFile`.
+instead, and keep store creation serialized.

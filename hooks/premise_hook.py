@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Premise recorder: Claude Code hook payload on stdin -> Relate directory store.
 
-Handles PreToolUse (Edit|Write) and PostToolUse (Read|Edit|Write). Everything
-written is derived deterministically from the payload and the file on disk.
+Handles PostToolUse for Read, Edit and Write. Everything written is derived
+deterministically from the payload and the file on disk; the state before an
+edit comes from tool_response.originalFile, so no PreToolUse hook is needed.
 Never exits 2, so it can never block a tool call.
 """
 import hashlib
@@ -25,7 +26,7 @@ SCHEMA = [
     "CREATE CONSTRAINT FOR (n:SymbolVersion) REQUIRE n.key IS UNIQUE",
 ]
 
-# $rel is substituted from the fixed set below, never from input.
+# The relationship type is substituted from fixed strings in main(), never from input.
 LINK = """
 MERGE (s:Session {id: $sid}) SET s.branch = $branch, s.cwd = $cwd
 MERGE (t:ToolCall {id: $tid}) ON CREATE SET t.tool = $tool, t.ts = $ts, t.path = $path
@@ -36,13 +37,7 @@ MERGE (v:SymbolVersion {key: y.vkey})
   ON CREATE SET v.path = y.path, v.name = y.name, v.leaf = y.leaf, v.hash = y.hash,
                 v.start = y.start, v.end = y.end, v.kind = y.kind, v.calls = y.calls
 MERGE (sym)-[:HAS_VERSION]->(v)
-WITH t, v WHERE %s
 MERGE (t)-[:%s]->(v)
-"""
-REPLACED = """
-MATCH (t:ToolCall {id: $tid})-[:PRE]->(v:SymbolVersion) WHERE NOT v.key IN $keys
-MERGE (t)-[:REPLACED]->(v)
-MERGE (t)-[:RESTS_ON]->(v)
 """
 # ponytail: callee resolved by bare name against symbols this session read.
 # Two functions with the same leaf name both match; resolve imports if that bites.
@@ -74,12 +69,11 @@ def sha(b):
     return hashlib.sha256(b).hexdigest()[:16]
 
 
-def symbols(path, rel):
-    """Function/class spans with content hashes, plus a <module> pseudo-symbol.
-    Falls back to one whole-file entry (kind='file') for anything not Python."""
-    try:
-        src = path.read_bytes()
-    except OSError:
+def symbols(src, suffix, rel):
+    """Function/class spans of `src` (bytes) with content hashes, plus a <module>
+    pseudo-symbol. Falls back to one whole-file entry (kind='file') for anything
+    not Python. `src` is None when the file does not exist."""
+    if src is None:
         return []
 
     def entry(name, start, end, digest, kind, calls=()):
@@ -87,7 +81,7 @@ def symbols(path, rel):
                 "name": name, "leaf": name.rsplit(".", 1)[-1], "hash": digest,
                 "start": start, "end": end, "kind": kind, "calls": sorted(calls)}
 
-    if path.suffix != ".py":
+    if suffix != ".py":
         return [entry("<file>", 1, src.count(b"\n") + 1, sha(src), "file")]
 
     import tree_sitter
@@ -168,9 +162,7 @@ def main():
         with open(os.environ["PREMISE_CAPTURE"], "a") as f:
             f.write(raw.strip() + "\n")
     event, tool = p.get("hook_event_name"), p.get("tool_name")
-    if (event, tool) not in {("PreToolUse", "Edit"), ("PreToolUse", "Write"),
-                             ("PostToolUse", "Read"), ("PostToolUse", "Edit"),
-                             ("PostToolUse", "Write")}:
+    if event != "PostToolUse" or tool not in ("Read", "Edit", "Write"):
         return
     cwd = Path(p["cwd"])
     root, main_root, branch = git_context(cwd)
@@ -178,16 +170,34 @@ def main():
     path = Path(p["tool_input"]["file_path"])
     rel = str(path.relative_to(root)) if path.is_relative_to(root) else str(path)
 
-    syms = symbols(path, rel)
+    response = p.get("tool_response") or {}
+
+    def drop():  # never lose an event: keep the payload for replay
+        store.parent.mkdir(parents=True, exist_ok=True)
+        with open(store.parent / "dropped.jsonl", "a") as f:
+            f.write(raw.strip() + "\n")
+
+    syms = symbols(path.read_bytes() if path.exists() else None, path.suffix, rel)
     if tool == "Read":
         # Prefer the lines the tool reports it returned; fall back to the request.
-        got = (p.get("tool_response") or {}).get("file") or {}
+        got = response.get("file") or {}
         if got.get("numLines"):
             lo, hi = got["startLine"], got["startLine"] + got["numLines"] - 1
         else:
             lo = p["tool_input"].get("offset") or 1
             hi = lo + p["tool_input"]["limit"] - 1 if p["tool_input"].get("limit") else 10**9
         syms = [s for s in syms if s["start"] <= hi and s["end"] >= lo]
+    else:
+        # originalFile is the content before the edit, or null for a new file.
+        # A missing key means the payload shape changed: fail loudly, keep the payload.
+        if "originalFile" not in response:
+            drop()
+            raise KeyError("tool_response.originalFile")
+        before = response["originalFile"]
+        pre = symbols(None if before is None else before.encode(), path.suffix, rel)
+        pre_keys, post_keys = {s["vkey"] for s in pre}, {s["vkey"] for s in syms}
+        gone = [s for s in pre if s["vkey"] not in post_keys]
+        syms = [s for s in syms if s["vkey"] not in pre_keys]
 
     args = {"sid": p["session_id"], "branch": branch, "cwd": str(cwd), "tid": p["tool_use_id"],
             "tool": tool, "ts": time.time_ns(), "path": rel, "syms": syms}
@@ -201,13 +211,12 @@ def main():
     try:
         conn, retries = connect(store)
         conn.autocommit = False
-        if event == "PreToolUse":
-            conn.execute(LINK % ("true", "PRE"), args)
-        elif tool == "Read":
-            conn.execute(LINK % ("true", "READ"), args)
+        if tool == "Read":
+            conn.execute(LINK % "READ", args)
         else:
-            conn.execute(LINK % ("NOT (t)-[:PRE]->(v)", "WROTE"), args)
-            conn.execute(REPLACED, {"tid": args["tid"], "keys": [s["vkey"] for s in syms]})
+            conn.execute(LINK % "WROTE", args)
+            for rel_type in ("REPLACED", "RESTS_ON"):  # an edit rests on what it replaces
+                conn.execute(LINK % rel_type, {**args, "syms": gone})
             conn.execute(RESTS_ON, {"tid": args["tid"]})
         conn.commit()  # durable here: the WAL is fsync'd on commit
         if os.environ.get("PREMISE_FAST_EXIT"):
@@ -218,9 +227,7 @@ def main():
             os._exit(0)
         conn.close()
     except Exception:
-        # Never lose an event: keep the payload for replay.
-        with open(store.parent / "dropped.jsonl", "a") as f:
-            f.write(raw.strip() + "\n")
+        drop()
         log()
         raise
     log()

@@ -1,7 +1,7 @@
 """Part 1.4: N sessions writing to one store at once, flat out (no think time).
 Run: .venv/bin/python bench/concurrency.py [writers=2]
 
-Each worker replays 150 Reads and 30 Writes (Pre+Post) = 210 hook processes.
+Each worker replays 150 Reads and 30 Writes = 180 hook processes.
 Loss check: every ToolCall and every READ/WROTE edge must be in the store.
 """
 import json

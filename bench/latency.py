@@ -26,7 +26,7 @@ for f in ("hook.log", STORE.name + ".ready"):
 shutil.copytree(BENCH / "fixture", REPO, ignore=shutil.ignore_patterns("__pycache__"))
 subprocess.run(["git", "init", "-q", "-b", "main"], cwd=REPO, check=True)
 
-samples = {"Read": [], "Read(span)": [], "Edit pre": [], "Edit post": []}
+samples = {"Read": [], "Read(span)": [], "Edit": []}
 order = []
 labels = ["Ship to", "Deliver to"]
 for i in range(CYCLES):
@@ -34,11 +34,8 @@ for i in range(CYCLES):
     samples["Read"].append(replay.read(REPO, "sess-lat", tid + "r", STORE, "pricing.py")[0])
     samples["Read(span)"].append(
         replay.read(REPO, "sess-lat", tid + "s", STORE, "pricing.py", offset=6, limit=5)[0])
-    f = REPO / "shipping.py"
-    inp = {"file_path": str(f), "old_string": labels[i % 2], "new_string": labels[(i + 1) % 2]}
-    samples["Edit pre"].append(replay.hook("PreToolUse", "Edit", inp, REPO, "sess-lat", tid + "e", STORE)[0])
-    f.write_text(f.read_text().replace(inp["old_string"], inp["new_string"]))
-    samples["Edit post"].append(replay.hook("PostToolUse", "Edit", inp, REPO, "sess-lat", tid + "e", STORE)[0])
+    samples["Edit"].append(replay.edit(REPO, "sess-lat", tid + "e", STORE, "shipping.py",
+                                       labels[i % 2], labels[(i + 1) % 2])[0])
     order += [samples[k][-1] for k in samples]
 
 baseline = []
@@ -60,7 +57,6 @@ result = {
     "mode": "fast-exit (no close/checkpoint)" if os.environ.get("PREMISE_FAST_EXIT") else "default (close checkpoints)",
     "all_hook_calls": stats(everything),
     "by_kind": {k: stats(v) for k, v in samples.items()},
-    "edit_pre_plus_post": stats([a + b for a, b in zip(samples["Edit pre"], samples["Edit post"])]),
     "baseline_python_noop": stats(baseline),
     "drift": {"first_100_median_ms": round(statistics.median(order[:100]), 1),
               "last_100_median_ms": round(statistics.median(order[-100:]), 1)},
