@@ -1,0 +1,53 @@
+{
+  "mode": "default (close checkpoints)",
+  "all_hook_calls": {
+    "n": 480,
+    "median_ms": 87.6,
+    "p95_ms": 91.2,
+    "max_ms": 140.7
+  },
+  "by_kind": {
+    "Read": {
+      "n": 120,
+      "median_ms": 87.8,
+      "p95_ms": 90.6,
+      "max_ms": 136.7
+    },
+    "Read(span)": {
+      "n": 120,
+      "median_ms": 87.3,
+      "p95_ms": 91.0,
+      "max_ms": 93.6
+    },
+    "Edit pre": {
+      "n": 120,
+      "median_ms": 87.0,
+      "p95_ms": 90.6,
+      "max_ms": 140.7
+    },
+    "Edit post": {
+      "n": 120,
+      "median_ms": 88.4,
+      "p95_ms": 92.3,
+      "max_ms": 95.3
+    }
+  },
+  "edit_pre_plus_post": {
+    "n": 120,
+    "median_ms": 176.0,
+    "p95_ms": 181.3,
+    "max_ms": 233.7
+  },
+  "baseline_python_noop": {
+    "n": 100,
+    "median_ms": 14.4,
+    "p95_ms": 15.3,
+    "max_ms": 16.1
+  },
+  "drift": {
+    "first_100_median_ms": 85.0,
+    "last_100_median_ms": 88.9
+  },
+  "store_bytes": 34011,
+  "hook_errors": 0
+}

@@ -1,0 +1,26 @@
+{
+  "mode": "default",
+  "writers": 4,
+  "hook_processes": 840,
+  "lock_conflicts": 2202,
+  "calls_that_hit_a_conflict": 813,
+  "max_retries_one_call": 30,
+  "max_hook_ms": 5359.79,
+  "hook_failures": 0,
+  "dropped_payloads": 0,
+  "expected": {
+    "tool_calls": 720,
+    "read_edges": 3000,
+    "wrote_edges": 124,
+    "sessions": 4
+  },
+  "stored": {
+    "tool_calls": 720,
+    "read_edges": 3000,
+    "wrote_edges": 124,
+    "sessions": 4
+  },
+  "writes_lost": false,
+  "deadlock": false,
+  "wall_s": 48.5
+}

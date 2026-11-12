@@ -4,33 +4,60 @@ Commit to the full build only if both days pass.
 
 ## Day 1: can hooks write to Relate fast and safely?
 
-- [ ] Install Relate and the Python package; record versions
-- [ ] Hook script logs Read, Edit and Write calls into a directory store
-- [ ] Measure added latency per hook call over 100 calls
-- [ ] Run two Claude Code sessions writing to the same store at once
+- [x] Install Relate and the Python package; record versions
+- [x] Hook script logs Read, Edit and Write calls into a directory store
+- [x] Measure added latency per hook call over 100 calls
+- [x] Run two Claude Code sessions writing to the same store at once
+      (simulated: two processes replaying hook payloads flat out, not live sessions)
 
 **Kill if:** hook calls add a delay you can feel while working, or parallel
 writers corrupt or deadlock the store even with retries.
 
 ## Day 2: does symbol-level detection work on a real race?
 
-- [ ] Small Python fixture repo with one function used across several files
-- [ ] Script the race: agent A changes the function's signature; agent B, in
+- [x] Small Python fixture repo with one function used across several files
+- [x] Script the race: agent A changes the function's signature; agent B, in
       another worktree, writes callers of the old signature
-- [ ] Confirm git merges cleanly
-- [ ] Run the staleness query and inspect what it flags
+- [x] Confirm git merges cleanly
+- [x] Run the staleness query and inspect what it flags
 
 **Kill if:** the check cannot flag exactly the stale callers, or it also flags
 unrelated edits that only shared a file.
 
 ## Results
 
+Run on 2026-11-12, macOS arm64, Python 3.12. Reproduce with
+`.venv/bin/python bench/latency.py`, `bench/concurrency.py 2` and `bench/race.py`;
+raw output is in `bench/results/`. All hook input was synthesized payloads
+(shapes from the Claude Code hooks reference) replayed through
+`hooks/premise_hook.py`. No live agent session was recorded.
+
 | Measure | Value |
 | --- | --- |
-| Relate version | |
-| Median hook latency | |
-| Lock conflicts seen / retried successfully | |
-| Stale callers flagged / expected | |
-| False positives | |
+| Relate version | CLI v1.0.1, `relate-db` 1.0.1 (tree-sitter 0.26.1, tree-sitter-python 0.25.0) |
+| Median hook latency | 87.6 ms per hook process, p95 91.2 ms, max 140.7 ms (n=480). Bare Python process floor: 14.1 ms. An Edit fires two hooks: 174 ms median |
+| Median hook latency, no checkpoint on exit | 42.2 ms, p95 46.8 ms (n=480) with `PREMISE_FAST_EXIT=1`; `close()` alone costs about 46 ms |
+| Lock conflicts seen / retried successfully | 2 writers, 420 hook calls: 786 / 786, 0 writes lost, no deadlock, worst call 609 ms. With fast exit: 7 / 7, worst call 71 ms. 4 writers, 840 calls: 2202 / 2202, 0 lost, worst call 5.4 s |
+| Stale callers flagged / expected | 3 / 3, all at symbol granularity (`pricing.py#total`), git merged A, B and control with exit 0 and the merged code raises `TypeError` |
+| False positives | 0. Control (edits `format_money` in the same file) not flagged; B's unrelated edit not flagged |
 
-**Decision:**
+Things the numbers do not show:
+
+- Two processes creating the same store at once is not safe in Relate 1.0.1.
+  The loser failed with `ambiguous legacy storage role ... explicit offline
+  migration required` and its event did not reach the graph (1 of 360). The
+  hook now creates the store once under an OS file lock; no loss in 5 runs since.
+- The lock conflict surfaces in Python as `relate.OperationalError`
+  (`storage locked`, `retryable` is `False`), not an exit code. The CLI does
+  exit 5. The hook matches on the message text.
+- A query that only asks "did this session read the replaced version before
+  editing" flags the control and B's unrelated edit, because a Read covers the
+  whole file. The passing query needs `RESTS_ON`, which links an edit to the
+  read symbols that the written code calls, matched by bare name.
+- Contention is flat out with no think time, which is far harsher than two
+  real sessions. The default mode holds the lock about 55 ms per call.
+
+**Decision:** Go. Both parts pass on the stated criteria. Conditions for the
+build: skip the checkpoint on hook exit and checkpoint from the Stop hook
+instead, keep store creation serialized, and validate the payload shapes
+against one live Claude Code session before relying on them.

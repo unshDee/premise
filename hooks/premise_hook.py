@@ -127,28 +127,38 @@ def symbols(path, rel):
     return out
 
 
+def init_store(store):
+    """Create the store and its constraints exactly once, under an OS file lock.
+    Two processes creating the same directory store at once is not safe in Relate
+    1.0.1: the loser fails with "ambiguous legacy storage role ... migration required"."""
+    import fcntl
+    ready = store.with_name(store.name + ".ready")
+    if ready.exists():
+        return
+    store.parent.mkdir(parents=True, exist_ok=True)
+    with open(store.with_name(store.name + ".init.lock"), "w") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        if not ready.exists():
+            conn = relate.connect(str(store))
+            for stmt in SCHEMA:
+                conn.execute(stmt)
+            conn.close()
+            ready.touch()
+
+
 def connect(store):
     """Open the single-writer store, retrying on lock with jittered backoff."""
-    fresh = not store.exists()
-    store.parent.mkdir(parents=True, exist_ok=True)
+    init_store(store)
     retries, delay, deadline = 0, 0.005, time.monotonic() + RETRY_DEADLINE_S
     while True:
         try:
-            conn = relate.connect(str(store))
-            break
+            return relate.connect(str(store)), retries
         except relate.OperationalError as e:
             if "storage locked" not in str(e) or time.monotonic() > deadline:
                 raise
             retries += 1
             time.sleep(delay * random.uniform(0.5, 1.5))
             delay = min(delay * 2, 0.2)
-    if fresh:
-        for stmt in SCHEMA:
-            try:
-                conn.execute(stmt)
-            except relate.Error:  # another first writer won the race
-                pass
-    return conn, retries
 
 
 def main():
@@ -176,28 +186,38 @@ def main():
     args = {"sid": p["session_id"], "branch": branch, "cwd": str(cwd), "tid": p["tool_use_id"],
             "tool": tool, "ts": time.time_ns(), "path": rel, "syms": syms}
     retries = 0
+
+    def log():
+        with open(store.parent / "hook.log", "a") as f:
+            f.write(json.dumps({"event": event, "tool": tool, "retries": retries,
+                                "ms": round((time.perf_counter() - T0) * 1000, 2)}) + "\n")
+
     try:
         conn, retries = connect(store)
-        with conn:
-            conn.autocommit = False
-            if event == "PreToolUse":
-                conn.execute(LINK % ("true", "PRE"), args)
-            elif tool == "Read":
-                conn.execute(LINK % ("true", "READ"), args)
-            else:
-                conn.execute(LINK % ("NOT (t)-[:PRE]->(v)", "WROTE"), args)
-                conn.execute(REPLACED, {"tid": args["tid"], "keys": [s["vkey"] for s in syms]})
-                conn.execute(RESTS_ON, {"tid": args["tid"]})
-            conn.commit()
+        conn.autocommit = False
+        if event == "PreToolUse":
+            conn.execute(LINK % ("true", "PRE"), args)
+        elif tool == "Read":
+            conn.execute(LINK % ("true", "READ"), args)
+        else:
+            conn.execute(LINK % ("NOT (t)-[:PRE]->(v)", "WROTE"), args)
+            conn.execute(REPLACED, {"tid": args["tid"], "keys": [s["vkey"] for s in syms]})
+            conn.execute(RESTS_ON, {"tid": args["tid"]})
+        conn.commit()  # durable here: the WAL is fsync'd on commit
+        if os.environ.get("PREMISE_FAST_EXIT"):
+            # ponytail: skips close(), whose checkpoint costs ~45 ms. The WAL then grows
+            # until something checkpoints; do that from the Stop hook if this is adopted.
+            log()
+            sys.stdout.flush()
+            os._exit(0)
+        conn.close()
     except Exception:
         # Never lose an event: keep the payload for replay.
         with open(store.parent / "dropped.jsonl", "a") as f:
             f.write(raw.strip() + "\n")
+        log()
         raise
-    finally:
-        with open(store.parent / "hook.log", "a") as f:
-            f.write(json.dumps({"event": event, "tool": tool, "retries": retries,
-                                "ms": round((time.perf_counter() - T0) * 1000, 2)}) + "\n")
+    log()
 
 
 if __name__ == "__main__":

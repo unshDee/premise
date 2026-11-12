@@ -1,0 +1,26 @@
+{
+  "mode": "fast-exit",
+  "writers": 2,
+  "hook_processes": 420,
+  "lock_conflicts": 7,
+  "calls_that_hit_a_conflict": 7,
+  "max_retries_one_call": 1,
+  "max_hook_ms": 71.23,
+  "hook_failures": 0,
+  "dropped_payloads": 0,
+  "expected": {
+    "tool_calls": 360,
+    "read_edges": 1500,
+    "wrote_edges": 62,
+    "sessions": 2
+  },
+  "stored": {
+    "tool_calls": 360,
+    "read_edges": 1500,
+    "wrote_edges": 62,
+    "sessions": 2
+  },
+  "writes_lost": false,
+  "deadlock": false,
+  "wall_s": 9.8
+}
