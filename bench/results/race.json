@@ -1,0 +1,65 @@
+{
+  "recording": "synthesized hook payloads replayed through hooks/premise_hook.py (no live agent)",
+  "git_merge_exit_codes": {
+    "a": 0,
+    "b": 0,
+    "c": 0
+  },
+  "merged_code_runs": false,
+  "merged_code_error": "TypeError: total() takes 1 positional argument but 2 were given",
+  "expected_stale": [
+    "toolu_b_03",
+    "toolu_b_04",
+    "toolu_b_05"
+  ],
+  "flagged_on_b": [
+    {
+      "edit": "toolu_b_03",
+      "tool": "Edit",
+      "file": "shipping.py",
+      "stale_symbol": "pricing.py#total",
+      "rested_on_hash": "ef08a436880b928b",
+      "granularity": "symbol",
+      "replaced_by": "toolu_a_02"
+    },
+    {
+      "edit": "toolu_b_04",
+      "tool": "Write",
+      "file": "refunds.py",
+      "stale_symbol": "pricing.py#total",
+      "rested_on_hash": "ef08a436880b928b",
+      "granularity": "symbol",
+      "replaced_by": "toolu_a_02"
+    },
+    {
+      "edit": "toolu_b_05",
+      "tool": "Write",
+      "file": "cli.py",
+      "stale_symbol": "pricing.py#total",
+      "rested_on_hash": "ef08a436880b928b",
+      "granularity": "symbol",
+      "replaced_by": "toolu_a_02"
+    }
+  ],
+  "missed": [],
+  "false_positives_on_b": [],
+  "flagged_on_control": [],
+  "naive_read_before_edit_query": {
+    "b": [
+      "toolu_b_03",
+      "toolu_b_04",
+      "toolu_b_05",
+      "toolu_b_06"
+    ],
+    "c": [
+      "toolu_c_02"
+    ]
+  },
+  "symbol_version_kinds": [
+    {
+      "kind": "symbol",
+      "n": 26
+    }
+  ],
+  "pass": true
+}
