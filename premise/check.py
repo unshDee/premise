@@ -80,17 +80,17 @@ def check(cwd, branch=None, base="main"):
     if not base_commit or not fork_commit:
         out["error"] = f"cannot compare: no common history between '{base}' and '{branch}'"
         return out
-    fork = f"fork:{base}:{branch}"
+    now, fork = f"now:{base}:{branch}", f"fork:{base}:{branch}"  # one snapshot pair per (base, branch)
     conn, _ = recorder.connect(recorder.store_path(main_root))
     try:
         conn.autocommit = False
         paths = [r["path"] for r in conn.execute(
             "MATCH (:ToolCall {branch: $branch})-[:RESTS_ON]->(v:SymbolVersion) RETURN DISTINCT v.path AS path",
             {"branch": branch})]
-        snapshot(conn, base, base_commit, root, paths)
+        snapshot(conn, now, base_commit, root, paths)
         snapshot(conn, fork, fork_commit, root, paths)
         conn.commit()
-        for r in conn.execute(STALE, {"branch": branch, "base": base, "fork": fork}):
+        for r in conn.execute(STALE, {"branch": branch, "now": now, "fork": fork}):
             f = dict(r)
             f["changed_by"] = [c for c in f["changed_by"] if c.get("edit")]
             out["findings"].append(f)

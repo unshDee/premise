@@ -1,0 +1,31 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - name: Install
+        run: |
+          uv venv --python 3.12 .venv
+          uv pip install --python .venv/bin/python -e .
+      - name: Regression checks (recorder and check edge cases)
+        run: .venv/bin/python bench/checks.py
+      - name: Scripted race (3 stale callers flagged, control clean)
+        run: .venv/bin/python bench/race.py
+      - name: Example store opens and still holds the race
+        run: |
+          .venv/bin/python - <<'PY'
+          import relate
+          conn = relate.connect("examples/demo.rl", read_only=True)
+          n = conn.execute(
+              "MATCH (:ToolCall {branch: 'b'})-[:RESTS_ON {via: 'import'}]->(v:SymbolVersion {name: 'total'}) "
+              "RETURN count(*) AS n").single()["n"]
+          assert n == 3, n
+          PY

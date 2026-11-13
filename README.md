@@ -17,7 +17,7 @@ about to merge into.
 ## Try it
 
 ```bash
-git clone <this repo> && cd premise
+git clone https://github.com/unshDee/premise && cd premise
 ```
 
 ```bash
@@ -131,6 +131,21 @@ server, no configuration. Inspect the store directly with the Relate CLI:
 relate --read-only -d .premise/store "MATCH (t:ToolCall)-[:RESTS_ON]->(v) RETURN t.path, v.name LIMIT 10"
 ```
 
+**A store you can inspect without running anything:**
+[`examples/demo.rl`](examples/demo.rl) is the graph recorded by the demo race,
+exported to a single file with `relate clone`. Which edits on branch `b` rest
+on `total`, and through what:
+
+```bash
+relate --read-only -d examples/demo.rl "MATCH (e:ToolCall {branch: 'b'})-[d:RESTS_ON]->(v:SymbolVersion {name: 'total'}) RETURN e.id, e.path, d.via, d.callers"
+```
+
+The staleness query itself, against the same file:
+
+```bash
+relate --read-only -d examples/demo.rl --param 'branch="b"' --param 'now="now:main:b"' --param 'fork="fork:main:b"' "$(grep -v '^//' premise/stale.cypher)"
+```
+
 Things found in Relate 1.0.1 along the way, all worked around in code and
 marked there:
 
@@ -153,7 +168,8 @@ From `bench/`, on macOS arm64, Python 3.12, Relate 1.0.1. Raw output is in
 | Four sessions writing flat out, 720 calls | 315 lock conflicts, all retried, 0 writes lost, worst call 3.8 s |
 | Scripted race (`bench/race.py`) | 3 of 3 stale callers flagged, 0 false positives, control clean |
 
-`bench/checks.py` covers the edge cases: a caller written without reading the
+CI runs `bench/checks.py` and `bench/race.py` on every push
+([workflow](.github/workflows/ci.yml)). `bench/checks.py` covers the edge cases: a caller written without reading the
 definition, docstring-only changes, reverted changes, a syntax error mid-edit,
 same-named functions in different modules, removed symbols, class constructors,
 CRLF files, branch switches mid-session and linked worktrees.
@@ -174,9 +190,10 @@ CRLF files, branch switches mid-session and linked worktrees.
 ## Layout
 
 ```
-premise/        recorder (hook), check and queries, TUI, demo builder
+premise/        recorder (hook), check and queries, TUI, demo builder and its fixture repo
 hooks/          Claude Code hook configuration
-bench/          fixture repo, race, latency, concurrency and regression checks
+bench/          race, latency, concurrency and regression checks
+examples/       a recorded store to inspect without running anything
 docs/           spike notes and measurements
 ```
 

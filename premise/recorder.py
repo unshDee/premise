@@ -35,7 +35,7 @@ MERGE (sym)-[:HAS_VERSION]->(v)
 """
 # The relationship type is substituted from fixed strings in main(), never from input.
 LINK = """
-MERGE (s:Session {id: $sid}) SET s.cwd = $cwd
+MERGE (s:Session {id: $sid})
 MERGE (t:ToolCall {id: $tid})
   ON CREATE SET t.tool = $tool, t.ts = $ts, t.path = $path, t.branch = $branch, t.prompt = $prompt
 MERGE (s)-[:MADE]->(t)
@@ -54,7 +54,7 @@ WHERE r.ts < t.ts AND v.leaf IN $leafs AND v.name CONTAINS '.'
 MERGE (t)-[x:RESTS_ON]->(v) ON CREATE SET x.via = 'name'
 """
 PROMPT = """
-MERGE (s:Session {id: $sid}) SET s.cwd = $cwd
+MERGE (s:Session {id: $sid})
 MERGE (q:Prompt {id: $pid}) ON CREATE SET q.text = $text, q.ts = $ts
 MERGE (s)-[:ASKED]->(q)
 """
@@ -292,7 +292,7 @@ def statements(p, root, branch):
     event, tool = p.get("hook_event_name"), p.get("tool_name")
     if event == "UserPromptSubmit":
         ts = time.time_ns()
-        return [(PROMPT, {"sid": p["session_id"], "cwd": p["cwd"], "ts": ts,
+        return [(PROMPT, {"sid": p["session_id"], "ts": ts,
                           "pid": p.get("prompt_id") or f"{p['session_id']}:{ts}",
                           "text": (p.get("prompt") or "")[:2000]})]
     path = Path(p["tool_input"]["file_path"])
@@ -301,7 +301,7 @@ def statements(p, root, branch):
     rel = str(path.relative_to(root))
     response = p.get("tool_response") or {}
     syms, imports = parse(path.read_bytes() if path.exists() else None, path.suffix, rel)
-    args = {"sid": p["session_id"], "branch": branch, "cwd": p["cwd"], "tid": p["tool_use_id"],
+    args = {"sid": p["session_id"], "branch": branch, "tid": p["tool_use_id"],
             "tool": tool, "ts": time.time_ns(), "path": rel, "prompt": p.get("prompt_id")}
     if tool == "Read":
         # Prefer the lines the tool reports it returned; fall back to the request.

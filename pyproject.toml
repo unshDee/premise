@@ -24,4 +24,4 @@ build-backend = "setuptools.build_meta"
 packages = ["premise"]
 
 [tool.setuptools.package-data]
-premise = ["*.cypher"]
+premise = ["*.cypher", "fixture/*.py"]

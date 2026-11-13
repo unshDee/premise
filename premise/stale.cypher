@@ -1,15 +1,16 @@
 // premise check: every edit on $branch that rests on a symbol version which
-// $base has changed since the branch forked.
+// the base has changed since the branch forked. $now and $fork name the two
+// Ref snapshots `premise check` wrote for this (base, branch) pair.
 //
 //   old  = the version the edit rested on (recorded by the hook at edit time)
 //   was  = the symbol at the fork point   (snapshot of `git merge-base`)
-//   cur  = the symbol on $base right now  (snapshot of the base commit)
+//   cur  = the symbol on the base now     (snapshot of the base commit)
 //
 // Stale means: base changed the symbol since the fork (cur <> was, or it is
 // gone) and the edit did not rest on the new version (cur <> old).
 MATCH (e:ToolCall {branch: $branch})-[d:RESTS_ON]->(old:SymbolVersion)<-[:HAS_VERSION]-(sym:Symbol)
 MATCH (:Ref {name: $fork})-[:HAS]->(was:SymbolVersion)<-[:HAS_VERSION]-(sym)
-OPTIONAL MATCH (:Ref {name: $base})-[:HAS]->(cur:SymbolVersion)<-[:HAS_VERSION]-(sym)
+OPTIONAL MATCH (:Ref {name: $now})-[:HAS]->(cur:SymbolVersion)<-[:HAS_VERSION]-(sym)
 WITH e, d, old, sym, was, cur
 WHERE cur IS NULL OR (cur.hash <> was.hash AND cur.hash <> old.hash)
 OPTIONAL MATCH (by:ToolCall)-[:REPLACED]->(was) WHERE by.branch <> $branch

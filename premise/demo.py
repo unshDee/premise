@@ -13,8 +13,7 @@ import time
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
-# ponytail: the fixture lives in the repo checkout, so `premise demo` needs one.
-FIXTURE = REPO_ROOT / "bench" / "fixture"
+FIXTURE = Path(__file__).resolve().parent / "fixture"  # shipped as package data
 
 
 def hook(payload, store):
