@@ -200,4 +200,4 @@ Third-party libraries: [Relate](https://relatedb.ai/) (`relate-db` 1.0.1),
 
 ## License
 
-Not chosen yet.
+[MIT](LICENSE).

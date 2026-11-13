@@ -4,6 +4,8 @@ version = "0.1.0"
 description = "Records what a coding agent read before each edit and flags edits that rest on something that has since changed."
 readme = "README.md"
 requires-python = ">=3.10"
+license = "MIT"
+license-files = ["LICENSE"]
 dependencies = [
     "relate-db==1.0.1",
     "tree-sitter==0.26.1",
