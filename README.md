@@ -59,15 +59,18 @@ hook payloads replayed through the real recorder, not live agents.
 | `premise check` | Non-interactive check for CI. Exit 1 if a breaking stale edit exists, 2 if the branches cannot be compared. `--json` for machine output, `--strict` to fail on body-only changes too |
 | `premise demo` | The seeded race described above |
 
-TUI tabs (`1`–`4`, `r` re-checks, `q` quits):
+The TUI is one transcript and one prompt. It runs the check when it opens;
+after that, type a command or a Cypher query (`↑` recalls, `ctrl+c` quits):
 
-- **Check**: stale edits with severity, the diff between what the edit rested on
-  and what the base holds now, and who changed it with which prompt.
-- **Timeline**: every recorded tool call with the symbols it read, wrote,
+- `/check [branch] [base]`: stale edits grouped by the symbol that changed, with
+  the diff between what the edits rested on and what the base holds now, and
+  who changed it with which prompt.
+- `/timeline [n]`: recorded tool calls with the symbols each read, wrote,
   replaced and rested on.
-- **Impact**: pick a symbol and see every edit downstream of it, up to four hops.
-  This answers "this source was wrong, what was built on it?"
-- **Cypher**: run any read-only query against the graph.
+- `/impact <symbol>`: every edit downstream of a symbol, up to four hops. This
+  answers "this source was wrong, what was built on it?"
+- Anything else is run as a read-only Cypher query against the graph.
+- `/help` lists the rest.
 
 ## How it works
 

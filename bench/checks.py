@@ -135,5 +135,35 @@ try:
 finally:
     demo.git("worktree", "remove", "--force", str(wt), cwd=ROOT)
 
+# The TUI opens on the demo race, reports the 3 stale edits, and survives a bad query.
+import asyncio  # noqa: E402
+
+from rich.console import Console  # noqa: E402
+
+from premise.tui import PremiseApp  # noqa: E402
+
+paths = demo.build(W / "tui")
+os.environ["PREMISE_STORE"] = str(paths["store"])
+
+
+async def tui():
+    app = PremiseApp(paths["b"])
+    async with app.run_test(size=(110, 44)) as pilot:
+        await pilot.pause()
+        for line in ("/impact total", "MATCH (", "/check c"):
+            app.run_line(line)
+        await pilot.pause()
+        con = Console(width=200)
+        out = []
+        for w in app.query("#log Static"):
+            with con.capture() as cap:
+                con.print(w.content)
+            out.append(cap.get())
+        return out
+
+seen = asyncio.run(tui())
+assert "3 edits on b rest on code that changed on main (3 breaking)" in seen[1], seen[1]
+assert "8 edits downstream" in seen[2] and "syntax error" in seen[3] and "Nothing on c" in seen[4], seen[2:]
+
 shutil.rmtree(W)
 print("all checks passed")
