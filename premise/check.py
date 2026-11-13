@@ -31,13 +31,16 @@ TOLD = """
 MATCH (e:ToolCall {branch: $branch})-[g:FLAGGED]->() WHERE e.id IN $ids SET g.told = $ts
 """
 # Every flagged edit on a branch with what has happened since. `fixes` are later
-# edits to the same file that rest on the version it was flagged against.
+# edits to the same file that rest on the version it was flagged against;
+# `rewrote` are later edits that rewrote the calling function itself.
 FLAGGED = """
 MATCH (e:ToolCall {branch: $branch})-[g:FLAGGED]->(t:SymbolVersion)<-[:HAS_VERSION]-(sym:Symbol)
 MATCH (e)-[d:RESTS_ON]->(old:SymbolVersion)<-[:HAS_VERSION]-(sym)
 OPTIONAL MATCH (:Ref {name: $now})-[:HAS]->(cur:SymbolVersion)<-[:HAS_VERSION]-(sym)
 OPTIONAL MATCH (f:ToolCall {branch: $branch})-[:RESTS_ON]->(t) WHERE f.path = e.path AND f.ts > e.ts
 OPTIONAL MATCH (l:ToolCall {branch: $branch}) WHERE l.path = e.path AND l.ts > g.ts AND l.tool <> 'Read'
+OPTIONAL MATCH (rw:ToolCall {branch: $branch})-[:WROTE]->(nv:SymbolVersion)
+  WHERE rw.path = e.path AND rw.ts > g.ts AND nv.name IN d.callers
 OPTIONAL MATCH (by:ToolCall) WHERE by.id IN g.by
 OPTIONAL MATCH (why:Prompt {id: by.prompt})
 OPTIONAL MATCH (mine:Prompt {id: e.prompt})
@@ -45,7 +48,7 @@ RETURN e.id AS edit, e.tool AS tool, e.path AS file, e.ts AS ts, d.via AS via, d
        sym.key AS symbol, g.severity AS severity, g.ts AS flagged, g.told AS told,
        old.text AS rested_on, t.text AS now, old.hash AS rested_on_hash, t.hash AS now_hash,
        t.key AS target, cur.key AS cur, mine.text AS prompt,
-       collect(DISTINCT f.id) AS fixes, collect(DISTINCT l.id) AS later,
+       collect(DISTINCT f.id) AS fixes, collect(DISTINCT l.id) AS later, collect(DISTINCT rw.id) AS rewrote,
        collect(DISTINCT {edit: by.id, branch: by.branch, prompt: why.text}) AS changed_by
 ORDER BY ts, symbol
 """
@@ -149,12 +152,20 @@ def check(cwd, branch=None, base="main", tell=False):
         for r in list(conn.execute(STALE, {"branch": branch, "now": now, "fork": fork})):
             conn.execute(FLAG, {"edit": r["edit"], "target": r["target"], "severity": r["severity"], "ts": ts,
                                 "by": [c["edit"] for c in r["changed_by"] if c.get("edit")]})
-        seen = {}
-        for r in conn.execute(FLAGGED, {"branch": branch, "now": now}):
-            f = dict(r)
+        seen, rows, informed = {}, [dict(r) for r in conn.execute(FLAGGED, {"branch": branch, "now": now})], {}
+        for f in rows:  # when the branch's agent was first told about each changed version
+            if f["told"]:
+                informed[f["target"]] = min(f["told"], informed.get(f["target"], f["told"]))
+        for f in rows:
+            # An edit made after the agent was told is not a stale premise: the agent knew.
+            # A flagged caller rewritten after that counts as fixed, merged or not.
+            # ponytail: Premise cannot judge whether the rewrite is right, only that it happened.
+            if f["ts"] > informed.get(f["target"], f["ts"]):
+                continue
             f["changed_by"] = [c for c in f["changed_by"] if c.get("edit")]
             removed = f["severity"] == "removed"
-            f["fixes"] = sorted(x for x in (f.pop("later") if removed else f["fixes"]) if x)
+            f["fixes"] = sorted({x for x in (f.pop("later") if removed else f["fixes"] + f["rewrote"]) if x})
+            f.pop("rewrote", None)
             f["now"] = None if removed else f["now"]
             cur = f.pop("cur")
             # Still open while the base holds what it was flagged against (or still lacks the symbol).

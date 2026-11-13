@@ -220,6 +220,14 @@ assert demo.git("merge", "--no-edit", "main", cwd=paths["b"]).returncode == 0
 r = check.check(paths["b"])
 assert len(r["findings"]) == 3 and r["breaking"] == 3, r["findings"]
 
+# Fixed without merging: told, then B rewrites the caller in place (keyword argument
+# works with both signatures). That edit is the fix, and is not itself flagged.
+b.n = 7  # continue the recorded session's tool-call numbering
+b.edit("refunds.py", "total(items, 0.2)", "total(items, tax_rate=0.2)")
+r = check.check(paths["b"])
+assert sorted(f["file"] for f in r["findings"]) == ["cli.py", "shipping.py"], r["findings"]
+assert [f["file"] for f in r["resolved"]] == ["refunds.py"] and not r["indirect"], (r["resolved"], r["indirect"])
+
 paths = demo.build(W / "resolve")
 os.environ["PREMISE_STORE"] = str(paths["store"])
 assert demo.resolve(paths).startswith("Premise: 3 edits")

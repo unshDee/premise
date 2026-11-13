@@ -49,7 +49,7 @@ def graph(result):
             syms = sorted({short(f["symbol"]) for f in everything if e["id"] in [c["edit"] for c in f["changed_by"]]})
             events.append([e["ts"], e["branch"], "◆", "bold yellow", "changes " + ", ".join(syms)])
         elif e["id"] in fixes:
-            events.append([e["ts"], e["branch"], "✓", "bold green", f"now uses the new {short(fixes[e['id']]['symbol'])}"])
+            events.append([e["ts"], e["branch"], "✓", "bold green", f"updated for the new {short(fixes[e['id']]['symbol'])}"])
         elif e["id"] in stale:
             events.append([e["ts"], e["branch"], "✗", "bold red" if e["id"] in is_open else "red",
                            f"uses the old {short(stale[e['id']]['symbol'])}"])
@@ -181,7 +181,7 @@ def render(result):
         fixed_by_symbol.setdefault(f["symbol"], []).append(f["file"])
     for symbol, files in fixed_by_symbol.items():
         parts += [Text(""), Text.assemble(("Fixed: ", "bold green"), ", ".join(dict.fromkeys(files)),
-                                          f" now use{'s' * (len(set(files)) == 1)} the new {short(symbol)}")]
+                                          f" updated for the new {short(symbol)}")]
     return Group(*parts)
 
 

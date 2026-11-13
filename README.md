@@ -106,8 +106,9 @@ read-only Cypher query.
 6. **Tell and track.** Each stale edit is recorded as a `FLAGGED` edge to the
    version it was stale against. The `Stop` hook reports open breaking ones to
    the agent once. A finding is resolved when a later edit to the same file
-   rests on the new version; merging the base without touching the callers
-   leaves it open.
+   rests on the new version, or rewrites the calling function after it was
+   flagged. Merging the base without touching the callers leaves it open.
+   Premise cannot judge whether a rewrite is correct, only that it happened.
 
 Only deterministic code writes to the graph. No model output is stored as fact;
 prompts are stored as the text the user typed.
@@ -218,8 +219,16 @@ CRLF files, branch switches mid-session and linked worktrees.
   worktrees: the stale call and the function built on it were flagged, the
   agent was told, merged `main` and fixed the call. agy does not send a file's
   content before an edit, so the recorder rebuilds it (see `from_agy`).
-- **Codex CLI**: not supported. Its project hooks need a trust approval and it
-  edits through patches; no adapter exists.
+- **Codex CLI**: supported through
+  [`hooks/codex-hooks.example.json`](hooks/codex-hooks.example.json), copied to
+  `.codex/hooks.json`; Codex asks you to approve the hooks once per checkout.
+  Checked live on 0.169 with two real agents: flagged, told ("Blocked by hook"),
+  fixed. Codex edits through `apply_patch`, which the recorder splits into
+  per-file edits (see `from_codex`); its file reads are shell commands and are
+  not recorded.
+
+The warning goes to whichever agent next ends a turn in that worktree, which may
+not be the session that made the edits.
 
 ## Known limits
 
