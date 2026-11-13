@@ -162,7 +162,7 @@ def render(result):
                                  (0, 0, 0, 2)))
         for c in f["changed_by"]:
             parts.append(Text.assemble(("  changed on ", "dim"), c["branch"],
-                                       (f", asked: “{c['prompt']}”" if c["prompt"] else "", "dim italic")))
+                                       (f", asked: “{c['prompt'][:110]}{'…' * (len(c['prompt']) > 110)}”" if c["prompt"] else "", "dim italic")))
         parts.append(Text(f"  written against the old version on {branch}:", style="dim"))
         for g in group:
             where = ", ".join(c + "()" for c in g["callers"] or [] if not c.startswith("<"))

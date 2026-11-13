@@ -5,10 +5,12 @@ Write, UserPromptSubmit (records the prompt) and Stop (checkpoints the store).
 Everything written is derived deterministically from the payload and files on
 disk. Never exits 2, so it can never block a tool call or a prompt.
 """
+import atexit
 import hashlib
 import json
 import os
 import random
+import subprocess
 import sys
 import time
 from pathlib import Path
@@ -337,22 +339,59 @@ def statements(p, root, branch):
             *([(CALLS, {"pairs": pairs})] if pairs else [])]
 
 
-def tell(root, branch, p):
+def tell(root, branch, p, decision="block"):
     """At the end of a turn, hand the agent any breaking stale edit it has not been told about.
 
-    A Stop hook that prints {"decision": "block", "reason": ...} keeps the agent
-    working with `reason` as feedback. Each finding is reported once.
+    A Stop hook that prints {"decision": "block", "reason": ...} keeps a Claude
+    Code agent working with `reason` as feedback; agy spells it "continue".
+    Each finding is reported once. Returns True if it printed.
     """
     base = os.environ.get("PREMISE_BASE", "main")
     if branch == base or p.get("stop_hook_active") or os.environ.get("PREMISE_TELL") == "0":
-        return
+        return False
     try:
         from . import check, report
         result = check.check(root, branch, base, tell=True)
         if result["untold"]:
-            print(json.dumps({"decision": "block", "reason": report.agent_message(result, result["untold"])}))
+            print(json.dumps({"decision": decision, "reason": report.agent_message(result, result["untold"])}))
+            return True
     except Exception as e:  # the warning is best effort; the turn was already recorded
         print(f"premise tell: {type(e).__name__}: {e}", file=sys.stderr)
+    return False
+
+
+AGY_TOOLS = {"read_file": "Read", "write_file": "Write", "edit_file": "Edit"}
+
+
+def from_agy(p):
+    """Translate an Antigravity CLI (agy 1.4) hook payload into the Claude Code shape.
+
+    agy does not send the file's content before an edit. For edit_file it is
+    rebuilt by undoing the one replacement; otherwise it is taken from HEAD.
+    ponytail: HEAD is wrong for a file with earlier uncommitted changes, so that
+    edit is credited with those changes too. Exact pre-edit state needs a
+    PreToolUse hook that stashes the file.
+    """
+    sid, text = p.get("conversationId", "agy"), p.get("lastUserInput") or ""
+    out = {"session_id": sid, "cwd": p["cwd"], "prompt_id": f"{sid}:{sha(text.encode())[:8]}",
+           "stop_hook_active": p.get("continuationActive"), "hook_event_name": p["hookEventName"]}
+    if out["hook_event_name"] == "PreInvocation":  # no prompt event in agy; MERGE makes repeats harmless
+        return {**out, "hook_event_name": "UserPromptSubmit", "prompt": text}
+    call = p.get("toolCall") or {}
+    tool = AGY_TOOLS.get(call.get("name"))
+    if out["hook_event_name"] != "PostToolUse" or not tool or p.get("error"):
+        return out
+    path, response = Path(call["args"]["Path"]), {}
+    if tool != "Read":
+        head = subprocess.run(["git", "show", f"HEAD:./{path.name}"], cwd=path.parent, capture_output=True)
+        before = head.stdout.decode() if head.returncode == 0 else None
+        new, old = call["args"].get("Replacement"), call["args"].get("Target")
+        after = path.read_text() if path.exists() else ""
+        if tool == "Edit" and new and after.count(new) == 1:
+            before = after.replace(new, old)
+        response = {"originalFile": before}
+    return {**out, "tool_name": tool, "tool_input": {"file_path": str(path)}, "tool_response": response,
+            "tool_use_id": call["id"]}
 
 
 def main():
@@ -361,6 +400,11 @@ def main():
     if os.environ.get("PREMISE_CAPTURE"):  # debugging aid: keep raw payloads
         with open(os.environ["PREMISE_CAPTURE"], "a") as f:
             f.write(raw.strip() + "\n")
+    agy = "hookEventName" in p  # agy wants a JSON object on stdout from every hook
+    if agy:
+        p = from_agy(p)
+        atexit.register(lambda: said or print("{}"))
+    said = False
     event, tool = p.get("hook_event_name"), p.get("tool_name")
     recorded = event == "UserPromptSubmit" or (event == "PostToolUse" and tool in ("Read", "Edit", "Write"))
     if not recorded and event != "Stop":
@@ -378,7 +422,7 @@ def main():
         if event == "Stop":  # close() checkpoints, which the per-call path skips
             conn, retries = connect(store)
             conn.close()
-            tell(root, branch, p)
+            said = tell(root, branch, p, "continue" if agy else "block")
         else:
             todo = statements(p, root, branch)
             if not todo:
@@ -391,6 +435,8 @@ def main():
             # Skip close(): its checkpoint costs ~45 ms and holds the writer lock.
             # The Stop hook, `premise check` and the TUI checkpoint instead.
             log()
+            if agy:
+                print("{}")
             sys.stdout.flush()
             os._exit(0)
     except Exception:

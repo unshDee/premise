@@ -52,7 +52,7 @@ replayed through the real recorder, not live agents.
 
 1. Install as above, in the repo's main checkout.
 2. Copy [`hooks/settings.example.json`](hooks/settings.example.json) to
-   `.claude/settings.json`. It registers one command for `PostToolUse`
+   `.claude/settings.json` (for agy, see [Which agents](#which-agents)). It registers one command for `PostToolUse`
    (Read, Edit, Write), `UserPromptSubmit` and `Stop`. The command finds the
    main checkout through git, so it also works from linked worktrees.
 3. Work as usual, in as many worktrees and sessions as you like. When a
@@ -207,6 +207,19 @@ CI runs `bench/checks.py` and `bench/race.py` on every push
 definition, docstring-only changes, reverted changes, a syntax error mid-edit,
 same-named functions in different modules, removed symbols, class constructors,
 CRLF files, branch switches mid-session and linked worktrees.
+
+## Which agents
+
+- **Claude Code**: supported. Checked live on 2.1.322: a session on a branch was
+  told at the end of its turn, fixed its caller, and the check went green.
+- **agy (Antigravity CLI)**: supported through
+  [`hooks/agy-hooks.example.json`](hooks/agy-hooks.example.json), copied to
+  `.agents/hooks.json`. Checked live on 1.4.12 with two real agents in two
+  worktrees: the stale call and the function built on it were flagged, the
+  agent was told, merged `main` and fixed the call. agy does not send a file's
+  content before an edit, so the recorder rebuilds it (see `from_agy`).
+- **Codex CLI**: not supported. Its project hooks need a trust approval and it
+  edits through patches; no adapter exists.
 
 ## Known limits
 

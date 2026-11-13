@@ -154,6 +154,37 @@ assert {d["wrote"]: d["through"] for d in r["indirect"]} == {
 b.edit("mid.py", "return h(items) + 1", "return 1")
 assert check.check(b.cwd)["indirect"] == []
 
+# agy (Antigravity CLI) payloads: no originalFile, different tool names, "continue" not "block".
+repo, store = scenario("agy", {"pricing.py": PRICING, "notes.py": "def note():\n    return 1\n"})
+wt = demo.worktree(repo, "b")
+a = demo.Session(demo.worktree(repo, "a"), "s-a", store)
+
+
+def agy(event, name=None, **args):
+    payload = {"conversationId": "agy-1", "cwd": str(wt), "hookEventName": event, "lastUserInput": "add refunds",
+               "toolCall": {"id": f"call_{name}_{len(args)}", "name": name, "args": args}, "error": ""}
+    return demo.hook(payload, store)[1].stdout.strip()
+
+
+assert agy("PreInvocation") == "{}"
+assert agy("PostToolUse", "read_file", Path=str(wt / "pricing.py")) == "{}"
+(wt / "refunds.py").write_text(CALLER)
+agy("PostToolUse", "write_file", Path=str(wt / "refunds.py"), Content=CALLER)
+(wt / "notes.py").write_text("from pricing import total\n\n\ndef note():\n    return total([], 0.2)\n")
+agy("PostToolUse", "edit_file", Path=str(wt / "notes.py"), Target="def note():\n    return 1",
+    Replacement="from pricing import total\n\n\ndef note():\n    return total([], 0.2)")
+assert agy("PostToolUse", "run_command", CommandLine="ls") == "{}"
+a.edit("pricing.py", "def total(items, tax_rate):", "def total(items, *, tax_rate):")
+demo.commit(a.cwd, "a")
+demo.commit(wt, "b")
+assert demo.git("merge", "--no-edit", "a", cwd=repo).returncode == 0
+said = json.loads(agy("Stop"))
+assert said["decision"] == "continue" and "refunds.py (refund)" in said["reason"] and "notes.py (note)" in said["reason"], said
+assert agy("Stop") == "{}"
+r = check.check(wt)
+assert sorted(f["file"] for f in r["findings"]) == ["notes.py", "refunds.py"], r["findings"]
+assert r["findings"][0]["prompt"] == "add refunds"
+
 # Told once, and a merge alone is not a fix: after B merges main without touching
 # its callers, the three edits stay open. Rewriting the callers resolves them.
 paths = demo.build(W / "tell")
