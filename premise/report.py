@@ -1,7 +1,7 @@
 """Turn a check result into something a person or an agent can read.
 
-`render()` draws the branches as lanes with one dot per edit, like
-`git log --graph`, then says in plain words what broke and what fixed it.
+`render()` draws each branch as a horizontal line with one node per edit,
+then says in plain words what broke and what fixed it.
 `agent_message()` is the text the Stop hook hands back to the agent.
 """
 import difflib
@@ -26,13 +26,8 @@ def plural(n, word):
     return f"{n} {word}{'s' * (n != 1)}"
 
 
-def wrote(edit):
-    names = [n.split(".")[-1] + "()" for n in edit["wrote"] if n and not n.startswith("<")]
-    return f"{edit['file']}  {'wrote' if edit['tool'] == 'Write' else 'edited'} {', '.join(names) or 'top-level code'}"
-
-
 def graph(result):
-    """Lanes per branch, a row per edit, oldest first."""
+    """One horizontal line per branch, one node per edit, time running left to right."""
     base, branch = result["base"], result["branch"]
     findings, resolved = result["findings"], result["resolved"]
     everything = findings + resolved
@@ -40,76 +35,85 @@ def graph(result):
     changers = sorted({c["branch"] for c in changes.values()} - {base, branch})
     lanes = [base, *changers, branch]
     color = {b: LANES[i % len(LANES)] for i, b in enumerate(lanes)}
-    width = max(map(len, lanes))
     stale = {f["edit"]: f for f in everything}
     is_open = {f["edit"] for f in findings}
     fixes = {x: f for f in resolved for x in f["fixes"]}
 
-    # (ts, lane, marker, marker style, label)
-    rows = []
+    # [ts, lane, marker, marker style, caption]; a caption is drawn under the first node of a run
+    events = []
     for e in result["edits"]:
         if e["branch"] not in lanes:
             continue
-        label = Text(wrote(e), style="dim")
         if e["id"] in changes:
             syms = sorted({short(f["symbol"]) for f in everything if e["id"] in [c["edit"] for c in f["changed_by"]]})
-            mark, style = "◆", "bold yellow"
-            label = Text.assemble((e["file"], "bold"), ("  changes " + ", ".join(syms), "bold yellow"))
+            events.append([e["ts"], e["branch"], "◆", "bold yellow", "changes " + ", ".join(syms)])
         elif e["id"] in fixes:
-            mark, style = "✓", "bold green"
-            label = Text.assemble((wrote(e), "bold"), (f"  now uses the new {short(fixes[e['id']]['symbol'])}", "green"))
+            events.append([e["ts"], e["branch"], "✓", "bold green", f"now uses the new {short(fixes[e['id']]['symbol'])}"])
         elif e["id"] in stale:
-            mark, style = "✗", "bold red" if e["id"] in is_open else "red"
-            label = Text.assemble((wrote(e), "bold"), (f"  uses the old {short(stale[e['id']]['symbol'])}", style))
+            events.append([e["ts"], e["branch"], "✗", "bold red" if e["id"] in is_open else "red",
+                           f"uses the old {short(stale[e['id']]['symbol'])}"])
         else:
-            mark, style = "●", color[e["branch"]]
-        rows.append((e["ts"], e["branch"], mark, style,
-                     Text.assemble((f"{e['branch']:<{width}}  ", color[e["branch"]]), label)))
-    landed = {}
-    for b in changers:  # the row where a changer's work reaches the base
-        # base_ts is a commit time in whole seconds; keep the row after the edits it contains
+            events.append([e["ts"], e["branch"], "●", color[e["branch"]], None])
+    for b in changers:  # where a changer's work reaches the base
+        # base_ts is a commit time in whole seconds; keep the node after the edits it contains
         last = max(e["ts"] for e in result["edits"] if e["branch"] == b
                    and (e["id"] in changes or e["ts"] < result["base_ts"] + 10**9))
-        landed[b] = max(result["base_ts"], last + 1)
-        rows.append((landed[b], b, "╯", color[b], Text.assemble(
-            (f"{b:<{width}}  ", color[b]), (f"lands on {base}", "bold"), ("  git: no conflict", "dim"))))
+        events.append([max(result["base_ts"], last + 1), b, "┛", color[b], f"{b} lands on {base} · git: no conflict"])
     told = [f["told"] for f in everything if f["told"]]
     if told:
-        n = sum(bool(f["told"]) for f in everything)
-        rows.append((min(told), branch, "!", "bold yellow", Text.assemble(
-            (f"{branch:<{width}}  ", color[branch]),
-            (f"Premise tells the agent: {plural(n, 'edit')} rest{'s' * (n == 1)} on old code", "bold yellow"))))
-    rows.sort(key=lambda r: r[0])
+        events.append([min(told), branch, "!", "bold yellow", "agent told"])
+    events.sort(key=lambda r: r[0])
+    if len(events) > 24:  # long sessions: fold runs of unremarkable edits into one node showing a count
+        folded = []
+        for ev in events:
+            if ev[2] == "●" and folded and folded[-1][1] == ev[1] and folded[-1][4] is None:
+                n = folded[-1][5] + 1
+                folded[-1][2:6] = [str(n) if n < 10 else "+", ev[3], None, n]
+            else:
+                folded.append(ev + [1])
+        events = [ev[:5] for ev in folded]
 
-    def gutter(active, at=None, mark=None, style=None, join=None):
-        """Lane lines for one row; `join` draws a horizontal from lane 0 to lane `at`."""
-        t = Text()
-        for i, b in enumerate(lanes):
-            cell, s = ("│" if b in active else " "), color[b]
-            if join and i < at:
-                cell = join[0] if i == 0 else "┼" if b in active else "─"
-            if i == at:
-                cell, s = mark, style
-            t.append(cell, s)
-            t.append("─" if join and i < at else " ", color[lanes[at]] if join and i < at else "")
-        return t
+    step, cells = 4, {}  # cells[(row, col)] = (char, style); lane i is row 2i, captions on the row below
+    col = lambda i: 3 + step * i
+    row = {b: 2 * i for i, b in enumerate(lanes)}
+    end = {b: 3 for b in lanes}
+    for i, ev in enumerate(events):
+        end[ev[1]] = col(i)
+    end[base] = end[branch] = col(len(events) - 1) + 2 if events else 3  # both are still live
+    for b in lanes:  # the lane lines and the fork at column 0
+        for x in range(end[b] + 1):
+            cells[row[b], x] = ("━", color[b])
+        cells[row[b], 0] = ("●" if b == base else "┗" if b == branch else "┣", color[base])
+        if b != base:
+            cells[row[b] - 1, 0] = ("┃", color[base])
+    free, last_caption = {}, {}
+    for i, (ts, b, mark, style, caption) in enumerate(events):
+        x, y = col(i), row[b]
+        cells[y, x] = (mark, style)
+        if mark == "┛":  # the landing: a vertical from the changer's lane up to a node on the base
+            for yy in range(1, y):
+                cells[yy, x] = ("╋" if yy % 2 == 0 else "┃", style)
+            cells[0, x] = ("●", color[base])
+            y, x = 0, x + 2
+        if caption and caption != last_caption.get(b) and x >= free.get(y + 1, 0):
+            text = (caption if mark == "┛" else "└ " + caption)
+            for k, ch in enumerate(text):
+                cells[y + 1, x + k] = (ch, "dim" if mark == "┛" else style.replace("bold ", ""))
+            free[y + 1] = x + len(text) + 2
+        last_caption[b] = caption
 
-    out, active = [], set()
-    for i, b in enumerate(lanes):  # header: one row per lane as it forks off the base
-        note = "" if b == base else f"  forked from {base}"
-        if i == 0:
-            out.append(Text.assemble(gutter(set(), 0, "●", color[b]), " ", (f"{b:<{width}}", f"bold {color[b]}")))
-        else:
-            out.append(Text.assemble(gutter(active, i, "╮", color[b], join="├"), " ",
-                                     (f"{b:<{width}}", f"bold {color[b]}"), (note, "dim")))
-        active.add(b)
-    for ts, b, mark, style, label in rows:
-        at = lanes.index(b)
-        if mark == "╯":
-            out.append(Text.assemble(gutter(active - {b}, at, mark, style, join="●"), " ", label))
-            active.discard(b)
-        else:
-            out.append(Text.assemble(gutter(active | {b}, at, mark, style), " ", label))
+    width, name = max(x for _, x in cells) + 1, max(map(len, lanes))
+    out = []
+    for y in range(2 * len(lanes)):
+        b = lanes[y // 2]
+        line = Text(f"{b:<{name}}  " if y % 2 == 0 else " " * (name + 2), style=f"bold {color[b]}")
+        for x in range(width):
+            line.append(*cells.get((y, x), (" ", "")))
+        out.append(line)
+    out.append(Text.assemble("\n", ("◆", "bold yellow"), (" breaking change   ", "dim"), ("✗", "bold red"),
+                             (" written against the old version   ", "dim"), ("!", "bold yellow"),
+                             (" agent told   ", "dim"), ("✓", "bold green"), (" fixed   ", "dim"),
+                             "●", (" other edit", "dim")))
     return out
 
 
@@ -158,6 +162,12 @@ def render(result):
     if findings:
         parts += [Text(""), Text(f"  To fix: merge {base} into {branch}, then update the code listed above.",
                                  style="dim")]
+    fixed_by_symbol = {}
+    for f in resolved:
+        fixed_by_symbol.setdefault(f["symbol"], []).append(f["file"])
+    for symbol, files in fixed_by_symbol.items():
+        parts += [Text(""), Text.assemble(("Fixed: ", "bold green"), ", ".join(dict.fromkeys(files)),
+                                          f" now use{'s' * (len(set(files)) == 1)} the new {short(symbol)}")]
     return Group(*parts)
 
 

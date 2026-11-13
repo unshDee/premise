@@ -40,7 +40,7 @@ worktrees and prints the story in three steps:
    `total(items, *, tax_rate, discount=0.0)` and lands on `main`. Agent B, forked
    from the same base, has added three callers of the old signature in files A
    never touched. Git merges B without a conflict; the merged code raises
-   `TypeError`. The report shows both branches as lanes with one mark per edit.
+   `TypeError`. The report draws each branch as a line with one node per edit.
 2. **The warning.** The exact text Premise hands agent B when its turn ends.
 3. **The fix.** B merges `main` and updates its callers; the report turns green.
 
@@ -70,9 +70,11 @@ replayed through the real recorder, not live agents.
 | `premise demo` | The seeded race described above. `--explore` opens the explorer on it afterwards |
 | `premise explore` | Browse the graph: timeline, impact of a symbol, any read-only Cypher query |
 
-How to read the report: each column is a branch and each row is one edit, oldest
-first. `◆` is the change that broke something, `✗` an edit written against the
-old version, `!` the moment the agent was told, `✓` the edit that fixed it.
+How to read the report: each branch is a horizontal line and each node on it is
+one edit, with time running left to right. `◆` is the change that broke
+something, `✗` an edit written against the old version, `!` the moment the agent
+was told, `✓` the edit that fixed it. The line that rises to the base is the
+branch landing there.
 
 `premise explore` is one transcript and one prompt. Type `/timeline`,
 `/impact <symbol>`, `/check [branch] [base]` or `/help`; anything else runs as a
