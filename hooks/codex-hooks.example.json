@@ -1,0 +1,38 @@
+{
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "apply_patch",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "d=\"$(dirname \"$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null)\")\"; p=\"$d/.venv/bin/python\"; [ -x \"$p\" ] || exit 0; \"$p\" -m premise.recorder",
+            "timeout": 15
+          }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "d=\"$(dirname \"$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null)\")\"; p=\"$d/.venv/bin/python\"; [ -x \"$p\" ] || exit 0; \"$p\" -m premise.recorder",
+            "timeout": 15
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "d=\"$(dirname \"$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null)\")\"; p=\"$d/.venv/bin/python\"; [ -x \"$p\" ] || exit 0; \"$p\" -m premise.recorder",
+            "timeout": 15
+          }
+        ]
+      }
+    ]
+  }
+}

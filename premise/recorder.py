@@ -10,6 +10,7 @@ import hashlib
 import json
 import os
 import random
+import re
 import subprocess
 import sys
 import time
@@ -360,6 +361,49 @@ def tell(root, branch, p, decision="block"):
     return False
 
 
+def head(path):
+    """The committed content of `path`, or None if HEAD does not have it."""
+    r = subprocess.run(["git", "show", f"HEAD:./{path.name}"], cwd=path.parent, capture_output=True)
+    return r.stdout.decode() if r.returncode == 0 else None
+
+
+def from_codex(p):
+    """Split a Codex `apply_patch` call into one Edit/Write payload per file.
+
+    Codex (0.169) sends Claude-shaped hook payloads but edits only through
+    apply_patch, with the patch text and no pre-edit content. The content
+    before is rebuilt by undoing each hunk in the file as it is now.
+    ponytail: a hunk whose new text is not unique in the file falls back to
+    HEAD, like from_agy. Reads go through shell commands and are not recorded.
+    """
+    files = []
+    for line in p["tool_input"]["command"].splitlines():
+        m = re.match(r"\*\*\* (Add|Update|Delete) File: (.+)", line)
+        if m:
+            files.append({"kind": m[1], "path": Path(p["cwd"]) / m[2].strip(), "hunks": [[]]})
+        elif files and line.startswith("@@"):
+            files[-1]["hunks"].append([])
+        elif files and not line.startswith("*** "):
+            files[-1]["hunks"][-1].append(line)
+    out = []
+    for i, f in enumerate(files):
+        before = None if f["kind"] == "Add" else head(f["path"])
+        if f["kind"] == "Update" and f["path"].exists():
+            rebuilt = f["path"].read_text()
+            for hunk in filter(None, f["hunks"]):
+                new = "\n".join(x[1:] for x in hunk if x[:1] in ("", " ", "+"))
+                old = "\n".join(x[1:] for x in hunk if x[:1] in ("", " ", "-"))
+                if not new or rebuilt.count(new) != 1:
+                    break
+                rebuilt = rebuilt.replace(new, old)
+            else:
+                before = rebuilt
+        out.append({**p, "tool_name": "Write" if f["kind"] == "Add" else "Edit",
+                    "tool_input": {"file_path": str(f["path"])}, "tool_response": {"originalFile": before},
+                    "tool_use_id": p["tool_use_id"] + (f"#{i}" if i else "")})
+    return out
+
+
 AGY_TOOLS = {"read_file": "Read", "write_file": "Write", "edit_file": "Edit"}
 
 
@@ -383,8 +427,7 @@ def from_agy(p):
         return out
     path, response = Path(call["args"]["Path"]), {}
     if tool != "Read":
-        head = subprocess.run(["git", "show", f"HEAD:./{path.name}"], cwd=path.parent, capture_output=True)
-        before = head.stdout.decode() if head.returncode == 0 else None
+        before = head(path)
         new, old = call["args"].get("Replacement"), call["args"].get("Target")
         after = path.read_text() if path.exists() else ""
         if tool == "Edit" and new and after.count(new) == 1:
@@ -405,8 +448,10 @@ def main():
         p = from_agy(p)
         atexit.register(lambda: said or print("{}"))
     said = False
+    p.setdefault("prompt_id", p.get("turn_id"))  # Codex names it turn_id
     event, tool = p.get("hook_event_name"), p.get("tool_name")
-    recorded = event == "UserPromptSubmit" or (event == "PostToolUse" and tool in ("Read", "Edit", "Write"))
+    calls = from_codex(p) if (event, tool) == ("PostToolUse", "apply_patch") else [p]
+    recorded = event == "UserPromptSubmit" or (event == "PostToolUse" and tool in ("Read", "Edit", "Write", "apply_patch"))
     if not recorded and event != "Stop":
         return
     root, main_root, branch = git_context(Path(p["cwd"]))
@@ -424,7 +469,7 @@ def main():
             conn.close()
             said = tell(root, branch, p, "continue" if agy else "block")
         else:
-            todo = statements(p, root, branch)
+            todo = [st for call in calls for st in statements(call, root, branch)]
             if not todo:
                 return
             conn, retries = connect(store)

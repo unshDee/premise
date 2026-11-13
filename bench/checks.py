@@ -185,6 +185,29 @@ r = check.check(wt)
 assert sorted(f["file"] for f in r["findings"]) == ["notes.py", "refunds.py"], r["findings"]
 assert r["findings"][0]["prompt"] == "add refunds"
 
+# Codex payloads: Claude-shaped, but every edit is one apply_patch call covering several files.
+repo, store = scenario("codex", {"pricing.py": PRICING, "notes.py": "def note():\n    return 1\n"})
+wt = demo.worktree(repo, "b")
+a = demo.Session(demo.worktree(repo, "a"), "s-a", store)
+(wt / "refunds.py").write_text(CALLER)
+(wt / "notes.py").write_text("from pricing import total\n\n\ndef note():\n    return total([], 0.2)\n")
+patch = (f"*** Begin Patch\n*** Update File: {wt}/notes.py\n@@\n+from pricing import total\n+\n+\n def note():\n"
+         f"-    return 1\n+    return total([], 0.2)\n*** Add File: {wt}/refunds.py\n"
+         + "".join(f"+{line}\n" for line in CALLER.splitlines()) + "*** End Patch")
+codex = {"session_id": "cx-1", "turn_id": "cx-turn-1", "cwd": str(wt), "hook_event_name": "PostToolUse"}
+demo.hook({**codex, "hook_event_name": "UserPromptSubmit", "prompt": "add refunds"}, store)
+demo.hook({**codex, "tool_name": "apply_patch", "tool_input": {"command": patch},
+           "tool_response": "Success.", "tool_use_id": "exec-1"}, store)
+a.edit("pricing.py", "def total(items, tax_rate):", "def total(items, *, tax_rate):")
+demo.commit(a.cwd, "a")
+demo.commit(wt, "b")
+assert demo.git("merge", "--no-edit", "a", cwd=repo).returncode == 0
+said = json.loads(demo.hook({**codex, "hook_event_name": "Stop", "stop_hook_active": False}, store)[1].stdout)
+assert said["decision"] == "block" and "refunds.py (refund)" in said["reason"] and "notes.py (note)" in said["reason"], said
+r = check.check(wt)
+assert sorted((f["file"], f["edit"]) for f in r["findings"]) == [("notes.py", "exec-1"), ("refunds.py", "exec-1#1")], r["findings"]
+assert r["findings"][0]["prompt"] == "add refunds"
+
 # Told once, and a merge alone is not a fix: after B merges main without touching
 # its callers, the three edits stay open. Rewriting the callers resolves them.
 paths = demo.build(W / "tell")
