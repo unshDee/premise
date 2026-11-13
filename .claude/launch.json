@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "premise-watch-demo",
+      "runtimeExecutable": ".venv/bin/premise",
+      "runtimeArgs": ["demo", "--watch", "--no-open"],
+      "port": 7373
+    }
+  ]
+}

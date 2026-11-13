@@ -234,6 +234,20 @@ assert demo.resolve(paths).startswith("Premise: 3 edits")
 r = check.check(paths["b"])
 assert not r["findings"] and len(r["resolved"]) == 3 and all(f["fixes"] for f in r["resolved"]), r
 
+# The watch page's model: lanes, ordered events and links, before and after the fix.
+from premise import watch  # noqa: E402
+
+paths = demo.build(W / "watch")
+os.environ["PREMISE_STORE"] = str(paths["store"])
+m = watch.model(paths["b"])
+assert [lane["name"] for lane in m["lanes"]] == ["main", "a", "b"], m["lanes"]
+assert sorted(link["kind"] for link in m["links"]) == ["built", "stale", "stale", "stale"], m["links"]
+assert [e["type"] for e in m["events"]].count("land") == 1 and not any(link["fixed_by"] for link in m["links"])
+demo.resolve(paths)
+m = watch.model(paths["b"])
+assert "told" in [e["type"] for e in m["events"]] and all(link["fixed_by"] for link in m["links"]), m["links"]
+json.dumps(m)
+
 # The explorer opens on the demo race, reports the 3 stale edits, and survives a bad query.
 import asyncio  # noqa: E402
 

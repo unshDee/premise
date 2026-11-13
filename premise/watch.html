@@ -1,0 +1,288 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Premise · watch</title>
+<style>
+  :root {
+    --bg: #090c12; --panel: #10151f; --line: #1d2533; --text: #dfe4ee; --muted: #7c8698;
+    --red: #ff4d6a; --amber: #ffc94d; --green: #3ddc97; --orange: #ff9a3d;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body { background: radial-gradient(1200px 600px at 30% -10%, #131a2a 0%, var(--bg) 60%); color: var(--text);
+         font: 14px/1.45 ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; display: flex; flex-direction: column; }
+  code, .mono { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; }
+  header { display: flex; align-items: center; gap: 16px; padding: 14px 22px; border-bottom: 1px solid var(--line); }
+  .mark { font-weight: 700; letter-spacing: .14em; font-size: 15px; }
+  .mark b { color: #ff7a59; }
+  .tag { color: var(--muted); flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  button { background: #161d2b; color: var(--text); border: 1px solid #2a3447; border-radius: 8px; padding: 7px 14px;
+           font: inherit; cursor: pointer; }
+  button:hover { border-color: #46546f; }
+  button.on { border-color: var(--green); color: var(--green); }
+  main { flex: 1; min-height: 0; display: flex; }
+  #stage { flex: 1; min-width: 0; overflow: auto; position: relative; }
+  svg { display: block; }
+  aside { width: 380px; flex: none; border-left: 1px solid var(--line); background: var(--panel); overflow: auto; padding: 18px; }
+  @media (max-width: 900px) { main { flex-direction: column; } aside { width: auto; border-left: 0; border-top: 1px solid var(--line); } }
+  .card { border: 1px solid var(--line); border-radius: 12px; padding: 14px; margin-bottom: 14px; transition: border-color .4s, box-shadow .4s; }
+  .card.bad { border-color: var(--red); box-shadow: 0 0 28px -8px var(--red); }
+  .card.good { border-color: var(--green); box-shadow: 0 0 28px -10px var(--green); }
+  .status { font-size: 17px; font-weight: 650; margin-bottom: 2px; }
+  .bad .status { color: var(--red); } .good .status { color: var(--green); }
+  .sub { color: var(--muted); font-size: 13px; }
+  .sig { margin: 10px 0 6px; padding: 8px 10px; background: #0b0f17; border-radius: 8px; font-size: 12.5px; overflow-x: auto; white-space: nowrap; }
+  .sig .was { color: var(--red); } .sig .now { color: var(--green); }
+  .row { display: flex; gap: 8px; align-items: baseline; padding: 2px 0; font-size: 13px; }
+  .row .ic { width: 14px; text-align: center; flex: none; }
+  .quote { color: var(--muted); font-style: italic; font-size: 12.5px; margin: 4px 0 8px; }
+  h3 { font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); margin: 18px 0 8px; font-weight: 600; }
+  #feed div { font-size: 12.5px; padding: 3px 0; color: var(--muted); }
+  #feed div:first-child { color: var(--text); }
+  #detail { font-size: 13px; }
+  .empty { color: var(--muted); padding: 60px 40px; max-width: 520px; }
+  .lane-name { font-weight: 650; font-size: 14px; }
+  .lane-agent { fill: var(--muted); font-size: 11px; }
+  .lbl { font-size: 11px; fill: var(--muted); }
+  .node { cursor: pointer; }
+  .glow-red { filter: drop-shadow(0 0 7px var(--red)); } .glow-amber { filter: drop-shadow(0 0 7px var(--amber)); }
+  .glow-green { filter: drop-shadow(0 0 7px var(--green)); } .glow-orange { filter: drop-shadow(0 0 7px var(--orange)); }
+  .arc { fill: none; stroke-width: 1.8; stroke-linecap: round; }
+  .arc.stale { stroke: var(--red); stroke-dasharray: 5 7; animation: flow .9s linear infinite; }
+  .arc.built { stroke: var(--orange); stroke-dasharray: 3 6; animation: flow 1.1s linear infinite; }
+  .arc.fixed { stroke: var(--green); opacity: .28; }
+  .enter { animation: pop .5s cubic-bezier(.2, 1.7, .4, 1); transform-box: fill-box; transform-origin: center; }
+  .shake { animation: shake .5s; transform-box: fill-box; transform-origin: center; }
+  .ring { fill: none; stroke: var(--red); stroke-width: 2; animation: ring 1.1s ease-out forwards; transform-box: fill-box; transform-origin: center; }
+  .fade { animation: fade .5s; }
+  @keyframes flow { to { stroke-dashoffset: -24; } }
+  @keyframes pop { from { transform: scale(0); opacity: 0; } }
+  @keyframes shake { 20% { transform: translateX(-4px) scale(1.25); } 50% { transform: translateX(4px) scale(1.25); } 80% { transform: translateX(-2px); } }
+  @keyframes ring { from { transform: scale(.3); opacity: 1; } to { transform: scale(9); opacity: 0; } }
+  @keyframes fade { from { opacity: 0; } }
+  @media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
+</style>
+</head>
+<body>
+<header>
+  <div class="mark"><b>✻</b> PREMISE</div>
+  <div class="tag" id="tag">Git catches textual conflicts. Premise catches premise conflicts.</div>
+  <button id="replay" title="Replay how this happened, one recorded event at a time">▶ Replay</button>
+  <button id="live" class="on" title="Follow the store as agents work">● Live</button>
+</header>
+<main>
+  <div id="stage"></div>
+  <aside>
+    <div id="cards"></div>
+    <h3>Selected edit</h3>
+    <div id="detail" class="sub">Click a node to see the edit behind it.</div>
+    <h3>Timeline</h3>
+    <div id="feed"></div>
+  </aside>
+</main>
+<script>
+const LANES = ['#e6e9ef', '#4cc2ff', '#c792ea', '#7ee787', '#ffb86b', '#f78fb3'];
+const NS = 'http://www.w3.org/2000/svg';
+let M = null, k = 0, live = true, timer = null, raw = '', shown = new Set(), selected = null, started = false;
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
+
+function el(name, attrs, parent, text) {
+  const e = document.createElementNS(NS, name);
+  for (const a in attrs) e.setAttribute(a, attrs[a]);
+  if (text != null) e.textContent = text;
+  if (parent) parent.appendChild(e);
+  return e;
+}
+// Add an entrance animation only the first time something appears.
+function once(key, node, cls = 'enter') { if (!shown.has(key)) { shown.add(key); node.classList.add(cls); } return node; }
+
+// What is true after the first k events: which edits exist, what has landed, which links are live.
+function at(k) {
+  const vis = new Set(), landed = new Set([M.base]), told = new Set(), seq = {};
+  M.events.forEach((e, i) => {
+    if (e.type === 'edit') seq[e.id] = i;
+    if (i >= k) return;
+    if (e.type === 'edit') vis.add(e.id); else if (e.type === 'land') landed.add(e.lane); else told.add(e.lane);
+  });
+  const lane = id => (M.events[seq[id]] || {}).lane;
+  const role = {}, links = [];
+  for (const l of M.links) {
+    if (!vis.has(l.to)) continue;
+    const fixed = l.fixed_by.some(id => vis.has(id));
+    const armed = l.kind === 'stale' ? vis.has(l.from) && landed.has(lane(l.from))
+                                     : role[l.from] === 'stale' || role[l.from] === 'was-stale';
+    if (!armed) continue;
+    links.push({...l, fixed});
+    if (l.kind === 'stale') { role[l.from] = role[l.from] || 'change'; role[l.to] = fixed ? 'was-stale' : 'stale'; }
+    else if (!role[l.to]) role[l.to] = fixed ? 'was-built' : 'built';
+    for (const id of l.fixed_by) if (vis.has(id)) role[id] = 'fix';
+  }
+  return {vis, landed, told, seq, role, links, lane};
+}
+
+function draw() {
+  const stage = $('stage');
+  if (M.error) { stage.innerHTML = `<div class="empty">Could not read the store: ${esc(M.error)}</div>`; return; }
+  $('tag').textContent = `${M.repo} · ${M.recorded.calls} tool calls recorded on ${M.recorded.branches} branches · graph in Relate`;
+  if (M.lanes.length < 2) {
+    stage.innerHTML = `<div class="empty"><div class="status" style="color:var(--green)">✓ No broken premises</div>
+      <p>Nothing recorded on any branch rests on code that <code>${esc(M.base)}</code> has since changed.
+      This page updates by itself as agents work.</p></div>`;
+    $('cards').innerHTML = ''; $('feed').innerHTML = ''; return;
+  }
+  const S = at(k), n = M.events.length;
+  const step = Math.max(40, Math.min(74, (stage.clientWidth - 260) / Math.max(n, 1)));
+  const X0 = 150, x = i => X0 + 70 + i * step, y = i => 86 + i * 120;
+  const laneAt = Object.fromEntries(M.lanes.map((l, i) => [l.name, i]));
+  const color = name => LANES[laneAt[name] % LANES.length];
+  const W = Math.max(stage.clientWidth, x(n) + 60), H = Math.max(stage.clientHeight - 4, y(M.lanes.length - 1) + 110);
+  const svg = el('svg', {width: W, height: H, viewBox: `0 0 ${W} ${H}`});
+  const head = x(Math.max(k - 1, 0)) + step / 2;
+
+  // lanes
+  M.lanes.forEach((l, i) => {
+    const landAt = M.events.findIndex(e => e.type === 'land' && e.lane === l.name);
+    const hasLanded = landAt >= 0 && landAt < k;
+    const end = i === 0 ? W - 20 : hasLanded ? x(landAt) : Math.max(X0 + 70, head);
+    let d = i === 0 ? `M ${X0} ${y(0)} L ${end} ${y(0)}`
+                    : `M ${X0 + 14} ${y(0)} C ${X0 + 44} ${y(0)} ${X0 + 26} ${y(i)} ${X0 + 62} ${y(i)} L ${hasLanded ? end - 26 : end} ${y(i)}`;
+    if (hasLanded) d += ` C ${end - 4} ${y(i)} ${end} ${y(i) - 20} ${end} ${y(0)}`;
+    el('path', {d, fill: 'none', stroke: color(l.name), 'stroke-width': i === 0 ? 3 : 2.4, 'stroke-linecap': 'round', opacity: .85}, svg);
+    el('text', {x: 22, y: y(i) - 2, fill: color(l.name), class: 'lane-name'}, svg, l.name);
+    el('text', {x: 22, y: y(i) + 14, class: 'lane-agent'}, svg, i === 0 ? 'base branch' : l.agent || 'agent');
+  });
+  el('circle', {cx: X0, cy: y(0), r: 6, fill: color(M.base)}, svg);
+
+  // links between edits
+  const pos = id => [x(S.seq[id]), y(laneAt[S.lane(id)])];
+  for (const l of S.links) {
+    const [x1, y1] = pos(l.from), [x2, y2] = pos(l.to);
+    const d = y1 === y2 ? `M ${x1} ${y1} Q ${(x1 + x2) / 2} ${y1 + 62} ${x2} ${y2}`
+                        : `M ${x1} ${y1} C ${x1} ${y1 + (y2 - y1) * .7} ${x2} ${y1 + (y2 - y1) * .3} ${x2} ${y2}`;
+    const cls = l.fixed ? 'fixed' : l.kind;
+    once(`arc:${l.from}:${l.to}:${cls}`, el('path', {d, class: `arc ${cls}`}, svg), 'fade');
+    if (!l.fixed) {
+      const dot = el('circle', {r: 3, fill: l.kind === 'stale' ? 'var(--red)' : 'var(--orange)'}, svg);
+      el('animateMotion', {dur: l.kind === 'stale' ? '1.5s' : '1.9s', repeatCount: 'indefinite', path: d}, dot);
+    }
+  }
+
+  // events
+  M.events.forEach((e, i) => {
+    if (i >= k) return;
+    const cx = x(i), cy = y(laneAt[e.lane]), g = el('g', {class: 'node'}, svg);
+    if (e.type === 'land') {
+      const breaks = S.links.some(l => l.kind === 'stale' && S.lane(l.from) === e.lane);
+      if (breaks && !shown.has('ring:' + i)) once('ring:' + i, el('circle', {cx, cy: y(0), r: 10, class: 'ring'}, svg), 'ring');
+      once('land:' + i, el('circle', {cx, cy: y(0), r: 7, fill: color(M.base), stroke: color(e.lane), 'stroke-width': 3}, g));
+      el('text', {x: cx + 12, y: y(0) - 14, class: 'lbl'}, g, `${e.lane} lands · git: no conflict`);
+      return;
+    }
+    if (e.type === 'told') {
+      once('told:' + i, el('circle', {cx, cy, r: 10, fill: '#161109', stroke: 'var(--amber)', 'stroke-width': 2, class: 'glow-amber'}, g));
+      el('text', {x: cx, y: cy + 4.5, 'text-anchor': 'middle', fill: 'var(--amber)', 'font-weight': 700, 'font-size': 13}, g, '!');
+      el('text', {x: cx, y: cy + 28, 'text-anchor': 'middle', class: 'lbl'}, g, 'agent told');
+      return;
+    }
+    const role = S.role[e.id];
+    let node, label = null;
+    if (role === 'change') {
+      node = el('rect', {x: cx - 8, y: cy - 8, width: 16, height: 16, rx: 2, transform: `rotate(45 ${cx} ${cy})`, fill: 'var(--amber)', class: 'glow-amber'}, g);
+      label = 'changes ' + [...new Set(S.links.filter(l => l.from === e.id && l.kind === 'stale').map(l => l.symbol))].join(', ');
+    } else if (role === 'stale') {
+      node = el('circle', {cx, cy, r: 9, fill: 'var(--red)', class: 'glow-red'}, g);
+      el('text', {x: cx, y: cy + 4, 'text-anchor': 'middle', fill: '#fff', 'font-size': 11, 'font-weight': 700}, g, '✕');
+      label = e.file;
+    } else if (role === 'built') {
+      node = el('path', {d: `M ${cx} ${cy - 10} L ${cx + 10} ${cy + 8} L ${cx - 10} ${cy + 8} Z`, fill: 'var(--orange)', class: 'glow-orange'}, g);
+      label = e.file;
+    } else if (role === 'fix') {
+      node = el('circle', {cx, cy, r: 9, fill: 'var(--green)', class: 'glow-green'}, g);
+      el('text', {x: cx, y: cy + 4, 'text-anchor': 'middle', fill: '#062', 'font-size': 11, 'font-weight': 700}, g, '✓');
+      label = e.file;
+    } else if (role === 'was-stale' || role === 'was-built') {
+      node = el('circle', {cx, cy, r: 7, fill: 'var(--bg)', stroke: 'var(--green)', 'stroke-width': 2, opacity: .7}, g);
+    } else {
+      node = el('circle', {cx, cy, r: 5.5, fill: color(e.lane)}, g);
+    }
+    once('node:' + e.id, node);
+    if (role === 'stale' || role === 'built') once(`hit:${e.id}:${role}`, g, 'shake');
+    if (label) el('text', {x: cx + 6, y: cy - 16, class: 'lbl', transform: `rotate(-28 ${cx + 6} ${cy - 16})`}, g, label);
+    if (selected === e.id) el('circle', {cx, cy, r: 15, fill: 'none', stroke: '#fff', 'stroke-width': 1, opacity: .6}, g);
+    el('title', {}, g, `${e.lane} · ${e.file}`);
+    g.addEventListener('click', () => { selected = e.id; draw(); });
+  });
+
+  const sx = stage.scrollLeft;
+  stage.replaceChildren(svg);
+  stage.scrollLeft = live ? sx : Math.max(0, head - stage.clientWidth + 120);
+  panel(S);
+}
+
+function panel(S) {
+  const broken = id => S.role[id] === 'stale', fixed = id => S.role[id] === 'was-stale';
+  $('cards').innerHTML = M.panels.map(p => {
+    const all = p.symbols.flatMap(s => s.edits), bad = all.filter(e => broken(e.id)).length, ok = all.filter(e => fixed(e.id)).length;
+    const built = p.built.filter(b => S.role[b.id] === 'built');
+    const cls = bad ? 'bad' : ok ? 'good' : '';
+    const status = bad ? `✗ ${bad} edit${bad > 1 ? 's' : ''} on ${esc(p.branch)} will break`
+                 : ok ? `✓ ${esc(p.branch)} is safe to merge` : `● ${esc(p.branch)}`;
+    const sub = bad ? `when it merges into ${esc(M.base)}${p.merges_cleanly === false ? '' : ' · git sees no conflict'}${built.length ? ` · ${built.length} more built on them` : ''}`
+              : ok ? `${ok} stale edit${ok > 1 ? 's' : ''} fixed` : 'nothing stale so far';
+    const syms = p.symbols.filter(s => s.edits.some(e => broken(e.id) || fixed(e.id))).map(s => `
+      <div class="sig mono"><div class="was">− ${esc(s.was)}</div><div class="now">+ ${esc(s.now || '(removed)')}</div></div>
+      ${s.changed_by.map(c => `<div class="sub">changed on <b>${esc(c.branch)}</b></div>${c.prompt ? `<div class="quote">“${esc(c.prompt.slice(0, 140))}${c.prompt.length > 140 ? '…' : ''}”</div>` : ''}`).join('')}
+      ${s.edits.filter(e => broken(e.id) || fixed(e.id)).map(e => `<div class="row"><span class="ic" style="color:var(--${broken(e.id) ? 'red' : 'green'})">${broken(e.id) ? '✕' : '✓'}</span>
+        <span class="mono">${esc(e.file)}</span><span class="sub">${esc(e.where)}</span></div>`).join('')}`).join('');
+    const more = built.map(b => `<div class="row"><span class="ic" style="color:var(--orange)">▲</span><span class="mono">${esc(b.file)}</span>
+        <span class="sub">${esc(b.path)}</span></div>`).join('');
+    return `<div class="card ${cls}"><div class="status">${status}</div><div class="sub">${sub}</div>${syms}${more}
+      ${bad ? `<div class="sub" style="margin-top:8px">${S.told.has(p.branch) ? 'The agent has been told.' : 'The agent is told when its turn ends.'}</div>` : ''}</div>`;
+  }).join('');
+  const text = e => e.type === 'land' ? `<b>${esc(e.lane)}</b> landed on ${esc(M.base)} — git: no conflict`
+    : e.type === 'told' ? `Premise told the agent on <b>${esc(e.lane)}</b>`
+    : `<b>${esc(e.lane)}</b> ${e.tool === 'Write' ? 'wrote' : 'edited'} ${esc(e.wrote.join(', ') || 'top-level code')} <span class="mono">${esc(e.file)}</span>`;
+  $('feed').innerHTML = M.events.slice(0, k).reverse().slice(0, 9).map(e => `<div>${text(e)}</div>`).join('');
+  const e = M.events.find(e => e.id === selected);
+  if (e) {
+    const names = {change: 'the change that broke other edits', stale: 'written against the old version', built: 'built on a stale edit',
+                   fix: 'the fix', 'was-stale': 'was stale, now fixed', 'was-built': 'was built on a stale edit, now fixed'};
+    const ls = S.links.filter(l => l.to === e.id || l.from === e.id);
+    $('detail').innerHTML = `<div class="row"><b>${esc(e.lane)}</b><span class="mono">${esc(e.file)}</span></div>
+      <div class="sub">${e.tool === 'Write' ? 'wrote' : 'edited'} ${esc(e.wrote.join(', ') || 'top-level code')}</div>
+      <div class="sub">${esc(names[S.role[e.id]] || 'an ordinary edit')}</div>
+      ${ls.map(l => `<div class="sub">${l.to === e.id ? '←' : '→'} ${l.kind === 'stale' ? 'uses' : 'built on'} ${esc(l.symbol)}${l.through ? ' through ' + esc(l.through.join(' → ')) : ''}${l.fixed ? ' (fixed)' : ''}</div>`).join('')}
+      <div class="sub mono" style="margin-top:6px;opacity:.6">${esc(e.id)}</div>`;
+  }
+}
+
+async function poll() {
+  let text;
+  try { text = await (await fetch('/state')).text(); } catch { return; }
+  if (text === raw) return;
+  raw = text; M = JSON.parse(text);
+  if (M.error || live) k = (M.events || []).length;
+  if (!started) { started = true; if (M.autoplay) return replay(); for (let i = 0; i < k; i++) preshow(); }
+  draw();
+}
+// On first load in live mode, do not animate history that already happened.
+function preshow() { const S = at(k); M.events.forEach((e, i) => { shown.add('node:' + e.id); shown.add('land:' + i); shown.add('told:' + i); shown.add('ring:' + i); });
+  for (const l of S.links) { shown.add(`arc:${l.from}:${l.to}:${l.fixed ? 'fixed' : l.kind}`); shown.add(`hit:${l.to}:${S.role[l.to]}`); } }
+
+function replay() {
+  if (!M || M.error) return;
+  clearInterval(timer); live = false; k = 0; shown = new Set(); selected = null;
+  $('live').classList.remove('on'); $('replay').classList.add('on');
+  draw();
+  timer = setInterval(() => { if (k >= M.events.length) { clearInterval(timer); $('replay').classList.remove('on'); return; } k++; draw(); }, 750);
+}
+$('replay').onclick = replay;
+$('live').onclick = () => { clearInterval(timer); live = true; raw = ''; $('live').classList.add('on'); $('replay').classList.remove('on'); poll(); };
+window.addEventListener('resize', () => M && draw());
+poll(); setInterval(poll, 1500);
+</script>
+</body>
+</html>

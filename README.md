@@ -19,6 +19,24 @@ its callers:
 > two-day feasibility spike and its measurements are in
 > [`docs/SPIKE.md`](docs/SPIKE.md).
 
+## Watch it happen
+
+```bash
+.venv/bin/premise demo --watch
+```
+
+opens a local page and replays the race: each branch is a line, each edit a
+node. When agent A's change lands on `main`, red arcs run from that change to
+every edit it just broke, and an orange one to the code built on those. When
+agent B is told and fixes its callers, they turn green.
+
+`premise watch` is the same page on your own repository, live: it reads the
+store every second and a half, so nodes appear as your agents edit. Click a
+node for the edit behind it; **Replay** steps through how the current state
+came about. It is a local server on `127.0.0.1` with no dependencies beyond
+the standard library, and everything on it comes from the same check that
+`premise` prints.
+
 ## Try it
 
 ```bash
@@ -67,7 +85,8 @@ replayed through the real recorder, not live agents.
 | `premise` | The report for the branch checked out here, against `main`. Exit 1 if a breaking stale edit is open, 2 if the branches cannot be compared |
 | `premise --base develop --branch feature-x` | Same, for another base or branch |
 | `premise check --json` | The same result for scripts and CI. `--strict` also fails on body-only changes |
-| `premise demo` | The seeded race described above. `--explore` opens the explorer on it afterwards |
+| `premise watch` | The live page for this repository. `--port`, `--no-open` |
+| `premise demo` | The seeded race described above. `--watch` replays it in the live page, `--explore` opens the explorer on it afterwards |
 | `premise explore` | Browse the graph: timeline, impact of a symbol, any read-only Cypher query |
 
 How to read the report: each branch is a horizontal line and each node on it is

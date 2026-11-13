@@ -132,7 +132,7 @@ def check(cwd, branch=None, base="main", tell=False):
     """
     root, main_root, current = recorder.git_context(Path(cwd).resolve())
     branch = branch or current
-    out = {"branch": branch, "base": base, "findings": [], "resolved": [], "indirect": [], "untold": [], "edits": [],
+    out = {"branch": branch, "base": base, "findings": [], "resolved": [], "indirect": [], "built_on": [], "untold": [], "edits": [],
            "error": None, "breaking": 0}
     base_commit = (git(root, "rev-parse", "--verify", "--quiet", f"{base}^{{commit}}") or b"").decode().strip()
     fork_commit = (git(root, "merge-base", base, branch) or b"").decode().strip()
@@ -176,16 +176,19 @@ def check(cwd, branch=None, base="main", tell=False):
         # Built on an open finding, through versions the branch has not rewritten since.
         open_edits = {f["edit"]: f for f in out["findings"]}
         gone = {r["key"] for r in conn.execute(SUPERSEDED, {"branch": branch})}
-        indirect = {}
+        flagged = {f["edit"]: f for f in seen.values()}
+        indirect, history = {}, {}
         for r in conn.execute(DOWNSTREAM, {"branch": branch}):
             d = dict(r)
-            direct = d["edit"] in open_edits and d["wrote"].partition("#")[2] in (open_edits[d["edit"]]["callers"] or [])
-            if d["root"] not in open_edits or direct or gone & {d.pop("vkey"), *d["chain"]}:
+            direct = d["edit"] in flagged and d["wrote"].partition("#")[2] in (flagged[d["edit"]]["callers"] or [])
+            if d["root"] not in flagged or direct:
                 continue
-            key = d["edit"], d["wrote"]
-            if key not in indirect or len(d["chain"]) < len(indirect[key]["chain"]):
-                indirect[key] = d
+            key, live = (d["edit"], d["wrote"]), not gone & {d.pop("vkey"), *d["chain"]}
+            for into in (history, *([indirect] if live and d["root"] in open_edits else [])):
+                if key not in into or len(d["chain"]) < len(into[key]["chain"]):
+                    into[key] = d
         out["indirect"] = list(indirect.values())
+        out["built_on"] = list(history.values())  # ever built on a flagged edit, fixed or not
         out["breaking"] = sum(f["severity"] in BREAKING for f in out["findings"])
         if tell:
             out["untold"] = [f for f in out["findings"] if f["severity"] in BREAKING and not f["told"]]

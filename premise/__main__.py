@@ -10,12 +10,15 @@ from pathlib import Path
 
 def main():
     ap = argparse.ArgumentParser(prog="premise", description=__doc__)
-    ap.add_argument("command", nargs="?", default="check", choices=["check", "explore", "demo", "hook"])
+    ap.add_argument("command", nargs="?", default="check", choices=["check", "watch", "explore", "demo", "hook"])
     ap.add_argument("--base", default="main", help="ref the branch will merge into (default: main)")
     ap.add_argument("--branch", help="branch to check (default: the one checked out here)")
     ap.add_argument("--json", action="store_true", help="check: print the result as JSON")
     ap.add_argument("--strict", action="store_true", help="check: body-only changes also fail")
     ap.add_argument("--explore", action="store_true", help="demo: open the graph explorer afterwards")
+    ap.add_argument("--watch", action="store_true", help="demo: open the live page and replay the race there")
+    ap.add_argument("--port", type=int, default=7373, help="watch: port on 127.0.0.1 (default 7373)")
+    ap.add_argument("--no-open", action="store_true", help="watch: do not open a browser")
     args = ap.parse_args()
 
     if args.command == "hook":  # same as `python -m premise.recorder`
@@ -40,8 +43,15 @@ def main():
         con.print(Rule("3. Agent b merged main and fixed its callers", style="dim"), "")
         con.print(report.render(check.check(cwd)), "")
         con.print(f"[dim]demo repo: {paths['repo']} (sessions are replayed hook payloads, not live agents)[/dim]")
-        if not args.explore:
+        if args.watch:
+            args.command = "watch"
+        elif not args.explore:
             return 0
+
+    if args.command == "watch":
+        from . import watch
+        watch.serve(cwd, args.base, args.port, not args.no_open, autoplay=args.watch)
+        return 0
 
     if args.command == "check":
         result = check.check(cwd, args.branch, args.base)
