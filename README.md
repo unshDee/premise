@@ -25,6 +25,8 @@ its callers:
 .venv/bin/premise demo --watch
 ```
 
+![premise watch: three edits on branch b will break when merged](docs/watch-stale.png)
+
 opens a local page and replays the race: each branch is a line, each edit a
 node. When agent A's change lands on `main`, red arcs run from that change to
 every edit it just broke, and an orange one to the code built on those. When
@@ -33,7 +35,8 @@ agent B is told and fixes its callers, they turn green.
 `premise watch` is the same page on your own repository, live: it reads the
 store every second and a half, so nodes appear as your agents edit. Click a
 node for the edit behind it; **Replay** steps through how the current state
-came about. It is a local server on `127.0.0.1` with no dependencies beyond
+came about, and adding `#13` to the address pins the page to the state after 13
+events. It is a local server on `127.0.0.1` with no dependencies beyond
 the standard library, and everything on it comes from the same check that
 `premise` prints.
 
