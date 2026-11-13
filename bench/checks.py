@@ -135,12 +135,32 @@ try:
 finally:
     demo.git("worktree", "remove", "--force", str(wt), cwd=ROOT)
 
+# Second order, to any depth: h() calls total(); mid() calls h(); top() calls mid().
+# Only h's edit is stale against main, but mid and top are built on it. Rewriting
+# mid so it no longer calls h drops both from the list.
+repo, store = scenario("chain", {"pricing.py": PRICING})
+b, a = (demo.Session(demo.worktree(repo, x), f"s-{x}", store) for x in "ba")
+b.write("h.py", "from pricing import total\n\n\ndef h(items):\n    return total(items, 0.2)\n")
+b.write("mid.py", "from h import h\n\n\ndef mid(items):\n    return h(items) + 1\n")
+b.write("top.py", "from mid import mid\n\n\ndef top(items):\n    return mid(items) * 2\n")
+a.edit("pricing.py", "def total(items, tax_rate):", "def total(items, *, tax_rate):")
+demo.commit(a.cwd, "a")
+demo.commit(b.cwd, "b")
+assert demo.git("merge", "--no-edit", "a", cwd=repo).returncode == 0
+r = check.check(b.cwd)
+assert [f["file"] for f in r["findings"]] == ["h.py"], r["findings"]
+assert {d["wrote"]: d["through"] for d in r["indirect"]} == {
+    "mid.py#mid": ["h"], "top.py#top": ["mid", "h"]}, r["indirect"]
+b.edit("mid.py", "return h(items) + 1", "return 1")
+assert check.check(b.cwd)["indirect"] == []
+
 # Told once, and a merge alone is not a fix: after B merges main without touching
 # its callers, the three edits stay open. Rewriting the callers resolves them.
 paths = demo.build(W / "tell")
 os.environ["PREMISE_STORE"] = str(paths["store"])
 b = demo.Session(paths["b"], "sess-b", paths["store"])
-assert "pricing.py#total" in json.loads(b.stop()[1].stdout)["reason"]
+reason = json.loads(b.stop()[1].stdout)["reason"]
+assert "pricing.py#total" in reason and "support.py (goodwill_credit, through refund_total)" in reason, reason
 assert b.stop()[1].stdout == ""                                   # not repeated
 assert demo.git("merge", "--no-edit", "main", cwd=paths["b"]).returncode == 0
 r = check.check(paths["b"])
@@ -180,7 +200,7 @@ async def tui():
 
 seen = asyncio.run(tui())
 assert "3 edits on b will break when it merges into main" in seen[1], seen[1]
-assert "8 edits downstream" in seen[2] and "syntax error" in seen[3] and "Nothing on c" in seen[4], seen[2:]
+assert "9 edits downstream" in seen[2] and "syntax error" in seen[3] and "Nothing on c" in seen[4], seen[2:]
 
 shutil.rmtree(W)
 print("all checks passed")

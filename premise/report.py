@@ -38,6 +38,7 @@ def graph(result):
     stale = {f["edit"]: f for f in everything}
     is_open = {f["edit"] for f in findings}
     fixes = {x: f for f in resolved for x in f["fixes"]}
+    built_on = {d["edit"]: d for d in result["indirect"]}
 
     # [ts, lane, marker, marker style, caption]; a caption is drawn under the first node of a run
     events = []
@@ -52,6 +53,9 @@ def graph(result):
         elif e["id"] in stale:
             events.append([e["ts"], e["branch"], "✗", "bold red" if e["id"] in is_open else "red",
                            f"uses the old {short(stale[e['id']]['symbol'])}"])
+        elif e["id"] in built_on:
+            events.append([e["ts"], e["branch"], "▲", "bold dark_orange",
+                           f"built on {built_on[e['id']]['through'][0].split('.')[-1]}()"])
         else:
             events.append([e["ts"], e["branch"], "●", color[e["branch"]], None])
     for b in changers:  # where a changer's work reaches the base
@@ -111,7 +115,8 @@ def graph(result):
             line.append(*cells.get((y, x), (" ", "")))
         out.append(line)
     out.append(Text.assemble("\n", ("◆", "bold yellow"), (" breaking change   ", "dim"), ("✗", "bold red"),
-                             (" written against the old version   ", "dim"), ("!", "bold yellow"),
+                             (" written against the old version   ", "dim"), ("▲", "bold dark_orange"),
+                             (" built on one of those   ", "dim"), ("!", "bold yellow"),
                              (" agent told   ", "dim"), ("✓", "bold green"), (" fixed   ", "dim"),
                              "●", (" other edit", "dim")))
     return out
@@ -134,6 +139,9 @@ def render(result):
     else:
         return Text(f"✓ Nothing on {branch} rests on code that changed on {base}.", style="bold green")
     parts = [head]
+    if breaking and result["indirect"]:
+        head.append(f", and {plural(len(result['indirect']), 'more edit')} "
+                    f"{'is' if len(result['indirect']) == 1 else 'are'} built on them")
     if breaking and result["merges_cleanly"]:
         parts.append(Text("  Git sees no conflict, so nothing else will catch this.", style="dim"))
     parts += [Text(""), *graph(result)]
@@ -159,6 +167,12 @@ def render(result):
         for g in group:
             where = ", ".join(c + "()" for c in g["callers"] or [] if not c.startswith("<"))
             parts.append(Text.assemble("    ", (g["file"], "bold"), (f"  {where}" if where else "", "")))
+    if result["indirect"]:
+        parts += [Text(""), Text("Built on those edits, so broken with them:", style="bold")]
+        for d in result["indirect"]:
+            parts.append(Text.assemble("    ", (d["file"], "bold"), f"  {short(d['wrote'])}", (
+                " → " + " → ".join(n.split(".")[-1] + "()" for n in d["through"])
+                + f" → old {short(d['symbol'])}", "dim")))
     if findings:
         parts += [Text(""), Text(f"  To fix: merge {base} into {branch}, then update the code listed above.",
                                  style="dim")]
@@ -193,6 +207,11 @@ def agent_message(result, findings):
         for g in group:
             where = ", ".join(c for c in g["callers"] or [] if not c.startswith("<"))
             lines.append(f"    {g['file']}" + (f" ({where})" if where else ""))
+    downstream = [d for d in result["indirect"] if d["root"] in {f["edit"] for f in findings}]
+    if downstream:
+        lines += ["", "Code on this branch that calls the edits above, and so depends on the old version too:"]
+        lines += [f"    {d['file']} ({d['wrote'].partition('#')[2]}, through "
+                  f"{' -> '.join(d['through'])})" for d in downstream]
     lines += ["", f"The code listed above will be wrong once {branch} merges into {base}. Bringing {base} into "
               f"{branch} (git merge {base}) and then updating those call sites resolves it."]
     return "\n".join(lines)

@@ -49,6 +49,19 @@ RETURN e.id AS edit, e.tool AS tool, e.path AS file, e.ts AS ts, d.via AS via, d
        collect(DISTINCT {edit: by.id, branch: by.branch, prompt: why.text}) AS changed_by
 ORDER BY ts, symbol
 """
+# Second order: code on the branch that calls, through up to six of the branch's
+# own functions, something a flagged edit wrote against the old version.
+DOWNSTREAM = """
+MATCH (e1:ToolCall {branch: $branch})-[:FLAGGED]->(:SymbolVersion)<-[:HAS_VERSION]-(sym:Symbol)
+MATCH (e1)-[:WROTE]->(w0:SymbolVersion)-[:CALLS]->(:SymbolVersion)<-[:HAS_VERSION]-(sym)
+MATCH (w:SymbolVersion) (()-[:CALLS]->(m:SymbolVersion)){1,6} (w0)
+MATCH (e:ToolCall {branch: $branch})-[:WROTE]->(w)
+RETURN e.id AS edit, e.tool AS tool, e.path AS file, e.ts AS ts, w.key AS vkey,
+       w.path + '#' + w.name AS wrote, [x IN m | x.key] AS chain, [x IN m | x.name] AS through,
+       e1.id AS root, sym.key AS symbol
+ORDER BY ts
+"""
+SUPERSEDED = "MATCH (:ToolCall {branch: $branch})-[:REPLACED]->(v:SymbolVersion) RETURN v.key AS key"
 EDITS = """
 MATCH (t:ToolCall) WHERE t.branch IN $branches AND t.tool <> 'Read'
 OPTIONAL MATCH (t)-[:WROTE]->(v:SymbolVersion)
@@ -116,7 +129,7 @@ def check(cwd, branch=None, base="main", tell=False):
     """
     root, main_root, current = recorder.git_context(Path(cwd).resolve())
     branch = branch or current
-    out = {"branch": branch, "base": base, "findings": [], "resolved": [], "untold": [], "edits": [],
+    out = {"branch": branch, "base": base, "findings": [], "resolved": [], "indirect": [], "untold": [], "edits": [],
            "error": None, "breaking": 0}
     base_commit = (git(root, "rev-parse", "--verify", "--quiet", f"{base}^{{commit}}") or b"").decode().strip()
     fork_commit = (git(root, "merge-base", base, branch) or b"").decode().strip()
@@ -149,6 +162,19 @@ def check(cwd, branch=None, base="main", tell=False):
                 seen[f["edit"], f["symbol"]] = f
         for f in seen.values():
             out["resolved" if f["fixes"] else "findings"].append(f)
+        # Built on an open finding, through versions the branch has not rewritten since.
+        open_edits = {f["edit"]: f for f in out["findings"]}
+        gone = {r["key"] for r in conn.execute(SUPERSEDED, {"branch": branch})}
+        indirect = {}
+        for r in conn.execute(DOWNSTREAM, {"branch": branch}):
+            d = dict(r)
+            direct = d["edit"] in open_edits and d["wrote"].partition("#")[2] in (open_edits[d["edit"]]["callers"] or [])
+            if d["root"] not in open_edits or direct or gone & {d.pop("vkey"), *d["chain"]}:
+                continue
+            key = d["edit"], d["wrote"]
+            if key not in indirect or len(d["chain"]) < len(indirect[key]["chain"]):
+                indirect[key] = d
+        out["indirect"] = list(indirect.values())
         out["breaking"] = sum(f["severity"] in BREAKING for f in out["findings"])
         if tell:
             out["untold"] = [f for f in out["findings"] if f["severity"] in BREAKING and not f["told"]]

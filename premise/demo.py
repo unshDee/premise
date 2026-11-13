@@ -123,6 +123,8 @@ def build(run):
             "def refund_total(items):\n    return -total(items, 0.2)\n")                             # stale
     b.write("cli.py", "from pricing import total\n\nprint(total([('demo', 10.0)], 0.2))\n")         # stale
     b.edit("shipping.py", 'return f"Ship to: {name}"', 'return f"Deliver to: {name}"')             # fine
+    b.write("support.py", "from refunds import refund_total\n\n\n"
+            "def goodwill_credit(items):\n    return refund_total(items) / 2\n")  # built on a stale edit
     b.stop()
 
     a = Session(worktree(repo, "a"), "sess-a", store)
@@ -154,7 +156,7 @@ def resolve(paths):
     the three stale edits; B merges main and updates its callers. Returns the
     text the hook handed to the agent."""
     b = Session(paths["b"], "sess-b", paths["store"])
-    b.n, b.pid = 6, "sess-b_p0"
+    b.n, b.pid = 7, "sess-b_p0"
     out = b.stop()[1].stdout
     told = json.loads(out)["reason"] if out.strip() else ""
     assert git("merge", "--no-edit", "main", cwd=b.cwd).returncode == 0

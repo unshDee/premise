@@ -39,8 +39,8 @@ worktrees and prints the story in three steps:
 1. **The race.** Agent A changes `total(items, tax_rate)` to
    `total(items, *, tax_rate, discount=0.0)` and lands on `main`. Agent B, forked
    from the same base, has added three callers of the old signature in files A
-   never touched. Git merges B without a conflict; the merged code raises
-   `TypeError`. The report draws each branch as a line with one node per edit.
+   never touched, plus one function that calls one of those callers. Git merges
+   B without a conflict; the merged code raises `TypeError`. The report draws each branch as a line with one node per edit.
 2. **The warning.** The exact text Premise hands agent B when its turn ends.
 3. **The fix.** B merges `main` and updates its callers; the report turns green.
 
@@ -72,7 +72,8 @@ replayed through the real recorder, not live agents.
 
 How to read the report: each branch is a horizontal line and each node on it is
 one edit, with time running left to right. `◆` is the change that broke
-something, `✗` an edit written against the old version, `!` the moment the agent
+something, `✗` an edit written against the old version, `▲` an edit built on one of
+those, `!` the moment the agent
 was told, `✓` the edit that fixed it. The line that rises to the base is the
 branch landing there.
 
@@ -97,7 +98,12 @@ read-only Cypher query.
    rests on a version the base has changed since the fork.
 4. **Rank.** A changed signature, a removed symbol or a changed non-Python file
    is breaking. A change to the body only is reported as a warning.
-5. **Tell and track.** Each stale edit is recorded as a `FLAGGED` edge to the
+5. **Follow the chain.** Every resolved call is also stored as a `CALLS` edge
+   between symbol versions. A second traversal walks those edges backwards from
+   each stale edit, up to six hops, to find code on the branch that is built on
+   it: `goodwill_credit()` calls `refund_total()`, which calls the old
+   `total()`. These are reported with the path that connects them.
+6. **Tell and track.** Each stale edit is recorded as a `FLAGGED` edge to the
    version it was stale against. The `Stop` hook reports open breaking ones to
    the agent once. A finding is resolved when a later edit to the same file
    rests on the new version; merging the base without touching the callers
@@ -128,6 +134,7 @@ main checkout (git-ignored). The reasons:
 (:ToolCall)-[:RESTS_ON {via, callers}]->(:SymbolVersion)
 (:Ref {name, commit})-[:HAS]->(:SymbolVersion)        snapshots written by `premise check`
 (:ToolCall)-[:FLAGGED {severity, ts, told}]->(:SymbolVersion)   stale against this version
+(:SymbolVersion)-[:CALLS]->(:SymbolVersion)           which version of the code calls which
 ```
 
 **Relate features relied on:**
@@ -139,7 +146,9 @@ main checkout (git-ignored). The reasons:
   `premise check` checkpoint instead.
 - The single-writer lock, handled with jittered retry.
 - Read-only opens beside a writer.
-- A Cypher 25 quantified path pattern for the Impact traversal.
+- Cypher 25 quantified path patterns: one finds edits built on a stale edit
+  through any number of the branch's own functions (`DOWNSTREAM` in
+  [`premise/check.py`](premise/check.py)), one powers Impact in the explorer.
 
 **Setup and run:** `pip install relate-db` is pulled in by the package; no
 server, no configuration. Inspect the store directly with the Relate CLI:
@@ -155,6 +164,13 @@ on `total`, and through what:
 
 ```bash
 relate --read-only -d examples/demo.rl "MATCH (e:ToolCall {branch: 'b'})-[d:RESTS_ON]->(v:SymbolVersion {name: 'total'}) RETURN e.id, e.path, d.via, d.callers"
+```
+
+Everything on any branch that reaches `total` through a chain of calls, with
+the path:
+
+```bash
+relate --read-only -d examples/demo.rl "MATCH (w:SymbolVersion) (()-[:CALLS]->(m)){1,6} (:SymbolVersion {name: 'total'}) RETURN w.path, w.name, [x IN m | x.name] AS through"
 ```
 
 The staleness query itself, against the same file:

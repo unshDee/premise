@@ -169,7 +169,7 @@ class PremiseApp(App):
 
     def do_impact(self, arg):
         keys = [s["symbol"] for s in check.read(self.cwd, check.SYMBOLS)]
-        match = [k for k in keys if k == arg] or [k for k in keys if arg and k.endswith(arg)]
+        match = [k for k in keys if k == arg] or [k for k in keys if arg and k.endswith("#" + arg)]
         if len(match) != 1:
             hint = "which one? " + ", ".join(match) if match else "no such symbol; /symbols lists them"
             return self.step("Impact", arg, hint, style="yellow")

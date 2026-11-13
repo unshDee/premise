@@ -53,6 +53,12 @@ MATCH (s)-[:MADE]->(r:ToolCall)-[:READ]->(v:SymbolVersion)
 WHERE r.ts < t.ts AND v.leaf IN $leafs AND v.name CONTAINS '.'
 MERGE (t)-[x:RESTS_ON]->(v) ON CREATE SET x.via = 'name'
 """
+# Which version calls which: lets a check follow "built on code that is itself stale".
+CALLS = """
+UNWIND $pairs AS y
+MATCH (a:SymbolVersion {key: y.caller}), (b:SymbolVersion {key: y.callee})
+MERGE (a)-[:CALLS]->(b)
+"""
 PROMPT = """
 MERGE (s:Session {id: $sid})
 MERGE (q:Prompt {id: $pid}) ON CREATE SET q.text = $text, q.ts = $ts
@@ -203,9 +209,10 @@ def module_file(module, level, importer, root):
 def resolve_calls(written, here, imports, path, root):
     """What the freshly written symbols call.
 
-    Returns (targets, method_leafs): targets are symbol entries (current
+    Returns (targets, method_leafs, pairs): targets are symbol entries (current
     version on disk) reached through same-file names and imports; method_leafs
-    are names of method calls on objects of unknown type.
+    are names of method calls on objects of unknown type; pairs are
+    {caller, callee} version keys, one per resolved call.
     ponytail: no scope analysis, so a local variable that shadows an import
     still resolves to the import.
     """
@@ -218,7 +225,7 @@ def resolve_calls(written, here, imports, path, root):
         return cache[f]
 
     local = {e["name"]: e for e in here}
-    targets, leafs = {}, set()
+    targets, leafs, pairs = {}, set(), []
     for w in written:
         cls = w["name"].rsplit(".", 1)[0] if "." in w["name"] else None
         for ref in w["calls"]:
@@ -249,7 +256,8 @@ def resolve_calls(written, here, imports, path, root):
             if found and found["vkey"] != w["vkey"]:
                 t = targets.setdefault(found["vkey"], {**found, "via": "import" if found["path"] != w["path"] else "same-file", "callers": []})
                 t["callers"].append(w["name"])
-    return list(targets.values()), sorted(leafs)
+                pairs.append({"caller": w["vkey"], "callee": found["vkey"]})
+    return list(targets.values()), sorted(leafs), pairs
 
 
 def init_store(store):
@@ -321,11 +329,12 @@ def statements(p, root, branch):
     pre_keys, post_keys = {s["vkey"] for s in pre}, {s["vkey"] for s in syms}
     gone = [{**s, "via": "edit"} for s in pre if s["vkey"] not in post_keys]
     written = [s for s in syms if s["vkey"] not in pre_keys]
-    targets, leafs = resolve_calls(written, syms, imports, path, root)
+    targets, leafs, pairs = resolve_calls(written, syms, imports, path, root)
     return [(LINK % "WROTE", {**args, "syms": written}),
             (LINK % "REPLACED", {**args, "syms": gone}),
             (LINK % "RESTS_ON", {**args, "syms": gone + targets}),  # an edit rests on what it replaces
-            (RESTS_ON_METHODS, {"tid": args["tid"], "leafs": leafs})]
+            (RESTS_ON_METHODS, {"tid": args["tid"], "leafs": leafs}),
+            *([(CALLS, {"pairs": pairs})] if pairs else [])]
 
 
 def tell(root, branch, p):
