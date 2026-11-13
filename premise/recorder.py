@@ -1,0 +1,383 @@
+"""Premise recorder: Claude Code hook payload on stdin -> Relate directory store.
+
+Run as `python -m premise.recorder`. Handles PostToolUse for Read, Edit and
+Write, UserPromptSubmit (records the prompt) and Stop (checkpoints the store).
+Everything written is derived deterministically from the payload and files on
+disk. Never exits 2, so it can never block a tool call or a prompt.
+"""
+import hashlib
+import json
+import os
+import random
+import sys
+import time
+from pathlib import Path
+
+import relate
+
+T0 = time.perf_counter()
+RETRY_DEADLINE_S = 10.0
+TEXT_CAP = 8000
+
+SCHEMA = [f"CREATE CONSTRAINT FOR (n:{label}) REQUIRE n.{key} IS UNIQUE" for label, key in (
+    ("Session", "id"), ("Prompt", "id"), ("ToolCall", "id"), ("Symbol", "key"),
+    ("SymbolVersion", "key"), ("Ref", "name"))]
+
+# Shared by the recorder and `premise check`: upsert symbol versions from $syms.
+UPSERT = """
+UNWIND $syms AS y
+MERGE (sym:Symbol {key: y.skey}) ON CREATE SET sym.path = y.path, sym.name = y.name
+MERGE (v:SymbolVersion {key: y.vkey})
+  ON CREATE SET v.path = y.path, v.name = y.name, v.leaf = y.leaf, v.hash = y.hash,
+                v.sig = y.sig, v.start = y.start, v.end = y.end, v.kind = y.kind,
+                v.calls = y.calls, v.text = y.text
+MERGE (sym)-[:HAS_VERSION]->(v)
+"""
+# The relationship type is substituted from fixed strings in main(), never from input.
+LINK = """
+MERGE (s:Session {id: $sid}) SET s.cwd = $cwd
+MERGE (t:ToolCall {id: $tid})
+  ON CREATE SET t.tool = $tool, t.ts = $ts, t.path = $path, t.branch = $branch, t.prompt = $prompt
+MERGE (s)-[:MADE]->(t)
+WITH t
+""" + UPSERT + """
+MERGE (t)-[r:%s]->(v) SET r.via = y.via, r.callers = y.callers
+"""
+# Fallback for method calls on objects whose type is unknown: match by name
+# against methods this session read earlier.
+# ponytail: name match only, no type inference; two classes with the same
+# method name both match.
+RESTS_ON_METHODS = """
+MATCH (s:Session)-[:MADE]->(t:ToolCall {id: $tid})
+MATCH (s)-[:MADE]->(r:ToolCall)-[:READ]->(v:SymbolVersion)
+WHERE r.ts < t.ts AND v.leaf IN $leafs AND v.name CONTAINS '.'
+MERGE (t)-[x:RESTS_ON]->(v) ON CREATE SET x.via = 'name'
+"""
+PROMPT = """
+MERGE (s:Session {id: $sid}) SET s.cwd = $cwd
+MERGE (q:Prompt {id: $pid}) ON CREATE SET q.text = $text, q.ts = $ts
+MERGE (s)-[:ASKED]->(q)
+"""
+
+
+def git_context(cwd):
+    """(worktree root, main repo root, branch) by reading .git directly; no subprocess."""
+    for d in [cwd, *cwd.parents]:
+        dotgit = d / ".git"
+        if dotgit.is_dir():
+            gitdir, main = dotgit, d
+        elif dotgit.is_file():  # linked worktree: "gitdir: <main>/.git/worktrees/<name>"
+            gitdir = (d / dotgit.read_text().split(":", 1)[1].strip()).resolve()
+            main = (gitdir / (gitdir / "commondir").read_text().strip()).resolve().parent
+        else:
+            continue
+        head = (gitdir / "HEAD").read_text().strip()
+        return d, main, head.removeprefix("ref: refs/heads/")
+    return cwd, cwd, ""
+
+
+def store_path(main_root):
+    return Path(os.environ.get("PREMISE_STORE") or main_root / ".premise" / "store")
+
+
+def sha(b):
+    return hashlib.sha256(b).hexdigest()[:16]
+
+
+def parse(src, suffix, rel):
+    """(symbols, imports) for file content `src` (bytes, or None if absent).
+
+    symbols: one entry per function/class span with a content hash and a
+    signature hash, plus a <module> pseudo-symbol for top-level statements.
+    Anything that is not parseable Python becomes one whole-file entry
+    (kind='file'). imports: {"from": {local: (module, name, level)},
+    "mod": {alias: module}}.
+    """
+    imports = {"from": {}, "mod": {}}
+    if src is None:
+        return [], imports
+    # Claude Code hands originalFile over with LF endings even for CRLF files.
+    src = src.replace(b"\r\n", b"\n")
+    lines = src.count(b"\n") + 1
+
+    def entry(name, start, end, digest, sig, kind, calls=(), text=b""):
+        return {"skey": f"{rel}#{name}", "vkey": f"{rel}#{name}@{digest}", "path": rel,
+                "name": name, "leaf": name.rsplit(".", 1)[-1], "hash": digest, "sig": sig,
+                "start": start, "end": end, "kind": kind, "calls": sorted(calls),
+                "text": text.decode(errors="replace")[:TEXT_CAP]}
+
+    whole_file = [entry("<file>", 1, lines, sha(src), sha(src), "file")]
+    if suffix != ".py":
+        return whole_file, imports
+
+    import tree_sitter
+    import tree_sitter_python
+    tree = tree_sitter.Parser(tree_sitter.Language(tree_sitter_python.language())).parse(src)
+    if tree.root_node.has_error:
+        return whole_file, imports
+
+    def text(node):
+        return node.text.decode()
+
+    def call_ref(fn):
+        """`total` -> "total", `pkg.mod.f` -> "pkg.mod.f", `expr().f` -> ".f"."""
+        parts = []
+        while fn.type == "attribute":
+            parts.append(text(fn.child_by_field_name("attribute")))
+            fn = fn.child_by_field_name("object")
+        if fn.type == "identifier":
+            return ".".join(reversed([*parts, text(fn)]))
+        return "." + parts[0] if parts else None
+
+    def scan(node, calls):
+        stack = [node]  # iterative: long expressions nest thousands deep
+        while stack:
+            n = stack.pop()
+            if n.type == "call":
+                ref = call_ref(n.child_by_field_name("function"))
+                if ref:
+                    calls.add(ref)
+            elif n.type == "import_statement":
+                for c in n.named_children:
+                    if c.type == "aliased_import":
+                        imports["mod"][text(c.child_by_field_name("alias"))] = text(c.child_by_field_name("name"))
+                    else:  # `import a.b` binds `a`
+                        imports["mod"][text(c).split(".")[0]] = text(c).split(".")[0]
+            elif n.type == "import_from_statement":
+                mod = n.child_by_field_name("module_name")
+                level = len(text(mod)) - len(text(mod).lstrip("."))
+                for c in n.children_by_field_name("name"):
+                    name = c.child_by_field_name("name") if c.type == "aliased_import" else c
+                    local = c.child_by_field_name("alias") if c.type == "aliased_import" else c
+                    imports["from"][text(local)] = (text(mod).lstrip("."), text(name), level)
+            stack.extend(n.children)
+        return calls
+
+    out, loose, loose_calls = [], [], set()
+
+    def walk(node, prefix):
+        for c in node.children:
+            d = c.child_by_field_name("definition") if c.type == "decorated_definition" else c
+            if d.type in ("function_definition", "class_definition"):
+                name = prefix + text(d.child_by_field_name("name"))
+                body = d.child_by_field_name("body")
+                # Signature = decorators + header, whitespace-insensitive.
+                header = b" ".join(src[c.start_byte:body.start_byte].split())
+                e = entry(name, c.start_point[0] + 1, c.end_point[0] + 1, sha(c.text),
+                          sha(header), "symbol", scan(c, set()), c.text)
+                out.append(e)
+                walk(body, name + ".")
+                if d.type == "class_definition":  # calling a class calls __init__
+                    init = next((x for x in out if x["name"] == name + ".__init__"), None)
+                    if init:
+                        e["sig"] = sha((e["sig"] + init["sig"]).encode())
+            elif not prefix:  # module-level statement outside any def
+                loose.append(c.text)
+                scan(c, loose_calls)
+
+    walk(tree.root_node, "")
+    out.append(entry("<module>", 1, lines, sha(b"\n".join(loose)), "", "symbol",
+                     loose_calls, b"\n".join(loose)))
+    return out, imports
+
+
+def module_file(module, level, importer, root):
+    """File a module name refers to, or None (third-party, stdlib, namespace package).
+    ponytail: looks beside the importer, at the repo root and in src/ only;
+    no sys.path, no installed packages."""
+    parts = module.split(".") if module else []
+    if level:
+        bases = [importer.parent if level == 1 else importer.parent.parents[level - 2]]
+    else:
+        bases = [importer.parent, root, root / "src"]
+    for b in bases:
+        cands = [b.joinpath(*parts, "__init__.py")]
+        if parts:
+            cands.insert(0, b.joinpath(*parts).with_suffix(".py"))
+        for cand in cands:
+            if cand.is_file():
+                return cand
+    return None
+
+
+def resolve_calls(written, here, imports, path, root):
+    """What the freshly written symbols call.
+
+    Returns (targets, method_leafs): targets are symbol entries (current
+    version on disk) reached through same-file names and imports; method_leafs
+    are names of method calls on objects of unknown type.
+    ponytail: no scope analysis, so a local variable that shadows an import
+    still resolves to the import.
+    """
+    cache = {}
+
+    def entries_of(f):
+        if f not in cache:
+            rel = str(f.relative_to(root)) if f.is_relative_to(root) else str(f)
+            cache[f] = {e["name"]: e for e in parse(f.read_bytes(), f.suffix, rel)[0]}
+        return cache[f]
+
+    local = {e["name"]: e for e in here}
+    targets, leafs = {}, set()
+    for w in written:
+        cls = w["name"].rsplit(".", 1)[0] if "." in w["name"] else None
+        for ref in w["calls"]:
+            parts = ref.split(".")
+            head, rest = parts[0], parts[1:]
+            found = None
+            if ref.startswith("."):
+                leafs.add(parts[-1])
+            elif head in ("self", "cls") and cls and len(rest) == 1:
+                found = local.get(f"{cls}.{rest[0]}")
+            elif head in imports["from"]:
+                module, name, level = imports["from"][head]
+                cands = [(module, ".".join([name, *rest]))]
+                if rest:  # `from pkg import mod` then `mod.f()`
+                    cands.append((f"{module}.{name}".strip("."), ".".join(rest)))
+                for module, qual in cands:
+                    f = module_file(module, level, path, root)
+                    found = found or (f and entries_of(f).get(qual))
+            elif head in imports["mod"]:
+                full = imports["mod"][head].split(".") + rest
+                for k in range(len(full) - 1, 0, -1):
+                    f = module_file(".".join(full[:k]), 0, path, root)
+                    found = found or (f and entries_of(f).get(".".join(full[k:])))
+            elif ref in local:
+                found = local[ref]
+            elif rest:
+                leafs.add(parts[-1])
+            if found and found["vkey"] != w["vkey"]:
+                t = targets.setdefault(found["vkey"], {**found, "via": "import" if found["path"] != w["path"] else "same-file", "callers": []})
+                t["callers"].append(w["name"])
+    return list(targets.values()), sorted(leafs)
+
+
+def init_store(store):
+    """Create the store and its constraints exactly once, under an OS file lock.
+    Two processes creating the same directory store at once is not safe in Relate
+    1.0.1: the loser fails with "ambiguous legacy storage role ... migration required"."""
+    import fcntl
+    ready = store.with_name(store.name + ".ready")
+    if ready.exists() and store.exists():
+        return
+    store.parent.mkdir(parents=True, exist_ok=True)
+    with open(store.with_name(store.name + ".init.lock"), "w") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        if not (ready.exists() and store.exists()):
+            conn = relate.connect(str(store))
+            for stmt in SCHEMA:
+                conn.execute(stmt)
+            conn.close()
+            ready.touch()
+
+
+def connect(store):
+    """Open the single-writer store, retrying on lock with jittered backoff.
+    Returns (connection, number of lock conflicts hit)."""
+    init_store(store)
+    retries, delay, deadline = 0, 0.005, time.monotonic() + RETRY_DEADLINE_S
+    while True:
+        try:
+            return relate.connect(str(store)), retries
+        except relate.OperationalError as e:
+            if "storage locked" not in str(e) or time.monotonic() > deadline:
+                raise
+            retries += 1
+            time.sleep(delay * random.uniform(0.5, 1.5))
+            delay = min(delay * 2, 0.2)
+
+
+def statements(p, root, branch):
+    """Cypher statements (text, params) for one hook payload."""
+    event, tool = p.get("hook_event_name"), p.get("tool_name")
+    if event == "UserPromptSubmit":
+        ts = time.time_ns()
+        return [(PROMPT, {"sid": p["session_id"], "cwd": p["cwd"], "ts": ts,
+                          "pid": p.get("prompt_id") or f"{p['session_id']}:{ts}",
+                          "text": (p.get("prompt") or "")[:2000]})]
+    path = Path(p["tool_input"]["file_path"])
+    if not path.is_relative_to(root):
+        return []  # outside the repository: nothing a branch could conflict on
+    rel = str(path.relative_to(root))
+    response = p.get("tool_response") or {}
+    syms, imports = parse(path.read_bytes() if path.exists() else None, path.suffix, rel)
+    args = {"sid": p["session_id"], "branch": branch, "cwd": p["cwd"], "tid": p["tool_use_id"],
+            "tool": tool, "ts": time.time_ns(), "path": rel, "prompt": p.get("prompt_id")}
+    if tool == "Read":
+        # Prefer the lines the tool reports it returned; fall back to the request.
+        got = response.get("file") or {}
+        if got.get("numLines"):
+            lo, hi = got["startLine"], got["startLine"] + got["numLines"] - 1
+        else:
+            lo = p["tool_input"].get("offset") or 1
+            hi = lo + p["tool_input"]["limit"] - 1 if p["tool_input"].get("limit") else 10**9
+        seen = [s for s in syms if s["start"] <= hi and s["end"] >= lo]
+        return [(LINK % "READ", {**args, "syms": seen})]
+
+    # originalFile is the content before the edit, or null for a new file.
+    # A missing key (KeyError) means the payload shape changed: fail loudly.
+    before = response["originalFile"]
+    pre = parse(None if before is None else before.encode(), path.suffix, rel)[0]
+    pre_keys, post_keys = {s["vkey"] for s in pre}, {s["vkey"] for s in syms}
+    gone = [{**s, "via": "edit"} for s in pre if s["vkey"] not in post_keys]
+    written = [s for s in syms if s["vkey"] not in pre_keys]
+    targets, leafs = resolve_calls(written, syms, imports, path, root)
+    return [(LINK % "WROTE", {**args, "syms": written}),
+            (LINK % "REPLACED", {**args, "syms": gone}),
+            (LINK % "RESTS_ON", {**args, "syms": gone + targets}),  # an edit rests on what it replaces
+            (RESTS_ON_METHODS, {"tid": args["tid"], "leafs": leafs})]
+
+
+def main():
+    raw = sys.stdin.read()
+    p = json.loads(raw)
+    if os.environ.get("PREMISE_CAPTURE"):  # debugging aid: keep raw payloads
+        with open(os.environ["PREMISE_CAPTURE"], "a") as f:
+            f.write(raw.strip() + "\n")
+    event, tool = p.get("hook_event_name"), p.get("tool_name")
+    recorded = event == "UserPromptSubmit" or (event == "PostToolUse" and tool in ("Read", "Edit", "Write"))
+    if not recorded and event != "Stop":
+        return
+    root, main_root, branch = git_context(Path(p["cwd"]))
+    store = store_path(main_root)
+    retries = 0
+
+    def log():
+        with open(store.parent / "hook.log", "a") as f:
+            f.write(json.dumps({"event": event, "tool": tool, "retries": retries,
+                                "ms": round((time.perf_counter() - T0) * 1000, 2)}) + "\n")
+
+    try:
+        if event == "Stop":  # close() checkpoints, which the per-call path skips
+            conn, retries = connect(store)
+            conn.close()
+        else:
+            todo = statements(p, root, branch)
+            if not todo:
+                return
+            conn, retries = connect(store)
+            conn.autocommit = False
+            for text, params in todo:
+                conn.execute(text, params)
+            conn.commit()  # durable here: the WAL is fsync'd on commit
+            # Skip close(): its checkpoint costs ~45 ms and holds the writer lock.
+            # The Stop hook, `premise check` and the TUI checkpoint instead.
+            log()
+            sys.stdout.flush()
+            os._exit(0)
+    except Exception:
+        # Never lose an event: whatever failed, keep the payload for replay.
+        store.parent.mkdir(parents=True, exist_ok=True)
+        with open(store.parent / "dropped.jsonl", "a") as f:
+            f.write(raw.strip() + "\n")
+        log()
+        raise
+    log()
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except Exception as e:  # non-blocking: exit 1, never 2
+        print(f"premise hook: {type(e).__name__}: {e}", file=sys.stderr)
+        sys.exit(1)

@@ -6,7 +6,29 @@
         "hooks": [
           {
             "type": "command",
-            "command": "d=\"$(dirname \"$(git -C \"$CLAUDE_PROJECT_DIR\" rev-parse --path-format=absolute --git-common-dir)\")\" && \"$d/.venv/bin/python\" \"$d/hooks/premise_hook.py\"",
+            "command": "d=\"$(dirname \"$(git -C \"$CLAUDE_PROJECT_DIR\" rev-parse --path-format=absolute --git-common-dir)\")\" && \"$d/.venv/bin/python\" -m premise.recorder",
+            "timeout": 15
+          }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "d=\"$(dirname \"$(git -C \"$CLAUDE_PROJECT_DIR\" rev-parse --path-format=absolute --git-common-dir)\")\" && \"$d/.venv/bin/python\" -m premise.recorder",
+            "timeout": 15
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "d=\"$(dirname \"$(git -C \"$CLAUDE_PROJECT_DIR\" rev-parse --path-format=absolute --git-common-dir)\")\" && \"$d/.venv/bin/python\" -m premise.recorder",
             "timeout": 15
           }
         ]

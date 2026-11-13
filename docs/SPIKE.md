@@ -101,3 +101,16 @@ Known gaps, not fixed:
 **Decision:** Go. Both parts pass on the stated criteria. Conditions for the
 build: skip the checkpoint on hook exit and checkpoint from the Stop hook
 instead, and keep store creation serialized.
+
+## After the spike (2026-11-13)
+
+The spike code became the `premise` package; see the README for the current
+design and numbers. What changed relative to the results above:
+
+- The recorder always exits without closing (the fast path measured above) and
+  a `Stop` hook checkpoints: 40.4 ms median per tool call.
+- Staleness is decided against git, not branch names: `premise check` snapshots
+  the base ref and the fork point and compares them with what each edit rested on.
+- Callees are resolved through imports, and signature changes are ranked above
+  body changes. That closes the known gaps listed above except Bash reads and
+  edits, which are still not recorded.

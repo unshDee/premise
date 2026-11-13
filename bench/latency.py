@@ -1,11 +1,10 @@
-"""Part 1.3: wall-clock latency the hook adds per call. Run: .venv/bin/python bench/latency.py
+"""Wall-clock latency the hook adds per call. Run: .venv/bin/python bench/latency.py
 
-Each sample is one full hook process (interpreter start, import, open store,
-write, close), which is what Claude Code waits for. Baseline is a Python
+Each sample is one full recorder process (interpreter start, imports, open
+store, write, exit), which is what Claude Code waits for. Baseline is a Python
 process that only parses the payload, i.e. the floor for any Python hook.
 """
 import json
-import os
 import shutil
 import statistics
 import subprocess
@@ -13,30 +12,25 @@ import sys
 import time
 from pathlib import Path
 
-import replay
+from premise import demo
 
 BENCH = Path(__file__).resolve().parent
-REPO, STORE = BENCH / "run" / "lat-repo", BENCH / "run" / "lat-store"
+RUN = BENCH / "run" / "latency"
 CYCLES = 120
 
-shutil.rmtree(REPO, ignore_errors=True)
-shutil.rmtree(STORE, ignore_errors=True)
-for f in ("hook.log", STORE.name + ".ready"):
-    (STORE.parent / f).unlink(missing_ok=True)
-shutil.copytree(BENCH / "fixture", REPO, ignore=shutil.ignore_patterns("__pycache__"))
-subprocess.run(["git", "init", "-q", "-b", "main"], cwd=REPO, check=True)
-
-samples = {"Read": [], "Read(span)": [], "Edit": []}
-order = []
+shutil.rmtree(RUN, ignore_errors=True)
+repo, store = demo.new_repo(RUN)
+s = demo.Session(repo, "sess-lat", store)
+samples = {"Prompt": [], "Read": [], "Read(span)": [], "Edit": [], "Stop (checkpoint)": []}
 labels = ["Ship to", "Deliver to"]
 for i in range(CYCLES):
-    tid = f"toolu_lat_{i:04d}"
-    samples["Read"].append(replay.read(REPO, "sess-lat", tid + "r", STORE, "pricing.py")[0])
-    samples["Read(span)"].append(
-        replay.read(REPO, "sess-lat", tid + "s", STORE, "pricing.py", offset=6, limit=5)[0])
-    samples["Edit"].append(replay.edit(REPO, "sess-lat", tid + "e", STORE, "shipping.py",
-                                       labels[i % 2], labels[(i + 1) % 2])[0])
-    order += [samples[k][-1] for k in samples]
+    if i % 10 == 0:
+        samples["Prompt"].append(s.prompt(f"prompt {i}")[0])
+    samples["Read"].append(s.read("pricing.py")[0])
+    samples["Read(span)"].append(s.read("pricing.py", offset=6, limit=5)[0])
+    samples["Edit"].append(s.edit("shipping.py", labels[i % 2], labels[(i + 1) % 2])[0])
+    if i % 10 == 9:
+        samples["Stop (checkpoint)"].append(s.stop()[0])
 
 baseline = []
 for _ in range(100):
@@ -52,16 +46,15 @@ def stats(xs):
             "max_ms": round(max(xs), 1)}
 
 
-everything = [x for xs in samples.values() for x in xs]
+tool_calls = samples["Read"] + samples["Read(span)"] + samples["Edit"]
+log = [json.loads(line) for line in open(store.parent / "hook.log")]
 result = {
-    "mode": "fast-exit (no close/checkpoint)" if os.environ.get("PREMISE_FAST_EXIT") else "default (close checkpoints)",
-    "all_hook_calls": stats(everything),
+    "tool_hook_calls": stats(tool_calls),
     "by_kind": {k: stats(v) for k, v in samples.items()},
     "baseline_python_noop": stats(baseline),
-    "drift": {"first_100_median_ms": round(statistics.median(order[:100]), 1),
-              "last_100_median_ms": round(statistics.median(order[-100:]), 1)},
-    "store_bytes": sum(p.stat().st_size for p in STORE.rglob("*") if p.is_file()),
-    "hook_errors": sum(1 for line in open(STORE.parent / "hook.log")) - len(everything),
+    "hook_processes": len(log),
+    "dropped_payloads": (store.parent / "dropped.jsonl").exists(),
 }
-(BENCH / "results" / ("latency-fast-exit.json" if os.environ.get("PREMISE_FAST_EXIT") else "latency.json")).write_text(json.dumps(result, indent=2) + "\n")
+(BENCH / "results").mkdir(exist_ok=True)
+(BENCH / "results" / "latency.json").write_text(json.dumps(result, indent=2) + "\n")
 print(json.dumps(result, indent=2))

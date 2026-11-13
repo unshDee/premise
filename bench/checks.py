@@ -1,84 +1,128 @@
-"""Regression checks for hook edge cases. Run: .venv/bin/python bench/checks.py"""
+"""Regression checks for recorder and check edge cases. Run: .venv/bin/python bench/checks.py"""
 import json
 import os
 import shutil
 import subprocess
-import sys
 import tempfile
 from pathlib import Path
 
-import relate
-
-import replay
+from premise import check, demo
 
 ROOT = Path(__file__).resolve().parent.parent
 W = Path(tempfile.mkdtemp(prefix="premise-checks-"))
+PRICING = "def total(items, tax_rate):\n    \"\"\"Sum with tax.\"\"\"\n    return sum(items) * (1 + tax_rate)\n\n\ndef fmt(x):\n    return str(x)\n"
+CALLER = "from pricing import total\n\n\ndef refund(items):\n    return -total(items, 0.2)\n"
 
 
-def git(*args, cwd):
-    return subprocess.run(["git", "-c", "user.name=premise", "-c", "user.email=premise@example.invalid",
-                           *args], cwd=cwd, check=True, capture_output=True, text=True)
+def scenario(name, files):
+    repo, store = demo.new_repo(W / name, files)
+    os.environ["PREMISE_STORE"] = str(store)
+    return repo, store
 
 
-def repo(name, files):
-    r = W / name / "repo"
-    r.mkdir(parents=True)
-    for f, body in files.items():
-        (r / f).write_bytes(body.encode())
-    git("init", "-q", "-b", "main", cwd=r)
-    return r, W / name / "store"
+def race(name, files, on_b, on_a):
+    """B and A fork from the same base; A lands on main; return check(B)."""
+    repo, store = scenario(name, files)
+    b, a = (demo.Session(demo.worktree(repo, x), f"s-{x}", store) for x in "ba")
+    on_b(b)
+    on_a(a)
+    demo.commit(a.cwd, "a")
+    demo.commit(b.cwd, "b")
+    assert demo.git("merge", "--no-edit", "a", cwd=repo).returncode == 0
+    result = check.check(b.cwd)
+    assert not result["error"], result["error"]
+    return [(f["symbol"], f["severity"]) for f in result["findings"]]
 
 
-def rows(store, query):
-    conn = relate.connect(str(store), read_only=True)
-    out = [dict(r) for r in conn.execute(query)]
-    conn.close()
-    return out
+def b_writes_caller(b):
+    b.read("pricing.py")
+    b.write("refunds.py", CALLER)
 
 
+def edits(*pairs):
+    def run(a):
+        a.read("pricing.py")
+        for old, new in pairs:
+            a.edit("pricing.py", old, new)
+    return run
+
+
+SIG = ("def total(items, tax_rate):", "def total(items, *, tax_rate):")
+base = {"pricing.py": PRICING}
+
+# --- what check flags ---------------------------------------------------------
+assert race("signature", base, b_writes_caller, edits(SIG)) == [("pricing.py#total", "signature")]
+# The caller is found through its import even if the session never Read the definition.
+assert race("no-read", base, lambda b: b.write("refunds.py", CALLER), edits(SIG)) == [("pricing.py#total", "signature")]
+# A docstring-only change is reported, but as a body change, not a breaking one.
+assert race("docstring", base, b_writes_caller, edits(('"""Sum with tax."""', '"""Sum, tax included."""'))) \
+    == [("pricing.py#total", "body")]
+# A change that is reverted before landing leaves nothing stale.
+assert race("revert", base, b_writes_caller, edits(SIG, SIG[::-1])) == []
+# A syntax error in the same file, fixed before landing, flags nothing.
+assert race("syntax", base, b_writes_caller, edits(("def fmt(x):", "def fmt(x:"), ("def fmt(x:", "def fmt(x):"))) == []
+# Same function name in another module: only the imported one counts.
+assert race("same-name", {**base, "tax.py": "def total(x):\n    return x\n"},
+            lambda b: (b.read("pricing.py"), b.read("tax.py"),
+                       b.write("vat.py", "from tax import total\n\n\ndef vat(x):\n    return total(x)\n")),
+            edits(SIG)) == []
+# `import mod` / `mod.f()` resolves too, and a removed function is reported as removed.
+assert race("removed", base, lambda b: b.write("r.py", "import pricing\n\n\ndef r(x):\n    return pricing.fmt(x)\n"),
+            edits(("\n\ndef fmt(x):\n    return str(x)\n", ""))) == [("pricing.py#fmt", "removed")]
+# Calling a class rests on its __init__ signature.
+cart = {"cart.py": "class Cart:\n    def __init__(self, items):\n        self.items = items\n"}
+assert race("class-init", cart, lambda b: b.write("use.py", "from cart import Cart\n\n\ndef make():\n    return Cart([])\n"),
+            lambda a: (a.read("cart.py"), a.edit("cart.py", "def __init__(self, items):", "def __init__(self, items, owner):"))) \
+    == [("cart.py#Cart", "signature")]
+
+# --- recorder edge cases ------------------------------------------------------
 # CRLF file: editing one function replaces exactly the version that was read.
-r, store = repo("crlf", {"m.py": "def keep():\r\n    return 1\r\n\r\n\r\ndef change():\r\n    return 2\r\n"})
-replay.read(r, "s", "t1", store, "m.py")
-replay.edit(r, "s", "t2", store, "m.py", "return 2", "return 3")
-read = {x["n"]: x["h"] for x in rows(store, "MATCH (:ToolCall {id:'t1'})-[:READ]->(v) RETURN v.name AS n, v.hash AS h")}
-gone = rows(store, "MATCH (:ToolCall {id:'t2'})-[:REPLACED]->(v) RETURN v.name AS n, v.hash AS h")
-wrote = rows(store, "MATCH (:ToolCall {id:'t2'})-[:WROTE]->(v) RETURN v.name AS n")
+repo, store = scenario("crlf", {"m.py": "def keep():\r\n    return 1\r\n\r\n\r\ndef change():\r\n    return 2\r\n"})
+s = demo.Session(repo, "s", store)
+s.read("m.py")
+s.edit("m.py", "return 2", "return 3")
+read = {x["n"]: x["h"] for x in check.read(repo, "MATCH (:ToolCall {id:'s_01'})-[:READ]->(v) RETURN v.name AS n, v.hash AS h")}
+gone = check.read(repo, "MATCH (:ToolCall {id:'s_02'})-[:REPLACED]->(v) RETURN v.name AS n, v.hash AS h")
+wrote = check.read(repo, "MATCH (:ToolCall {id:'s_02'})-[:WROTE]->(v) RETURN v.name AS n")
 assert gone == [{"n": "change", "h": read["change"]}], gone
 assert wrote == [{"n": "change"}], wrote
-assert b"\r\n" in (r / "m.py").read_bytes()
+assert b"\r\n" in (repo / "m.py").read_bytes()
 
-# Branch is recorded per tool call, so a mid-session checkout does not rewrite history.
-r, store = repo("branch", {"m.py": "def f():\n    return 1\n"})
-git("add", "-A", cwd=r)
-git("commit", "-qm", "base", cwd=r)
-replay.read(r, "s", "t1", store, "m.py")
-git("checkout", "-q", "-b", "other", cwd=r)
-replay.write(r, "s", "t2", store, "n.py", "def g():\n    return 2\n")
-got = rows(store, "MATCH (t:ToolCall) RETURN t.id AS id, t.branch AS b ORDER BY id")
-assert got == [{"id": "t1", "b": "main"}, {"id": "t2", "b": "other"}], got
+# Branch is recorded per tool call, and the prompt is linked to it.
+repo, store = scenario("branch", {"m.py": "def f():\n    return 1\n"})
+s = demo.Session(repo, "s", store)
+s.prompt("do the thing")
+s.read("m.py")
+demo.git("checkout", "-q", "-b", "other", cwd=repo)
+s.write("n.py", "def g():\n    return 2\n")
+got = check.read(repo, "MATCH (t:ToolCall) MATCH (q:Prompt {id: t.prompt}) RETURN t.id AS id, t.branch AS b, q.text AS p ORDER BY id")
+assert got == [{"id": "s_01", "b": "main", "p": "do the thing"}, {"id": "s_02", "b": "other", "p": "do the thing"}], got
 
 # Deeply nested expression: no RecursionError, the read is recorded.
-r, store = repo("deep", {"big.py": "x = " + " + ".join(["f(1)"] * 3000) + "\n"})
-assert replay.read(r, "s", "t1", store, "big.py")[1].returncode == 0
-assert rows(store, "MATCH (:ToolCall {id:'t1'})-[:READ]->(v) RETURN v.calls AS c") == [{"c": ["f"]}]
+repo, store = scenario("deep", {"big.py": "x = " + " + ".join(["f(1)"] * 3000) + "\n"})
+s = demo.Session(repo, "s", store)
+assert s.read("big.py")[1].returncode == 0
+assert check.read(repo, "MATCH (:ToolCall {id:'s_01'})-[:READ]->(v) RETURN v.calls AS c") == [{"c": ["f"]}]
 
-# A payload the hook cannot process exits 1 (never 2) and is kept for replay.
-r, store = repo("drop", {"m.py": "def f():\n    return 1\n"})
-res = replay.hook("PostToolUse", "Edit", {"file_path": str(r / "m.py")}, r, "s", "t1", store, {"x": 1})[1]
+# A payload the recorder cannot process exits 1 (never 2) and is kept for replay.
+repo, store = scenario("drop", {"m.py": "def f():\n    return 1\n"})
+res = demo.Session(repo, "s", store)._tool("Edit", {"file_path": str(repo / "m.py")}, {"x": 1})[1]
 assert res.returncode == 1, res.returncode
 assert len((store.parent / "dropped.jsonl").read_text().splitlines()) == 1
 
 # Store deleted while its .ready marker survives: constraints come back.
-r, store = repo("marker", {"m.py": "def f():\n    return 1\n"})
-replay.read(r, "s", "t1", store, "m.py")
+repo, store = scenario("marker", {"m.py": "def f():\n    return 1\n"})
+s = demo.Session(repo, "s", store)
+s.read("m.py")
+s.stop()
 shutil.rmtree(store)
-replay.read(r, "s", "t2", store, "m.py")
-assert len(rows(store, "SHOW CONSTRAINTS")) == 4
+s.read("m.py")
+assert len(check.read(repo, "SHOW CONSTRAINTS")) == 6
 
 # The committed hook command works from a linked worktree, where .venv does not exist.
 cmd = json.loads((ROOT / ".claude" / "settings.json").read_text())["hooks"]["PostToolUse"][0]["hooks"][0]["command"]
 wt = W / "wt"
-git("worktree", "add", "-q", "--detach", str(wt), cwd=ROOT)
+assert demo.git("worktree", "add", "-q", "--detach", str(wt), cwd=ROOT).returncode == 0
 try:
     payload = {"session_id": "s", "cwd": str(wt), "hook_event_name": "PostToolUse", "tool_name": "Read",
                "tool_input": {"file_path": str(wt / "README.md")}, "tool_response": {}, "tool_use_id": "t1"}
@@ -89,7 +133,7 @@ try:
         assert res.returncode == 0, res.stderr
     assert not (wt / ".venv").exists()
 finally:
-    git("worktree", "remove", "--force", str(wt), cwd=ROOT)
+    demo.git("worktree", "remove", "--force", str(wt), cwd=ROOT)
 
 shutil.rmtree(W)
 print("all checks passed")

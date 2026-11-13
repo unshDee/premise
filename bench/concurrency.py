@@ -1,11 +1,10 @@
-"""Part 1.4: N sessions writing to one store at once, flat out (no think time).
+"""N sessions writing to one store at once, flat out (no think time).
 Run: .venv/bin/python bench/concurrency.py [writers=2]
 
-Each worker replays 150 Reads and 30 Writes = 180 hook processes.
+Each worker replays 150 Reads and 30 Writes = 180 recorder processes.
 Loss check: every ToolCall and every READ/WROTE edge must be in the store.
 """
 import json
-import os
 import shutil
 import subprocess
 import sys
@@ -14,28 +13,25 @@ from pathlib import Path
 
 import relate
 
-import replay
+from premise import demo
 
 BENCH = Path(__file__).resolve().parent
-REPO, STORE = BENCH / "run" / "conc-repo", BENCH / "run" / "conc-store"
+RUN = BENCH / "run" / "concurrency"
+REPO, STORE = RUN / "repo", RUN / "store"
 READS, WRITES = 150, 30
 
 if sys.argv[1:2] == ["worker"]:
-    sid, failures = sys.argv[2], 0
+    s, failures = demo.Session(REPO, sys.argv[2], STORE), 0
     for i in range(READS):
-        failures += replay.read(REPO, sid, f"{sid}_r{i:03d}", STORE, "pricing.py")[1].returncode != 0
+        failures += s.read("pricing.py")[1].returncode != 0
         if i % (READS // WRITES) == 0:
             body = f"def scratch_{i}():\n    return {i}\n"
-            failures += replay.write(REPO, sid, f"{sid}_w{i:03d}", STORE, f"scratch_{sid}.py", body)[1].returncode != 0
+            failures += s.write(f"scratch_{s.sid}.py", body)[1].returncode != 0
     sys.exit(failures)
 
 writers = int(sys.argv[1]) if len(sys.argv) > 1 else 2
-for p in (REPO, STORE):
-    shutil.rmtree(p, ignore_errors=True)
-for f in ("hook.log", "dropped.jsonl", STORE.name + ".ready"):
-    (STORE.parent / f).unlink(missing_ok=True)
-shutil.copytree(BENCH / "fixture", REPO, ignore=shutil.ignore_patterns("__pycache__"))
-subprocess.run(["git", "init", "-q", "-b", "main"], cwd=REPO, check=True)
+shutil.rmtree(RUN, ignore_errors=True)
+demo.new_repo(RUN)
 
 t = time.perf_counter()
 procs = [subprocess.Popen([sys.executable, __file__, "worker", f"s{i}"]) for i in range(writers)]
@@ -48,7 +44,7 @@ except subprocess.TimeoutExpired:
         p.kill()
 wall = time.perf_counter() - t
 
-log = [json.loads(line) for line in open(STORE.parent / "hook.log")]
+log = [json.loads(line) for line in open(RUN / "hook.log")]
 conn = relate.connect(str(STORE), read_only=True)
 one = lambda q: conn.execute(q).single()["n"]
 got = {"tool_calls": one("MATCH (t:ToolCall) RETURN count(t) AS n"),
@@ -60,9 +56,8 @@ conn.close()
 # one new function version (the <module> version is unchanged after the first).
 want = {"tool_calls": writers * (READS + WRITES), "read_edges": writers * READS * 5,
         "wrote_edges": writers * (WRITES + 1), "sessions": writers}
-dropped = STORE.parent / "dropped.jsonl"
+dropped = RUN / "dropped.jsonl"
 result = {
-    "mode": "fast-exit" if os.environ.get("PREMISE_FAST_EXIT") else "default",
     "writers": writers,
     "hook_processes": len(log),
     "lock_conflicts": sum(e["retries"] for e in log),
@@ -76,7 +71,7 @@ result = {
     "deadlock": deadlock,
     "wall_s": round(wall, 1),
 }
-name = f"concurrency-{writers}w{'-fast-exit' if os.environ.get('PREMISE_FAST_EXIT') else ''}.json"
-(BENCH / "results" / name).write_text(json.dumps(result, indent=2) + "\n")
+(BENCH / "results").mkdir(exist_ok=True)
+(BENCH / "results" / f"concurrency-{writers}w.json").write_text(json.dumps(result, indent=2) + "\n")
 print(json.dumps(result, indent=2))
 sys.exit(1 if result["writes_lost"] or deadlock else 0)
