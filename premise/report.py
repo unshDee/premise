@@ -188,7 +188,7 @@ def render(result):
 def agent_message(result, findings):
     """Plain text for the agent at the end of its turn. Facts only; no stored prompt text."""
     base, branch = result["base"], result["branch"]
-    lines = [f"Premise: {plural(len(findings), 'edit')} made in this session on branch {branch} "
+    lines = [f"Premise: {plural(len(findings), 'edit')} on branch {branch} "
              f"rest{'s' * (len(findings) == 1)} on code that has since changed on {base}."]
     if result["merges_cleanly"]:
         lines.append("Git merges the two branches without a conflict, so no other check reports this.")
