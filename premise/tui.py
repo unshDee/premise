@@ -1,14 +1,12 @@
-"""Premise TUI: one transcript and one prompt, in the style of Claude Code.
+"""`premise explore`: browse the graph. One transcript and one prompt, in the style of Claude Code.
 
 Type a slash command, or any read-only Cypher query, at the prompt.
 """
-import difflib
 import time
 
 from rich.console import Group
 from rich.padding import Padding
 from rich.panel import Panel
-from rich.syntax import Syntax
 from rich.table import Table
 from rich.text import Text
 from textual.app import App
@@ -16,9 +14,8 @@ from textual.containers import Horizontal, VerticalScroll
 from textual.suggester import SuggestFromList
 from textual.widgets import Input, Static
 
-from . import check, recorder
+from . import check, recorder, report
 
-SEVERITY = {"signature": "bold red", "removed": "bold red", "file": "bold red", "body": "yellow"}
 COMMANDS = {
     "/check": ("[branch] [base]", "edits on a branch that rest on code its base has changed"),
     "/timeline": ("[n]", "the last n recorded tool calls (default 15)"),
@@ -156,45 +153,8 @@ class PremiseApp(App):
         self.branch = words[0] if words else self.branch
         self.base = words[1] if len(words) > 1 else self.base
         result = check.check(self.cwd, self.branch, self.base)
-        target = f"{self.branch} → {self.base}"
-        if result["error"]:
-            return self.step("Check", target, Text(result["error"], style="yellow"), style="yellow")
-        findings = result["findings"]
-        if not findings:
-            return self.step("Check", target, Text(
-                f"Nothing on {self.branch} rests on code that changed on {self.base}.", style="green"))
-        by_symbol = {}
-        for f in findings:
-            by_symbol.setdefault(f["symbol"], []).append(f)
-        n, b = len(findings), result["breaking"]
-        style = "red" if b else "yellow"
-        detail = []
-        for symbol, group in by_symbol.items():
-            detail += self.finding(symbol, group)
-        self.step("Check", target, Text(
-            f"{n} edit{'s' * (n != 1)} on {self.branch} rest{'s' * (n == 1)} on code that changed on "
-            f"{self.base} ({b} breaking)", style=f"bold {style}"), *detail, style=style)
-
-    def finding(self, symbol, group):
-        """One changed symbol: who changed it, the diff, and the edits resting on the old version."""
-        f = group[0]
-        out = [Text(""), Text.assemble((f["severity"].upper(), SEVERITY[f["severity"]]), "  ", (symbol, "bold"))]
-        for c in f["changed_by"] or [{"edit": "an unrecorded change", "branch": self.base, "prompt": None}]:
-            out.append(Text.assemble(("changed by ", "dim"), f"{c['edit']} on {c['branch']}",
-                                     (f"  “{c['prompt']}”" if c["prompt"] else "", "italic dim")))
-        if f["now"] is None:
-            out.append(Text(f"The symbol no longer exists on {self.base}.", style="red"))
-        else:
-            diff = list(difflib.unified_diff((f["rested_on"] or "").splitlines(), f["now"].splitlines(),
-                                             lineterm="", n=1))[2:]
-            out.append(Syntax("\n".join(diff), "diff", word_wrap=True, background_color="default"))
-        out.append(Text("resting on the old version:", style="dim"))
-        for g in group:
-            out.append(Text.assemble(
-                "  ", (g["file"], "bold"), f"  {g['tool']} {g['edit']}",
-                (f"  in {', '.join(g['callers'])}" if g["callers"] else "", "dim"),
-                (f"  via {g['via']}" if g["via"] else "", "dim")))
-        return out
+        style = "yellow" if result["error"] else "red" if result["breaking"] else "green"
+        self.step("Check", f"{self.branch} → {self.base}", "", report.render(result), style=style)
 
     def do_timeline(self, arg):
         calls = check.read(self.cwd, check.TIMELINE)[:int(arg or 15)]

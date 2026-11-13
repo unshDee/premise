@@ -135,7 +135,24 @@ try:
 finally:
     demo.git("worktree", "remove", "--force", str(wt), cwd=ROOT)
 
-# The TUI opens on the demo race, reports the 3 stale edits, and survives a bad query.
+# Told once, and a merge alone is not a fix: after B merges main without touching
+# its callers, the three edits stay open. Rewriting the callers resolves them.
+paths = demo.build(W / "tell")
+os.environ["PREMISE_STORE"] = str(paths["store"])
+b = demo.Session(paths["b"], "sess-b", paths["store"])
+assert "pricing.py#total" in json.loads(b.stop()[1].stdout)["reason"]
+assert b.stop()[1].stdout == ""                                   # not repeated
+assert demo.git("merge", "--no-edit", "main", cwd=paths["b"]).returncode == 0
+r = check.check(paths["b"])
+assert len(r["findings"]) == 3 and r["breaking"] == 3, r["findings"]
+
+paths = demo.build(W / "resolve")
+os.environ["PREMISE_STORE"] = str(paths["store"])
+assert demo.resolve(paths).startswith("Premise: 3 edits")
+r = check.check(paths["b"])
+assert not r["findings"] and len(r["resolved"]) == 3 and all(f["fixes"] for f in r["resolved"]), r
+
+# The explorer opens on the demo race, reports the 3 stale edits, and survives a bad query.
 import asyncio  # noqa: E402
 
 from rich.console import Console  # noqa: E402
@@ -162,7 +179,7 @@ async def tui():
         return out
 
 seen = asyncio.run(tui())
-assert "3 edits on b rest on code that changed on main (3 breaking)" in seen[1], seen[1]
+assert "3 edits on b will break when it merges into main" in seen[1], seen[1]
 assert "8 edits downstream" in seen[2] and "syntax error" in seen[3] and "Nothing on c" in seen[4], seen[2:]
 
 shutil.rmtree(W)

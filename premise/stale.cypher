@@ -23,6 +23,6 @@ RETURN e.id AS edit, e.tool AS tool, e.path AS file, e.ts AS ts,
             WHEN cur.sig <> old.sig THEN 'signature'
             ELSE 'body' END AS severity,
        old.text AS rested_on, cur.text AS now, old.hash AS rested_on_hash, cur.hash AS now_hash,
-       mine.text AS prompt,
+       mine.text AS prompt, CASE WHEN cur IS NULL THEN was.key ELSE cur.key END AS target,
        collect(DISTINCT {edit: by.id, branch: by.branch, prompt: why.text}) AS changed_by
 ORDER BY ts, symbol

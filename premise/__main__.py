@@ -1,4 +1,5 @@
-"""premise: TUI by default; `check` for CI; `demo` for a seeded race; `hook` for Claude Code."""
+"""premise: report on this branch (`check`, the default); `demo` for a seeded race;
+`explore` to browse the graph; `hook` for Claude Code."""
 import argparse
 import json
 import os
@@ -9,40 +10,45 @@ from pathlib import Path
 
 def main():
     ap = argparse.ArgumentParser(prog="premise", description=__doc__)
-    ap.add_argument("command", nargs="?", default="tui", choices=["tui", "check", "demo", "hook"])
+    ap.add_argument("command", nargs="?", default="check", choices=["check", "explore", "demo", "hook"])
     ap.add_argument("--base", default="main", help="ref the branch will merge into (default: main)")
     ap.add_argument("--branch", help="branch to check (default: the one checked out here)")
-    ap.add_argument("--json", action="store_true", help="check: print findings as JSON")
+    ap.add_argument("--json", action="store_true", help="check: print the result as JSON")
     ap.add_argument("--strict", action="store_true", help="check: body-only changes also fail")
+    ap.add_argument("--explore", action="store_true", help="demo: open the graph explorer afterwards")
     args = ap.parse_args()
 
     if args.command == "hook":  # same as `python -m premise.recorder`
         from . import recorder
         return recorder.main()
 
-    cwd = Path.cwd()
+    from rich.console import Console
+    from rich.panel import Panel
+    from rich.rule import Rule
+
+    from . import check, report
+    cwd, con = Path.cwd(), Console()
     if args.command == "demo":
         from . import demo
         paths = demo.build(Path(tempfile.mkdtemp(prefix="premise-demo-")) / "run")
         os.environ["PREMISE_STORE"] = str(paths["store"])
         cwd = paths["b"]
-        print(f"demo repo: {paths['repo']}\nchecking branch b in {cwd}")
+        con.print(Rule("1. Two agents, two branches. Agent a's change has landed on main", style="dim"), "")
+        con.print(report.render(check.check(cwd)), "")
+        con.print(Rule("2. What Premise tells agent b when its turn ends", style="dim"), "")
+        con.print(Panel(demo.resolve(paths), border_style="yellow", padding=(0, 2)), "")
+        con.print(Rule("3. Agent b merged main and fixed its callers", style="dim"), "")
+        con.print(report.render(check.check(cwd)), "")
+        con.print(f"[dim]demo repo: {paths['repo']} (sessions are replayed hook payloads, not live agents)[/dim]")
+        if not args.explore:
+            return 0
 
     if args.command == "check":
-        from . import check
         result = check.check(cwd, args.branch, args.base)
         if args.json:
             print(json.dumps(result, indent=2))
-        elif result["error"]:
-            print(f"premise: {result['error']}", file=sys.stderr)
         else:
-            for f in result["findings"]:
-                who = ", ".join(f"{c['edit']} on {c['branch']}" for c in f["changed_by"]) or "an unrecorded change"
-                print(f"{f['severity'].upper():9} {f['file']}  ({f['tool']} {f['edit']})\n"
-                      f"          rests on {f['symbol']}, changed on {result['base']} by {who}")
-            n = len(result["findings"])
-            print(f"{n} stale edit{'s' * (n != 1)} on {result['branch']} against {result['base']}"
-                  f" ({result['breaking']} breaking)")
+            con.print(report.render(result))
         if result["error"]:
             return 2
         return 1 if result["breaking"] or (args.strict and result["findings"]) else 0

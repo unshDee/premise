@@ -5,10 +5,15 @@ Git catches textual conflicts. Premise catches premise conflicts.
 When one coding agent changes a function and another writes callers of the old
 version in different files, git merges cleanly and the code is broken. Premise
 records what each agent's edits rest on, in a [Relate](https://relatedb.ai/)
-graph, and flags the edits whose premise has changed on the branch they are
-about to merge into.
+graph. When the code an edit depends on changes on the branch it will merge
+into, Premise tells the agent that made the edit, and the agent fixes it.
 
-![Premise TUI: three edits on branch b rest on a function whose signature changed on main](docs/tui-check.svg)
+![Three edits on branch b use a function whose signature changed on main](docs/report-stale.svg)
+
+After the agent on `b` is told at the end of its turn, merges `main` and updates
+its callers:
+
+![The same branch after the agent fixed its three edits](docs/report-fixed.svg)
 
 > Built for the [Relate by Neo4j Hackathon](https://relate.devpost.com/). The
 > two-day feasibility spike and its measurements are in
@@ -29,18 +34,19 @@ uv venv --python 3.12 .venv && uv pip install --python .venv/bin/python -e .
 ```
 
 `premise demo` builds a throwaway git repo with three agent sessions in three
-worktrees and opens the TUI on it:
+worktrees and prints the story in three steps:
 
-- **A** changes `total(items, tax_rate)` to `total(items, *, tax_rate, discount=0.0)`
-  and lands on `main`.
-- **B**, forked from the same base, adds three callers of the old signature in
-  files A never touched. Git merges B without a conflict; the merged code
-  raises `TypeError`.
-- **C** (control) edits a different function in the same file as `total`.
+1. **The race.** Agent A changes `total(items, tax_rate)` to
+   `total(items, *, tax_rate, discount=0.0)` and lands on `main`. Agent B, forked
+   from the same base, has added three callers of the old signature in files A
+   never touched. Git merges B without a conflict; the merged code raises
+   `TypeError`. The report shows both branches as lanes with one mark per edit.
+2. **The warning.** The exact text Premise hands agent B when its turn ends.
+3. **The fix.** B merges `main` and updates its callers; the report turns green.
 
-Premise flags B's three edits, shows the signature diff and the prompt that
-caused the change, and leaves C alone. The sessions in the demo are synthesized
-hook payloads replayed through the real recorder, not live agents.
+A third session, C, edits a different function in the same file as `total` and
+is never flagged. The sessions in the demo are synthesized hook payloads
+replayed through the real recorder, not live agents.
 
 ## Using it on your own repo
 
@@ -49,28 +55,28 @@ hook payloads replayed through the real recorder, not live agents.
    `.claude/settings.json`. It registers one command for `PostToolUse`
    (Read, Edit, Write), `UserPromptSubmit` and `Stop`. The command finds the
    main checkout through git, so it also works from linked worktrees.
-3. Work as usual, in as many worktrees and sessions as you like.
-4. Before merging a branch, run `premise` in its worktree.
+3. Work as usual, in as many worktrees and sessions as you like. When a
+   session's turn ends and its branch has edits that rest on code `main` has
+   since changed, the hook tells the agent once, with the old and new signature
+   and the files to update. Set `PREMISE_BASE` if your base is not `main`, or
+   `PREMISE_TELL=0` to only record.
+4. Run `premise` in a worktree to see the report yourself.
 
 | Command | What it does |
 | --- | --- |
-| `premise` | Opens the TUI for the branch checked out here, against `main` |
+| `premise` | The report for the branch checked out here, against `main`. Exit 1 if a breaking stale edit is open, 2 if the branches cannot be compared |
 | `premise --base develop --branch feature-x` | Same, for another base or branch |
-| `premise check` | Non-interactive check for CI. Exit 1 if a breaking stale edit exists, 2 if the branches cannot be compared. `--json` for machine output, `--strict` to fail on body-only changes too |
-| `premise demo` | The seeded race described above |
+| `premise check --json` | The same result for scripts and CI. `--strict` also fails on body-only changes |
+| `premise demo` | The seeded race described above. `--explore` opens the explorer on it afterwards |
+| `premise explore` | Browse the graph: timeline, impact of a symbol, any read-only Cypher query |
 
-The TUI is one transcript and one prompt. It runs the check when it opens;
-after that, type a command or a Cypher query (`↑` recalls, `ctrl+c` quits):
+How to read the report: each column is a branch and each row is one edit, oldest
+first. `◆` is the change that broke something, `✗` an edit written against the
+old version, `!` the moment the agent was told, `✓` the edit that fixed it.
 
-- `/check [branch] [base]`: stale edits grouped by the symbol that changed, with
-  the diff between what the edits rested on and what the base holds now, and
-  who changed it with which prompt.
-- `/timeline [n]`: recorded tool calls with the symbols each read, wrote,
-  replaced and rested on.
-- `/impact <symbol>`: every edit downstream of a symbol, up to four hops. This
-  answers "this source was wrong, what was built on it?"
-- Anything else is run as a read-only Cypher query against the graph.
-- `/help` lists the rest.
+`premise explore` is one transcript and one prompt. Type `/timeline`,
+`/impact <symbol>`, `/check [branch] [base]` or `/help`; anything else runs as a
+read-only Cypher query.
 
 ## How it works
 
@@ -89,6 +95,11 @@ after that, type a command or a Cypher query (`↑` recalls, `ctrl+c` quits):
    rests on a version the base has changed since the fork.
 4. **Rank.** A changed signature, a removed symbol or a changed non-Python file
    is breaking. A change to the body only is reported as a warning.
+5. **Tell and track.** Each stale edit is recorded as a `FLAGGED` edge to the
+   version it was stale against. The `Stop` hook reports open breaking ones to
+   the agent once. A finding is resolved when a later edit to the same file
+   rests on the new version; merging the base without touching the callers
+   leaves it open.
 
 Only deterministic code writes to the graph. No model output is stored as fact;
 prompts are stored as the text the user typed.
@@ -100,7 +111,7 @@ main checkout (git-ignored). The reasons:
 
 - Each hook call is a separate short-lived process, so the graph has to be
   durable on disk; `:memory:` cannot work.
-- A directory store can be opened read-only beside its writer. The TUI and the
+- A directory store can be opened read-only beside its writer. The explorer and the
   browse queries do that, so they never block a recording hook.
 - All worktrees of a repository share the one store, which is what lets a check
   on branch B see what a session on branch A did.
@@ -114,6 +125,7 @@ main checkout (git-ignored). The reasons:
 (:ToolCall)-[:READ | :WROTE | :REPLACED]->(:SymbolVersion)
 (:ToolCall)-[:RESTS_ON {via, callers}]->(:SymbolVersion)
 (:Ref {name, commit})-[:HAS]->(:SymbolVersion)        snapshots written by `premise check`
+(:ToolCall)-[:FLAGGED {severity, ts, told}]->(:SymbolVersion)   stale against this version
 ```
 
 **Relate features relied on:**
@@ -166,7 +178,8 @@ From `bench/`, on macOS arm64, Python 3.12, Relate 1.0.1. Raw output is in
 | Measure | Value |
 | --- | --- |
 | Hook latency per tool call | 40.4 ms median, 42.6 ms p95 (n=360); a bare Python process is 17.1 ms |
-| Stop hook (checkpoint) | 85.7 ms median |
+| Stop hook on the base branch (checkpoint only) | 85.7 ms median |
+| Stop hook on a feature branch (checkpoint and check) | 245 ms median (n=12, demo repo) |
 | Two sessions writing flat out, 360 calls | 13 lock conflicts, all retried, 0 writes lost |
 | Four sessions writing flat out, 720 calls | 315 lock conflicts, all retried, 0 writes lost, worst call 3.8 s |
 | Scripted race (`bench/race.py`) | 3 of 3 stale callers flagged, 0 false positives, control clean |
@@ -193,7 +206,7 @@ CRLF files, branch switches mid-session and linked worktrees.
 ## Layout
 
 ```
-premise/        recorder (hook), check and queries, TUI, demo builder and its fixture repo
+premise/        recorder (hook), check and queries, report, explorer, demo builder and its fixture repo
 hooks/          Claude Code hook configuration
 bench/          race, latency, concurrency and regression checks
 examples/       a recorded store to inspect without running anything
@@ -216,7 +229,7 @@ calls no model: the recorder and the check are deterministic.
 
 Third-party libraries: [Relate](https://relatedb.ai/) (`relate-db` 1.0.1),
 [tree-sitter](https://tree-sitter.github.io/) with `tree-sitter-python`, and
-[Textual](https://textual.textualize.io/) for the TUI.
+[Textual](https://textual.textualize.io/) for the explorer.
 
 ## License
 

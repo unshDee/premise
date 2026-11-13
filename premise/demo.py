@@ -147,3 +147,20 @@ def build(run):
         commit(s.cwd, msg)
     assert git("merge", "--no-edit", "a", cwd=repo).returncode == 0  # A lands first
     return {"repo": repo, "store": store, "a": a.cwd, "b": b.cwd, "c": c.cwd}
+
+
+def resolve(paths):
+    """What happens next: at the end of B's next turn the Stop hook tells B about
+    the three stale edits; B merges main and updates its callers. Returns the
+    text the hook handed to the agent."""
+    b = Session(paths["b"], "sess-b", paths["store"])
+    b.n, b.pid = 6, "sess-b_p0"
+    out = b.stop()[1].stdout
+    told = json.loads(out)["reason"] if out.strip() else ""
+    assert git("merge", "--no-edit", "main", cwd=b.cwd).returncode == 0
+    b.edit("shipping.py", "total(items, 0.2)", "total(items, tax_rate=0.2)")
+    b.edit("refunds.py", "total(items, 0.2)", "total(items, tax_rate=0.2)")
+    b.edit("cli.py", "total([('demo', 10.0)], 0.2)", "total([('demo', 10.0)], tax_rate=0.2)")
+    b.stop()
+    commit(b.cwd, "update callers of total() to the new signature")
+    return told

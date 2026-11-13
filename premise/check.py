@@ -21,6 +21,42 @@ WITH r OPTIONAL MATCH (r)-[h:HAS]->() DELETE h
 """
 SNAPSHOT = "MATCH (r:Ref {name: $name}) WITH r " + recorder.UPSERT + " MERGE (r)-[:HAS]->(v)"
 
+# What `check` remembers about a stale edit: which version of the symbol on the
+# base it was stale against, and when the agent was told.
+FLAG = """
+MATCH (e:ToolCall {id: $edit}), (t:SymbolVersion {key: $target})
+MERGE (e)-[g:FLAGGED]->(t) ON CREATE SET g.ts = $ts, g.severity = $severity, g.by = $by
+"""
+TOLD = """
+MATCH (e:ToolCall {branch: $branch})-[g:FLAGGED]->() WHERE e.id IN $ids SET g.told = $ts
+"""
+# Every flagged edit on a branch with what has happened since. `fixes` are later
+# edits to the same file that rest on the version it was flagged against.
+FLAGGED = """
+MATCH (e:ToolCall {branch: $branch})-[g:FLAGGED]->(t:SymbolVersion)<-[:HAS_VERSION]-(sym:Symbol)
+MATCH (e)-[d:RESTS_ON]->(old:SymbolVersion)<-[:HAS_VERSION]-(sym)
+OPTIONAL MATCH (:Ref {name: $now})-[:HAS]->(cur:SymbolVersion)<-[:HAS_VERSION]-(sym)
+OPTIONAL MATCH (f:ToolCall {branch: $branch})-[:RESTS_ON]->(t) WHERE f.path = e.path AND f.ts > e.ts
+OPTIONAL MATCH (l:ToolCall {branch: $branch}) WHERE l.path = e.path AND l.ts > g.ts AND l.tool <> 'Read'
+OPTIONAL MATCH (by:ToolCall) WHERE by.id IN g.by
+OPTIONAL MATCH (why:Prompt {id: by.prompt})
+OPTIONAL MATCH (mine:Prompt {id: e.prompt})
+RETURN e.id AS edit, e.tool AS tool, e.path AS file, e.ts AS ts, d.via AS via, d.callers AS callers,
+       sym.key AS symbol, g.severity AS severity, g.ts AS flagged, g.told AS told,
+       old.text AS rested_on, t.text AS now, old.hash AS rested_on_hash, t.hash AS now_hash,
+       t.key AS target, cur.key AS cur, mine.text AS prompt,
+       collect(DISTINCT f.id) AS fixes, collect(DISTINCT l.id) AS later,
+       collect(DISTINCT {edit: by.id, branch: by.branch, prompt: why.text}) AS changed_by
+ORDER BY ts, symbol
+"""
+EDITS = """
+MATCH (t:ToolCall) WHERE t.branch IN $branches AND t.tool <> 'Read'
+OPTIONAL MATCH (t)-[:WROTE]->(v:SymbolVersion)
+RETURN t.id AS id, t.ts AS ts, t.branch AS branch, t.tool AS tool, t.path AS file,
+       collect(DISTINCT v.name) AS wrote
+ORDER BY ts
+"""
+
 # Downstream of a symbol: edits that rest on any version of it, then edits that
 # rest on what those edits wrote, up to 4 hops.
 # ponytail: from hop 2 on this follows everything an edit wrote, not only the
@@ -70,17 +106,25 @@ def snapshot(conn, name, commit, root, paths):
     conn.execute(SNAPSHOT, {"name": name, "syms": syms})
 
 
-def check(cwd, branch=None, base="main"):
-    """Stale edits on `branch` (default: the branch checked out in `cwd`) against `base`."""
+def check(cwd, branch=None, base="main", tell=False):
+    """Edits on `branch` (default: the one checked out in `cwd`) that rest on code `base` has changed.
+
+    Every stale edit found is recorded as a FLAGGED edge, so the result also
+    carries history: `findings` are still open, `resolved` were fixed by a later
+    edit that rests on the new version. With `tell`, open breaking findings not
+    yet reported to the agent are returned in `untold` and marked as told.
+    """
     root, main_root, current = recorder.git_context(Path(cwd).resolve())
     branch = branch or current
-    out = {"branch": branch, "base": base, "findings": [], "error": None}
+    out = {"branch": branch, "base": base, "findings": [], "resolved": [], "untold": [], "edits": [],
+           "error": None, "breaking": 0}
     base_commit = (git(root, "rev-parse", "--verify", "--quiet", f"{base}^{{commit}}") or b"").decode().strip()
     fork_commit = (git(root, "merge-base", base, branch) or b"").decode().strip()
     if not base_commit or not fork_commit:
         out["error"] = f"cannot compare: no common history between '{base}' and '{branch}'"
         return out
     now, fork = f"now:{base}:{branch}", f"fork:{base}:{branch}"  # one snapshot pair per (base, branch)
+    ts = time.time_ns()
     conn, _ = recorder.connect(recorder.store_path(main_root))
     try:
         conn.autocommit = False
@@ -89,15 +133,35 @@ def check(cwd, branch=None, base="main"):
             {"branch": branch})]
         snapshot(conn, now, base_commit, root, paths)
         snapshot(conn, fork, fork_commit, root, paths)
-        conn.commit()
-        for r in conn.execute(STALE, {"branch": branch, "now": now, "fork": fork}):
+        for r in list(conn.execute(STALE, {"branch": branch, "now": now, "fork": fork})):
+            conn.execute(FLAG, {"edit": r["edit"], "target": r["target"], "severity": r["severity"], "ts": ts,
+                                "by": [c["edit"] for c in r["changed_by"] if c.get("edit")]})
+        seen = {}
+        for r in conn.execute(FLAGGED, {"branch": branch, "now": now}):
             f = dict(r)
             f["changed_by"] = [c for c in f["changed_by"] if c.get("edit")]
-            out["findings"].append(f)
+            removed = f["severity"] == "removed"
+            f["fixes"] = sorted(x for x in (f.pop("later") if removed else f["fixes"]) if x)
+            f["now"] = None if removed else f["now"]
+            cur = f.pop("cur")
+            # Still open while the base holds what it was flagged against (or still lacks the symbol).
+            if f["fixes"] or (cur is None if removed else cur == f["target"]):
+                seen[f["edit"], f["symbol"]] = f
+        for f in seen.values():
+            out["resolved" if f["fixes"] else "findings"].append(f)
+        out["breaking"] = sum(f["severity"] in BREAKING for f in out["findings"])
+        if tell:
+            out["untold"] = [f for f in out["findings"] if f["severity"] in BREAKING and not f["told"]]
+            conn.execute(TOLD, {"branch": branch, "ids": [f["edit"] for f in out["untold"]], "ts": ts})
+        branches = sorted({branch} | {c["branch"] for f in seen.values() for c in f["changed_by"]})
+        out["edits"] = [dict(r) for r in conn.execute(EDITS, {"branches": branches})]
+        conn.commit()
     finally:
         conn.close()
-    out.update(base_commit=base_commit, fork_commit=fork_commit,
-               breaking=sum(f["severity"] in BREAKING for f in out["findings"]))
+    landed = (git(root, "log", "-1", "--format=%ct", base_commit) or b"0").decode().strip()
+    clean = subprocess.run(["git", "merge-tree", "--write-tree", base, branch], cwd=root, capture_output=True)
+    out.update(base_commit=base_commit, fork_commit=fork_commit, base_ts=int(landed) * 10**9,
+               merges_cleanly={0: True, 1: False}.get(clean.returncode))  # None: git too old to say
     return out
 
 

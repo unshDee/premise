@@ -328,6 +328,24 @@ def statements(p, root, branch):
             (RESTS_ON_METHODS, {"tid": args["tid"], "leafs": leafs})]
 
 
+def tell(root, branch, p):
+    """At the end of a turn, hand the agent any breaking stale edit it has not been told about.
+
+    A Stop hook that prints {"decision": "block", "reason": ...} keeps the agent
+    working with `reason` as feedback. Each finding is reported once.
+    """
+    base = os.environ.get("PREMISE_BASE", "main")
+    if branch == base or p.get("stop_hook_active") or os.environ.get("PREMISE_TELL") == "0":
+        return
+    try:
+        from . import check, report
+        result = check.check(root, branch, base, tell=True)
+        if result["untold"]:
+            print(json.dumps({"decision": "block", "reason": report.agent_message(result, result["untold"])}))
+    except Exception as e:  # the warning is best effort; the turn was already recorded
+        print(f"premise tell: {type(e).__name__}: {e}", file=sys.stderr)
+
+
 def main():
     raw = sys.stdin.read()
     p = json.loads(raw)
@@ -351,6 +369,7 @@ def main():
         if event == "Stop":  # close() checkpoints, which the per-call path skips
             conn, retries = connect(store)
             conn.close()
+            tell(root, branch, p)
         else:
             todo = statements(p, root, branch)
             if not todo:
