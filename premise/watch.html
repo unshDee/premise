@@ -48,13 +48,22 @@
   h1 { font: 400 clamp(26px, 3.1vw, 42px)/1.15 var(--serif); letter-spacing: -.025em; margin: 12px 0 8px; }
   h1 i.bad { color: var(--red); } h1 i.good { color: var(--green); }
   .lede p { margin: 0; color: var(--muted); letter-spacing: .02em; }
-  #frame { flex: 1; min-height: 0; padding: 18px; background-image: radial-gradient(var(--rule) .8px, transparent .8px);
+  #frame { flex: 1; min-height: 0; padding: 18px; display: flex; flex-direction: column; background-image: radial-gradient(var(--rule) .8px, transparent .8px);
            background-size: 9px 9px; }
-  #stage { height: 100%; overflow: auto; background: var(--panel); border: 1px solid var(--rule); position: relative; }
+  #stage { flex: 1; min-height: 0; overflow: auto; background: var(--panel); border: 1px solid var(--rule); position: relative; }
   #stage::before, #stage::after { content: ""; position: absolute; width: 9px; height: 9px; border: 1px solid var(--red); pointer-events: none; }
   #stage::before { top: 5px; left: 5px; border-right: 0; border-bottom: 0; }
   #stage::after { bottom: 5px; right: 5px; border-left: 0; border-top: 0; }
   svg { display: block; }
+  #transport { background: var(--panel); border: 1px solid var(--rule); border-top: 0; padding: 14px 18px 12px; }
+  #caption { font: 400 18px/1.35 var(--serif); letter-spacing: -.01em; min-height: 2.7em; }
+  #caption .caps { font-family: var(--mono); color: var(--red); margin-right: 10px; }
+  .controls { display: flex; align-items: center; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+  .controls input[type=range] { flex: 1; min-width: 120px; accent-color: var(--red); }
+  .controls select { font: 11px var(--mono); text-transform: uppercase; letter-spacing: .09em; padding: 6px 6px; color: var(--ink);
+                     background: var(--panel); border: 1px solid var(--rule); border-radius: 2px; }
+  .controls .count { min-width: 58px; text-align: right; color: var(--muted); }
+  .controls .keys { color: var(--muted); }
   .empty { padding: 56px 44px; max-width: 520px; color: var(--muted); }
 
   /* right column */
@@ -81,7 +90,7 @@
   .lane-agent, .lbl { font: 10.5px var(--mono); fill: var(--muted); letter-spacing: .04em; }
   .lbl.caps { letter-spacing: .09em; }
   .node { cursor: pointer; }
-  .lane { transition: stroke-dashoffset .9s linear; }
+  .lane { transition: stroke-dashoffset var(--pace, .65s) linear; }
   .arc { fill: none; stroke-width: 1.4; stroke-linecap: round; opacity: 0; transition: opacity var(--t) var(--ease), stroke var(--t) var(--ease); }
   .arc.stale { stroke: var(--red); stroke-dasharray: 4 6; animation: flow 1.1s linear infinite; }
   .arc.built { stroke: var(--orange); stroke-dasharray: 2 6; animation: flow 1.4s linear infinite; }
@@ -95,6 +104,7 @@
   .node[data-role=change] .change, .node[data-role=stale] .stale, .node[data-role=built] .built,
   .node[data-role=fix] .fix, .node[data-role=was] .was { opacity: 1; }
   .sel { opacity: 0; transition: opacity var(--t) var(--ease); } .node.selected .sel { opacity: 1; }
+  .cur { opacity: 0; fill: none; stroke: var(--red); stroke-width: 1.2; transition: opacity var(--t) var(--ease); } .node.current .cur { opacity: 1; }
   .ring { fill: none; stroke: var(--red); stroke-width: 1.5; opacity: 0; transform-box: fill-box; transform-origin: center; }
   .ring.go { animation: ring 1.6s ease-out forwards; }
   .swap { animation: fade var(--t) var(--ease); }
@@ -105,7 +115,7 @@
   @media (max-width: 1080px) {
     body { grid-template-columns: 1fr; grid-template-rows: auto; height: auto; }
     nav { flex-direction: row; flex-wrap: wrap; align-items: center; border-right: 0; border-bottom: 1px solid var(--rule); padding: 16px; }
-    .legend, .stat { display: none; } #frame { height: 460px; flex: none; padding: 12px; }
+    .legend, .stat, .controls .keys { display: none; } #frame { height: 560px; flex: none; padding: 12px; }
     aside { border-left: 0; border-top: 1px solid var(--rule); } .lede { padding: 18px 16px; }
   }
 </style>
@@ -115,7 +125,7 @@
   <div><div class="word">premise<i>.</i></div><div class="byline" id="repo">watching</div></div>
   <div class="btns">
     <button id="live" class="on" title="Follow the store as agents work">Live</button>
-    <button id="replay" title="Replay how this happened, one recorded event at a time">Replay</button>
+    <button id="replay" title="Play how this happened from the start">Replay</button>
   </div>
   <div class="legend caps muted">
     <div><svg width="16" height="16"><rect x="4" y="4" width="8" height="8" transform="rotate(45 8 8)" fill="var(--ochre)" stroke="var(--ink)"/></svg>breaking change</div>
@@ -134,12 +144,26 @@
     <h1 id="headline">Reading the graph…</h1>
     <p id="subline">&nbsp;</p>
   </div>
-  <div id="frame"><div id="stage"></div></div>
+  <div id="frame">
+    <div id="stage"></div>
+    <div id="transport">
+      <div id="caption" aria-live="polite">&nbsp;</div>
+      <div class="controls">
+        <button id="back" title="One step back (left arrow)">◀ Back</button>
+        <button id="play" title="Play or pause (space)">Play</button>
+        <button id="fwd" title="One step forward (right arrow)">Forward ▶</button>
+        <input id="scrub" type="range" min="0" max="0" value="0" aria-label="Step">
+        <span class="count" id="count">0 / 0</span>
+        <select id="speed" aria-label="Speed"><option value="2600">Slow</option><option value="1700" selected>Normal</option><option value="900">Fast</option></select>
+        <span class="keys caps">← → space</span>
+      </div>
+    </div>
+  </div>
 </section>
 <aside>
   <div id="cards"></div>
   <div class="box"><div class="caps">Selected edit</div><div id="detail" class="muted">Click a node to see the edit behind it.</div></div>
-  <div class="box"><div class="caps">Timeline <span id="clock"></span></div><div id="feed"></div></div>
+  <div class="box"><div class="caps">Timeline</div><div id="feed"></div></div>
 </aside>
 <script>
 const LANES = ['var(--l0)', 'var(--l1)', 'var(--l2)', 'var(--l3)', 'var(--l4)'];
@@ -234,10 +258,11 @@ function build() {
   const nodes = M.events.map((e, i) => {
     const cx = x(i), cy = y(laneAt[e.lane]), g = el('g', {class: 'node'}, svg);
     let ring = null;
+    el('circle', {cx, cy: e.type === 'land' ? y(0) : cy, r: 17, class: 'cur'}, g);
     if (e.type === 'land') {
       ring = el('circle', {cx, cy: y(0), r: 10, class: 'ring'}, svg);
       el('circle', {cx, cy: y(0), r: 6, fill: 'var(--panel)', stroke: color(e.lane), 'stroke-width': 2.2}, g);
-      el('text', {x: cx + 12, y: y(0) - 14, class: 'lbl caps'}, g, `${e.lane} LANDS · GIT: NO CONFLICT`);
+      el('text', {x: cx + 4, y: y(0) - 26, class: 'lbl caps'}, g, `${e.lane} LANDS · GIT: NO CONFLICT`);
     } else if (e.type === 'told') {
       el('circle', {cx, cy, r: 10, fill: 'var(--panel)', stroke: 'var(--ochre)', 'stroke-width': 1.8}, g);
       el('text', {x: cx, y: cy + 4.5, 'text-anchor': 'middle', fill: 'var(--ochre)', 'font-weight': 700, 'font-size': 13}, g, '!');
@@ -285,6 +310,7 @@ function update() {
   G.nodes.forEach(({g, ring, e}, i) => {
     const on = i < k;
     g.classList.toggle('on', on); g.classList.toggle('selected', selected != null && e.id === selected);
+    g.classList.toggle('current', !live && i === k - 1);
     const role = S.role[e.id] || '';
     g.dataset.role = role.startsWith('was') ? 'was' : role;
     if (ring) {  // one ripple, the first time this landing breaks something
@@ -295,6 +321,7 @@ function update() {
   });
   if (!live && G.stage.scrollWidth > G.stage.clientWidth)
     G.stage.scrollTo({left: Math.max(0, head - G.stage.clientWidth + 140), behavior: 'smooth'});
+  transport(S);
   panel(S);
 }
 
@@ -333,7 +360,6 @@ function panel(S) {
     : totalOk ? `${list(okOn)} ${okOn.length > 1 ? 'are' : 'is'} <i class="good">safe</i> to merge` : `Two agents, one <i>codebase</i>`);
   put($('subline'), totalBad ? `Git sees no conflict, so nothing else will catch this.${totalBuilt ? ` ${totalBuilt} more edit${totalBuilt > 1 ? 's are' : ' is'} built on ${totalBad > 1 ? 'them' : 'it'}.` : ''}`
     : totalOk ? `${totalOk} stale edit${totalOk > 1 ? 's were' : ' was'} fixed after Premise told the agent.` : 'Each line is a branch. Each node is an edit an agent made.');
-  $('clock').textContent = `${k} / ${M.events.length}`;
   const text = e => e.type === 'land' ? `<b>${esc(e.lane)}</b> landed on ${esc(M.base)}, git: no conflict`
     : e.type === 'told' ? `Premise told the agent on <b>${esc(e.lane)}</b>`
     : `<b>${esc(e.lane)}</b> ${e.tool === 'Write' ? 'wrote' : 'edited'} ${esc(e.wrote.join(', ') || 'top-level code')} in ${esc(e.file)}`;
@@ -364,15 +390,68 @@ async function poll() {
   if (first && M.autoplay && !(pin >= 0)) replay();
 }
 
-function replay() {
-  if (!M || M.error) return;
-  clearInterval(timer); live = false; k = 0; selected = null;
-  $('live').classList.remove('on'); $('replay').classList.add('on');
-  update();
-  timer = setInterval(() => { if (k >= M.events.length) { clearInterval(timer); $('replay').classList.remove('on'); return; } k++; update(); }, 900);
+// One plain sentence about the step just taken, so a viewer can follow without knowing the model.
+function narrate(S) {
+  const n = M.events.length, others = M.lanes.length - 1;
+  if (!k) return `${others} agent${others > 1 ? 's' : ''} start work on separate branches of ${esc(M.base)}.`;
+  const e = M.events[k - 1], who = `<b>${esc(e.lane)}</b>`, open = S.links.filter(l => l.kind === 'stale' && !l.fixed);
+  if (e.type === 'land') {
+    const mine = open.filter(l => S.lane(l.from) === e.lane), on = [...new Set(mine.map(l => S.lane(l.to)))];
+    return `${who} lands on ${esc(M.base)}. Git sees no conflict` + (mine.length
+      ? `, but ${mine.length} edit${mine.length > 1 ? 's' : ''} on ${on.map(esc).join(', ')} still call${mine.length > 1 ? '' : 's'} the old ${esc(mine[0].symbol)}.` : '.');
+  }
+  if (e.type === 'told') return `The agent on ${who} ends its turn, and Premise tells it which of its edits rest on old code.`;
+  const did = `${who} ${e.tool === 'Write' ? 'writes' : 'edits'} ${esc(e.wrote.join(', ') || 'top-level code')} in ${esc(e.file)}`;
+  const fixes = M.links.find(l => l.fixed_by.includes(e.id)), uses = M.links.find(l => l.to === e.id && l.kind === 'stale');
+  const built = M.links.find(l => l.to === e.id && l.kind === 'built'), breaks = M.links.find(l => l.from === e.id && l.kind === 'stale');
+  if (fixes) return `${did}, updating it for the new ${esc(fixes.kind === 'stale' ? fixes.symbol : M.links.find(l => l.to === fixes.from)?.symbol || 'version')}.` + (open.length ? '' : ` Nothing stale is left.`);
+  if (breaks) return `${did}, changing ${esc(breaks.symbol)}. It is only on ${who}'s branch so far.`;
+  if (uses) return `${did}. It calls ${esc(uses.symbol)}` + (S.role[e.id] === 'stale' ? ', which has already changed.' : ' as it is today.');
+  if (built) return `${did}. It is built on ${esc(built.through[0])}, which ${who} wrote earlier.`;
+  return did + '.';
 }
+
+function transport(S) {
+  const n = M.events.length;
+  $('scrub').max = n; $('scrub').value = k; $('count').textContent = `${k} / ${n}`;
+  $('play').textContent = timer ? 'Pause' : 'Play'; $('play').classList.toggle('on', !!timer);
+  $('back').disabled = k <= 0; $('fwd').disabled = k >= n;
+  put($('caption'), live ? `<span class="caps">Live</span>Following the store. New edits appear here as agents make them.`
+                         : `<span class="caps">Step ${k}</span>${narrate(S)}`);
+}
+
+// Moments worth a longer look: a landing, the warning, and the end.
+function dwell() {
+  const e = M.events[k - 1], pace = +$('speed').value;
+  return pace * (!e || k === M.events.length || e.type === 'land' || e.type === 'told' ? 2.4 : 1);
+}
+function pause() { clearTimeout(timer); timer = null; $('replay').classList.remove('on'); }
+function leaveLive() { live = false; $('live').classList.remove('on'); }
+function go(to, pace) {  // move to step `to`; lines travel for `pace` ms so motion matches the rhythm
+  k = Math.max(0, Math.min(M.events.length, to));
+  $('stage').style.setProperty('--pace', (pace || 650) + 'ms');
+  update();
+}
+function tick() {
+  if (k >= M.events.length) { pause(); return update(); }
+  go(k + 1, +$('speed').value);
+  timer = setTimeout(tick, dwell());
+}
+function play() { if (!M || M.error) return; leaveLive(); if (k >= M.events.length) go(0); clearTimeout(timer); timer = setTimeout(tick, 600); update(); }
+function step(by) { if (!M || M.error) return; pause(); leaveLive(); go(k + by); }
+function replay() { if (!M || M.error) return; pause(); leaveLive(); selected = null; go(0); $('replay').classList.add('on'); timer = setTimeout(tick, 1200); update(); }
+
 $('replay').onclick = replay;
-$('live').onclick = () => { clearInterval(timer); live = true; raw = ''; $('live').classList.add('on'); $('replay').classList.remove('on'); poll(); };
+$('play').onclick = () => timer ? (pause(), update()) : play();
+$('back').onclick = () => step(-1);
+$('fwd').onclick = () => step(1);
+$('scrub').oninput = ev => { pause(); leaveLive(); go(+ev.target.value); };
+$('live').onclick = () => { pause(); live = true; raw = ''; $('live').classList.add('on'); poll(); };
+window.addEventListener('keydown', ev => {
+  if (ev.target.matches('input, select, button') && ev.key === ' ') return;
+  if (ev.key === 'ArrowRight') step(1); else if (ev.key === 'ArrowLeft') step(-1);
+  else if (ev.key === ' ') { ev.preventDefault(); $('play').click(); }
+});
 let resizing; window.addEventListener('resize', () => { clearTimeout(resizing); resizing = setTimeout(() => M && build(), 150); });
 poll(); setInterval(poll, 1500);
 </script>

@@ -89,7 +89,8 @@ def serve(cwd, base="main", port=7373, open_browser=True, autoplay=False):
 
     class Handler(BaseHTTPRequestHandler):
         def do_GET(self):
-            if self.path == "/state":
+            path = self.path.split("?")[0].split("#")[0]
+            if path == "/state":
                 if time.time() - cache["at"] > 1:  # the check takes the writer lock; do not run it per request
                     try:
                         body = dict(model(cwd, base), autoplay=autoplay)
@@ -97,7 +98,7 @@ def serve(cwd, base="main", port=7373, open_browser=True, autoplay=False):
                         body = {"error": f"{type(e).__name__}: {e}"}
                     cache.update(at=time.time(), body=json.dumps(body).encode())
                 body, kind = cache["body"], "application/json"
-            elif self.path in ("/", "/index.html"):
+            elif path in ("/", "/index.html"):
                 body, kind = PAGE.read_bytes(), "text/html; charset=utf-8"
             else:
                 return self.send_error(404)

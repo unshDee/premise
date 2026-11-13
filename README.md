@@ -34,9 +34,11 @@ agent B is told and fixes its callers, they turn green.
 
 `premise watch` is the same page on your own repository, live: it reads the
 store every second and a half, so nodes appear as your agents edit. Click a
-node for the edit behind it; **Replay** steps through how the current state
-came about, and adding `#13` to the address pins the page to the state after 13
-events. It is a local server on `127.0.0.1` with no dependencies beyond
+node for the edit behind it. **Replay** plays how the current state came about,
+with a one-sentence caption for each step, pausing longer on the landing and
+the warning. Step with **Back** and **Forward** (or the arrow keys), drag the
+slider, press space to pause, and pick a speed. Adding `#13` to the address
+opens the page at step 13. It is a local server on `127.0.0.1` with no dependencies beyond
 the standard library, and everything on it comes from the same check that
 `premise` prints.
 
