@@ -57,9 +57,15 @@ def of(text):
     returns, raises, gen = set(), set(), False
     for n in _own(fn):
         if isinstance(n, ast.Return):
-            lit = _lit(n.value)
-            if lit:
-                returns.add(lit)
+            vals = [n.value]
+            while vals:  # `a if c else None` and `a or None` can each return either side
+                v = vals.pop()
+                if isinstance(v, ast.IfExp):
+                    vals += [v.body, v.orelse]
+                elif isinstance(v, ast.BoolOp):
+                    vals += v.values
+                elif _lit(v):
+                    returns.add(_lit(v))
         elif isinstance(n, ast.Raise) and n.exc is not None:
             name = _leaf(n.exc.func if isinstance(n.exc, ast.Call) else n.exc)
             if name and name[0].isupper():  # `raise err` re-raises a variable
@@ -212,6 +218,9 @@ def demo():
     assert verdict(old, old.replace("doc, floor=0.6", "doc, queue, floor=0.6"), [ignores], "classify")[0] == "broken"
     # new optional parameter: still binds
     assert verdict(old, old.replace("floor=0.6", "floor=0.6, queue=None"), [ignores], "classify")[0] == "touched"
+    # found on a real PR: None moved out of a conditional expression; nothing changed
+    assert verdict("def f(p):\n    return p.read() if p.ok else None\n",
+                   "def f(p):\n    if not p.ok:\n        return None\n    return p.read()\n", [derefs], "f")[0] == "touched"
     assert verdict("class A:\n    pass\n", "class A:\n    x = 1\n", [], "A")[0] == "unknown"
     print("contract checks passed")
 

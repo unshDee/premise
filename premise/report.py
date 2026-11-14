@@ -153,6 +153,8 @@ def render(result):
         f = group[0]
         what = {"signature": "changed its signature", "body": "changed its body",
                 "removed": "was removed", "file": "changed"}[f["severity"]]
+        if f.get("changes"):
+            what = "changed: it " + "; ".join(f["changes"])
         parts += [Text(""), Text.assemble((short(symbol), "bold"), f" in {symbol.partition('#')[0]} {what} on {base}")]
         if f["now"] is not None:
             diff = list(difflib.unified_diff((f["rested_on"] or "").splitlines(), f["now"].splitlines(),
@@ -197,8 +199,9 @@ def agent_message(result, findings):
         by_symbol.setdefault(f["symbol"], []).append(f)
     for symbol, group in by_symbol.items():
         f = group[0]
-        lines += ["", f"{symbol} on {base}: {f['severity']} changed" if f["now"] is not None
-                  else f"{symbol} no longer exists on {base}"]
+        lines += ["", f"{symbol} no longer exists on {base}" if f["now"] is None
+                  else f"{symbol} on {base} {'; '.join(f['changes'])}" if f.get("changes")
+                  else f"{symbol} on {base}: {f['severity']} changed"]
         if f["now"] is not None and f["severity"] == "signature":
             first = lambda text: next((x.strip() for x in text.splitlines() if x.strip().startswith(("def ", "class ", "async "))), "")
             lines += [f"  when the edits were written: {first(f['rested_on'] or '')}",
@@ -212,6 +215,9 @@ def agent_message(result, findings):
         lines += ["", "Code on this branch that calls the edits above, and so depends on the old version too:"]
         lines += [f"    {d['file']} ({d['wrote'].partition('#')[2]}, through "
                   f"{' -> '.join(d['through'])})" for d in downstream]
-    lines += ["", f"The code listed above will be wrong once {branch} merges into {base}. Bringing {base} into "
+    sure = all(f.get("verdict", "broken") == "broken" for f in findings)
+    lines += ["", (f"The code listed above will be wrong once {branch} merges into {base}." if sure else
+                   f"Re-check the code listed above against the new version before {branch} merges into {base}.")
+              + f" Bringing {base} into "
               f"{branch} (git merge {base}) and then updating those call sites resolves it."]
     return "\n".join(lines)

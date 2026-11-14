@@ -278,8 +278,27 @@ seen = asyncio.run(tui())
 assert "3 edits on b will break when it merges into main" in seen[1], seen[1]
 assert "9 edits downstream" in seen[2] and "syntax error" in seen[3] and "Nothing on c" in seen[4], seen[2:]
 
-from premise import contract  # noqa: E402
+from premise import contract, report  # noqa: E402
 contract.demo()
+
+# A function keeps its name and parameters but stops raising: the caller that
+# catches that error is `changed` (briefed, check still exits 0); a caller that
+# only passes the result on is `changed elsewhere` (reported, not briefed).
+CLASSIFY = "class LowConfidence(Exception):\n    pass\n\n\ndef classify(doc):\n    if doc < 0.6:\n        raise LowConfidence(doc)\n    return 'ok'\n"
+repo, store = scenario("contract", {"classify.py": CLASSIFY})
+b, a = (demo.Session(demo.worktree(repo, x), f"s-{x}", store) for x in "ba")
+b.write("ingest.py", "from classify import LowConfidence, classify\n\n\ndef ingest(d):\n    try:\n        return classify(d)\n"
+                     "    except LowConfidence:\n        return 'review'\n")
+b.write("log.py", "from classify import classify\n\n\ndef log(d):\n    print(classify(d))\n")
+a.edit("classify.py", "        raise LowConfidence(doc)", "        return None")
+demo.commit(a.cwd, "a")
+demo.commit(b.cwd, "b")
+assert demo.git("merge", "--no-edit", "a", cwd=repo).returncode == 0
+result = check.check(b.cwd, tell=True)
+assert {f["file"]: f["verdict"] for f in result["findings"]} == {"ingest.py": "changed", "log.py": "changed elsewhere"}, result["findings"]
+assert result["breaking"] == 0 and [f["file"] for f in result["untold"]] == ["ingest.py"]
+said = report.agent_message(result, result["untold"])
+assert "no longer raises LowConfidence" in said and "Re-check" in said, said
 
 shutil.rmtree(W)
 print("all checks passed")

@@ -10,10 +10,12 @@ from pathlib import Path
 
 import relate
 
-from . import recorder
+from . import contract, recorder
 
 STALE = Path(__file__).with_name("stale.cypher").read_text()
 BREAKING = ("signature", "removed", "file")
+BRIEFED = ("broken", "changed")  # verdicts the agent is told about at the end of its turn
+CALLERS = "MATCH (:ToolCall {id: $edit})-[:WROTE]->(v:SymbolVersion) WHERE v.name IN $names RETURN v.text AS text"
 
 SNAPSHOT_RESET = """
 MERGE (r:Ref {name: $name}) SET r.commit = $commit, r.ts = $ts
@@ -122,6 +124,17 @@ def snapshot(conn, name, commit, root, paths):
     conn.execute(SNAPSHOT, {"name": name, "syms": syms})
 
 
+def grade(conn, f):
+    """(verdict, [what changed]) for a flagged edit; see contract.verdict."""
+    if f["severity"] in ("removed", "file"):
+        return "broken", []
+    texts = [r["text"] for r in conn.execute(CALLERS, {"edit": f["edit"], "names": f["callers"] or []})]
+    v, changes = contract.verdict(f["rested_on"] or "", f["now"], texts, f["symbol"].rsplit("#", 1)[-1].rsplit(".", 1)[-1])
+    if v == "unknown":  # a class, or a span too long to store whole: fall back to the header comparison
+        v = "broken" if f["severity"] == "signature" else "touched"
+    return v, [c["text"] for c in changes]
+
+
 def check(cwd, branch=None, base="main", tell=False):
     """Edits on `branch` (default: the one checked out in `cwd`) that rest on code `base` has changed.
 
@@ -168,6 +181,9 @@ def check(cwd, branch=None, base="main", tell=False):
             f.pop("rewrote", None)
             f["now"] = None if removed else f["now"]
             cur = f.pop("cur")
+            f["verdict"], f["changes"] = grade(conn, f)
+            if f["verdict"] is None:  # only formatting or comments changed
+                continue
             # Still open while the base holds what it was flagged against (or still lacks the symbol).
             if f["fixes"] or (cur is None if removed else cur == f["target"]):
                 seen[f["edit"], f["symbol"]] = f
@@ -189,9 +205,9 @@ def check(cwd, branch=None, base="main", tell=False):
                     into[key] = d
         out["indirect"] = list(indirect.values())
         out["built_on"] = list(history.values())  # ever built on a flagged edit, fixed or not
-        out["breaking"] = sum(f["severity"] in BREAKING for f in out["findings"])
+        out["breaking"] = sum(f["verdict"] == "broken" for f in out["findings"])
         if tell:
-            out["untold"] = [f for f in out["findings"] if f["severity"] in BREAKING and not f["told"]]
+            out["untold"] = [f for f in out["findings"] if f["verdict"] in BRIEFED and not f["told"]]
             conn.execute(TOLD, {"branch": branch, "ids": [f["edit"] for f in out["untold"]], "ts": ts})
         branches = sorted({branch} | {c["branch"] for f in seen.values() for c in f["changed_by"]})
         out["edits"] = [dict(r) for r in conn.execute(EDITS, {"branches": branches})]
