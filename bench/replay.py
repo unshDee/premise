@@ -58,7 +58,8 @@ def replay(repo, root, pr):
     n, m, head = pr["number"], (pr.get("mergeCommit") or {}).get("oid"), pr["headRefOid"]
     row = {"repo": repo, "pr": n, "author": (pr.get("author") or {}).get("login"),
            "bot": bool((pr.get("author") or {}).get("is_bot")), "status": "usable", "findings": []}
-    if not m or subprocess.run(["git", "cat-file", "-e", head], cwd=root).returncode:
+    if not m or any(subprocess.run(["git", "cat-file", "-e", c], cwd=root, capture_output=True).returncode
+                    for c in (head, m)):  # merged into a branch other than the default one
         return {**row, "status": "no-commits"}
     parents = git("rev-list", "--parents", "-n1", m).split()[1:]
     if len(parents) == 2:
@@ -66,7 +67,7 @@ def replay(repo, root, pr):
     elif f"(#{n})" in git("log", "-1", "--format=%s", m):  # squash merge
         base = git("rev-parse", f"{m}~1")
     else:  # rebase merge: the PR's commits were replayed onto the base
-        base = git("rev-parse", f"{m}~{max(1, len(pr.get('commits') or []))}", check=False)
+        base = git("rev-parse", f"{m}~{max(1, int(git('rev-list', '--count', head, f'^{m}')))}", check=False)
     sync = git("merge-base", head, base, check=False) if base else ""
     if not sync:
         return {**row, "status": "no-merge-base"}
@@ -90,13 +91,35 @@ def replay(repo, root, pr):
     if not moved:
         return row
 
+    # Upper bound: base changes with a nameable contract change (or a removal),
+    # matched to the PR's calls by bare name, so method calls count too.
+    named = {}
+    for (f, name), (old, new) in moved.items():
+        co, cn = contract.of(old["full"]), new and contract.of(new["full"])
+        if new is None or (co and cn and contract.diff(co, cn)):
+            named.setdefault(old["leaf"], []).append((f, name, old, new))
+    row["base_contract_changes"] = sum(map(len, named.values()))
+    row["loose"] = []
+
     # What the PR's new code calls, resolved in the PR's own tree.
     git("checkout", "-q", "-f", "--detach", head)
     calls = resolved = 0
     for f in pr_files:
         here, imports = symbols((root / f).read_bytes(), f)
         before = symbols(show(sync, f), f)[0]
-        written = [e for name, e in here.items() if name not in before or before[name]["hash"] != e["hash"]]
+        # Leaf spans only: a class span would re-count every call in its methods,
+        # including ones this PR did not write.
+        written = [e for name, e in here.items() if (name not in before or before[name]["hash"] != e["hash"])
+                   and not any(o.startswith(name + ".") for o in here)]
+        for w in written:
+            for leaf in {c.rsplit(".", 1)[-1] for c in w["calls"]} & set(named):
+                for cf, cname, old, new in named[leaf]:
+                    if w["name"] == cname and cf == f:
+                        continue
+                    v, changes = contract.verdict(old["full"], new and new["full"], [w["full"]], leaf)
+                    row["loose"].append({"callee": f"{cf}#{cname}", "caller": f"{f}#{w['name']}", "verdict": v,
+                                         "changes": [c["text"] for c in changes], "candidates": len(named[leaf]),
+                                         "test": "test" in f.lower()})
         targets, _, pairs = recorder.resolve_calls(written, list(here.values()), imports, root / f, root)
         calls += sum(1 for w in written for c in w["calls"] if c not in vars(builtins))
         resolved += len(pairs)
@@ -121,7 +144,7 @@ def run(repo, prs):
     if not root.exists():
         sh("git", "clone", "--quiet", "--no-checkout", "--single-branch",f"https://github.com/{repo}.git", str(root))
     listed = json.loads(sh("gh", "pr", "list", "--repo", repo, "--state", "merged", "--limit", str(prs),
-                           "--json", "number,author,mergeCommit,headRefOid,commits"))
+                           "--json", "number,author,mergeCommit,headRefOid"))
     sh("git", "fetch", "-q", "origin", *[f"+refs/pull/{p['number']}/head:refs/pr/{p['number']}" for p in listed],
        cwd=root, check=False)
     with open(OUT / f"{repo.replace('/', '__')}.jsonl", "w") as out:
@@ -155,6 +178,11 @@ def summary():
     print(f"  base changed a function the PR calls (any verdict): {pct(flagged(('broken', 'changed', 'changed elsewhere', 'touched', 'unknown', 'format-only')))}")
     print(f"  briefed (broken or changed):                        {pct(flagged(BRIEFED))}")
     print(f"  briefed, caller is not a test file:                 {pct(flagged(BRIEFED, tests=False))}")
+    print(f"  base had any nameable contract change in the window:  {pct(sum(1 for r in usable if r.get('base_contract_changes')))}")
+    for label, ok in (("any name match", lambda x: True), ("unique name", lambda x: x["candidates"] == 1),
+                      ("unique name, not a test", lambda x: x["candidates"] == 1 and not x["test"])):
+        print(f"  upper bound, briefed by bare-name match ({label}): "
+              + pct(sum(1 for r in usable if any(x["verdict"] in BRIEFED and ok(x) for x in r.get("loose", [])))))
     print("findings by verdict:", dict(Counter(f["verdict"] for r in usable for f in r["findings"])))
     calls, res = sum(r.get("calls", 0) for r in usable), sum(r.get("resolved", 0) for r in usable)
     print(f"calls in new code (builtins excluded): {calls}, resolved to a function in the repository: {res} ({100 * res / max(1, calls):.0f}%)")
