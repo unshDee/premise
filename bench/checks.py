@@ -278,5 +278,8 @@ seen = asyncio.run(tui())
 assert "3 edits on b will break when it merges into main" in seen[1], seen[1]
 assert "9 edits downstream" in seen[2] and "syntax error" in seen[3] and "Nothing on c" in seen[4], seen[2:]
 
+from premise import contract  # noqa: E402
+contract.demo()
+
 shutil.rmtree(W)
 print("all checks passed")
