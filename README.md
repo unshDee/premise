@@ -1,12 +1,19 @@
 # Premise
 
-Git catches textual conflicts. Premise catches premise conflicts.
+Premise tells a coding agent when code it relies on has changed on the branch
+it is about to merge into.
 
-When one coding agent changes a function and another writes callers of the old
-version in different files, git merges cleanly and the code is broken. Premise
-records what each agent's edits rest on, in a [Relate](https://relatedb.ai/)
-graph. When the code an edit depends on changes on the branch it will merge
-into, Premise tells the agent that made the edit, and the agent fixes it.
+When one agent changes a function and another writes callers of the old version
+in different files, git merges cleanly and the code is broken. Premise records
+what each agent's edits rest on, in a [Relate](https://relatedb.ai/) graph. When
+a function an edit calls changes on the base branch, Premise tells the agent
+that made the edit what changed and which of its call sites are affected, and
+the agent fixes them before the merge.
+
+In a test with real agents on seven real collisions from public repositories,
+the merged code worked in 19 of 21 runs with Premise's briefing, 10 of 21 with
+a plain "this function changed" notice, and 0 of 21 with no notice
+([details](#does-it-help)).
 
 ![Three edits on branch b use a function whose signature changed on main](docs/report-stale.svg)
 
@@ -18,6 +25,87 @@ its callers:
 > Built for the [Relate by Neo4j Hackathon](https://relate.devpost.com/). The
 > two-day feasibility spike and its measurements are in
 > [`docs/SPIKE.md`](docs/SPIKE.md).
+
+## Does it help
+
+Two measurements, both on real code. Neither says how often this happens.
+
+**1. Real collisions.** We searched merged pull requests for fixes that
+describe a semantic merge conflict, and kept the twelve Python cases where the
+fix names both colliding PRs ([`bench/cases.txt`](bench/cases.txt)). In each,
+two PRs passed their checks, git merged them cleanly, and main broke.
+[`bench/replay.py`](bench/replay.py) replays each PR against the base it merged
+into and asks whether Premise's check names the call that broke.
+
+| Outcome | Cases | Which |
+| --- | --- | --- |
+| Flagged the call that broke | 7 of 12 | [vllm #63711](https://github.com/vllm-project/vllm/pull/63711) (parameter removed), [vllm #61798](https://github.com/vllm-project/vllm/pull/61798) (three classes removed), [weave #7021](https://github.com/wandb/weave/pull/7021) (helper moved), [RekAI #16](https://github.com/shizukutanaka/RekAI/pull/16) (argument added to a method), [abicheck #1903](https://github.com/abicheck/abicheck/pull/1903) (function removed), [hermes-plugin-plow #135](https://github.com/plow-pbc/hermes-plugin-plow/pull/135) (argument added), [SkyRL #610](https://github.com/NovaSky-AI/SkyRL/pull/610) (class removed) |
+| Missed | 5 of 12 | [NeMo RL #3391](https://github.com/NVIDIA-NeMo/RL/pull/3391) (a test asserts on a mock's keyword arguments), [LitServe #758](https://github.com/Lightning-AI/LitServe/pull/758) (the shape of a returned tuple), [cosmos-rl #709](https://github.com/nvidia-cosmos/cosmos-rl/pull/709) (a test stub), [inference-perf #629](https://github.com/kubernetes-sigs/inference-perf/pull/629) (a test's expected value), [jentic-one #1742](https://github.com/jentic/jentic-one/pull/1742) (cause not investigated) |
+
+The seven it catches are changes to how a function is called or whether it
+exists. The misses are changes in what a function returns or does, which
+Premise's contract (parameters, returned literals, raised errors, defaults)
+does not describe. In three of the seven, the PR that changed the function
+merged last, so the check has to run in both directions. There is noise too: on
+vllm #63711 the replay raises two further `broken` flags that git's merge
+resolved on its own.
+
+**2. Real agents, with and without.** [`bench/agents.py`](bench/agents.py)
+takes the seven caught cases. The agent's branch holds one side's finished
+work and main holds the other. The agent (Claude Sonnet, file tools only) gets
+one closing turn, three ways, three runs each. Then main is merged into its
+branch and a fixed judge scans the merged code for calls the function no longer
+accepts and for names that are gone.
+
+| What the agent is told | Works after the merge | Merge conflict | Merges cleanly, broken | Turns | Cost per run |
+| --- | --- | --- | --- | --- | --- |
+| Nothing | 0 of 21 | 0 | 21 | 2.9 | $0.02 |
+| "`name` changed on main" | 10 of 21 | 11 | 0 | 40.5 | $0.34 |
+| Premise's briefing | 19 of 21 | 2 | 0 | 16.0 | $0.14 |
+
+Either notice removes the silent break. The difference is what the agent does
+next. Told only a name, agents rewrote about three files to match main by hand,
+and those edits collided with main's own. The briefing names the call sites,
+so agents changed about one file. Raw rows are in
+[`bench/results/agents.jsonl`](bench/results/agents.jsonl).
+
+What this test does not show:
+
+- The judge checks that calls bind and removed names are gone. It does not run
+  tests or check behaviour.
+- Three runs per cell, one model, seven cases. In three cases (abicheck, hermes,
+  SkyRL) the roles are swapped: the PR that really merged last is treated as
+  landing first, so the notice reaches the side that could act on it.
+- The agent that is told nothing has no reason to look at main, so its zero is
+  the baseline, not a finding.
+- The agent's earlier work is replayed into the graph as one write per file,
+  not recorded from a live session.
+
+**What we do not claim: how often this happens.** We replayed 1,950 merged PRs
+from 13 repositories. Of 619 where the base had moved under new Python code,
+the check would have briefed the agent on one, and none of the candidates we
+read by hand was a real break. Merged PRs passed their checks, so this data filters out exactly
+the failures we are looking for. The twelve cases above show it happens, not
+how often.
+
+To reproduce (the replay needs the `gh` CLI; the agent run needs Claude Code
+signed in and cost $10.47):
+
+```bash
+xargs -L1 .venv/bin/python bench/replay.py < bench/cases.txt
+```
+
+```bash
+.venv/bin/python bench/agents.py --dry
+```
+
+```bash
+.venv/bin/python bench/agents.py
+```
+
+`--dry` runs everything but the agent: it sets up each case, prints the
+briefing the product produces, and checks that the judge calls the real broken
+main broken.
 
 ## Watch it happen
 
@@ -98,9 +186,9 @@ live agents.
 
 | Command | What it does |
 | --- | --- |
-| `premise` | The report for the branch checked out here, against `main`. Exit 1 if a breaking stale edit is open, 2 if the branches cannot be compared |
+| `premise` | The report for the branch checked out here, against `main`. Exit 1 if a `broken` stale edit is open, 2 if the branches cannot be compared |
 | `premise --base develop --branch feature-x` | Same, for another base or branch |
-| `premise check --json` | The same result for scripts and CI. `--strict` also fails on body-only changes |
+| `premise check --json` | The same result for scripts and CI. `--strict` also fails on any open finding, not only `broken` ones |
 | `premise watch` | The live page for this repository. `--port`, `--no-open` |
 | `premise demo` | The seeded race described above. `--watch` replays it in the live page, `--explore` opens the explorer on it afterwards |
 | `premise explore` | Browse the graph: timeline, impact of a symbol, any read-only Cypher query |
@@ -124,15 +212,21 @@ read-only Cypher query.
    For an edit it compares the file before (`tool_response.originalFile`) and
    after, so it knows exactly which symbols the edit wrote and replaced.
 2. **Link.** For each symbol an edit wrote, the recorder resolves what that code
-   calls, through same-file names and `import` statements, and links the edit to
-   the current version of each callee with a `RESTS_ON` edge. Reading the
-   definition is not required.
+   calls, through same-file names, `import` statements and methods on names
+   the code binds to a class, and links the edit to the current version of each
+   callee with a `RESTS_ON` edge. Reading the definition is not required.
 3. **Check.** `premise check` snapshots the same symbols at two commits: the
    base ref now, and the fork point (`git merge-base`). One Cypher traversal
    ([`premise/stale.cypher`](premise/stale.cypher)) returns every edit that
    rests on a version the base has changed since the fork.
-4. **Rank.** A changed signature, a removed symbol or a changed non-Python file
-   is breaking. A change to the body only is reported as a warning.
+4. **Grade.** For each stale edit, [`premise/contract.py`](premise/contract.py)
+   compares the function's contract before and after: its parameters, the
+   literals it returns, the errors it raises and its defaults. `broken` means
+   the function is gone or a recorded call no longer fits its parameters.
+   `changed` means the contract changed in a part the caller visibly uses, such
+   as an error it catches. Both are briefed; only `broken` fails the check.
+   Other changes are listed as `changed elsewhere` or `touched` and do not
+   interrupt the agent. A contract is what a parser can read, not behaviour.
 5. **Follow the chain.** Every resolved call is also stored as a `CALLS` edge
    between symbol versions. A second traversal walks those edges backwards from
    each stale edit, up to six hops, to find code on the branch that is built on
@@ -196,14 +290,14 @@ relate --read-only -d .premise/store "MATCH (t:ToolCall)-[:RESTS_ON]->(v) RETURN
 **A store you can inspect without running anything:**
 [`examples/demo.rl`](examples/demo.rl) is the graph recorded by the demo race,
 exported to a single file with `relate clone`. Which edits on branch `b` rest
-on `total`, and through what:
+on `convert_weights`, and through what:
 
 ```bash
 relate --read-only -d examples/demo.rl "MATCH (e:ToolCall {branch: 'b'})-[d:RESTS_ON]->(v:SymbolVersion {name: 'convert_weights'}) RETURN e.id, e.path, d.via, d.callers"
 ```
 
-Everything on any branch that reaches `total` through a chain of calls, with
-the path:
+Everything on any branch that reaches `convert_weights` through a chain of
+calls, with the path:
 
 ```bash
 relate --read-only -d examples/demo.rl "MATCH (w:SymbolVersion) (()-[:CALLS]->(m)){1,6} (:SymbolVersion {name: 'convert_weights'}) RETURN w.path, w.name, [x IN m | x.name] AS through"
@@ -278,6 +372,12 @@ not be the session that made the edits.
   from calls, dynamic dispatch and star imports are not followed.
 - Modules are looked up in each directory from the importing file up to the
   repository root, and in `src/`. Installed packages are ignored.
+- The contract covers how a function is called and the literals and errors
+  visible in its own body. A change in what it computes, in the shape of what
+  it returns, or in an error raised further down is not named.
+- The live check tells the branch whose calls went stale. When the function's
+  author merges last, nobody is told; the replay checks that direction, the
+  product does not yet.
 - Impact over-approximates beyond the first hop.
 - Web fetches are not recorded.
 
@@ -286,7 +386,7 @@ not be the session that made the edits.
 ```
 premise/        recorder (hook), check and queries, report, explorer, demo builder and its fixture repo
 hooks/          Claude Code hook configuration
-bench/          race, latency, concurrency and regression checks
+bench/          real-collision replay, agent test, race, latency, concurrency and regression checks
 examples/       a recorded store to inspect without running anything
 docs/           spike notes and measurements
 ```
