@@ -529,7 +529,7 @@ sess-b_05, test_cpu.py,  import, ["test_cpu_conversion_keeps_every_weight"]</pre
       </details>
       <details>
         <summary>Does it follow every call?</summary>
-        <p>It follows direct calls to imported and local functions. Inherited methods, values returned from calls, dynamic dispatch and star imports are not followed yet.</p>
+        <p>It follows calls through imports and same-file names, and method calls where the code ties the object to a class by name. Inherited methods, values returned from calls, dynamic dispatch and star imports are not followed yet.</p>
       </details>
       <details>
         <summary>Who gets told, and when?</summary>
