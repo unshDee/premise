@@ -113,22 +113,44 @@ main broken.
 .venv/bin/premise demo --watch
 ```
 
-![premise watch: three edits on branch b will break when merged](docs/watch-stale.png)
+![premise watch at the step where branch a lands: branch b's edit list with three edits marked stale, the diff of cpu.py with the line that calls convert_weights() marked, and the Premise panel saying three edits will break](docs/watch-stale.png)
 
-opens a local page and replays the race: each branch is a line, each edit a
-node. When agent A's change lands on `main`, red arcs run from that change to
-every edit it just broke, and an orange one to the code built on those. When
-agent B is told and fixes its callers, they turn green.
+opens a local page laid out like a desktop git client and replays the race.
+Pick a branch in the bar at the top. The list on the left is that branch's
+recorded edits in order, each marked if it is stale (✕, or ! when it is only to
+re-check), built on a stale edit (▲), a fix (✓) or the change that broke others
+(◆). The middle shows the selected edit's code as a diff, from the text the
+recorder stored for each function it wrote and replaced: in a stale edit the
+line that calls the changed function is marked with what changed, and the
+change that broke others shows its old and new signature. The panel on the
+right is what `premise check` reports for that branch. Clicking a file there
+jumps to that edit and its marked line. Under the code, the branches are drawn
+as lines with a node per edit; click a node to select it. When agent A's change
+lands on `main`, red arcs run from it to every edit it just broke, and an
+orange one to the code built on those. When agent B is told and fixes its
+callers, they turn green.
+
+![premise watch at the last step: the fix to test_cpu.py as a diff, and the Premise panel saying branch b is safe to merge](docs/watch-fixed.png)
 
 `premise watch` is the same page on your own repository, live: it reads the
-store every second and a half, so nodes appear as your agents edit. Click a
-node for the edit behind it. **Replay** plays how the current state came about,
-with a one-sentence caption for each step, pausing longer on the landing and
-the warning. Step with **Back** and **Forward** (or the arrow keys), drag the
-slider, press space to pause, and pick a speed. Adding `#13` to the address
-opens the page at step 13. It is a local server on `127.0.0.1` with no dependencies beyond
-the standard library, and everything on it comes from the same check that
-`premise` prints.
+store every second and a half, so edits appear as your agents make them.
+**Replay** plays how the current state came about, following each edit as it
+happens, with a one-sentence caption for each step and a longer pause on the
+landing and the warning. Step with **Back** and **Forward** (or the arrow
+keys), drag the slider, press space to pause, and pick a speed. Adding `#13` to
+the address opens the page at step 13. The page is dark, with a **Light**
+switch in the bar.
+
+What it cannot show: the store keeps text for Python functions, classes and
+top-level code, up to 8000 characters each, so an edit to any other file reads
+"No recorded text for this edit", a longer function is cut and labelled
+"truncated", and top-level code has no line numbers. The marked line is found
+by looking for the function's name in that text, not by parsing it. Only
+branches that have, or had, a stale edit are listed.
+
+It is a local server on `127.0.0.1` with no dependencies beyond the standard
+library, the page loads nothing from the network, and everything on it comes
+from the same check that `premise` prints.
 
 ## Try it
 
