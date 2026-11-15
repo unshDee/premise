@@ -104,6 +104,23 @@ got = check.read(W, "MATCH (t:ToolCall {branch: 'b'}) OPTIONAL MATCH (t)-[:REPLA
                     "RETURN t.id AS id, t.tool AS tool, v.name AS gone ORDER BY gone")
 assert got == [{"id": "s-b_02", "tool": "Bash", "gone": "<module>"}, {"id": "s-b_02", "tool": "Bash", "gone": "refund"}], got
 
+# `git merge main` through Bash brings in A's change: not an edit by B's session.
+# A file B then changes and commits in one Bash call is.
+repo, store = scenario("bash-merge", base)
+b, a = (demo.Session(demo.worktree(repo, x), f"s-{x}", store) for x in "ba")
+edits(SIG)(a)
+demo.commit(a.cwd, "a")
+assert demo.git("merge", "--no-edit", "a", cwd=repo).returncode == 0
+b.bash("PreToolUse")
+assert demo.git("merge", "--no-edit", "main", cwd=b.cwd).returncode == 0
+b.bash("PostToolUse")
+b.bash("PreToolUse")
+(b.cwd / "refunds.py").write_text(CALLER)
+demo.commit(b.cwd, "b")
+b.bash("PostToolUse")
+got = check.read(repo, "MATCH (t:ToolCall {branch: 'b'}) RETURN t.id AS id")
+assert got == [{"id": "s-b_02"}], got
+
 # --- recorder edge cases ------------------------------------------------------
 # CRLF file: editing one function replaces exactly the version that was read.
 repo, store = scenario("crlf", {"m.py": "def keep():\r\n    return 1\r\n\r\n\r\ndef change():\r\n    return 2\r\n"})

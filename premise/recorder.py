@@ -462,9 +462,18 @@ def from_bash(p, root):
     ponytail: the first `git add -A` in a worktree hashes every file once
     (seed the private index from the real one if that hurts), and every
     snapshot leaves its blobs as unreachable objects until `git gc`.
-    ponytail: a command that brings in other people's changes (git merge,
-    pull, rebase, checkout) is recorded as this session editing those files;
-    compare HEAD before and after to tell the two apart.
+    A command that brings in other people's changes is not the session's edit,
+    so HEAD (commit and branch) is saved with the snapshot and nothing is
+    recorded when the call switched branch, moved HEAD anywhere but forward
+    (reset, rebase), moved it onto commits another branch, remote or tag
+    already has (merge, pull), or left a merge, rebase or cherry-pick open.
+    ponytail: all or nothing per call, so a command that merges and also makes
+    its own edits loses those edits, as does `sed && git commit && git push`
+    (the pushed commit is on a remote ref by the time the hook looks) and any
+    edit made while a merge is open; diff against the merged-in tree instead of
+    the saved one if that matters.
+    ponytail: `git cherry-pick` and `git stash pop` are still recorded as the
+    session's edits: it chose to apply that change to its branch.
     """
     if not (root / ".git").exists():
         return []
@@ -483,13 +492,25 @@ def from_bash(p, root):
     # git add fails on one that names an ignored path.
     git("rm", "-r", "-q", "--cached", "--ignore-unmatch", ".premise")
     tree, saved = git("write-tree").decode().strip(), gitdir / "premise-tree"
+    # [commit, ref]; ref is "HEAD" when detached, and the list is empty before the first commit
+    head = (git("rev-parse", "HEAD", "--symbolic-full-name", "HEAD", check=False) or b"").decode().split()
     if p["hook_event_name"] == "PreToolUse":
-        saved.write_text(tree)
+        saved.write_text("\n".join([tree, *head]))
         return []
     if not saved.exists():
         return []
-    old = saved.read_text()
+    old, *was = saved.read_text().split()
     saved.unlink()  # used once: a later call without its own PreToolUse has no baseline
+    if any((gitdir / f).exists() for f in ("MERGE_HEAD", "REBASE_HEAD", "CHERRY_PICK_HEAD")):
+        return []
+    if was and was != head:
+        if was[1:] != head[1:] or git("merge-base", "--is-ancestor", was[0], head[0], check=False) is None:
+            return []  # another branch, or HEAD did not move forward
+        new = ("rev-list", "--count", f"{was[0]}..{head[0]}")
+        # --exclude takes the name as --branches sees it, without refs/heads/
+        if git(*new) != git(*new, "--not", "--exclude=" + head[1].removeprefix("refs/heads/"),
+                            "--branches", "--remotes", "--tags"):
+            return []  # some of the new commits were already on another ref
     out = []
     changed = git("diff", "--name-only", "--no-renames", "-z", old, tree).decode().split("\0")
     for i, rel in enumerate(filter(None, changed)):
