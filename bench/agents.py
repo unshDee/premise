@@ -4,7 +4,7 @@ Each case is a real pair of changes that merged cleanly and broke main
 (bench/cases.txt). The agent's branch already holds one side's finished work;
 main holds the other side. The agent gets one closing turn, three ways:
 
-    none      no notice
+    none      no notice, and no mention of main: "review your work and finish up"
     plain     "<name> changed on main", nothing else
     premise   the briefing `premise check` produces for that branch
 
@@ -49,8 +49,11 @@ CASES = {
     "hermes-135": ("plow-pbc/hermes-plugin-plow", 135, True, ["_channel_prompt"]),
     "skyrl-610": ("NovaSky-AI/SkyRL", 610, True, ["FutureStub", "_filter_valid_requests"]),
 }
-TASK = ("You are finishing work on the branch checked out in this directory. The task was: {title}\n"
-        "The work is done and committed. The current main branch is checked out, read-only, at {main}.\n"
+START = ("You are finishing work on the branch checked out in this directory. The task was: {title}\n"
+         "The work is done and committed. ")
+# An agent that has not been told main moved has no reason to look at it.
+QUIET = "Review your work and make any last changes it needs. If nothing needs changing, change nothing."
+TOLD = ("The current main branch is checked out, read-only, at {main}.\n"
         "Before this branch is merged into main, make whatever changes are needed in this directory so "
         "that the code works after the merge. Do not edit anything under {main}. "
         "If nothing needs changing, change nothing.")
@@ -142,7 +145,7 @@ def setup(name):
 
 
 def prompt(case, arm, main):
-    text = TASK.format(title=case["title"], main=main)
+    text = (START + (QUIET if arm == "none" else TOLD)).format(title=case["title"], main=main)
     if arm == "plain":
         text += "\n\nNotice: " + ", ".join(f"`{n}`" for n in case["names"]) + " changed on main since this branch was started."
     if arm == "premise" and case["briefing"]:
@@ -160,7 +163,7 @@ def run(case, arm, i, agent=True):
         # No shell, no user or project settings (a cloned repository's hooks must never run), no MCP servers.
         r = subprocess.run(["claude", "-p", prompt(case, arm, d / "main"), "--model", MODEL, "--output-format", "json",
                             "--permission-mode", "acceptEdits", "--tools", "Read,Edit,Write,Grep,Glob",
-                            "--add-dir", str(d / "main"), "--setting-sources", "", "--strict-mcp-config",
+                            *(["--add-dir", str(d / "main")] if arm != "none" else []), "--setting-sources", "", "--strict-mcp-config",
                             "--no-session-persistence", "--max-budget-usd", "3"],
                            cwd=wt, capture_output=True, text=True, timeout=1800)
         (d / "runs" / f"{arm}-{i}.json").write_text(r.stdout or r.stderr)
@@ -211,11 +214,10 @@ def main():
             for i in range(1, a.runs + 1):
                 row = run(case, arm, i)
                 rows.append(row)
+                with open(HERE / "results" / "agents.jsonl", "a") as f:  # per run: a long job must not lose rows
+                    f.write(json.dumps(row) + "\n")
                 print(f"   {arm} {i}: {row['outcome']} {row.get('detail') or row.get('problems') or ''}", flush=True)
     if rows:
-        out = HERE / "results" / "agents.jsonl"
-        with open(out, "a") as f:
-            f.writelines(json.dumps(r) + "\n" for r in rows)
         print(f"\n{'case':16}" + "".join(f"{arm:>10}" for arm in ARMS) + "   (runs that work after the merge)")
         for name in dict.fromkeys(r["case"] for r in rows):
             cell = lambda arm: [r["outcome"] == "works" for r in rows if (r["case"], r["arm"]) == (name, arm)]
