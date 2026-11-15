@@ -1,9 +1,14 @@
-"""`premise watch`: a local page that draws every branch, its edits and the
-broken premises between them, live, with a replay of how it got there.
+"""`premise watch`: a local page that shows every branch with a broken premise
+the way a desktop git client would: its recorded edits, the code each one wrote
+as a diff, and what `premise check` says about it, live, with a replay of how
+it got there.
 
 The server is stdlib only. It turns check results into lanes, an ordered list
-of events and the links between edits; the page (watch.html) only draws.
+of events (each edit with the recorded text of the symbols it wrote and
+replaced, as diff rows), the links between edits and one panel per checked
+branch; the page (watch.html) only draws.
 """
+import difflib
 import json
 import time
 import webbrowser
@@ -17,6 +22,47 @@ from .report import short
 PAGE = Path(__file__).with_name("watch.html")
 # ponytail: the agent is guessed from the tool-call id each CLI uses; store it on the Session if this drifts.
 AGENTS = {"toolu_": "Claude Code", "exec-": "Codex", "call_": "agy", "sess-": "demo agent"}
+WHAT = {"signature": "changed its signature", "body": "changed its body", "removed": "was removed", "file": "changed"}
+CODE = """
+MATCH (t:ToolCall)-[r:WROTE|REPLACED]->(v:SymbolVersion) WHERE t.id IN $ids
+RETURN t.id AS id, type(r) AS rel, v.name AS name, v.start AS start, v.text AS text
+"""
+
+
+def code(cwd, ids):
+    """{edit id: the symbols it touched}, each as diff rows [sign, old line, new line, text]
+    built from the version the edit REPLACED and the one it WROTE. A symbol with
+    no recorded text (a file that is not parseable Python) is left out."""
+    touched = {}
+    for r in check.read(cwd, CODE, {"ids": ids}):
+        touched.setdefault(r["id"], {}).setdefault(r["name"], {})[r["rel"]] = r
+    out = {}
+    for edit, names in touched.items():
+        blocks = []
+        for name, v in names.items():
+            if any(name.startswith(n + ".") for n in names):
+                continue  # inside a class this edit also rewrote: the class's diff shows it
+            old, new = v.get("REPLACED"), v.get("WROTE")
+            # ponytail: a text of exactly the cap counts as cut; store a flag in the recorder if that matters.
+            cut = [bool(x) and len(x["text"] or "") >= recorder.TEXT_CAP for x in (old, new)]
+            # A cut text ends mid-line, at a different place on each side: leave that line out of the diff.
+            a, b = ((x["text"] or "").splitlines()[:-1 if c else None] if x else [] for x, c in zip((old, new), cut))
+            if not a and not b:
+                continue
+            # Top-level statements are stored joined together, so their line numbers are not known.
+            at = [x["start"] if x and name != "<module>" else None for x in (old, new)]
+            no = lambda side, i: at[side] + i if at[side] else None
+            rows = []
+            for tag, i1, i2, j1, j2 in difflib.SequenceMatcher(None, a, b, autojunk=False).get_opcodes():
+                if tag == "equal":
+                    rows += [[" ", no(0, i), no(1, j), a[i]] for i, j in zip(range(i1, i2), range(j1, j2))]
+                else:
+                    rows += [["-", no(0, i), None, a[i]] for i in range(i1, i2)]
+                    rows += [["+", None, no(1, j), b[j]] for j in range(j1, j2)]
+            blocks.append({"name": name, "start": (new or old)["start"], "rows": rows, "new": not old, "deleted": not new,
+                           "truncated": any(cut)})
+        out[edit] = sorted(blocks, key=lambda k: (k["name"] != "<module>", k["start"]))
+    return out
 
 
 def model(cwd, base="main"):
@@ -39,6 +85,10 @@ def model(cwd, base="main"):
     events = [{"ts": e["ts"], "type": "edit", "lane": e["branch"], "id": e["id"], "file": e["file"], "tool": e["tool"],
                "wrote": [n.split(".")[-1] + "()" for n in e["wrote"] if n and not n.startswith("<")]}
               for e in edits.values() if e["branch"] in lanes]
+    # ponytail: every poll carries every edit's text; send it per edit on demand if a store makes /state heavy.
+    texts = code(cwd, [e["id"] for e in events])
+    for e in events:
+        e["code"] = texts.get(e["id"], [])
     base_ts = max((r["base_ts"] for r in results), default=0)
     for b in set(changes.values()) - {base}:  # where a changer's work reaches the base
         mine = [e["ts"] for e in edits.values() if e["branch"] == b and (e["id"] in changes or e["ts"] < base_ts + 10**9)]
@@ -52,10 +102,14 @@ def model(cwd, base="main"):
         del e["ts"]  # nanoseconds do not survive JSON numbers; the order is what matters
 
     fixes = {f["edit"]: f["fixes"] for f in flagged}
-    links = [{"from": c["edit"], "to": f["edit"], "kind": "stale", "symbol": short(f["symbol"]), "fixed_by": f["fixes"]}
-             for f in flagged for c in f["changed_by"]]
+    what = lambda f, changes: "; ".join(changes).replace("`", "") or WHAT[f["severity"]]
+    links = [{"from": c["edit"], "to": f["edit"], "kind": "stale", "symbol": short(f["symbol"]), "fixed_by": f["fixes"],
+              "what": what(f, f["changes"]), "callers": f["callers"] or []}
+             # `from` is None when the base changed in a way nobody recorded (a commit made outside an agent session).
+             for f in flagged for c in f["changed_by"] or [{"edit": None}]]
     links += [{"from": d["root"], "to": d["edit"], "kind": "built", "symbol": short(d["wrote"]),
-               "through": [n.split(".")[-1] + "()" for n in d["through"]], "fixed_by": fixes.get(d["root"], [])}
+               "through": [n.split(".")[-1] + "()" for n in d["through"]], "fixed_by": fixes.get(d["root"], []),
+               "callers": [d["wrote"].partition("#")[2]]}
               for r in results for d in r["built_on"] if d["edit"] != d["root"]]
     panels = []
     for r in results:
@@ -66,6 +120,7 @@ def model(cwd, base="main"):
                 "was": header(f["rested_on"]), "now": header(f["now"]), "changes": [],
                 "changed_by": [{"branch": c["branch"], "prompt": c["prompt"]} for c in f["changed_by"]], "edits": []})
             s["changes"] += [c for c in f["changes"] if c not in s["changes"]]
+            s["what"] = what(f, s["changes"])
             s["edits"].append({"id": f["edit"], "file": f["file"], "fixed_by": f["fixes"], "verdict": f["verdict"],
                                "where": ", ".join(c + "()" for c in f["callers"] or [] if not c.startswith("<"))})
         panels.append({"branch": r["branch"], "merges_cleanly": r["merges_cleanly"], "symbols": list(symbols.values()),

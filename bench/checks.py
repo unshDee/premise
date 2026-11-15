@@ -289,6 +289,11 @@ m = watch.model(paths["b"])
 assert [lane["name"] for lane in m["lanes"]] == ["main", "a", "b"], m["lanes"]
 assert sorted(link["kind"] for link in m["links"]) == ["built", "stale", "stale", "stale"], m["links"]
 assert [e["type"] for e in m["events"]].count("land") == 1 and not any(link["fixed_by"] for link in m["links"])
+# Each edit carries the recorded text of what it wrote and replaced, as diff rows [sign, old line, new line, text].
+code = {e["id"]: {b["name"]: b for b in e["code"]} for e in m["events"] if e["type"] == "edit"}
+assert code["sess-b_03"]["serve_on_cpu"]["new"] and all(r[0] == "+" for r in code["sess-b_03"]["serve_on_cpu"]["rows"])
+assert [r[:3] for r in code["sess-a_02"]["convert_weights"]["rows"][:3]] == [["-", 6, None], ["+", None, 6], [" ", 7, 7]], code["sess-a_02"]
+assert not any(b["truncated"] for blocks in code.values() for b in blocks.values())
 demo.resolve(paths)
 m = watch.model(paths["b"])
 assert "told" in [e["type"] for e in m["events"]] and all(link["fixed_by"] for link in m["links"]), m["links"]
