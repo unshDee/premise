@@ -368,8 +368,12 @@ not be the session that made the edits.
   - Only the worktree the command started in is looked at. A command that
     changes files in another worktree is missed.
   - A command that brings in other people's changes (`git merge`, `git pull`,
-    `git rebase`, `git checkout`) is recorded as this session editing those
-    files, which can show up later as a finding it did not earn.
+    `git rebase`, `git checkout`, `git reset`) is not recorded as an edit.
+    That is all or nothing for the call: a command that merges and also edits
+    files itself loses those edits, and so does one that edits, commits and
+    pushes in one go, or any Bash edit made while a merge is still open.
+    `git cherry-pick` and `git stash pop` are recorded as this session's
+    edits.
   - Files matched by `.gitignore` are skipped, and so is a change to an
     existing binary file.
   - The first snapshot in a worktree hashes every file once, so the first Bash
