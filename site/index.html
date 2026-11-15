@@ -10,7 +10,7 @@
 <meta property="og:title" content="Premise: every edit rests on a premise">
 <meta property="og:description" content="Premise records what each agent's edits rest on in a Relate graph, and tells the agent when a function it calls has changed on the base branch.">
 <meta name="theme-color" content="#060c0e">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='4' fill='%23060c0e'/%3E%3Ccircle cx='8' cy='8' r='3.5' fill='%23f0705a'/%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23060c0e'/%3E%3Cg transform='translate(5 5) scale(.6875)' fill='%23faf8f5'%3E%3Ccircle cx='16' cy='8' r='5.5'/%3E%3Ccircle cx='6.5' cy='24' r='5.5'/%3E%3Ccircle cx='25.5' cy='24' r='4.3' fill='none' stroke='%23faf8f5' stroke-width='2.4'/%3E%3C/g%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600&display=swap">
@@ -83,7 +83,8 @@
   .rail { position: fixed; left: 18px; top: 50%; transform: translateY(-50%); z-index: 30; width: 48px; padding: 14px 0 12px; display: flex; flex-direction: column; align-items: center; gap: 10px; border-radius: 26px; }
   .rail ol { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
   .rail a { position: relative; display: flex; align-items: center; justify-content: center; width: 48px; height: 30px; text-decoration: none; color: var(--snow); }
-  .rail .mark { height: 34px; font: 400 26px/1 var(--serif); } .rail .mark i { color: var(--red); font-style: normal; }
+  .pm { width: 1em; height: 1em; flex: none; }
+  .rail .mark { height: 34px; font-size: 22px; }
   .rail .sep { width: 20px; border-top: 1px solid rgba(255, 255, 255, .22); }
   .rail .dot { width: 8px; height: 8px; border-radius: 8px; border: 1.5px solid rgba(250, 248, 245, .75); transition: height .25s var(--ease), background-color .25s, border-color .25s; }
   .rail a:hover .dot { border-color: #fff; background: rgba(255, 255, 255, .4); }
@@ -97,7 +98,7 @@
   .dock { display: none; position: fixed; left: 50%; bottom: 14px; transform: translateX(-50%); z-index: 30; }
   .dock summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: 12px; padding: 10px 16px 10px 18px; border-radius: 999px; font: 500 14px/20px var(--sans); white-space: nowrap; }
   .dock summary::-webkit-details-marker { display: none; }
-  .dock .word { font: 400 22px/1 var(--serif); } .dock .word i { color: var(--red); font-style: normal; }
+  .dock .word { display: inline-flex; align-items: center; gap: 8px; font: 400 22px/1 var(--serif); } .dock .word .pm { font-size: 18px; }
   .dock .now { color: var(--snow-2); max-width: 9.5em; overflow: hidden; text-overflow: ellipsis; }
   .dock .burger { width: 16px; height: 10px; border-top: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; }
   .dock nav { position: absolute; left: 50%; bottom: calc(100% + 10px); transform: translateX(-50%); width: min(300px, 88vw); padding: 10px; display: grid; }
@@ -116,8 +117,8 @@
       radial-gradient(ellipse 64% 46% at 50% 47%, rgba(6, 12, 14, .52), transparent 72%),         /* local scrim behind the headline */
       radial-gradient(ellipse 120% 95% at 50% 42%, transparent 52%, rgba(6, 12, 14, .62) 100%),  /* vignette */
       linear-gradient(to bottom, transparent 70%, var(--night) 100%); }
-  .hero .brand { position: absolute; left: 32px; top: 24px; font: 400 30px/1 var(--serif); letter-spacing: -.01em; text-decoration: none; }
-  .hero .brand i { color: var(--red); font-style: normal; }
+  .hero .brand { position: absolute; left: 32px; top: 24px; display: inline-flex; align-items: center; gap: 10px; font: 400 30px/1 var(--serif); letter-spacing: -.01em; text-decoration: none; }
+  .hero .brand .pm { font-size: .8em; }
   .hero .inner { position: relative; text-align: center; padding: 120px 20px 110px; width: 100%; max-width: 1240px; }
   h1 { font-size: clamp(44px, 9.2vw, 142px); line-height: .96; letter-spacing: -.028em; text-shadow: 0 2px 44px rgba(0, 0, 0, .5); }
   h1 span { display: block; } h1 i { color: var(--gold); }
@@ -281,7 +282,7 @@
 </svg>
 
 <nav class="rail glass dark" id="rail" aria-label="Sections">
-  <a class="mark" href="#top" aria-label="Premise, top of page">p<i>.</i><span class="tip">Top</span></a>
+  <a class="mark" href="#top" aria-label="Premise, top of page"><svg class="pm" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="8" r="5.5" fill="currentColor"/><circle cx="6.5" cy="24" r="5.5" fill="currentColor"/><circle cx="25.5" cy="24" r="4.3" fill="none" stroke="currentColor" stroke-width="2.4"/></svg><span class="tip">Top</span></a>
   <span class="sep" aria-hidden="true"></span>
   <ol>
     <li><a href="#watch" aria-label="Watch it happen"><span class="dot"></span><span class="tip">Watch it happen</span></a></li>
@@ -300,7 +301,7 @@
 </nav>
 
 <details class="dock" id="dock">
-  <summary class="glass dark" aria-label="Menu"><span class="word">premise<i>.</i></span><span class="now" id="dock-now">Top</span><span class="burger" aria-hidden="true"></span></summary>
+  <summary class="glass dark" aria-label="Menu"><span class="word"><svg class="pm" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="8" r="5.5" fill="currentColor"/><circle cx="6.5" cy="24" r="5.5" fill="currentColor"/><circle cx="25.5" cy="24" r="4.3" fill="none" stroke="currentColor" stroke-width="2.4"/></svg>premise</span><span class="now" id="dock-now">Top</span><span class="burger" aria-hidden="true"></span></summary>
   <nav class="glass dark" aria-label="Sections">
     <a href="#top">Top</a>
     <a href="#watch">Watch it happen</a>
@@ -323,7 +324,7 @@
       <source src="media/hero.mp4" type="video/mp4">
     </video>
     <div class="shade"></div>
-    <a class="brand" href="#top" aria-label="Premise">premise<i>.</i></a>
+    <a class="brand" href="#top" aria-label="Premise"><svg class="pm" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="8" r="5.5" fill="currentColor"/><circle cx="6.5" cy="24" r="5.5" fill="currentColor"/><circle cx="25.5" cy="24" r="4.3" fill="none" stroke="currentColor" stroke-width="2.4"/></svg>premise</a>
     <div class="inner">
       <h1 id="h1"><span>Every edit rests</span><span>on a <i>premise.</i></span></h1>
       <p class="sub">When someone else changes code your agent built on, git says nothing. Premise tells the agent what changed and what to fix.</p>
