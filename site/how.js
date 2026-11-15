@@ -32,7 +32,7 @@
     v1.classList.toggle('gone', t >= 2.72);
     bline.classList.toggle('stale', t >= 2.8);
     agentB.style.height = (166 + 284 * ramp(t, 3.02, .34)).toFixed(1) + 'px';
-    var fixed = t >= 3.7; oldCall.className = 'hrow ' + (fixed ? 'del' : 'add'); oldCall.firstChild.textContent = fixed ? '−' : '+';
+    var fixed = t >= 3.44; oldCall.className = 'hrow ' + (fixed ? 'del' : 'add'); oldCall.firstChild.textContent = fixed ? '−' : '+';
     calls.forEach(function (c, n) {
       var a = n === 0 ? 1 : ez((x - n) / .12), b = n === STEPS - 1 ? 0 : ez((x - (n + 1) + .1) / .1);
       var o = a * (1 - b);
