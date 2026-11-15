@@ -1,0 +1,31 @@
+# Premise
+
+> Premise tells a coding agent when code its edits rest on has changed on the branch it is about to merge into. It covers the case where two branches merge without a git conflict and the merged code is broken anyway.
+
+Premise records what coding agents read and edit into a graph stored in an embedded Relate (by Neo4j) database inside the repository. Each edit is linked to the version of every function it calls. When that function changes on the base branch, Premise tells the agent at the end of its turn what changed and which of its call sites are affected. Only deterministic code writes to the graph; Premise itself calls no model.
+
+Things to know before citing it:
+
+- It works at symbol level for Python only. Other files are tracked as one whole-file hash.
+- It is a hackathon entry (Relate by Neo4j Hackathon 2026), not a finished product. Features and limits may change.
+- Evidence so far: in a test on seven real collisions, three runs each, the merged code worked in 19 of 21 runs when the agent was given Premise's briefing, 10 of 21 with a plain notice, and 0 of 21 with no notice. Replaying twelve real collisions from public repositories, Premise's check flagged the breaking call in 7 and missed 5.
+- It makes no claim about how often such collisions happen.
+- Hooks are provided for Claude Code, Antigravity CLI (agy) and Codex CLI.
+
+## Docs
+
+- [README](https://github.com/unshDee/premise/blob/main/README.md): what it does, the evidence and its limits, how it works, setup, and known limits
+- [Does it help](https://github.com/unshDee/premise/blob/main/README.md#does-it-help): the two measurements, how they were run, and what they do not show
+- [How it works](https://github.com/unshDee/premise/blob/main/README.md#how-it-works): record, link, check, grade, follow the chain, tell and track
+- [How Relate is used](https://github.com/unshDee/premise/blob/main/README.md#how-relate-is-used): the graph model and example queries
+- [Using it on your own repo](https://github.com/unshDee/premise/blob/main/README.md#using-it-on-your-own-repo): install and hook setup
+
+## Try it
+
+- [Interactive demo](demo.html): a browser simulation of the race that `premise demo` builds; nothing runs on the visitor's machine
+- [Source](https://github.com/unshDee/premise): `git clone`, then `premise demo --watch` replays the race on a local page
+
+## Optional
+
+- [Prior art](https://github.com/unshDee/premise/blob/main/README.md#prior-art): Premise is a practical implementation of an established idea, not a new one
+- [Media credits](CREDITS.md): sources and licences for the footage and logo used on the site
