@@ -6,6 +6,18 @@
       "runtimeExecutable": ".venv/bin/premise",
       "runtimeArgs": ["demo", "--watch", "--no-open"],
       "port": 7373
+    },
+    {
+      "name": "premise-site",
+      "runtimeExecutable": ".venv/bin/python",
+      "runtimeArgs": ["-m", "http.server", "7400", "--bind", "127.0.0.1", "--directory", "site"],
+      "port": 7400
+    },
+    {
+      "name": "premise-demo-preview",
+      "runtimeExecutable": ".venv/bin/python",
+      "runtimeArgs": ["-m", "http.server", "7410", "--bind", "127.0.0.1", "--directory", ".claude/worktrees/agent-a0988a623409ea56f/site"],
+      "port": 7410
     }
   ]
 }
