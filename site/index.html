@@ -158,7 +158,7 @@
 
   /* how it works: four dark cards */
   .cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; margin: 72px 0 0; padding: 0; list-style: none; }
-  .cards li { position: relative; background: radial-gradient(120% 90% at 70% 0%, #1b2d34 0%, #0b1418 60%, var(--night) 100%); color: var(--snow); border-radius: 20px; padding: 30px 32px 34px;
+  .cards li { position: relative; background: #132024; color: var(--snow); border-radius: 20px; padding: 30px 32px 34px;
               min-height: 440px; display: flex; flex-direction: column; overflow: hidden; }
   .cards .eyebrow { color: var(--snow-2); display: flex; gap: 12px; } .cards .eyebrow b { color: var(--gold); font-weight: 400; }
   .cards svg { width: 100%; height: auto; margin: auto 0; max-height: 230px; }
@@ -187,6 +187,10 @@
   .fourth { display: flex; align-items: center; gap: 20px 36px; flex-wrap: wrap; margin-top: 64px; padding-top: 44px; border-top: 1px solid var(--line); }
   .fourth .n { font: 400 clamp(56px, 6vw, 84px)/.9 var(--serif); letter-spacing: -.03em; white-space: nowrap; } .fourth .n small { font-size: .36em; letter-spacing: 0; color: var(--ink-2); }
   .fourth p { flex: 1 1 300px; max-width: 30em; }
+  .fn a { font: 600 .6em/1 var(--sans); color: var(--teal); text-decoration: none; padding: 0 2px; vertical-align: super; }
+  .notes { padding: 0 0 72px; } .notes ol { margin: 0; padding: 28px 0 0 20px; border-top: 1px solid rgba(0, 0, 0, .12); font-size: 13.5px; line-height: 1.6; color: var(--ink-2); max-width: 60em; }
+  .notes li { margin-bottom: 10px; } .notes b { color: var(--ink); font-weight: 600; } .notes a { color: var(--teal); text-underline-offset: 3px; }
+  .notes li:target { background: rgba(0, 0, 0, .05); }
   .fine { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 28px 64px; margin-top: 72px; font-size: 15px; line-height: 1.6; color: var(--ink-2); }
   .fine h3 { font: 600 15px/1.5 var(--sans); color: var(--ink); margin-bottom: 8px; }
   .fine ul { margin: 0; padding-left: 18px; } .fine li { margin-bottom: 6px; }
@@ -438,7 +442,7 @@
   <div class="wrap">
     <div class="head rv">
       <h2>Does it help</h2>
-      <p class="lead">Real agents on seven real collisions, 21 runs each way. How many times the merged code worked:</p>
+      <p class="lead">Real agents on seven real collisions, 21 runs each way.<sup class="fn"><a href="#fn1" id="fnref1" aria-label="Footnote 1: what this test does not show">1</a></sup> How many times the merged code worked:</p>
     </div>
 
     <div class="trio">
@@ -467,24 +471,9 @@
     <div class="fourth rv">
       <div class="n">7<small> of 12</small></div>
       <div class="dots" role="img" aria-label="7 of 12 cases flagged, 5 missed"><i class="hit" style="--n: 7"></i><i class="miss" style="--n: 5"></i></div>
-      <p>real collisions where the check named the call that broke. The five it missed are changes in what a function returns or does.</p>
+      <p>real collisions where the check named the call that broke. The five it missed are changes in what a function returns or does.<sup class="fn"><a href="#fn2" id="fnref2" aria-label="Footnote 2: what we do not claim">2</a></sup></p>
     </div>
 
-    <div class="fine rv">
-      <div>
-        <h3>What this test does not show</h3>
-        <ul>
-          <li>The judge checks that calls bind and removed names are gone. It does not run tests or check behaviour.</li>
-          <li>Three runs per cell, one model (Claude Sonnet), seven cases. In three cases the roles are swapped.</li>
-          <li>The agent told nothing has no reason to look at main, so its zero is the baseline, not a finding.</li>
-          <li>The agent's earlier work is replayed into the graph, not recorded from a live session.</li>
-        </ul>
-      </div>
-      <div>
-        <h3>What we do not claim: how often this happens</h3>
-        <p>We replayed 1,950 merged PRs from 13 repositories. Of 619 where the base had moved under new Python code, the check would have briefed the agent on one, and none of the candidates we read by hand was a real break. The twelve cases show it happens, not how often. <a href="https://github.com/unshDee/premise#does-it-help">Method and raw rows</a></p>
-      </div>
-    </div>
   </div>
 </section>
 
@@ -556,6 +545,15 @@ sess-b_05, test_cpu.py,  import, ["test_cpu_conversion_keeps_every_weight"]</pre
       <img src="watch-page.png" width="1440" height="860" loading="lazy" alt="The premise watch page, laid out like a desktop git client: the edits recorded on branch b on the left, the selected edit's code in the middle with the stale call to convert_weights marked, and Premise's report on the right reading 3 edits will break. A small branch graph and replay controls sit underneath.">
       <figcaption>The page that <code>premise demo --watch</code> opens.</figcaption>
     </figure>
+  </div>
+</section>
+
+<section class="notes" id="notes" aria-label="Footnotes">
+  <div class="wrap">
+    <ol>
+      <li id="fn1"><b>What this test does not show.</b> The judge checks that calls bind and removed names are gone; it does not run tests or check behaviour. Three runs per cell, one model (Claude Sonnet), seven cases; in three cases the roles are swapped. The agent told nothing has no reason to look at main, so its zero is the baseline, not a finding. The agent's earlier work is replayed into the graph, not recorded from a live session. <a href="#fnref1" aria-label="Back to the text">↩</a></li>
+      <li id="fn2"><b>What we do not claim: how often this happens.</b> We replayed 1,950 merged PRs from 13 repositories. Of 619 where the base had moved under new Python code, the check would have briefed the agent on one, and none of the candidates we read by hand was a real break. The twelve cases show it happens, not how often. <a href="https://github.com/unshDee/premise#does-it-help">Method and raw rows</a> <a href="#fnref2" aria-label="Back to the text">↩</a></li>
+    </ol>
   </div>
 </section>
 
