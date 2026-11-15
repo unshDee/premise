@@ -205,7 +205,7 @@
   .panel { position: relative; border-radius: 40px; overflow: hidden; background: var(--night) center / cover no-repeat; color: var(--snow); padding: 96px 56px 56px; }
   .panel::before { content: ""; position: absolute; inset: 0; background: radial-gradient(ellipse 90% 70% at 50% 40%, rgba(6, 12, 14, .5), rgba(6, 12, 14, .78)); }
   .panel > * { position: relative; }
-  .panel .logo { display: block; width: 84px; height: 70px; margin: 0 auto 40px; image-rendering: pixelated; image-rendering: crisp-edges; }
+  .panel .logo { display: block; width: min(440px, 78%); height: auto; margin: 28px auto 0; }
   .panel .lead { color: rgba(250, 248, 245, .9); } .panel .more { color: var(--snow); }
   .term { margin: 64px auto 0; max-width: 920px; overflow: hidden; text-align: left; }
   .term .eyebrow { padding: 18px 26px; color: var(--snow-2); border-bottom: 1px solid var(--hair); }
@@ -524,8 +524,7 @@
   <div class="wrap">
     <div class="panel rv" style="background-image: url(media/hero.jpg)">
       <div class="head">
-        <img class="logo" src="media/relate-logomark.svg" width="84" height="70" alt="Relate logomark">
-        <h2>Built on Relate <span style="font-size:.42em;opacity:.7;white-space:nowrap">by Neo4j</span></h2>
+        <h2>Built on<img class="logo" src="media/relate-lockup.svg" width="517" height="66" alt="Relate by Neo4j"></h2>
         <p class="lead">The graph lives in an embedded <a href="https://relatedb.ai/">Relate</a> store in your repository. No server, no configuration.</p>
       </div>
       <div class="term glass dark">
@@ -536,7 +535,7 @@ sess-b_04, width_log.py, import, ["log_width"]
 sess-b_05, test_cpu.py,  import, ["test_cpu_conversion_keeps_every_weight"]</pre>
       </div>
       <p class="head"><a class="more" href="https://github.com/unshDee/premise#how-relate-is-used">How Relate is used</a></p>
-      <p class="marks">Relate and the Relate logo are trademarks of Neo4j, Inc., used here only to identify the product. Premise is an independent hackathon entry and is not endorsed by Neo4j.</p>
+      <p class="marks">Relate, Neo4j and their logos are trademarks of Neo4j, Inc., used here only to identify the product. Premise is an independent hackathon entry and is not endorsed by Neo4j.</p>
     </div>
   </div>
 </section>
