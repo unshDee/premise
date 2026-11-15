@@ -164,6 +164,10 @@
   .cards svg { width: 100%; height: auto; margin: auto 0; max-height: 230px; }
   .cards svg text { font: 13px var(--mono); fill: var(--snow-2); }
   .cards h3 { font-size: clamp(28px, 2.7vw, 38px); line-height: 1.08; letter-spacing: -.015em; max-width: 13em; }
+  /* one step at a time: each card sticks, and the next one slides up over it as the page scrolls */
+  .cards { grid-template-columns: minmax(0, 1fr); gap: 0; max-width: 940px; margin-left: auto; margin-right: auto; padding-bottom: 8vh; }
+  .cards li { position: sticky; top: clamp(72px, 14vh, 150px); min-height: min(560px, 68vh); margin-bottom: 42vh; box-shadow: 0 -18px 50px rgba(6, 12, 14, .3); }
+  .cards li:last-child { margin-bottom: 0; }
   .hollow { fill: var(--fillbg); stroke-width: 1.6; }
   .chip { fill: rgba(255, 255, 255, .06); stroke: var(--hair); }
 
@@ -387,7 +391,7 @@
       <p class="lead">Premise records what each agent's edits rest on, in a Relate graph. Only deterministic code writes to it.</p>
     </div>
     <ol class="cards">
-      <li class="rv">
+      <li>
         <div class="eyebrow"><b>01</b>Record</div>
         <svg viewBox="0 0 360 150" aria-hidden="true">
           <path d="M20 86 H340" stroke="var(--l2)" stroke-width="1.7" fill="none"/>
@@ -398,7 +402,7 @@
         </svg>
         <h3>A hook records every read and edit, and what shell commands change.</h3>
       </li>
-      <li class="rv">
+      <li>
         <div class="eyebrow"><b>02</b>Link</div>
         <svg viewBox="0 0 360 150" aria-hidden="true">
           <rect class="chip" x="186" y="18" width="158" height="34" rx="17"/><text x="265" y="40" text-anchor="middle" style="fill: var(--snow)">convert_weights v1</text>
@@ -409,7 +413,7 @@
         </svg>
         <h3>Each edit is linked to the version of the code it calls.</h3>
       </li>
-      <li class="rv">
+      <li>
         <div class="eyebrow"><b>03</b>Check and grade</div>
         <svg viewBox="0 0 360 150" aria-hidden="true">
           <rect class="chip" x="16" y="18" width="150" height="34" rx="17"/><text x="91" y="40" text-anchor="middle" style="text-decoration: line-through">convert_weights v1</text>
@@ -422,7 +426,7 @@
         </svg>
         <h3>One traversal finds every edit that rests on a changed version.</h3>
       </li>
-      <li class="rv">
+      <li>
         <div class="eyebrow"><b>04</b>Tell and track</div>
         <svg viewBox="0 0 360 150" aria-hidden="true">
           <path d="M20 86 H340" stroke="var(--l2)" stroke-width="1.7" fill="none"/>
