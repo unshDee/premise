@@ -17,10 +17,10 @@ BENCH = Path(__file__).resolve().parent
 paths = demo.build(BENCH / "run" / "race")
 os.environ["PREMISE_STORE"] = str(paths["store"])
 
-EXPECTED = {"sess-b_03", "sess-b_04", "sess-b_05"}  # the three callers of the old total()
+EXPECTED = {"sess-b_03", "sess-b_04", "sess-b_05"}  # the three callers that still pass input_dtype
 b, c = check.check(paths["b"]), check.check(paths["c"])
 merges = {x: demo.git("merge", "--no-edit", x, cwd=paths["repo"]).returncode for x in ("b", "c")}
-broken = subprocess.run([sys.executable, "-c", "import refunds; refunds.refund_total([('x', 1.0)])"],
+broken = subprocess.run([sys.executable, "-c", "import width_log; width_log.log_width({'weights': [1.0], 'scale': 0.5, 'bits': 8})"],
                         cwd=paths["repo"], capture_output=True, text=True)
 
 flagged = {f["edit"] for f in b["findings"]}

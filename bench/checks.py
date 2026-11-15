@@ -214,19 +214,19 @@ paths = demo.build(W / "tell")
 os.environ["PREMISE_STORE"] = str(paths["store"])
 b = demo.Session(paths["b"], "sess-b", paths["store"])
 reason = json.loads(b.stop()[1].stdout)["reason"]
-assert "pricing.py#total" in reason and "support.py (goodwill_credit, through refund_total)" in reason, reason
+assert "kernels.py#convert_weights on main no longer takes `input_dtype`" in reason, reason
+assert "warmup.py (warm_up, through log_width)" in reason, reason
 assert b.stop()[1].stdout == ""                                   # not repeated
 assert demo.git("merge", "--no-edit", "main", cwd=paths["b"]).returncode == 0
 r = check.check(paths["b"])
 assert len(r["findings"]) == 3 and r["breaking"] == 3, r["findings"]
 
-# Fixed without merging: told, then B rewrites the caller in place (keyword argument
-# works with both signatures). That edit is the fix, and is not itself flagged.
+# Fixed without merging: told, then B rewrites the caller in place. That edit is the fix, and is not itself flagged.
 b.n = 7  # continue the recorded session's tool-call numbering
-b.edit("refunds.py", "total(items, 0.2)", "total(items, tax_rate=0.2)")
+b.edit("width_log.py", ', input_dtype="bf16")', ")")
 r = check.check(paths["b"])
-assert sorted(f["file"] for f in r["findings"]) == ["cli.py", "shipping.py"], r["findings"]
-assert [f["file"] for f in r["resolved"]] == ["refunds.py"] and not r["indirect"], (r["resolved"], r["indirect"])
+assert sorted(f["file"] for f in r["findings"]) == ["cpu.py", "test_cpu.py"], r["findings"]
+assert [f["file"] for f in r["resolved"]] == ["width_log.py"] and not r["indirect"], (r["resolved"], r["indirect"])
 
 paths = demo.build(W / "resolve")
 os.environ["PREMISE_STORE"] = str(paths["store"])
@@ -263,7 +263,7 @@ async def tui():
     app = PremiseApp(paths["b"])
     async with app.run_test(size=(110, 44)) as pilot:
         await pilot.pause()
-        for line in ("/impact total", "MATCH (", "/check c"):
+        for line in ("/impact convert_weights", "MATCH (", "/check c"):
             app.run_line(line)
         await pilot.pause()
         con = Console(width=200)

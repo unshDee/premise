@@ -70,7 +70,7 @@ class PremiseApp(App):
         yield VerticalScroll(id="log")
         with Horizontal(id="prompt"):
             yield Static(">", id="caret")
-            yield Input(placeholder='Try "/impact total", "/timeline" or a Cypher query', id="input",
+            yield Input(placeholder='Try "/impact convert_weights", "/timeline" or a Cypher query', id="input",
                         suggester=SuggestFromList(list(COMMANDS), case_sensitive=False))
         yield Static(id="status")
 

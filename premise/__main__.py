@@ -43,6 +43,7 @@ def main():
         con.print(Rule("3. Agent b merged main and fixed its callers", style="dim"), "")
         con.print(report.render(check.check(cwd)), "")
         con.print(f"[dim]demo repo: {paths['repo']} (sessions are replayed hook payloads, not live agents)[/dim]")
+        con.print("[dim]modelled on vllm-project/vllm #65542 and #63711, which merged cleanly and broke main (fixed in #65810)[/dim]")
         if args.watch:
             args.command = "watch"
         elif not args.explore:

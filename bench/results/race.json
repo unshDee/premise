@@ -6,7 +6,7 @@
     "c": 0
   },
   "merged_code_runs": false,
-  "merged_code_error": "TypeError: total() takes 1 positional argument but 2 were given",
+  "merged_code_error": "TypeError: convert_weights() got an unexpected keyword argument 'input_dtype'",
   "expected_stale": [
     "sess-b_03",
     "sess-b_04",
@@ -16,12 +16,12 @@
     {
       "edit": "sess-b_03",
       "tool": "Edit",
-      "file": "shipping.py",
-      "symbol": "pricing.py#total",
+      "file": "cpu.py",
+      "symbol": "kernels.py#convert_weights",
       "severity": "signature",
       "via": "import",
       "callers": [
-        "shipping_with_tax"
+        "serve_on_cpu"
       ],
       "changed_by": [
         "sess-a_02"
@@ -30,12 +30,12 @@
     {
       "edit": "sess-b_04",
       "tool": "Write",
-      "file": "refunds.py",
-      "symbol": "pricing.py#total",
+      "file": "width_log.py",
+      "symbol": "kernels.py#convert_weights",
       "severity": "signature",
       "via": "import",
       "callers": [
-        "refund_total"
+        "log_width"
       ],
       "changed_by": [
         "sess-a_02"
@@ -44,12 +44,12 @@
     {
       "edit": "sess-b_05",
       "tool": "Write",
-      "file": "cli.py",
-      "symbol": "pricing.py#total",
+      "file": "test_cpu.py",
+      "symbol": "kernels.py#convert_weights",
       "severity": "signature",
       "via": "import",
       "callers": [
-        "<module>"
+        "test_cpu_conversion_keeps_every_weight"
       ],
       "changed_by": [
         "sess-a_02"

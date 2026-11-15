@@ -186,8 +186,11 @@ def verdict(old_text, new_text, callers, leaf):
         return None, []
     trees = [t for t in map(_tree, callers) if t]
     if any(not fits(c, new) for t in trees for c in _calls(t, leaf) if fits(c, old)):
+        was, now = set(old["params"] + old["kwonly"]), set(new["params"] + new["kwonly"])
+        text = "; ".join([f"no longer takes `{p}`" for p in sorted(was - now)]
+                         + [f"now requires `{p}`" for p in sorted(now - was) if p not in new["defaults"]])
         return "broken", [{"part": "params", "name": leaf, "change": "changed",
-                           "text": "a call no longer fits its parameters"}]
+                           "text": text or "takes its arguments differently"}]
     changes = diff(old, new)
     if not changes:
         return "touched", []
@@ -215,7 +218,11 @@ def demo():
     assert verdict(old, d, [ignores], "classify")[0] == "changed"
     assert verdict(old, d, ["def f(d):\n    classify(d, 0.5)\n"], "classify")[0] == "changed elsewhere"
     # new required parameter: the old call no longer binds
-    assert verdict(old, old.replace("doc, floor=0.6", "doc, queue, floor=0.6"), [ignores], "classify")[0] == "broken"
+    v, ch = verdict(old, old.replace("doc, floor=0.6", "doc, queue, floor=0.6"), [ignores], "classify")
+    assert (v, ch[0]["text"]) == ("broken", "now requires `queue`")
+    # removed parameter that a call still passes (vllm #65542 against #63711)
+    v, ch = verdict(old, old.replace("doc, floor=0.6", "doc"), ["def f(d):\n    classify(d, floor=0.5)\n"], "classify")
+    assert (v, ch[0]["text"]) == ("broken", "no longer takes `floor`")
     # new optional parameter: still binds
     assert verdict(old, old.replace("floor=0.6", "floor=0.6, queue=None"), [ignores], "classify")[0] == "touched"
     # found on a real PR: None moved out of a conditional expression; nothing changed

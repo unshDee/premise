@@ -105,47 +105,55 @@ def commit(wt, message):
 
 
 def build(run):
-    """The race: A changes total()'s signature and lands on main; B, in another
-    worktree from the same base, adds callers of the old signature in files A
+    """The race, modelled on vllm-project/vllm #65542 and #63711, which merged
+    cleanly and broke the main branch (fixed in #65810). A removes the
+    `input_dtype` parameter of convert_weights() and lands on main; B, in another
+    worktree from the same base, adds callers that still pass it, in files A
     never touches; C (control) edits a different function in the same file.
-    Returns {"repo", "store", "a", "b", "c"} paths. B and C are left unmerged."""
+    Returns {"repo", "store", "a", "b", "c"} paths. B and C are left unmerged.
+    ponytail: in the real case B also edited the function A changed; here it does not."""
     shutil.rmtree(run, ignore_errors=True)
     repo, store = new_repo(run)
+    call = 'convert_weights("cpu", layer["weights"], layer["scale"], input_dtype="bf16")'
 
     b = Session(worktree(repo, "b"), "sess-b", store)
-    b.prompt("Add refunds, a small CLI demo and tax-inclusive shipping.")
-    b.read("pricing.py")                    # whole-file read, as Claude's Read usually is
-    b.read("shipping.py")
-    b.edit("shipping.py", "FLAT_RATE = 4.99\n",
-           "from pricing import total\n\nFLAT_RATE = 4.99\n\n\n"
-           "def shipping_with_tax(items):\n    return total(items, 0.2) + shipping_cost(items)\n")  # stale
-    b.write("refunds.py", "from pricing import total\n\n\n"
-            "def refund_total(items):\n    return -total(items, 0.2)\n")                             # stale
-    b.write("cli.py", "from pricing import total\n\nprint(total([('demo', 10.0)], 0.2))\n")         # stale
-    b.edit("shipping.py", 'return f"Ship to: {name}"', 'return f"Deliver to: {name}"')             # fine
-    b.write("support.py", "from refunds import refund_total\n\n\n"
-            "def goodwill_credit(items):\n    return refund_total(items) / 2\n")  # built on a stale edit
+    b.prompt("Serve 8-bit weights on the CPU path and log the width each layer is served at.")
+    b.read("kernels.py")                    # whole-file read, as Claude's Read usually is
+    b.read("cpu.py")
+    b.edit("cpu.py", "CPU_THREADS = 8\n",
+           "from kernels import convert_weights\n\nCPU_THREADS = 8\n\n\n"
+           f"def serve_on_cpu(layer):\n    return {call}\n")                                       # stale
+    b.write("width_log.py", "from kernels import convert_weights, describe\n\n\n"
+            f"def log_width(layer):\n    packed = {call}\n"
+            '    return describe("cpu", layer["bits"]), len(packed["weights"])\n')                  # stale
+    b.write("test_cpu.py", "from kernels import convert_weights\n\n\n"
+            "def test_cpu_conversion_keeps_every_weight():\n"
+            '    layer = {"weights": [0.5, 1.0], "scale": 0.5}\n'
+            f'    assert len({call}["weights"]) == 2\n')                                           # stale
+    b.edit("cpu.py", 'return f"CPU path: {name}"', 'return f"CPU: {name}"')                         # fine
+    b.write("warmup.py", "from width_log import log_width\n\n\n"
+            "def warm_up(layers):\n    return [log_width(x) for x in layers]\n")  # built on a stale edit
     b.stop()
 
     a = Session(worktree(repo, "a"), "sess-a", store)
-    a.prompt("Add an optional discount to total() and make tax_rate keyword-only.")
-    a.read("pricing.py")
-    a.edit("pricing.py", "def total(items, tax_rate):", "def total(items, *, tax_rate, discount=0.0):")
-    a.edit("pricing.py", "return round(subtotal * (1 + tax_rate), 2)",
-           "return round(subtotal * (1 - discount) * (1 + tax_rate), 2)")
-    for f in ("cart.py", "invoice.py", "report.py"):
+    a.prompt("Remove 8-bit activation support from convert_weights(); nothing uses it.")
+    a.read("kernels.py")
+    a.edit("kernels.py", "def convert_weights(backend, weights, scale, input_dtype, group_size=GROUP_SIZE):",
+           "def convert_weights(backend, weights, scale, group_size=GROUP_SIZE):")
+    a.edit("kernels.py", '    if input_dtype == "int8":\n        packed = repack_int8(packed)\n', "")
+    for f in ("loader.py", "export.py", "benchmark.py"):
         a.read(f)
-        a.edit(f, "total(items, 0.2)", "total(items, tax_rate=0.2)")
+        a.edit(f, ", input_dtype=None)", ")")
     a.stop()
 
     c = Session(worktree(repo, "c"), "sess-c", store)
-    c.prompt("Show thousands separators in format_money().")
-    c.read("pricing.py")
-    c.edit("pricing.py", 'return f"{amount:.2f} {CURRENCY}"', 'return f"{amount:,.2f} {CURRENCY}"')
+    c.prompt("Drop the colon from the load-time path name.")
+    c.read("kernels.py")
+    c.edit("kernels.py", 'return f"{backend}: W{num_bits}A16"', 'return f"{backend} W{num_bits}A16"')
     c.stop()
 
-    for s, msg in ((a, "total(): keyword-only tax_rate, optional discount"),
-                   (b, "refunds, cli demo, shipping with tax"), (c, "format_money: thousands separators")):
+    for s, msg in ((a, "convert_weights(): remove input_dtype and the 8-bit activation path"),
+                   (b, "CPU path: serve 8-bit weights, log the width"), (c, "describe: no colon")):
         commit(s.cwd, msg)
     assert git("merge", "--no-edit", "a", cwd=repo).returncode == 0  # A lands first
     return {"repo": repo, "store": store, "a": a.cwd, "b": b.cwd, "c": c.cwd}
@@ -160,9 +168,8 @@ def resolve(paths):
     out = b.stop()[1].stdout
     told = json.loads(out)["reason"] if out.strip() else ""
     assert git("merge", "--no-edit", "main", cwd=b.cwd).returncode == 0
-    b.edit("shipping.py", "total(items, 0.2)", "total(items, tax_rate=0.2)")
-    b.edit("refunds.py", "total(items, 0.2)", "total(items, tax_rate=0.2)")
-    b.edit("cli.py", "total([('demo', 10.0)], 0.2)", "total([('demo', 10.0)], tax_rate=0.2)")
+    for f in ("cpu.py", "width_log.py", "test_cpu.py"):
+        b.edit(f, ', input_dtype="bf16")', ")")
     b.stop()
-    commit(b.cwd, "update callers of total() to the new signature")
+    commit(b.cwd, "stop passing input_dtype to convert_weights()")
     return told

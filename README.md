@@ -59,17 +59,28 @@ uv venv --python 3.12 .venv && uv pip install --python .venv/bin/python -e .
 `premise demo` builds a throwaway git repo with three agent sessions in three
 worktrees and prints the story in three steps:
 
-1. **The race.** Agent A changes `total(items, tax_rate)` to
-   `total(items, *, tax_rate, discount=0.0)` and lands on `main`. Agent B, forked
-   from the same base, has added three callers of the old signature in files A
-   never touched, plus one function that calls one of those callers. Git merges
-   B without a conflict; the merged code raises `TypeError`. The report draws each branch as a line with one node per edit.
-2. **The warning.** The exact text Premise hands agent B when its turn ends.
+1. **The race.** Agent A removes the `input_dtype` parameter from
+   `convert_weights()` and lands on `main`. Agent B, forked from the same base,
+   has added three callers that still pass `input_dtype`, in files A never
+   touched, plus one function that calls one of those callers. Git merges B
+   without a conflict; the merged code raises `TypeError`. The report draws each
+   branch as a line with one node per edit.
+2. **The warning.** The exact text Premise hands agent B when its turn ends:
+   `convert_weights` on main no longer takes `input_dtype`.
 3. **The fix.** B merges `main` and updates its callers; the report turns green.
 
-A third session, C, edits a different function in the same file as `total` and
-is never flagged. The sessions in the demo are synthesized hook payloads
-replayed through the real recorder, not live agents.
+A third session, C, edits a different function in the same file as
+`convert_weights` and is never flagged.
+
+The race is modelled on a real one. In vllm, [#65542](https://github.com/vllm-project/vllm/pull/65542)
+removed `input_dtype` from a weight-conversion function and
+[#63711](https://github.com/vllm-project/vllm/pull/63711), merged seven hours
+later, added a test that still passed it. Both were green, git merged them
+cleanly, and the main branch broke until [#65810](https://github.com/vllm-project/vllm/pull/65810).
+The demo is a small stand-in, not vllm's code, and it leaves out one detail: in
+the real case the second PR also edited the function the first one changed. The
+sessions are synthesized hook payloads replayed through the real recorder, not
+live agents.
 
 ## Using it on your own repo
 
@@ -125,8 +136,8 @@ read-only Cypher query.
 5. **Follow the chain.** Every resolved call is also stored as a `CALLS` edge
    between symbol versions. A second traversal walks those edges backwards from
    each stale edit, up to six hops, to find code on the branch that is built on
-   it: `goodwill_credit()` calls `refund_total()`, which calls the old
-   `total()`. These are reported with the path that connects them.
+   it: `warm_up()` calls `log_width()`, which calls the old
+   `convert_weights()`. These are reported with the path that connects them.
 6. **Tell and track.** Each stale edit is recorded as a `FLAGGED` edge to the
    version it was stale against. The `Stop` hook reports open breaking ones to
    the agent once. A finding is resolved when a later edit to the same file
@@ -188,14 +199,14 @@ exported to a single file with `relate clone`. Which edits on branch `b` rest
 on `total`, and through what:
 
 ```bash
-relate --read-only -d examples/demo.rl "MATCH (e:ToolCall {branch: 'b'})-[d:RESTS_ON]->(v:SymbolVersion {name: 'total'}) RETURN e.id, e.path, d.via, d.callers"
+relate --read-only -d examples/demo.rl "MATCH (e:ToolCall {branch: 'b'})-[d:RESTS_ON]->(v:SymbolVersion {name: 'convert_weights'}) RETURN e.id, e.path, d.via, d.callers"
 ```
 
 Everything on any branch that reaches `total` through a chain of calls, with
 the path:
 
 ```bash
-relate --read-only -d examples/demo.rl "MATCH (w:SymbolVersion) (()-[:CALLS]->(m)){1,6} (:SymbolVersion {name: 'total'}) RETURN w.path, w.name, [x IN m | x.name] AS through"
+relate --read-only -d examples/demo.rl "MATCH (w:SymbolVersion) (()-[:CALLS]->(m)){1,6} (:SymbolVersion {name: 'convert_weights'}) RETURN w.path, w.name, [x IN m | x.name] AS through"
 ```
 
 The staleness query itself, against the same file:
