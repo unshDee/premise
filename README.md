@@ -26,7 +26,7 @@ its callers:
 > two-day feasibility spike and its measurements are in
 > [`docs/SPIKE.md`](docs/SPIKE.md).
 
-## Does it help
+## Does it help?
 
 Two measurements, both on real code. Neither says how often this happens.
 

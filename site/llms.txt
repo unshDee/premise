@@ -15,7 +15,7 @@ Things to know before citing it:
 ## Docs
 
 - [README](https://github.com/unshDee/premise/blob/main/README.md): what it does, the evidence and its limits, how it works, setup, and known limits
-- [Does it help](https://github.com/unshDee/premise/blob/main/README.md#does-it-help): the two measurements, how they were run, and what they do not show
+- [Does it help?](https://github.com/unshDee/premise/blob/main/README.md#does-it-help): the two measurements, how they were run, and what they do not show
 - [How it works](https://github.com/unshDee/premise/blob/main/README.md#how-it-works): record, link, check, grade, follow the chain, tell and track
 - [How Relate is used](https://github.com/unshDee/premise/blob/main/README.md#how-relate-is-used): the graph model and example queries
 - [Using it on your own repo](https://github.com/unshDee/premise/blob/main/README.md#using-it-on-your-own-repo): install and hook setup
