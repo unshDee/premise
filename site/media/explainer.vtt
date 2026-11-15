@@ -1,48 +1,27 @@
 WEBVTT
 
-NOTE Text of the callouts in explainer.mp4, a re-enactment of the race `premise demo` builds. The same text is drawn in the frames, so the track is off by default.
+NOTE Text of the callouts in explainer.mp4. The same text is drawn in the frames, so the track is off by default.
 
-00:00:00.900 --> 00:00:03.600
-One repository. Two coding agents, each working on its own branch.
+00:00:00.800 --> 00:00:03.400
+Two coding agents work on the same project, each on its own branch.
 
-00:00:05.000 --> 00:00:07.500
-A person gives Agent A its task: remove a parameter.
+00:00:08.200 --> 00:00:12.200
+Agent A is asked to add tax. Now total() needs two things: the price and the tax.
 
-00:00:10.700 --> 00:00:14.600
-Agent A removes input_dtype from convert_weights() and updates the three callers that existed.
+00:00:17.400 --> 00:00:21.400
+At the same time, Agent B adds a line that calls total() the old way, with only the price.
 
-00:00:16.250 --> 00:00:18.900
-Meanwhile, a person gives Agent B its task on another branch.
+00:00:26.600 --> 00:00:31.200
+The agents changed different files, so git merges both with no conflict. Then the program crashes.
 
-00:00:21.700 --> 00:00:26.400
-Agent B read the old convert_weights() and built on it: three new callers pass input_dtype, in files A never touched.
+00:00:32.400 --> 00:00:35.000
+Rewind. Same race, this time with Premise.
 
-00:00:29.500 --> 00:00:33.900
-Both branches merge into main. Git reports no conflict: the agents changed different files, so nothing warned anyone.
+00:00:37.800 --> 00:00:43.800
+Premise remembers that B’s line depends on total(). When A’s change reaches main, it knows B’s line is out of date.
 
-00:00:37.800 --> 00:00:41.800
-The test runs on main and fails. Agent A removed input_dtype; Agent B’s new callers still pass it.
+00:00:47.100 --> 00:00:51.600
+When B finishes its turn, Premise tells it what changed and which line to fix.
 
-00:00:43.000 --> 00:00:45.600
-Rewind. Same two agents, same edits. This time Premise is recording.
-
-00:00:50.800 --> 00:00:55.000
-As Agent B reads and edits, Premise records what each edit rests on. Three rest on convert_weights(), the version B read.
-
-00:00:56.200 --> 00:01:00.200
-When Agent A’s change lands on main, those edges turn red: the code they rest on has changed.
-
-00:01:02.100 --> 00:01:05.300
-At the end of Agent B’s turn, Premise tells the agent, inside its own session.
-
-00:01:07.200 --> 00:01:12.200
-The briefing names what changed, shows the old and new signature, and lists the call sites to update.
-
-00:01:15.900 --> 00:01:19.000
-Agent B brings main into its branch and updates the three call sites.
-
-00:01:27.000 --> 00:01:29.800
-Agent B merges, and this time the test passes on main.
-
-00:01:29.900 --> 00:01:35.000
+00:01:00.300 --> 00:01:05.000
 Every edit rests on a premise. Premise tells your coding agent when that premise changes. https://github.com/unshDee/premise
