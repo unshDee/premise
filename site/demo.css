@@ -174,6 +174,39 @@
 #premise-demo .pd-note { margin-top: 16px; text-align: center; font-size: 12.5px; color: var(--pd-fg3); }
 #premise-demo .pd-live { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
+#premise-demo .pd-mode { margin-top: 2px; text-align: center; font-size: 12.5px; }
+
+/* compact mode: a guided walkthrough, one thing at a time */
+#premise-demo .pd-compact { height: clamp(500px, 64vh, 560px); background: rgba(11, 20, 23, .82); }
+#premise-demo .pd-compact .pd-bar { padding: 12px 18px; gap: 10px 18px; }
+#premise-demo .pd-steps { display: flex; flex-wrap: wrap; gap: 2px; }
+#premise-demo .pd-step { display: inline-flex; align-items: center; gap: 8px; padding: 5px 12px 5px 6px; border-radius: 99px; font-weight: 500; color: var(--pd-fg3); white-space: nowrap; transition: color .15s, background-color .15s; }
+#premise-demo .pd-step i { width: 20px; height: 20px; border-radius: 50%; font: 500 11px/20px var(--pd-mono); text-align: center; font-style: normal; box-shadow: inset 0 0 0 1px currentColor; }
+#premise-demo .pd-step:hover, #premise-demo .pd-step.pd-done { color: var(--pd-fg2); }
+#premise-demo .pd-step[aria-current] { color: var(--pd-fg); background: rgba(255, 255, 255, .1); }
+#premise-demo .pd-step[aria-current] i { background: var(--pd-fg); color: #10191d; box-shadow: none; }
+#premise-demo .pd-hunks { flex: 1; min-height: 0; overflow-y: auto; padding: 4px 0 10px; background: var(--pd-code-bg); }
+#premise-demo .pd-hname { display: flex; align-items: baseline; gap: 10px; padding: 10px 24px 4px; }
+#premise-demo .pd-hname strong { font: 600 13px/20px var(--pd-mono); }
+#premise-demo .pd-hname span { font-size: 12px; color: var(--pd-fg3); }
+#premise-demo .pd-compact .pd-diff { flex: none; }
+#premise-demo .pd-compact .pd-lines { padding: 0; }
+#premise-demo .pd-compact .pd-row { font-size: 14px; line-height: 25px; }
+#premise-demo .pd-compact .pd-gut { padding-left: 8px; }
+#premise-demo .pd-compact .pd-ln:first-child { display: none; }
+#premise-demo .pd-compact .pd-t-fn, #premise-demo .pd-compact .pd-t-num, #premise-demo .pd-compact .pd-t-str { color: inherit; }
+#premise-demo .pd-foot { flex: none; max-height: 62%; overflow: auto; display: flex; align-items: flex-end; gap: 16px 28px; padding: 16px 24px 18px; border-top: 1px solid var(--pd-line); color: var(--pd-fg2); }
+#premise-demo .pd-say { flex: 1; min-width: 0; display: grid; gap: 9px; }
+#premise-demo .pd-say p { max-width: 80ch; }
+#premise-demo .pd-say blockquote { font: italic 400 22px/1.25 var(--pd-serif); color: var(--pd-fg); }
+#premise-demo .pd-say .pd-what { color: var(--pd-fg2); white-space: pre-wrap; max-width: none; }
+#premise-demo .pd-foot .pd-primary { flex: none; padding: 10px 18px; font-size: 14px; }
+#premise-demo .pd-link { flex: none; padding: 8px 4px; color: var(--pd-fg2); text-decoration: underline; text-underline-offset: 4px; }
+#premise-demo .pd-link:hover { color: var(--pd-fg); }
+#premise-demo details summary { cursor: pointer; font-size: 12.5px; color: var(--pd-fg2); width: fit-content; }
+#premise-demo details summary:hover { color: var(--pd-fg); }
+#premise-demo details .pd-term { margin-top: 8px; white-space: pre-wrap; overflow-wrap: anywhere; }
+
 /* narrow: the sidebar becomes a strip above the diff */
 @media (max-width: 780px) {
   #premise-demo .pd-win { height: auto; }
@@ -197,6 +230,16 @@
   #premise-demo .pd-panel { max-height: none; padding: 12px; }
   #premise-demo .pd-brief, #premise-demo .pd-sigs { grid-template-columns: minmax(0, 1fr); }
   #premise-demo .pd-phead { font-size: 21px; }
+  #premise-demo .pd-compact .pd-diff { min-height: 0; max-height: none; }
+  #premise-demo .pd-compact .pd-bar { padding: 10px 12px; }
+  #premise-demo .pd-compact .pd-dots { display: none; }
+  #premise-demo .pd-step { padding: 4px 9px 4px 4px; font-size: 12.5px; gap: 6px; }
+  #premise-demo .pd-step:not([aria-current]) { padding-right: 4px; font-size: 0; gap: 0; } #premise-demo .pd-step i { font-size: 11px; }
+  #premise-demo .pd-hunks { overflow: visible; }
+  #premise-demo .pd-hname { padding: 10px 14px 4px; }
+  #premise-demo .pd-compact .pd-row { font-size: 13px; line-height: 23px; }
+  #premise-demo .pd-foot { max-height: none; flex-direction: column; align-items: stretch; padding: 14px; }
+  #premise-demo .pd-say blockquote { font-size: 20px; }
 }
 @media (prefers-reduced-motion: reduce) {
   #premise-demo * { animation: none !important; transition: none !important; }

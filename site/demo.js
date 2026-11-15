@@ -343,7 +343,158 @@
   var MARK = { stale: '\u2717', built: '\u25B2', fixed: '\u2713', error: '\u2717' };
   var LANE = { main: 0, a: 1, b: 2, c: 3 };
 
+  // diff rows as DOM; fl is {new line number: {kind, note}}; notes adds a line of explanation under a flagged row
+  function lineRows(rows, fl, notes) {
+    var body = [];
+    rows.forEach(function (r) {
+      var flag = r.t !== '-' && fl[r.n];
+      body.push(h('div', { class: 'pd-row pd-' + (r.t === '+' ? 'add' : r.t === '-' ? 'del' : 'ctx') + (flag ? ' pd-flag pd-is-' + flag.kind : ''), 'data-n': r.n }, [
+        h('span', { class: 'pd-gut' }, [h('span', { class: 'pd-ln', text: r.o || '' }), h('span', { class: 'pd-ln', text: r.n || '' }),
+          h('span', { class: 'pd-sign', text: r.t === '-' ? '−' : r.t })]),
+        code(r.text, r.t === '-' || (flag && flag.kind !== 'fixed'))
+      ]));
+      if (flag && notes) body.push(h('div', { class: 'pd-ann pd-is-' + flag.kind }, [h('span', {}, [h('b', { text: MARK[flag.kind] }), flag.note])]));
+    });
+    return body;
+  }
+
+  // the rows `want` picks, with up to `before` and `after` rows of context, blank edges trimmed
+  function hunk(rows, want, before, after) {
+    var hit = [];
+    rows.forEach(function (r, i) { if (want(r)) hit.push(i); });
+    var out = rows.filter(function (r, i) { return hit.some(function (j) { return i - j <= after && j - i <= before; }); });
+    while (out.length && !out[0].text) out.shift();
+    while (out.length && !out[out.length - 1].text) out.pop();
+    return out;
+  }
+
+  function arrows(root) {
+    root.addEventListener('keydown', function (e) {
+      var step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1, Home: 'first', End: 'last' }[e.key];
+      var group = step && e.target.closest && e.target.closest('[data-arrows]');
+      if (!group || e.target.tagName !== 'BUTTON') return;
+      var items = Array.prototype.slice.call(group.querySelectorAll('button')), i = items.indexOf(e.target);
+      var to = step === 'first' ? 0 : step === 'last' ? items.length - 1 : (i + step + items.length) % items.length;
+      e.preventDefault();
+      items[to].focus();
+      if (group.getAttribute('data-arrows') === 'select') items[to].click();
+    });
+  }
+
+  /* ---------- compact mode: the same race as a five-step walkthrough ---------- */
+
+  var STEPS = ['A’s change', 'B’s callers', 'Merge', 'Main breaks', 'With Premise'];
+  var CALLERS = ['cpu.py', 'width_log.py', 'test_cpu.py'];
+
+  function compact(root) {
+    var step = 0, sub = 0; // sub, on the last step: 0 told, 1 fixed, 2 merged and tested
+    var win = h('div', { class: 'pd-win pd-compact' });
+    var live = h('div', { class: 'pd-live', role: 'status', 'aria-live': 'polite' });
+    root.textContent = '';
+    root.appendChild(win);
+    root.appendChild(h('p', { class: 'pd-note' }, ['A simulation of the race ', h('code', { text: 'premise demo' }), ' builds; nothing runs on your machine.']));
+    root.appendChild(live);
+
+    function isChange(r) { return r.t !== ' '; }
+    function part(file, where, rows, fl) {
+      return h('div', { class: 'pd-hunk' }, [
+        h('div', { class: 'pd-hname' }, [h('strong', { text: file }), h('span', { text: where })]),
+        h('div', { class: 'pd-diff', tabindex: '0', role: 'region', 'aria-label': file + ', ' + where }, [h('div', { class: 'pd-lines' }, lineRows(rows, fl || {}, false))])]);
+    }
+    function kernels(where, sigOnly) {
+      var rows = diff(BASE['kernels.py'], A['kernels.py']);
+      return part('kernels.py', where, sigOnly ? hunk(rows, function (r) { return isChange(r) && /^def /.test(r.text); }, 0, 0) : hunk(rows, isChange, 2, 2));
+    }
+    function caller(f, where, kind) {
+      var fl = {};
+      if (kind) fl[SITES[f].line] = { kind: kind };
+      return part(f, where, hunk(diff(BASE[f], B_FILES[f]), function (r) { return r.n === SITES[f].line; }, f === 'test_cpu.py' && step < 4 ? 2 : 1, step === 1 ? 1 : 0), fl);
+    }
+    function head(cls, mark, title) { return h('h3', { class: 'pd-phead ' + cls }, [h('b', { 'aria-hidden': 'true', text: mark }), title]); }
+    function term(text, err) { return h('pre', { class: 'pd-term' }, [text, err ? h('span', { class: 'pd-err', text: err }) : null]); }
+
+    // [code hunks, message, label of the primary button]
+    function scene() {
+      var b = TEXT.brief;
+      if (step === 0) return [[kernels('on branch a')],
+        [head('pd-lane-a', '•', 'Agent a was asked'), h('blockquote', { text: '“' + TEXT.prompts.a + '”' })], 'Next: see what B wrote'];
+      if (step === 1) return [CALLERS.map(function (f) { return caller(f, 'on branch b'); }),
+        [head('pd-lane-b', '•', 'Agent b was asked'), h('blockquote', { text: '“' + TEXT.prompts.b + '”' }),
+          h('p', { text: 'Three new callers, in files a never touched. warmup.py adds warm_up(), which calls log_width().' })], 'Merge both'];
+      if (step === 2) return [[kernels('on main', true), caller('test_cpu.py', 'on main')],
+        [head('pd-ok', '✓', 'Merged a and b into main. No conflicts.'),
+          term('$ git merge --no-edit a\nFast-forward\n 4 files changed, 4 insertions(+), 6 deletions(-)\n$ git merge --no-edit b\nMerge made by the \'ort\' strategy.\n 4 files changed, 24 insertions(+), 1 deletion(-)')], 'Run the test'];
+      if (step === 3) return [[caller('test_cpu.py', 'on main', 'error')],
+        [head('pd-bad', '✗', 'main is broken'), term('$ ' + TEXT.testCmd + '\n', TEXT.error)], 'Replay with Premise'];
+      if (sub === 0) {
+        return [CALLERS.map(function (f) { return caller(f, 'on branch b', 'stale'); }), [
+          head('pd-bad', '!', 'Premise told agent b when its turn ended'),
+          h('p', { class: 'pd-lead' }, [h('strong', { text: b.lead })]),
+          h('div', { class: 'pd-sigs' }, [
+            h('div', { class: 'pd-sig pd-was' }, [h('span', { text: b.oldLabel }), code(b.oldSig, true)]),
+            h('div', { class: 'pd-sig pd-now' }, [h('span', { text: b.newLabel }), code(b.newSig)])]),
+          h('p', { class: 'pd-what', text: CALLERS.map(function (f) { return f + ' (' + SITES[f].fn + ')'; }).join('   ') }),
+          h('details', {}, [h('summary', { text: 'Show full briefing' }), h('pre', { class: 'pd-term', text: [b.lead, b.lead2, '', b.what[0] + '`' + b.what[1] + '`',
+            '  ' + b.oldLabel + ' ' + b.oldSig, '  ' + b.newLabel + '                 ' + b.newSig, '  ' + b.editsLabel]
+            .concat(CALLERS.map(function (f) { return '    ' + f + ' (' + SITES[f].fn + ')'; }), ['', b.builtLabel, '    ' + b.built, '', b.close]).join('\n') })])
+        ], 'Apply the fix'];
+      }
+      var fixed = CALLERS.map(function (f) { return part(f, sub === 1 ? 'on branch b' : 'on main', hunk(diff(B_FILES[f], B_FIXED[f]), isChange, 0, 0)); });
+      if (sub === 1) return [fixed, [head('pd-ok', '✓', TEXT.safe), h('p', { text: TEXT.fixedLine + '.' })], 'Merge b and run the test'];
+      return [fixed, [head('pd-ok', '✓', 'The test passes on main'), term('$ ' + TEXT.testCmd + '\nexit status 0')], null];
+    }
+
+    function render() {
+      var sc = scene(), active = document.activeElement, key = active && root.contains(active) && active.getAttribute('data-k');
+      win.textContent = '';
+      win.appendChild(h('header', { class: 'pd-bar' }, [
+        h('span', { class: 'pd-dots', 'aria-hidden': 'true' }, [h('i'), h('i'), h('i')]),
+        h('ol', { class: 'pd-steps', 'aria-label': 'Steps', 'data-arrows': 'move' }, STEPS.map(function (name, i) {
+          return h('li', {}, [h('button', { type: 'button', class: 'pd-step' + (i < step ? ' pd-done' : ''), 'data-k': 's' + i, 'data-act': 'step', 'data-arg': i,
+            'aria-current': i === step ? 'step' : null }, [h('i', { 'aria-hidden': 'true', text: String(i + 1) }), name])]);
+        }))]));
+      win.appendChild(h('div', { class: 'pd-hunks pd-in' }, sc[0]));
+      win.appendChild(h('div', { class: 'pd-foot' }, [
+        h('section', { class: 'pd-say pd-in', 'aria-label': 'Message' }, sc[1]),
+        sc[2] ? h('button', { type: 'button', class: 'pd-primary', 'data-k': 'act', 'data-act': 'next' }, [sc[2]])
+          : h('button', { type: 'button', class: 'pd-link', 'data-k': 'act', 'data-act': 'step', 'data-arg': '0' }, ['Start over'])]));
+      Array.prototype.forEach.call(win.querySelectorAll('.pd-diff'), function (box) { // narrow screens: bring the changed argument into view
+        var mark = box.querySelector('mark');
+        if (mark && mark.offsetLeft + mark.offsetWidth > box.clientWidth) box.scrollLeft = mark.offsetLeft + mark.offsetWidth - box.clientWidth + 16;
+      });
+      live.textContent = win.querySelector('.pd-phead').textContent.replace(/^./, '') + (win.querySelector('.pd-err') ? '. ' + TEXT.error : '');
+      if (key) (win.querySelector('[data-k="' + key + '"]') || win.querySelector('[data-k="act"]')).focus();
+    }
+
+    root.addEventListener('click', function (e) {
+      var t = e.target.closest ? e.target.closest('[data-act]') : null;
+      if (!t || !root.contains(t)) return;
+      if (t.getAttribute('data-act') === 'step') { step = +t.getAttribute('data-arg'); sub = 0; }
+      else if (step < 4) step++; else sub++;
+      render();
+    });
+    arrows(root);
+    render();
+    live.textContent = '';
+  }
+
+  // data-mode="compact" on the element opens the guided walkthrough; one quiet control switches to the full client and back
   function mount(root) {
+    var guided = root.getAttribute('data-mode') === 'compact', box;
+    var flip = h('button', { type: 'button', class: 'pd-link', 'data-k': 'mode' });
+    function show() {
+      if (box) root.removeChild(box);
+      box = root.insertBefore(h('div'), root.firstChild);
+      (guided ? compact : full)(box);
+      flip.textContent = guided ? 'Open the full client' : 'Back to the guided walkthrough';
+    }
+    flip.addEventListener('click', function () { guided = !guided; show(); });
+    root.textContent = '';
+    root.appendChild(h('p', { class: 'pd-mode' }, [flip]));
+    show();
+  }
+
+  function full(root) {
     var s = fresh(false), lastDiff = '', lastPanel = '';
     var win = h('div', { class: 'pd-win' });
     var live = h('div', { class: 'pd-live', role: 'status', 'aria-live': 'polite' });
@@ -432,18 +583,8 @@
           h('strong', { text: v.merge ? 'A merge commit' : 'Nothing has landed on main yet' }),
           h('span', { text: v.merge ? 'Git joined the two histories and reported no conflicts.' : 'Both agents are still working on their own branches.' })])]);
       }
-      var f = s.file, rows = diff(v.old[f], v.now[f]), fl = flags(s, f), add = 0, del = 0, body = [];
-      rows.forEach(function (r) {
-        var flag = r.t !== '-' && fl[r.n];
-        if (r.t === '+') add++;
-        if (r.t === '-') del++;
-        body.push(h('div', { class: 'pd-row pd-' + (r.t === '+' ? 'add' : r.t === '-' ? 'del' : 'ctx') + (flag ? ' pd-flag pd-is-' + flag.kind : ''), 'data-n': r.n }, [
-          h('span', { class: 'pd-gut' }, [h('span', { class: 'pd-ln', text: r.o || '' }), h('span', { class: 'pd-ln', text: r.n || '' }),
-            h('span', { class: 'pd-sign', text: r.t === '-' ? '\u2212' : r.t })]),
-          code(r.text, r.t === '-' || (flag && flag.kind !== 'fixed'))
-        ]));
-        if (flag) body.push(h('div', { class: 'pd-ann pd-is-' + flag.kind }, [h('span', {}, [h('b', { text: MARK[flag.kind] }), flag.note])]));
-      });
+      var f = s.file, rows = diff(v.old[f], v.now[f]), add = 0, del = 0, body = lineRows(rows, flags(s, f), true);
+      rows.forEach(function (r) { if (r.t === '+') add++; if (r.t === '-') del++; });
       return h('div', { class: 'pd-diffwrap' }, [
         h('div', { class: 'pd-filehead' }, [h('strong', { text: f }), h('span', { class: 'pd-sub', text: v.sub }),
           h('span', { class: 'pd-count' }, [h('ins', { text: '+' + add }), del ? h('del', { text: '\u2212' + del }) : null])]),
@@ -585,18 +726,7 @@
       render();
     });
 
-    // arrow keys move through tabs, branches, files and commits
-    root.addEventListener('keydown', function (e) {
-      var step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1, Home: 'first', End: 'last' }[e.key];
-      var group = step && e.target.closest && e.target.closest('[data-arrows]');
-      if (!group || e.target.tagName !== 'BUTTON') return;
-      var items = Array.prototype.slice.call(group.querySelectorAll('button')), i = items.indexOf(e.target);
-      var to = step === 'first' ? 0 : step === 'last' ? items.length - 1 : (i + step + items.length) % items.length;
-      e.preventDefault();
-      items[to].focus();
-      if (group.getAttribute('data-arrows') === 'select') items[to].click();
-    });
-
+    arrows(root); // arrow keys move through tabs, branches, files and commits
     render();
   }
 
