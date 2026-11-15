@@ -478,7 +478,10 @@ def from_bash(p, root):
 
     gitdir = Path(git("rev-parse", "--absolute-git-dir").decode().strip())
     env["GIT_INDEX_FILE"] = str(gitdir / "premise-index")
-    git("add", "-A", "--", ".", ":(exclude).premise")  # the store itself, where it is not in .gitignore
+    git("add", "-A")
+    # The store itself, where it is not in .gitignore. Not an exclude pathspec:
+    # git add fails on one that names an ignored path.
+    git("rm", "-r", "-q", "--cached", "--ignore-unmatch", ".premise")
     tree, saved = git("write-tree").decode().strip(), gitdir / "premise-tree"
     if p["hook_event_name"] == "PreToolUse":
         saved.write_text(tree)

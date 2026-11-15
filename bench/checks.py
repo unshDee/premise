@@ -88,6 +88,8 @@ assert race("method", meter,
 # A caller changed through Bash (sed, a script) is found by snapshotting the
 # worktree around the call; a Bash call that changes nothing records no tool call.
 def b_runs_script(b):
+    (b.cwd / ".premise").mkdir(exist_ok=True)
+    (b.cwd / ".premise" / "x").write_text("")
     b.bash("PreToolUse")
     b.bash("PostToolUse")
     b.bash("PreToolUse")
@@ -95,7 +97,8 @@ def b_runs_script(b):
     b.bash("PostToolUse")
 
 
-assert race("bash", {**base, "refunds.py": "def refund(items):\n    return 0\n"}, b_runs_script, edits(SIG)) \
+# .premise is gitignored here, as in a real setup: the snapshot must not trip on that.
+assert race("bash", {**base, ".gitignore": ".premise\n", "refunds.py": "def refund(items):\n    return 0\n"}, b_runs_script, edits(SIG)) \
     == [("pricing.py#total", "signature")]
 got = check.read(W, "MATCH (t:ToolCall {branch: 'b'}) OPTIONAL MATCH (t)-[:REPLACED]->(v) "
                     "RETURN t.id AS id, t.tool AS tool, v.name AS gone ORDER BY gone")
