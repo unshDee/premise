@@ -517,7 +517,7 @@ def main():
                 conn.execute(text, params)
             conn.commit()  # durable here: the WAL is fsync'd on commit
             # Skip close(): its checkpoint costs ~45 ms and holds the writer lock.
-            # The Stop hook, `premise check` and the TUI checkpoint instead.
+            # The Stop hook and `premise check` checkpoint instead.
             log()
             if agy:
                 print("{}")

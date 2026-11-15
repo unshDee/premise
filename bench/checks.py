@@ -257,36 +257,6 @@ m = watch.model(paths["b"])
 assert "told" in [e["type"] for e in m["events"]] and all(link["fixed_by"] for link in m["links"]), m["links"]
 json.dumps(m)
 
-# The explorer opens on the demo race, reports the 3 stale edits, and survives a bad query.
-import asyncio  # noqa: E402
-
-from rich.console import Console  # noqa: E402
-
-from premise.tui import PremiseApp  # noqa: E402
-
-paths = demo.build(W / "tui")
-os.environ["PREMISE_STORE"] = str(paths["store"])
-
-
-async def tui():
-    app = PremiseApp(paths["b"])
-    async with app.run_test(size=(110, 44)) as pilot:
-        await pilot.pause()
-        for line in ("/impact convert_weights", "MATCH (", "/check c"):
-            app.run_line(line)
-        await pilot.pause()
-        con = Console(width=200)
-        out = []
-        for w in app.query("#log Static"):
-            with con.capture() as cap:
-                con.print(w.content)
-            out.append(cap.get())
-        return out
-
-seen = asyncio.run(tui())
-assert "3 edits on b will break when it merges into main" in seen[1], seen[1]
-assert "9 edits downstream" in seen[2] and "syntax error" in seen[3] and "Nothing on c" in seen[4], seen[2:]
-
 from premise import contract, report  # noqa: E402
 contract.demo()
 

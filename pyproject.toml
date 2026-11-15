@@ -10,7 +10,7 @@ dependencies = [
     "relate-db==1.0.1",
     "tree-sitter==0.26.1",
     "tree-sitter-python==0.25.0",
-    "textual==8.2.8",
+    "rich==15.0.0",
 ]
 
 [project.scripts]

@@ -1,5 +1,5 @@
 """premise: report on this branch (`check`, the default); `demo` for a seeded race;
-`explore` to browse the graph; `hook` for Claude Code."""
+`hook` for Claude Code."""
 import argparse
 import json
 import os
@@ -10,12 +10,11 @@ from pathlib import Path
 
 def main():
     ap = argparse.ArgumentParser(prog="premise", description=__doc__)
-    ap.add_argument("command", nargs="?", default="check", choices=["check", "watch", "explore", "demo", "hook"])
+    ap.add_argument("command", nargs="?", default="check", choices=["check", "watch", "demo", "hook"])
     ap.add_argument("--base", default="main", help="ref the branch will merge into (default: main)")
     ap.add_argument("--branch", help="branch to check (default: the one checked out here)")
     ap.add_argument("--json", action="store_true", help="check: print the result as JSON")
     ap.add_argument("--strict", action="store_true", help="check: body-only changes also fail")
-    ap.add_argument("--explore", action="store_true", help="demo: open the graph explorer afterwards")
     ap.add_argument("--watch", action="store_true", help="demo: open the live page and replay the race there")
     ap.add_argument("--port", type=int, default=7373, help="watch: port on 127.0.0.1 (default 7373)")
     ap.add_argument("--no-open", action="store_true", help="watch: do not open a browser")
@@ -46,7 +45,7 @@ def main():
         con.print("[dim]modelled on vllm-project/vllm #65542 and #63711, which merged cleanly and broke main (fixed in #65810)[/dim]")
         if args.watch:
             args.command = "watch"
-        elif not args.explore:
+        else:
             return 0
 
     if args.command == "watch":
@@ -63,10 +62,6 @@ def main():
         if result["error"]:
             return 2
         return 1 if result["breaking"] or (args.strict and result["findings"]) else 0
-
-    from .tui import PremiseApp
-    PremiseApp(cwd, args.branch, args.base).run()
-    return 0
 
 
 if __name__ == "__main__":

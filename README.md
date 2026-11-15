@@ -190,8 +190,7 @@ live agents.
 | `premise --base develop --branch feature-x` | Same, for another base or branch |
 | `premise check --json` | The same result for scripts and CI. `--strict` also fails on any open finding, not only `broken` ones |
 | `premise watch` | The live page for this repository. `--port`, `--no-open` |
-| `premise demo` | The seeded race described above. `--watch` replays it in the live page, `--explore` opens the explorer on it afterwards |
-| `premise explore` | Browse the graph: timeline, impact of a symbol, any read-only Cypher query |
+| `premise demo` | The seeded race described above. `--watch` replays it in the live page |
 
 How to read the report: each branch is a horizontal line and each node on it is
 one edit, with time running left to right. `◆` is the change that broke
@@ -199,10 +198,6 @@ something, `✗` an edit written against the old version, `▲` an edit built on
 those, `!` the moment the agent
 was told, `✓` the edit that fixed it. The line that rises to the base is the
 branch landing there.
-
-`premise explore` is one transcript and one prompt. Type `/timeline`,
-`/impact <symbol>`, `/check [branch] [base]` or `/help`; anything else runs as a
-read-only Cypher query.
 
 ## How it works
 
@@ -249,8 +244,8 @@ main checkout (git-ignored). The reasons:
 
 - Each hook call is a separate short-lived process, so the graph has to be
   durable on disk; `:memory:` cannot work.
-- A directory store can be opened read-only beside its writer. The explorer and the
-  browse queries do that, so they never block a recording hook.
+- A directory store can be opened read-only beside its writer. The browse
+  queries do that, so they never block a recording hook.
 - All worktrees of a repository share the one store, which is what lets a check
   on branch B see what a session on branch A did.
 
@@ -278,7 +273,7 @@ main checkout (git-ignored). The reasons:
 - Read-only opens beside a writer.
 - Cypher 25 quantified path patterns: one finds edits built on a stale edit
   through any number of the branch's own functions (`DOWNSTREAM` in
-  [`premise/check.py`](premise/check.py)), one powers Impact in the explorer.
+  [`premise/check.py`](premise/check.py)).
 
 **Setup and run:** `pip install relate-db` is pulled in by the package; no
 server, no configuration. Inspect the store directly with the Relate CLI:
@@ -378,13 +373,12 @@ not be the session that made the edits.
 - The live check tells the branch whose calls went stale. When the function's
   author merges last, nobody is told; the replay checks that direction, the
   product does not yet.
-- Impact over-approximates beyond the first hop.
 - Web fetches are not recorded.
 
 ## Layout
 
 ```
-premise/        recorder (hook), check and queries, report, explorer, demo builder and its fixture repo
+premise/        recorder (hook), check and queries, report, demo builder and its fixture repo
 hooks/          Claude Code hook configuration
 bench/          real-collision replay, agent test, race, latency, concurrency and regression checks
 examples/       a recorded store to inspect without running anything
@@ -407,7 +401,7 @@ calls no model: the recorder and the check are deterministic.
 
 Third-party libraries: [Relate](https://relatedb.ai/) (`relate-db` 1.0.1),
 [tree-sitter](https://tree-sitter.github.io/) with `tree-sitter-python`, and
-[Textual](https://textual.textualize.io/) for the explorer.
+[Rich](https://rich.readthedocs.io/) for the report.
 
 ## License
 
