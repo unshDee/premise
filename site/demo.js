@@ -460,7 +460,7 @@
           : h('button', { type: 'button', class: 'pd-link', 'data-k': 'act', 'data-act': 'step', 'data-arg': '0' }, ['Start over'])]));
       Array.prototype.forEach.call(win.querySelectorAll('.pd-diff'), function (box) { // narrow screens: bring the changed argument into view
         var mark = box.querySelector('mark');
-        if (mark && mark.offsetLeft + mark.offsetWidth > box.clientWidth) box.scrollLeft = mark.offsetLeft + mark.offsetWidth - box.clientWidth + 16;
+        if (step > 2 && mark && mark.offsetLeft + mark.offsetWidth > box.clientWidth) box.scrollLeft = mark.offsetLeft + mark.offsetWidth - box.clientWidth + 16;
       });
       live.textContent = win.querySelector('.pd-phead').textContent.replace(/^./, '') + (win.querySelector('.pd-err') ? '. ' + TEXT.error : '');
       if (key) (win.querySelector('[data-k="' + key + '"]') || win.querySelector('[data-k="act"]')).focus();
