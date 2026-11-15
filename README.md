@@ -270,11 +270,14 @@ not be the session that made the edits.
 - Reads and edits made through Bash (`sed`, scripts, `cat`) are not recorded.
 - Python only at symbol level. Other files are tracked as one whole-file hash,
   labelled `file` in the results.
-- Calls are resolved through imports and same-file names. Method calls on
-  objects of unknown type fall back to a name match against methods the session
-  read; dynamic dispatch, re-exports and star imports are not followed.
-- Modules are looked up beside the importing file, at the repository root and in
-  `src/`. Installed packages are ignored.
+- Calls are resolved through imports and same-file names. A method call is
+  resolved when the code binds the object to a class by name: `x = Cls(...)`,
+  `self.x = Cls(...)`, a parameter annotated `x: Cls`, or a module-level
+  instance imported from another file. Other method calls fall back to a name
+  match against methods the session read. Inherited methods, values returned
+  from calls, dynamic dispatch and star imports are not followed.
+- Modules are looked up in each directory from the importing file up to the
+  repository root, and in `src/`. Installed packages are ignored.
 - Impact over-approximates beyond the first hop.
 - Web fetches are not recorded.
 

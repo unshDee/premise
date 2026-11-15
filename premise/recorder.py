@@ -100,9 +100,10 @@ def parse(src, suffix, rel):
     signature hash, plus a <module> pseudo-symbol for top-level statements.
     Anything that is not parseable Python becomes one whole-file entry
     (kind='file'). imports: {"from": {local: (module, name, level)},
-    "mod": {alias: module}}.
+    "mod": {alias: module}, "binds": {symbol: {variable: class name}},
+    "classes": {names of classes}}.
     """
-    imports = {"from": {}, "mod": {}}
+    imports = {"from": {}, "mod": {}, "binds": {}, "classes": set()}
     if src is None:
         return [], imports
     # Claude Code hands originalFile over with LF endings even for CRLF files.
@@ -138,10 +139,27 @@ def parse(src, suffix, rel):
             return ".".join(reversed([*parts, text(fn)]))
         return "." + parts[0] if parts else None
 
-    def scan(node, calls):
+    def bind(binds, target, cls):
+        """`x = Cls(...)`, `self.x = Cls(...)`, `x: Cls`: x holds a Cls.
+        ponytail: plain names only (no Optional[Cls], no `Cls | None`, no
+        strings), and a name bound to two classes in one span is dropped."""
+        name = call_ref(target) if target is not None and target.type in ("identifier", "attribute") else None
+        if cls is not None and cls.type == "type":
+            cls = cls.named_children[0] if cls.named_children else None
+        ref = call_ref(cls) if cls is not None and cls.type in ("identifier", "attribute") else None
+        if name and ref and not ref.startswith(".") and (name.count(".") == 0 or name.startswith("self.") and name.count(".") == 1):
+            binds[name] = ref if binds.get(name, ref) == ref else ""
+
+    def scan(node, calls, binds):
         stack = [node]  # iterative: long expressions nest thousands deep
         while stack:
             n = stack.pop()
+            if n.type == "assignment":
+                right = n.child_by_field_name("right")
+                bind(binds, n.child_by_field_name("left"), n.child_by_field_name("type")
+                     or (right.child_by_field_name("function") if right is not None and right.type == "call" else None))
+            elif n.type in ("typed_parameter", "typed_default_parameter"):
+                bind(binds, n.child_by_field_name("name") or n.named_children[0], n.child_by_field_name("type"))
             if n.type == "call":
                 ref = call_ref(n.child_by_field_name("function"))
                 if ref:
@@ -173,16 +191,17 @@ def parse(src, suffix, rel):
                 # Signature = decorators + header, whitespace-insensitive.
                 header = b" ".join(src[c.start_byte:body.start_byte].split())
                 e = entry(name, c.start_point[0] + 1, c.end_point[0] + 1, sha(c.text),
-                          sha(header), "symbol", scan(c, set()), c.text)
+                          sha(header), "symbol", scan(c, set(), imports["binds"].setdefault(name, {})), c.text)
                 out.append(e)
                 walk(body, name + ".")
                 if d.type == "class_definition":  # calling a class calls __init__
+                    imports["classes"].add(name)
                     init = next((x for x in out if x["name"] == name + ".__init__"), None)
                     if init:
                         e["sig"] = sha((e["sig"] + init["sig"]).encode())
             elif not prefix:  # module-level statement outside any def
                 loose.append(c.text)
-                scan(c, loose_calls)
+                scan(c, loose_calls, imports["binds"].setdefault("<module>", {}))
 
     walk(tree.root_node, "")
     out.append(entry("<module>", 1, lines, sha(b"\n".join(loose)), "", "symbol",
@@ -192,13 +211,13 @@ def parse(src, suffix, rel):
 
 def module_file(module, level, importer, root):
     """File a module name refers to, or None (third-party, stdlib, namespace package).
-    ponytail: looks beside the importer, at the repo root and in src/ only;
-    no sys.path, no installed packages."""
+    ponytail: looks in every directory from the importer up to the repo root
+    (nearest first) and in src/; no sys.path, no installed packages."""
     parts = module.split(".") if module else []
     if level:
         bases = [importer.parent if level == 1 else importer.parent.parents[level - 2]]
     else:
-        bases = [importer.parent, root, root / "src"]
+        bases = [d for d in importer.parents if d == root or root in d.parents] + [root / "src"]
     for b in bases:
         cands = [b.joinpath(*parts, "__init__.py")]
         if parts:
@@ -213,48 +232,68 @@ def resolve_calls(written, here, imports, path, root):
     """What the freshly written symbols call.
 
     Returns (targets, method_leafs, pairs): targets are symbol entries (current
-    version on disk) reached through same-file names and imports; method_leafs
-    are names of method calls on objects of unknown type; pairs are
-    {caller, callee} version keys, one per resolved call.
+    version on disk) reached through same-file names, imports, and methods on
+    names bound to a class (`metrics = Metrics()` then `metrics.count()`);
+    method_leafs are names of method calls on objects of unknown type; pairs
+    are {caller, callee} version keys, one per resolved call.
     ponytail: no scope analysis, so a local variable that shadows an import
-    still resolves to the import.
+    still resolves to the import. Inherited methods are not found.
     """
-    cache = {}
+    cache = {path: ({e["name"]: e for e in here}, imports)}
 
-    def entries_of(f):
+    def file_of(f):
         if f not in cache:
             rel = str(f.relative_to(root)) if f.is_relative_to(root) else str(f)
-            cache[f] = {e["name"]: e for e in parse(f.read_bytes(), f.suffix, rel)[0]}
+            syms, imp = parse(f.read_bytes(), f.suffix, rel)
+            cache[f] = ({e["name"]: e for e in syms}, imp)
         return cache[f]
 
-    local = {e["name"]: e for e in here}
+    def find(ref, f, scopes=("<module>",), hops=4):
+        """Entry that dotted name `ref` refers to inside file `f`, or None."""
+        local, imports = file_of(f)
+        if ref in local or not hops:
+            return local.get(ref)
+        parts = ref.split(".")
+        head, rest = parts[0], parts[1:]
+        found = None
+        if head in imports["from"]:
+            module, name, level = imports["from"][head]
+            cands = [(module, ".".join([name, *rest]))]
+            if rest:  # `from pkg import mod` then `mod.f()`
+                cands.append((f"{module}.{name}".strip("."), ".".join(rest)))
+            for module, qual in cands:
+                g = module_file(module, level, f, root)
+                found = found or (g and find(qual, g, hops=hops - 1))
+        elif head in imports["mod"]:
+            full = imports["mod"][head].split(".") + rest
+            for k in range(len(full) - 1, 0, -1):
+                g = module_file(".".join(full[:k]), 0, f, root)
+                found = found or (g and find(".".join(full[k:]), g, hops=hops - 1))
+        else:  # a method on a name this span, its class or the module bound to a class
+            key, method = (".".join(parts[:2]), parts[2:]) if head == "self" else (head, rest)
+            cls = next((c for s in scopes if (c := imports["binds"].get(s, {}).get(key))), None)
+            c = find(cls, f, hops=hops - 1) if cls and len(method) == 1 else None
+            if c:
+                g = root / c["path"]
+                if c["name"] in file_of(g)[1]["classes"]:
+                    found = file_of(g)[0].get(f"{c['name']}.{method[0]}")
+        return found or None
+
+    local = cache[path][0]
     targets, leafs, pairs = {}, set(), []
     for w in written:
         cls = w["name"].rsplit(".", 1)[0] if "." in w["name"] else None
         for ref in w["calls"]:
             parts = ref.split(".")
             head, rest = parts[0], parts[1:]
-            found = None
             if ref.startswith("."):
-                leafs.add(parts[-1])
+                found = None
             elif head in ("self", "cls") and cls and len(rest) == 1:
                 found = local.get(f"{cls}.{rest[0]}")
-            elif head in imports["from"]:
-                module, name, level = imports["from"][head]
-                cands = [(module, ".".join([name, *rest]))]
-                if rest:  # `from pkg import mod` then `mod.f()`
-                    cands.append((f"{module}.{name}".strip("."), ".".join(rest)))
-                for module, qual in cands:
-                    f = module_file(module, level, path, root)
-                    found = found or (f and entries_of(f).get(qual))
-            elif head in imports["mod"]:
-                full = imports["mod"][head].split(".") + rest
-                for k in range(len(full) - 1, 0, -1):
-                    f = module_file(".".join(full[:k]), 0, path, root)
-                    found = found or (f and entries_of(f).get(".".join(full[k:])))
-            elif ref in local:
-                found = local[ref]
-            elif rest:
+                rest = []  # an own method that does not exist is not a name match
+            else:
+                found = find(ref, path, (w["name"], cls, "<module>"))
+            if not found and rest and head not in imports["from"] and head not in imports["mod"]:
                 leafs.add(parts[-1])
             if found and found["vkey"] != w["vkey"]:
                 t = targets.setdefault(found["vkey"], {**found, "via": "import" if found["path"] != w["path"] else "same-file", "callers": []})

@@ -13,8 +13,9 @@ base (the base branch just before the merge) and sync (their merge base: the
 last point where the PR had the base's changes).
 
 This measures exposure, not harm: merged PRs passed their checks.
-ponytail: calls are resolved from the code (imports and same-file names, no
-method calls on objects); the share resolved is reported with the result.
+ponytail: calls are resolved from the code (imports, same-file names, and
+methods on a name the code binds to a class; nothing inherited or returned
+from a call); the share resolved is reported with the result.
 """
 import argparse
 import builtins

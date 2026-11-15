@@ -74,6 +74,15 @@ cart = {"cart.py": "class Cart:\n    def __init__(self, items):\n        self.it
 assert race("class-init", cart, lambda b: b.write("use.py", "from cart import Cart\n\n\ndef make():\n    return Cart([])\n"),
             lambda a: (a.read("cart.py"), a.edit("cart.py", "def __init__(self, items):", "def __init__(self, items, owner):"))) \
     == [("cart.py#Cart", "signature")]
+# A method called on a module-level instance, in a package that is not at the
+# repo root (RekAI #16: `metrics.record_tokens(n)` after main added an argument).
+# The same method name on another class is left alone.
+meter = {"app/kit/meter.py": "class Meter:\n    def record(self, n):\n        pass\n\n\nclass Other:\n    def record(self, n):\n        pass\n\n\nmeter = Meter()\n",
+         "app/kit/__init__.py": ""}
+assert race("method", meter,
+            lambda b: b.write("app/kit/use.py", "from kit.meter import meter\n\n\ndef use(n):\n    meter.record(n)\n"),
+            lambda a: (a.read("app/kit/meter.py"), [a.edit("app/kit/meter.py", f"class {c}:\n    def record(self, n):", f"class {c}:\n    def record(self, n, who):") for c in ("Meter", "Other")])) \
+    == [("app/kit/meter.py#Meter.record", "signature")]
 
 # --- recorder edge cases ------------------------------------------------------
 # CRLF file: editing one function replaces exactly the version that was read.

@@ -86,6 +86,7 @@ def new_repo(run, files=None):
     else:
         repo.mkdir(parents=True)
         for name, body in files.items():
+            (repo / name).parent.mkdir(parents=True, exist_ok=True)
             (repo / name).write_bytes(body.encode())
     git("init", "-q", "-b", "main", cwd=repo)
     git("add", "-A", cwd=repo)
