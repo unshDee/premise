@@ -3,195 +3,214 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Premise: tells a coding agent when the code its edits rest on has changed</title>
-<meta name="description" content="Premise records what coding agents read and edit in a Relate graph, and tells an agent when a function its edits call has changed on the base branch: the case where two branches merge without a git conflict and main breaks anyway.">
+<title>Premise: git says no conflict, main breaks anyway</title>
+<meta name="description" content="Premise tells a coding agent when code it relies on has changed on the branch it is about to merge into: the case where two branches merge without a git conflict and the code is broken.">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Premise">
-<meta property="og:title" content="Premise: when the code your agent's edits rest on has changed">
-<meta property="og:description" content="Two branches merge without a git conflict and main breaks anyway. Premise records what each edit rests on in a Relate graph and tells the agent before the merge.">
-<meta name="color-scheme" content="light dark">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='5' fill='%23c2402a'/%3E%3C/svg%3E">
+<meta property="og:title" content="Premise: git says no conflict, main breaks anyway">
+<meta property="og:description" content="Premise records what each agent's edits rest on in a Relate graph, and tells the agent when a function it calls has changed on the base branch.">
+<meta name="theme-color" content="#060c0e">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='4' fill='%23060c0e'/%3E%3Ccircle cx='8' cy='8' r='3.5' fill='%23f0705a'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Serif:ital,wght@0,400;1,400&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600&display=swap">
 <style>
-  /* Tokens are the ones in premise/watch.html. --dim is the only addition: --muted is too light for body text. */
   :root {
-    --paper: #f9f7f3; --panel: #fdfcfa; --ink: #2f3238; --muted: #7b7e86; --dim: #5a5d65; --rule: #cfcfd4; --faint: #ece9e3;
-    --red: #c2402a; --blue: #3a7fb5; --green: #2f8a5b; --ochre: #c58a12; --orange: #d2691e;
-    --red-wash: #f6dcd6; --green-wash: #dcefe3;
-    --l0: #2f3238; --l1: #3a7fb5; --l2: #7a5cc4;
-    --serif: "IBM Plex Serif", "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
-    --mono: "Lilex", "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    --night: #060c0e; --night-2: #0e181c; --bg: #edeae4; --bg-2: #faf8f5; --card: #ffffff;
+    --ink: #10262e; --ink-2: rgba(16, 38, 46, .74); --line: rgba(16, 38, 46, .14);
+    --snow: #faf8f5; --snow-2: rgba(250, 248, 245, .72); --glass: rgba(255, 255, 255, .06); --glass-line: rgba(255, 255, 255, .14);
+    --teal: #0f6b6f; --bad: #b8452f; --good: #2a7a54;
+    --serif: "Instrument Serif", "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+    --sans: Inter, system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    --mono: ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
     --t: .65s; --ease: cubic-bezier(.4, 0, .2, 1);
-  }
-  @media (prefers-color-scheme: dark) {
-    :root { --paper: #17181b; --panel: #1c1d21; --ink: #e4e2dc; --muted: #8d9099; --dim: #a9acb4; --rule: #3a3c42; --faint: #24262a;
-            --red: #e8684f; --blue: #6aa9da; --green: #58b987; --ochre: #e0a83a; --orange: #ee8f4a;
-            --red-wash: #3a211d; --green-wash: #1c3327; --l0: #e4e2dc; --l1: #6aa9da; --l2: #a58ee6; }
   }
   * { box-sizing: border-box; }
   html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
-  body { margin: 0; background: var(--paper); color: var(--ink); font: 14px/1.7 var(--mono); }
-  a { color: inherit; text-decoration: underline; text-decoration-color: var(--red); text-underline-offset: 3px; }
-  a:hover { color: var(--red); }
-  :focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
-  .caps { text-transform: uppercase; letter-spacing: .09em; font-size: 11px; }
-  .dim { color: var(--dim); }
-  p { margin: 0 0 1em; max-width: 68ch; }
-  code { font: inherit; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.55 var(--sans); -webkit-font-smoothing: antialiased; }
+  a { color: inherit; }
+  :focus-visible { outline: 2px solid #5fb7ff; outline-offset: 3px; border-radius: 4px; }
   h1, h2, h3 { font-family: var(--serif); font-weight: 400; margin: 0; }
-  h2 { font-size: clamp(26px, 3vw, 36px); line-height: 1.15; letter-spacing: -.02em; margin-bottom: 18px; max-width: 22em; }
-  h3 { font-size: 20px; line-height: 1.25; letter-spacing: -.01em; margin: 34px 0 10px; }
-  i.bad { color: var(--red); } i.good { color: var(--green); }
+  h2 { font-size: clamp(34px, 4.4vw, 56px); line-height: 1.05; letter-spacing: -.02em; }
+  p { margin: 0 0 1em; }
+  code, pre { font-family: var(--mono); }
   svg { display: block; }
+  .wrap { max-width: 1152px; margin: 0 auto; padding: 0 32px; }
+  .center { text-align: center; }
+  .lead { font-size: clamp(17px, 1.6vw, 20px); line-height: 1.45; color: var(--ink-2); max-width: 44em; margin: 18px auto 0; }
+  .eyebrow { font: 12px/1.5 var(--mono); letter-spacing: .08em; text-transform: uppercase; }
+  .skip { position: absolute; left: -999px; } .skip:focus { left: 12px; top: 12px; z-index: 30; background: #fff; color: #000; padding: 8px 12px; border-radius: 8px; }
 
-  .page { max-width: 1160px; margin: 0 auto; border-inline: 1px solid var(--rule); }
-  .skip { position: absolute; left: -999px; } .skip:focus { left: 8px; top: 8px; background: var(--panel); padding: 6px 10px; z-index: 2; }
+  /* pills */
+  .pill { display: inline-flex; align-items: center; justify-content: center; gap: 8px; font: 500 14px/20px var(--sans); padding: 9px 16px; border-radius: 999px;
+          border: 1px solid transparent; text-decoration: none; cursor: pointer; white-space: nowrap; transition: background-color .2s, color .2s, border-color .2s; }
+  .pill.light { background: var(--snow); color: var(--night); } .pill.light:hover { background: #fff; }
+  .pill.line { background: transparent; color: var(--snow); border-color: var(--glass-line); } .pill.line:hover { background: var(--glass); }
+  .pill.dark { background: var(--ink); color: var(--snow); } .pill.dark:hover { background: #000; }
+  .pill.big { font-size: 16px; padding: 12px 22px; }
 
-  /* top bar */
-  .top { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; padding: 20px 32px; border-bottom: 1px solid var(--rule); }
-  .word { font: 400 30px/1 var(--serif); letter-spacing: -.02em; text-decoration: none; }
-  .word:hover { color: inherit; } .word i { color: var(--red); font-style: normal; }
-  .top nav { display: flex; gap: 22px; flex-wrap: wrap; justify-content: flex-end; }
-  .top nav a { text-decoration: none; color: var(--dim); } .top nav a:hover, .top nav a.gh { color: var(--red); }
+  /* nav */
+  .nav { position: fixed; inset: 0 0 auto 0; z-index: 20; color: var(--snow); transition: background-color .25s, color .25s, border-color .25s; border-bottom: 1px solid transparent; }
+  .nav .wrap { display: flex; align-items: center; gap: 36px; height: 56px; max-width: 1344px; }
+  .nav .word { font: 400 26px/1 var(--serif); letter-spacing: -.01em; text-decoration: none; margin-right: 8px; }
+  .nav .word i { color: #f0705a; font-style: normal; }
+  .nav ul { display: flex; gap: 30px; list-style: none; margin: 0; padding: 0; flex: 1; }
+  .nav ul a { font: 500 14px/20px var(--sans); text-decoration: none; opacity: .86; } .nav ul a:hover { opacity: 1; }
+  .nav.scrolled { background: rgba(240, 238, 234, .86); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); color: var(--ink); border-color: var(--line); }
+  .nav.scrolled .pill.light { background: var(--ink); color: var(--snow); }
 
   /* hero */
-  .hero { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); grid-template-rows: auto 1fr;
-          grid-template-areas: "head frame" "tail frame"; border-bottom: 1px solid var(--rule); }
-  .h-head { grid-area: head; padding: 52px 32px 0; }
-  .h-tail { grid-area: tail; padding: 20px 32px 44px; }
-  .h-frame { grid-area: frame; border-left: 1px solid var(--rule); }
-  .eyebrow { font: italic 15px var(--serif); color: var(--dim); display: flex; align-items: center; gap: 12px; }
-  .eyebrow::after { content: ""; flex: 1; border-top: 1px solid var(--rule); }
-  h1 { font-size: clamp(30px, 3.5vw, 44px); line-height: 1.14; letter-spacing: -.025em; margin-top: 18px; }
-  .btn { display: inline-block; font: 11px var(--mono); text-transform: uppercase; letter-spacing: .09em; padding: 10px 14px;
-         background: var(--red); color: var(--paper); border: 1px solid var(--red); border-radius: 2px; text-decoration: none; cursor: pointer; }
-  .btn:hover { background: var(--panel); color: var(--red); }
-  .btn.ghost { background: var(--panel); color: var(--red); padding: 7px 10px; }
-  .btn.ghost:hover, .btn.ghost[aria-pressed=true] { background: var(--red); color: var(--paper); }
-  .cta { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; margin-top: 22px; }
-  .cmd { margin: 14px 0 0; border: 1px solid var(--rule); background: var(--panel); padding: 9px 12px; white-space: pre-wrap; overflow-wrap: anywhere; }
-  .cmd::before { content: "$ "; color: var(--red); }
-  .cmd + .cmd { margin-top: -1px; }
+  .dark { background: var(--night); color: var(--snow); }
+  .hero { position: relative; min-height: min(100vh, 940px); display: flex; align-items: center; justify-content: center; overflow: hidden; background: var(--night); }
+  .hero video, .hero .shade { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .hero video { object-fit: cover; object-position: 50% 60%; }
+  .hero .shade { background: linear-gradient(to bottom, rgba(6, 12, 14, .93) 0%, rgba(6, 12, 14, .78) 42%, rgba(6, 12, 14, .42) 78%, var(--night) 100%); }
+  .hero .inner { position: relative; text-align: center; padding: 120px 20px 96px; width: 100%; max-width: 1100px; }
+  h1 { font-size: clamp(44px, 8.2vw, 118px); line-height: .98; letter-spacing: -.025em; text-shadow: 0 2px 30px rgba(0, 0, 0, .5); }
+  h1 span { display: block; } h1 i { color: #ffb9a8; }
+  .hero .sub { font: 500 clamp(17px, 1.7vw, 20px)/1.5 var(--sans); max-width: 34em; margin: 28px auto 0; text-shadow: 0 1px 14px rgba(0, 0, 0, .7); }
+  .bar { display: flex; align-items: center; gap: 12px; background: #fff; color: var(--ink); border-radius: 18px; padding: 10px 10px 10px 20px; margin: 30px auto 0; max-width: 680px;
+         text-align: left; box-shadow: 0 12px 40px rgba(0, 0, 0, .35); }
+  .bar code { flex: 1; min-width: 0; font-size: 14px; line-height: 1.5; overflow-wrap: anywhere; }
+  .bar code::before { content: "$ "; color: var(--teal); }
+  .copy { flex: none; font: 500 13px/20px var(--sans); border: 0; border-radius: 999px; padding: 8px 14px; background: var(--ink); color: var(--snow); cursor: pointer; }
+  .copy:hover { background: #000; }
+  .hero .acts { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin-top: 22px; }
+  .hero .credit { position: absolute; right: 14px; bottom: 10px; font-size: 11px; color: rgba(250, 248, 245, .55); text-decoration: none; }
+  .hero .credit:hover { color: var(--snow); }
 
-  /* the dotted frame with red corner ticks, as on the watch page */
-  .frame { padding: 18px; background-image: radial-gradient(var(--rule) .8px, transparent .8px); background-size: 9px 9px; }
-  .stage { background: var(--panel); border: 1px solid var(--rule); position: relative; }
-  .stage::before, .stage::after { content: ""; position: absolute; width: 9px; height: 9px; border: 1px solid var(--red); pointer-events: none; }
-  .stage::before { top: 5px; left: 5px; border-right: 0; border-bottom: 0; }
-  .stage::after { bottom: 5px; right: 5px; border-left: 0; border-top: 0; }
-  .h-frame.frame { display: flex; flex-direction: column; justify-content: center; }
-  #graph { width: 100%; height: auto; }
-  .transport { background: var(--panel); border: 1px solid var(--rule); border-top: 0; padding: 14px 18px 12px; }
-  #caption { font: 400 17px/1.4 var(--serif); letter-spacing: -.01em; min-height: 4.2em; margin: 0; max-width: none; }
-  #caption .caps { font-family: var(--mono); color: var(--red); margin-right: 10px; }
-  .controls { display: flex; align-items: center; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
-  .controls .count { margin-left: auto; color: var(--dim); }
-
-  /* graph */
-  .lane { fill: none; stroke-width: 1.5; }
-  .lane-name { font: 400 20px var(--serif); fill: var(--ink); }
-  .lbl { font: 11.5px var(--mono); fill: var(--dim); letter-spacing: .05em; }
-  .lbl.up { text-transform: uppercase; letter-spacing: .09em; font-size: 10.5px; }
-  .hollow { fill: var(--panel); stroke-width: 1.4; }
+  /* replay */
+  .watch { padding: 72px 0 150px; }
+  .watch h2 { color: var(--snow); } .watch .lead { color: var(--snow-2); }
+  .replay { max-width: 980px; margin: 44px auto 0; background: var(--glass); border: 1px solid var(--glass-line); border-radius: 24px; overflow: hidden;
+            --l0: #e8e6e1; --l1: #7fb7e6; --l2: #b9a2f2; --red: #f0705a; --orange: #f2a05c; --ochre: #f0c14b; --green: #5fcf9a; --fillbg: #121c20; }
+  #graph { width: 100%; height: auto; padding: 8px 6px 0; }
+  .lane { fill: none; stroke-width: 1.6; }
+  .lane-name { font: 500 17px var(--sans); fill: var(--snow); }
+  .lbl { font: 12px var(--sans); fill: var(--snow-2); }
+  .lbl.sub { font-size: 11px; }
+  .hollow { fill: var(--fillbg); stroke-width: 1.5; }
   [data-from], .arc, .look { transition: opacity var(--t) var(--ease), stroke var(--t) var(--ease); }
   .off { opacity: 0; }
-  .arc { fill: none; stroke-width: 1.4; stroke-linecap: round; stroke: var(--rule); }
+  .arc { fill: none; stroke-width: 1.5; stroke-linecap: round; stroke: var(--glass-line); }
   .stale .arc.s { stroke: var(--red); stroke-dasharray: 4 6; animation: flow 1.1s linear infinite; }
   .stale .arc.b { stroke: var(--orange); stroke-dasharray: 2 6; animation: flow 1.4s linear infinite; }
-  .fixed .arc { stroke: var(--green); opacity: .4; }
+  .fixed .arc { stroke: var(--green); opacity: .5; }
   .look { opacity: 0; } .stale .look.bad, .fixed .look.ok { opacity: 1; }
-  .ring { fill: none; stroke: var(--red); stroke-width: 1.5; opacity: 0; transform-box: fill-box; transform-origin: center; }
-  .stale .ring { animation: ring 1.6s ease-out; }
+  .pulse { fill: none; stroke: var(--red); stroke-width: 1.5; opacity: 0; transform-box: fill-box; transform-origin: center; }
+  .stale .pulse { animation: pulse 1.6s ease-out; }
   @keyframes flow { to { stroke-dashoffset: -20; } }
-  @keyframes ring { from { transform: scale(.4); opacity: .9; } to { transform: scale(5); opacity: 0; } }
+  @keyframes pulse { from { transform: scale(.4); opacity: .9; } to { transform: scale(5); opacity: 0; } }
+  .transport { border-top: 1px solid var(--glass-line); padding: 20px 26px 22px; display: flex; gap: 18px 28px; align-items: center; flex-wrap: wrap; }
+  #caption { flex: 1 1 420px; margin: 0; font-size: 17px; line-height: 1.45; min-height: 4.4em; }
+  #caption b { display: block; font: 12px/1.5 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--red); margin-bottom: 4px; font-weight: 400; }
+  .controls { display: flex; gap: 8px; align-items: center; }
+  .controls .count { font: 12px var(--mono); color: var(--snow-2); margin-left: 6px; }
+  .curve { height: 90px; margin-top: -90px; background: var(--bg); border-radius: 50% 50% 0 0 / 100% 100% 0 0; }
 
-  /* sections */
-  .sec { display: grid; grid-template-columns: 200px minmax(0, 1fr); border-bottom: 1px solid var(--rule); }
-  .tag { padding: 60px 0 0 32px; color: var(--dim); }
-  .tag b { display: block; font: 400 22px var(--serif); color: var(--ink); }
-  .body { padding: 56px 32px 64px; min-width: 0; }
+  /* light sections */
+  .sec { padding: 96px 0; } .sec.alt { background: var(--bg-2); }
+  .pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin: 48px 0 0; }
+  .diff { background: var(--card); border-radius: 16px; overflow: hidden; margin: 0; box-shadow: 0 1px 2px rgba(16, 38, 46, .06), 0 10px 30px rgba(16, 38, 46, .06); }
+  .diff figcaption { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding: 14px 20px; border-bottom: 1px solid var(--line); font-size: 14px; }
+  .diff figcaption span:last-child { color: var(--ink-2); }
+  .diff pre { margin: 0; padding: 12px 0; font-size: 13px; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .diff pre span { display: block; padding: 2px 20px 2px 38px; text-indent: -18px; }
+  .diff .was { background: #fbe4de; } .diff .now { background: #dff1e6; }
+  .diff mark { background: none; color: var(--bad); font-weight: 700; }
+  .after { max-width: 46em; margin: 40px auto 0; font-size: 18px; }
+  .after + .after { margin-top: 14px; font-size: 16px; color: var(--ink-2); }
+  .after a, .rows a, .small a, .note a { color: var(--teal); text-underline-offset: 3px; }
+  :not(pre) > code { font-size: .88em; background: rgba(16, 38, 46, .07); padding: 2px 6px; border-radius: 6px; }
+  .bar code { background: none; padding: 0; }
 
-  /* diffs */
-  .pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; margin: 26px 0; }
-  .diff { border: 1px solid var(--rule); background: var(--panel); font-size: 12.5px; margin: 0; }
-  .diff figcaption { padding: 8px 12px; border-bottom: 1px solid var(--rule); color: var(--dim); display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
-  .diff pre { margin: 0; font: inherit; white-space: pre-wrap; overflow-wrap: anywhere; }
-  .diff span { display: block; padding: 3px 12px 3px 28px; text-indent: -16px; }
-  .diff .was { background: var(--red-wash); } .diff .now { background: var(--green-wash); }
-  .diff mark { background: none; color: var(--red); font-weight: 600; }
-
-  /* the argument: premises above the line, the conclusion below it */
-  .infer { margin: 30px 0 26px; max-width: 760px; }
-  .infer ol { list-style: none; margin: 0; padding: 0; }
-  .infer li, .infer .then { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 0 12px; padding: 6px 0; align-items: baseline; }
-  .infer li .caps, .infer .then .caps { color: var(--dim); }
-  .infer .bar { border-top: 1.5px solid var(--ink); margin: 10px 0 8px; }
-  .infer .then { font: 400 24px/1.25 var(--serif); letter-spacing: -.015em; }
-  .infer .then .caps { font-family: var(--mono); color: var(--red); }
-  .infer s { text-decoration-color: var(--red); text-decoration-thickness: 1.5px; color: var(--dim); }
-  .infer .verdict { color: var(--red); font-style: italic; }
-  .infer small { display: block; font: 14px/1.7 var(--mono); letter-spacing: 0; color: var(--ink); margin-top: 8px; }
-
-  /* steps */
-  .steps { list-style: none; margin: 26px 0 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 40px; counter-reset: s; }
-  .steps li { counter-increment: s; border-top: 1px solid var(--rule); padding: 16px 0 18px; display: grid; grid-template-columns: 34px minmax(0, 1fr); }
-  .steps li::before { content: counter(s); font: 400 22px/1.2 var(--serif); color: var(--red); }
-  .steps b { font: 400 19px/1.3 var(--serif); display: block; margin-bottom: 4px; }
-  .steps span { color: var(--dim); }
-  .steps code, p code, li code, td code { color: var(--ink); background: var(--faint); padding: 1px 4px; border-radius: 2px; }
+  /* dark cards */
+  .cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin: 48px 0 0; padding: 0; list-style: none; }
+  .cards li { background: linear-gradient(180deg, #16242a 0%, var(--night) 100%); color: var(--snow); border-radius: 16px; padding: 24px 24px 26px; min-height: 290px;
+              display: flex; flex-direction: column; justify-content: space-between; gap: 40px; }
+  .cards .eyebrow { color: var(--snow-2); display: flex; gap: 10px; } .cards .eyebrow b { color: #ffb9a8; font-weight: 400; }
+  .cards h3 { font-size: 27px; line-height: 1.12; letter-spacing: -.012em; }
+  .cards p { margin: 10px 0 0; font-size: 14px; line-height: 1.5; color: var(--snow-2); }
+  .cards code { background: rgba(255, 255, 255, .1) !important; }
+  .small { max-width: 52em; margin: 32px auto 0; text-align: center; color: var(--ink-2); font-size: 15px; }
 
   /* evidence */
-  .runs { width: 100%; border-collapse: collapse; margin: 18px 0 8px; }
-  .runs caption { text-align: left; color: var(--dim); padding-bottom: 8px; }
-  .runs th, .runs td { text-align: left; vertical-align: middle; padding: 14px 16px 14px 0; border-top: 1px solid var(--rule); font-weight: 400; }
-  .runs th { width: 30%; } .runs td:last-child { padding-right: 0; white-space: nowrap; }
-  .runs .n { font: 400 26px/1 var(--serif); letter-spacing: -.02em; } .runs .n.good { color: var(--green); } .runs .n.bad { color: var(--red); }
-  .runs small { display: block; color: var(--dim); font-size: 12px; }
+  .trio { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin: 52px 0 0; }
+  .stat { background: var(--card); border-radius: 16px; padding: 24px 24px 22px; box-shadow: 0 1px 2px rgba(16, 38, 46, .06); }
+  .stat .eyebrow { color: var(--ink-2); min-height: 3em; }
+  .stat .n { font: 400 clamp(56px, 6.4vw, 86px)/1 var(--serif); letter-spacing: -.02em; margin: 14px 0 16px; }
+  .stat .n small { font-size: .42em; letter-spacing: 0; color: var(--ink-2); }
+  .stat.bad .n { color: var(--bad); } .stat.good .n { color: var(--good); }
+  .stat p { margin: 12px 0 0; font-size: 14px; color: var(--ink-2); }
   .dots { display: flex; flex-wrap: wrap; gap: 4px 0; }
   .dots i { height: 12px; flex: none; width: calc(var(--n) * 13px); background: 0 0 / 13px 12px repeat-x; }
-  .dots .ok { background-image: radial-gradient(circle at 6px 6px, var(--green) 4.2px, transparent 4.9px); }
-  .dots .no { background-image: radial-gradient(circle at 6px 6px, var(--red) 4.2px, transparent 4.9px); }
+  .dots .ok { background-image: radial-gradient(circle at 6px 6px, var(--good) 4.2px, transparent 4.9px); }
+  .dots .no { background-image: radial-gradient(circle at 6px 6px, var(--bad) 4.2px, transparent 4.9px); }
   .dots .hit { background-image: radial-gradient(circle at 6px 6px, var(--ink) 4.2px, transparent 4.9px); }
-  .dots .conf { background-image: radial-gradient(circle at 6px 6px, transparent 2.8px, var(--ochre) 3.2px, var(--ochre) 4.4px, transparent 5px); }
-  .dots .miss { background-image: radial-gradient(circle at 6px 6px, transparent 2.8px, var(--dim) 3.2px, var(--dim) 4.4px, transparent 5px); }
-  .key { display: flex; flex-wrap: wrap; gap: 4px 22px; color: var(--dim); font-size: 12px; margin: 0 0 18px; }
-  .key span { display: inline-flex; align-items: center; gap: 6px; } .key .dots { display: inline-flex; }
-  .big { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; margin: 6px 0 14px; }
-  .big .n { font: 400 34px/1 var(--serif); letter-spacing: -.02em; }
-  .plain { margin: 0 0 1em; padding: 0; list-style: none; max-width: 68ch; }
-  .plain li { padding: 7px 0 7px 22px; position: relative; border-top: 1px dotted var(--rule); }
-  .plain li::before { content: ""; position: absolute; left: 2px; top: 1.15em; width: 8px; border-top: 1.5px solid var(--red); }
-  .note { border: 1px solid var(--rule); background: var(--panel); padding: 20px 22px 8px; margin: 30px 0 0; position: relative; max-width: 760px; }
-  .note::before { content: ""; position: absolute; top: 5px; left: 5px; width: 9px; height: 9px; border: 1px solid var(--red); border-right: 0; border-bottom: 0; }
-  .note h3 { margin-top: 0; }
-  .cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 40px; }
-  pre.out { margin: -1px 0 0; border: 1px solid var(--rule); padding: 9px 12px; color: var(--dim); font: inherit; white-space: pre-wrap; overflow-wrap: anywhere; }
-  pre.model { margin: 18px 0; border-left: 2px solid var(--red); padding: 2px 0 2px 16px; font: inherit; font-size: 13px; white-space: pre-wrap; overflow-wrap: anywhere; }
-  .shot { margin: 28px 0 0; } .shot img { display: block; width: 100%; height: auto; border: 1px solid var(--rule); }
-  .shot figcaption { color: var(--dim); font-size: 12px; margin-top: 8px; }
+  .dots .conf { background-image: radial-gradient(circle at 6px 6px, transparent 2.6px, #b07a12 3px, #b07a12 4.4px, transparent 5px); }
+  .dots .miss { background-image: radial-gradient(circle at 6px 6px, transparent 2.6px, var(--ink-2) 3px, var(--ink-2) 4.4px, transparent 5px); }
+  .key { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 24px; color: var(--ink-2); font-size: 13px; margin: 20px 0 0; }
+  .key span { display: inline-flex; align-items: center; gap: 6px; }
+  .split { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-top: 16px; }
+  .box { background: var(--card); border-radius: 16px; padding: 28px; box-shadow: 0 1px 2px rgba(16, 38, 46, .06); }
+  .box h3 { font-size: 30px; line-height: 1.1; letter-spacing: -.012em; margin-bottom: 14px; }
+  .box ul { margin: 0; padding: 0; list-style: none; } .box li { padding: 11px 0; border-top: 1px solid var(--line); font-size: 15px; color: var(--ink-2); }
+  .box p { font-size: 15px; color: var(--ink-2); } .box p:last-child { margin: 0; }
+  .box .big { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; font: 400 56px/1 var(--serif); letter-spacing: -.02em; margin-bottom: 16px; }
+  .note { margin-top: 16px; background: var(--ink); color: var(--snow); border-radius: 16px; padding: 34px 36px; }
+  .note h3 { font-size: clamp(30px, 3.4vw, 44px); line-height: 1.08; letter-spacing: -.015em; margin-bottom: 14px; } .note h3 i { color: #ffb9a8; }
+  .note p { max-width: 52em; color: var(--snow-2); margin: 0; }
 
-  footer { padding: 36px 32px 44px; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 18px 40px; color: var(--dim); }
-  footer p { margin: 0 0 .5em; max-width: 58ch; } footer .word { font-size: 24px; color: var(--ink); }
-  footer nav { display: flex; gap: 20px; flex-wrap: wrap; align-items: baseline; }
+  /* limits: heading left, rows right */
+  .faq { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); gap: 48px; align-items: start; }
+  .rows { margin: 0; padding: 0; list-style: none; } .rows li { padding: 22px 0; border-top: 1px solid var(--line); font-size: 18px; line-height: 1.45; }
+  .rows li:last-child { border-bottom: 1px solid var(--line); }
+
+  /* relate panel */
+  .panel { position: relative; border-radius: 40px; overflow: hidden; background: var(--night) center / cover no-repeat; color: var(--snow); padding: 72px 56px; }
+  .panel::before { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(6, 12, 14, .9), rgba(6, 12, 14, .74)); }
+  .panel > * { position: relative; }
+  .panel .lead { color: var(--snow-2); }
+  .glass { margin: 40px auto 0; max-width: 900px; background: rgba(10, 18, 21, .72); border: 1px solid var(--glass-line); border-radius: 16px; -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); overflow: hidden; }
+  .glass .eyebrow { padding: 16px 22px 0; color: var(--snow-2); }
+  .glass pre { margin: 0; padding: 10px 22px 18px; font-size: 13px; line-height: 1.65; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .glass pre + .eyebrow { border-top: 1px solid var(--glass-line); }
+  .glass .out { color: var(--snow-2); }
+  .glass .prompt::before { content: "$ "; color: #7fd6c4; }
+
+  /* try */
+  .cmds { max-width: 820px; margin: 44px auto 0; display: grid; gap: 10px; }
+  .cmds .bar { margin: 0; max-width: none; box-shadow: 0 1px 2px rgba(16, 38, 46, .06), 0 10px 30px rgba(16, 38, 46, .05); }
+  .shot { max-width: 1040px; margin: 56px auto 0; }
+  .shot img { display: block; width: 100%; height: auto; border-radius: 16px; box-shadow: 0 2px 4px rgba(16, 38, 46, .08), 0 24px 60px rgba(16, 38, 46, .14); }
+  .shot figcaption { text-align: center; color: var(--ink-2); font-size: 14px; margin-top: 16px; }
+
+  footer { background: var(--bg); padding: 72px 0 0; overflow: hidden; border-top: 1px solid var(--line); }
+  .foot { display: grid; grid-template-columns: minmax(0, 5fr) repeat(3, minmax(0, 2fr)); gap: 32px; }
+  .foot p { color: var(--ink-2); font-size: 14px; max-width: 30em; }
+  .foot h2 { font: 12px/1.5 var(--mono); letter-spacing: .08em; text-transform: uppercase; margin-bottom: 14px; }
+  .foot ul { list-style: none; margin: 0; padding: 0; } .foot li { margin-bottom: 10px; }
+  .foot a { text-decoration: none; } .foot p a { text-decoration: underline; text-underline-offset: 3px; } .foot a:hover { color: var(--teal); text-decoration: underline; }
+  .giant { font: 400 clamp(110px, 27vw, 400px)/.8 var(--serif); letter-spacing: -.03em; text-align: center; color: rgba(16, 38, 46, .1); margin: 56px 0 -.06em; user-select: none; white-space: nowrap; }
 
   @media (max-width: 900px) {
-    .hero { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto; grid-template-areas: "head" "frame" "tail"; }
-    .h-head { padding: 34px 16px 22px; } .h-tail { padding: 22px 16px 34px; }
-    .h-frame { border-left: 0; border-top: 1px solid var(--rule); border-bottom: 1px solid var(--rule); }
-    .frame { padding: 10px; }
-    .sec { grid-template-columns: minmax(0, 1fr); } .tag { padding: 34px 16px 0; } .tag b { display: inline; font-size: 16px; margin-right: 8px; }
-    .body { padding: 14px 16px 44px; }
-    .top { padding: 16px; } .top nav a:not(.gh) { display: none; }
-    .pair, .steps, .cols { grid-template-columns: minmax(0, 1fr); }
-    footer { padding: 28px 16px 36px; }
+    .wrap { padding: 0 20px; }
+    .nav ul { display: none; } .nav .wrap { justify-content: space-between; }
+    .pair, .trio, .split, .faq { grid-template-columns: minmax(0, 1fr); } .faq { gap: 28px; }
+    .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .sec { padding: 68px 0; } .watch { padding: 48px 0 120px; }
+    .panel { border-radius: 28px; padding: 48px 22px; }
+    .foot { grid-template-columns: repeat(2, minmax(0, 1fr)); } .foot > div:first-child { grid-column: 1 / -1; }
+    .stat .eyebrow { min-height: 0; }
   }
   @media (max-width: 620px) {
-    .lbl { font-size: 17px; } .lbl.up { font-size: 15px; } .lbl.sub { display: none; } .lane-name { font-size: 23px; }
-    .infer li, .infer .then { grid-template-columns: minmax(0, 1fr); } .infer .then { font-size: 21px; }
-    .runs, .runs caption, .runs tbody, .runs tr, .runs th, .runs td { display: block; width: auto; }
-    .runs tr { border-top: 1px solid var(--rule); padding: 12px 0; } .runs th, .runs td { border: 0; padding: 3px 0; }
+    .cards { grid-template-columns: minmax(0, 1fr); } .cards li { min-height: 0; }
+    .hero .inner { padding: 96px 16px 72px; }
+    .bar { border-radius: 16px; padding: 10px 10px 10px 16px; } .bar code { font-size: 13px; }
+    .lbl { font-size: 17px; } .lbl.sub { display: none; } .lane-name { font-size: 22px; }
+    .transport { padding: 16px 18px 18px; } #caption { flex-basis: 100%; min-height: 6em; }
+    .rows li { font-size: 16px; padding: 18px 0; } .note { padding: 26px 22px; } .box { padding: 22px; }
+    .curve { height: 44px; margin-top: -44px; }
   }
   @media (prefers-reduced-motion: reduce) {
     html { scroll-behavior: auto; }
@@ -201,268 +220,264 @@
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
-<div class="page">
 
-<header class="top">
-  <a class="word" href="#top" id="top" aria-label="Premise">premise<i>.</i></a>
-  <nav aria-label="Sections">
-    <a href="#problem">Problem</a>
-    <a href="#how">How it works</a>
-    <a href="#evidence">Evidence</a>
-    <a href="#limits">Limits</a>
-    <a href="#try">Try it</a>
-    <a class="gh" href="https://github.com/unshDee/premise">GitHub</a>
-  </nav>
+<header class="nav" id="nav">
+  <div class="wrap">
+    <a class="word" href="#top" aria-label="Premise, back to top">premise<i>.</i></a>
+    <ul>
+      <li><a href="#watch">Watch it happen</a></li>
+      <li><a href="#problem">The problem</a></li>
+      <li><a href="#how">How it works</a></li>
+      <li><a href="#evidence">Does it help</a></li>
+      <li><a href="#limits">Limits</a></li>
+      <li><a href="#try">Try it</a></li>
+    </ul>
+    <a class="pill light" href="https://github.com/unshDee/premise">GitHub</a>
+  </div>
 </header>
 
 <main id="main">
 
-<div class="hero">
-  <div class="h-head">
-    <div class="eyebrow">A premise is what a conclusion rests on.</div>
-    <h1>Premise tells a coding agent when the code its edits rest on has <i class="bad">changed</i> on main.</h1>
-  </div>
-
-  <div class="h-frame frame">
-    <div class="stage">
-      <svg id="graph" class="stale" viewBox="0 0 660 380" role="img" aria-labelledby="g-title g-desc">
-        <title id="g-title">Two agents on two branches, replayed in five steps</title>
-        <desc id="g-desc">Agents A and B fork from main. A changes convert_weights() and lands on main; git reports no conflict. Dashed red arcs run from A's change to three edits on branch b that still call the old version, and an orange arc to one function built on them. Premise tells agent B, B updates its callers, and the arcs turn green.</desc>
-
-        <!-- lanes -->
-        <path class="lane" data-from="1" stroke="var(--l0)" d="M84 70 H650"/>
-        <path class="lane" data-from="1" stroke="var(--l1)" d="M90 70 C122 70 112 200 152 200 H486"/>
-        <path class="lane" data-from="1" stroke="var(--l2)" d="M90 70 C122 70 108 320 152 320 H650"/>
-        <path class="lane" data-from="3" stroke="var(--l1)" d="M486 200 C514 200 520 186 520 160 V76"/>
-        <circle class="hollow" data-from="1" cx="84" cy="70" r="4.5" stroke="var(--l0)"/>
-
-        <g data-from="1">
-          <text class="lane-name" x="14" y="76">main</text><text class="lbl up sub" x="14" y="93">base</text>
-          <text class="lane-name" x="14" y="206" style="fill: var(--l1)">a</text><text class="lbl up sub" x="14" y="223">agent A</text>
-          <text class="lane-name" x="14" y="326" style="fill: var(--l2)">b</text><text class="lbl up sub" x="14" y="343">agent B</text>
-        </g>
-
-        <!-- arcs: from the change that landed to every edit that rests on the old version -->
-        <g data-from="3">
-          <path class="arc s" d="M360 209 C360 270 180 250 180 310"/>
-          <path class="arc s" d="M360 209 C360 270 225 250 225 310"/>
-          <path class="arc s" d="M360 209 C360 270 270 250 270 310"/>
-          <path class="arc b" d="M225 330 C250 366 325 366 350 331"/>
-          <circle class="ring" cx="520" cy="70" r="6"/>
-          <circle class="hollow" cx="520" cy="70" r="5.5" stroke="var(--l1)" style="stroke-width: 1.8"/>
-          <text class="lbl up" x="650" y="46" text-anchor="end">A lands · git: no conflict</text>
-        </g>
-
-        <!-- agent A: the change, then three callers it updated in its own files -->
-        <g data-from="2">
-          <rect x="353" y="193" width="14" height="14" transform="rotate(45 360 200)" fill="var(--ochre)" stroke="var(--ink)"/>
-          <text class="lbl" x="374" y="230">changes convert_weights()</text>
-          <circle class="hollow" cx="400" cy="200" r="4.5" stroke="var(--l1)"/>
-          <circle class="hollow" cx="435" cy="200" r="4.5" stroke="var(--l1)"/>
-          <circle class="hollow" cx="470" cy="200" r="4.5" stroke="var(--l1)"/>
-        </g>
-
-        <!-- agent B: three callers of the old version, one unrelated edit, one function built on a caller -->
-        <g data-from="2">
-          <g transform="translate(180 320)"><circle class="hollow" r="5" stroke="var(--l2)"/><g class="look bad"><circle r="8.5" fill="var(--red)"/><path d="M-3 -3 L3 3 M3 -3 L-3 3" stroke="var(--panel)" stroke-width="1.6" stroke-linecap="round"/></g><circle class="look ok hollow" r="5.5" stroke="var(--green)"/></g>
-          <g transform="translate(225 320)"><circle class="hollow" r="5" stroke="var(--l2)"/><g class="look bad"><circle r="8.5" fill="var(--red)"/><path d="M-3 -3 L3 3 M3 -3 L-3 3" stroke="var(--panel)" stroke-width="1.6" stroke-linecap="round"/></g><circle class="look ok hollow" r="5.5" stroke="var(--green)"/></g>
-          <g transform="translate(270 320)"><circle class="hollow" r="5" stroke="var(--l2)"/><g class="look bad"><circle r="8.5" fill="var(--red)"/><path d="M-3 -3 L3 3 M3 -3 L-3 3" stroke="var(--panel)" stroke-width="1.6" stroke-linecap="round"/></g><circle class="look ok hollow" r="5.5" stroke="var(--green)"/></g>
-          <circle class="hollow" cx="310" cy="320" r="4.5" stroke="var(--l2)"/>
-          <g transform="translate(350 320)"><circle class="hollow" r="5" stroke="var(--l2)"/><path class="look bad" d="M0 -10 L10 8 L-10 8 Z" fill="var(--orange)"/><circle class="look ok hollow" r="5.5" stroke="var(--green)"/></g>
-        </g>
-
-        <!-- told, then fixed -->
-        <g data-from="4" class="off">
-          <circle class="hollow" cx="540" cy="320" r="9" stroke="var(--ochre)" style="stroke-width: 1.8"/>
-          <path d="M540 315 V321 M540 324.5 V325" stroke="var(--ochre)" stroke-width="1.8" stroke-linecap="round"/>
-          <text class="lbl up" x="540" y="352" text-anchor="middle">agent told</text>
-        </g>
-        <g data-from="5" class="off">
-          <g transform="translate(578 320)"><circle r="8.5" fill="var(--green)"/><path d="M-3.6 .2 L-1 2.9 L3.8 -2.8" fill="none" stroke="var(--panel)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></g>
-          <g transform="translate(608 320)"><circle r="8.5" fill="var(--green)"/><path d="M-3.6 .2 L-1 2.9 L3.8 -2.8" fill="none" stroke="var(--panel)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></g>
-          <g transform="translate(638 320)"><circle r="8.5" fill="var(--green)"/><path d="M-3.6 .2 L-1 2.9 L3.8 -2.8" fill="none" stroke="var(--panel)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></g>
-        </g>
-      </svg>
-    </div>
-    <div class="transport">
-      <p id="caption"><span class="caps">Step 3</span>A lands on main. Git sees no conflict, but three edits on b still call the old convert_weights().</p>
-      <div class="controls" id="controls" hidden>
-        <button class="btn ghost" id="back" type="button">Back</button>
-        <button class="btn ghost" id="play" type="button" aria-pressed="false">Play</button>
-        <button class="btn ghost" id="fwd" type="button">Forward</button>
-        <span class="count caps" id="count">3 / 5</span>
+<div class="dark" id="top">
+  <section class="hero" aria-labelledby="h1">
+    <video id="clip" muted loop playsinline preload="metadata" poster="media/braided-river.jpg" aria-hidden="true" tabindex="-1">
+      <source src="media/braided-river.mp4" type="video/mp4">
+    </video>
+    <div class="shade"></div>
+    <div class="inner">
+      <h1 id="h1"><span>Git says <i>no conflict.</i></span><span>Main breaks anyway.</span></h1>
+      <p class="sub">Premise tells a coding agent when code it relies on has changed on the branch it is about to merge into.</p>
+      <div class="bar">
+        <code>git clone https://github.com/unshDee/premise &amp;&amp; cd premise</code>
+        <button class="copy" type="button">Copy</button>
+      </div>
+      <div class="acts">
+        <a class="pill light big" href="https://github.com/unshDee/premise">View on GitHub</a>
+        <a class="pill line big" href="#watch">Watch it happen</a>
       </div>
     </div>
-  </div>
+    <a class="credit" href="CREDITS.md">Video: NASA Earth Observatory, public domain</a>
+  </section>
 
-  <div class="h-tail">
-    <p class="dim">When one agent changes a function and another writes callers of the old version in different files, git merges cleanly and the code is broken. Premise records what each edit rests on in a <a href="https://relatedb.ai/">Relate</a> graph, and tells the agent what changed and which of its call sites are affected.</p>
-    <div class="cta">
-      <a class="btn" href="https://github.com/unshDee/premise">View on GitHub</a>
-      <a href="#try">Install in three commands</a>
+  <section class="watch" id="watch">
+    <div class="wrap center">
+      <h2>Two agents. Two branches. One function.</h2>
+      <p class="lead">When one agent changes a function and another writes callers of the old version in different files, git merges cleanly and the code is broken.</p>
     </div>
-    <pre class="cmd" aria-label="Command"><code>.venv/bin/premise demo --watch</code></pre>
-    <p class="dim" style="margin-top: 8px; font-size: 12px">After the install, this replays the race above on a local page.</p>
-  </div>
+    <div class="wrap">
+      <div class="replay">
+        <svg id="graph" class="stale" viewBox="0 0 660 380" role="img" aria-labelledby="g-title g-desc">
+          <title id="g-title">Two agents on two branches, replayed in five steps</title>
+          <desc id="g-desc">Agents A and B fork from main. A changes convert_weights() and lands on main; git reports no conflict. Dashed red arcs run from A's change to three edits on branch b that still call the old version, and an orange arc to one function built on them. Premise tells agent B, B updates its callers, and the arcs turn green.</desc>
+          <path class="lane" data-from="1" stroke="var(--l0)" d="M84 70 H650"/>
+          <path class="lane" data-from="1" stroke="var(--l1)" d="M90 70 C122 70 112 200 152 200 H486"/>
+          <path class="lane" data-from="1" stroke="var(--l2)" d="M90 70 C122 70 108 320 152 320 H650"/>
+          <path class="lane" data-from="3" stroke="var(--l1)" d="M486 200 C514 200 520 186 520 160 V76"/>
+          <circle class="hollow" data-from="1" cx="84" cy="70" r="4.5" stroke="var(--l0)"/>
+          <g data-from="1">
+            <text class="lane-name" x="14" y="75">main</text><text class="lbl sub" x="14" y="92">base</text>
+            <text class="lane-name" x="14" y="205" style="fill: var(--l1)">a</text><text class="lbl sub" x="14" y="222">agent A</text>
+            <text class="lane-name" x="14" y="325" style="fill: var(--l2)">b</text><text class="lbl sub" x="14" y="342">agent B</text>
+          </g>
+          <g data-from="3">
+            <path class="arc s" d="M360 209 C360 270 180 250 180 310"/>
+            <path class="arc s" d="M360 209 C360 270 225 250 225 310"/>
+            <path class="arc s" d="M360 209 C360 270 270 250 270 310"/>
+            <path class="arc b" d="M225 330 C250 366 325 366 350 331"/>
+            <circle class="pulse" cx="520" cy="70" r="6"/>
+            <circle class="hollow" cx="520" cy="70" r="5.5" stroke="var(--l1)" style="stroke-width: 1.8"/>
+            <text class="lbl" x="650" y="46" text-anchor="end">A lands · git: no conflict</text>
+          </g>
+          <g data-from="2">
+            <rect x="353" y="193" width="14" height="14" transform="rotate(45 360 200)" fill="var(--ochre)"/>
+            <text class="lbl" x="374" y="231">changes convert_weights()</text>
+            <circle class="hollow" cx="400" cy="200" r="4.5" stroke="var(--l1)"/>
+            <circle class="hollow" cx="435" cy="200" r="4.5" stroke="var(--l1)"/>
+            <circle class="hollow" cx="470" cy="200" r="4.5" stroke="var(--l1)"/>
+          </g>
+          <g data-from="2">
+            <g transform="translate(180 320)"><circle class="hollow" r="5" stroke="var(--l2)"/><g class="look bad"><circle r="8.5" fill="var(--red)"/><path d="M-3 -3 L3 3 M3 -3 L-3 3" stroke="var(--night)" stroke-width="1.7" stroke-linecap="round"/></g><circle class="look ok hollow" r="5.5" stroke="var(--green)"/></g>
+            <g transform="translate(225 320)"><circle class="hollow" r="5" stroke="var(--l2)"/><g class="look bad"><circle r="8.5" fill="var(--red)"/><path d="M-3 -3 L3 3 M3 -3 L-3 3" stroke="var(--night)" stroke-width="1.7" stroke-linecap="round"/></g><circle class="look ok hollow" r="5.5" stroke="var(--green)"/></g>
+            <g transform="translate(270 320)"><circle class="hollow" r="5" stroke="var(--l2)"/><g class="look bad"><circle r="8.5" fill="var(--red)"/><path d="M-3 -3 L3 3 M3 -3 L-3 3" stroke="var(--night)" stroke-width="1.7" stroke-linecap="round"/></g><circle class="look ok hollow" r="5.5" stroke="var(--green)"/></g>
+            <circle class="hollow" cx="310" cy="320" r="4.5" stroke="var(--l2)"/>
+            <g transform="translate(350 320)"><circle class="hollow" r="5" stroke="var(--l2)"/><path class="look bad" d="M0 -10 L10 8 L-10 8 Z" fill="var(--orange)"/><circle class="look ok hollow" r="5.5" stroke="var(--green)"/></g>
+          </g>
+          <g data-from="4" class="off">
+            <circle class="hollow" cx="540" cy="320" r="9" stroke="var(--ochre)" style="stroke-width: 1.8"/>
+            <path d="M540 315 V321 M540 324.5 V325" stroke="var(--ochre)" stroke-width="1.8" stroke-linecap="round"/>
+            <text class="lbl" x="540" y="353" text-anchor="middle">agent told</text>
+          </g>
+          <g data-from="5" class="off">
+            <g transform="translate(578 320)"><circle r="8.5" fill="var(--green)"/><path d="M-3.6 .2 L-1 2.9 L3.8 -2.8" fill="none" stroke="var(--night)" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></g>
+            <g transform="translate(608 320)"><circle r="8.5" fill="var(--green)"/><path d="M-3.6 .2 L-1 2.9 L3.8 -2.8" fill="none" stroke="var(--night)" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></g>
+            <g transform="translate(638 320)"><circle r="8.5" fill="var(--green)"/><path d="M-3.6 .2 L-1 2.9 L3.8 -2.8" fill="none" stroke="var(--night)" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></g>
+          </g>
+        </svg>
+        <div class="transport">
+          <p id="caption"><b>Step 3 of 5</b>A lands on main. Git sees no conflict, but three edits on b still call the old convert_weights().</p>
+          <div class="controls" id="controls" hidden>
+            <button class="pill line" id="back" type="button">Back</button>
+            <button class="pill light" id="play" type="button" aria-pressed="false">Play</button>
+            <button class="pill line" id="fwd" type="button">Next</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+  <div class="curve" aria-hidden="true"></div>
 </div>
 
 <section class="sec" id="problem">
-  <div class="tag"><b>01</b><span class="caps">The problem</span></div>
-  <div class="body">
-    <h2>Two diffs that merge without a conflict.</h2>
-    <p>This is the race the demo replays. Agent A removes a parameter and lands on main. Agent B, forked from the same base, has added three callers that still pass it, in files A never touched.</p>
-
+  <div class="wrap">
+    <div class="center">
+      <h2>Different files. No conflict.</h2>
+      <p class="lead">This is the race the demo replays. Agent A removes a parameter and lands on main. Agent B, forked from the same base, has added three callers that still pass it, in files A never touched.</p>
+    </div>
     <div class="pair">
       <figure class="diff">
-        <figcaption><span>kernels.py</span><span class="caps">Agent A · landed on main</span></figcaption>
+        <figcaption><span>kernels.py</span><span>Agent A, landed on main</span></figcaption>
         <pre><span class="was">- def convert_weights(backend, weights, scale, <mark>input_dtype</mark>, group_size=GROUP_SIZE):</span><span class="now">+ def convert_weights(backend, weights, scale, group_size=GROUP_SIZE):</span></pre>
       </figure>
       <figure class="diff">
-        <figcaption><span>cpu.py</span><span class="caps">Agent B · branch b</span></figcaption>
+        <figcaption><span>cpu.py</span><span>Agent B, on branch b</span></figcaption>
         <pre><span class="now">+ def serve_on_cpu(layer):</span><span class="now">+     return convert_weights("cpu", layer["weights"], layer["scale"], <mark>input_dtype</mark>="bf16")</span></pre>
       </figure>
     </div>
-
-    <div class="infer">
-      <ol>
-        <li><span class="caps">Premise 1</span><span>A removes <code>input_dtype</code> from <code>convert_weights()</code> and lands on main.</span></li>
-        <li><span class="caps">Premise 2</span><span>B adds callers of <code>convert_weights()</code> in files A never touched.</span></li>
-        <li><span class="caps">Premise 3</span><span>Git merges B without a conflict.</span></li>
-      </ol>
-      <div class="bar" role="presentation"></div>
-      <div class="then"><span class="caps">Therefore</span><span><s>main works</s> <span class="verdict">does not follow.</span>
-        <small>The merged code raises <code>TypeError</code>. Nothing in B's diff changed. What it rests on did.</small></span></div>
-    </div>
-
-    <p class="dim">The race is modelled on a real one. In vllm, <a href="https://github.com/vllm-project/vllm/pull/65542">#65542</a> removed <code>input_dtype</code> from a weight-conversion function and <a href="https://github.com/vllm-project/vllm/pull/63711">#63711</a>, merged seven hours later, added a test that still passed it. Both were green, git merged them cleanly, and the main branch broke until <a href="https://github.com/vllm-project/vllm/pull/65810">#65810</a>. The demo is a small stand-in, not vllm's code.</p>
+    <p class="after center">Git merges B without a conflict. The merged code raises <code>TypeError</code>.</p>
+    <p class="after center">The race is modelled on a real one. In vllm, <a href="https://github.com/vllm-project/vllm/pull/65542">#65542</a> removed <code>input_dtype</code> from a weight-conversion function and <a href="https://github.com/vllm-project/vllm/pull/63711">#63711</a>, merged seven hours later, added a test that still passed it. Both were green, git merged them cleanly, and the main branch broke until <a href="https://github.com/vllm-project/vllm/pull/65810">#65810</a>. The demo is a small stand-in, not vllm's code.</p>
   </div>
 </section>
 
-<section class="sec" id="how">
-  <div class="tag"><b>02</b><span class="caps">How it works</span></div>
-  <div class="body">
-    <h2>Every edit is linked to the version of the code it calls.</h2>
-    <p>Only deterministic code writes to the graph. No model output is stored as fact, and Premise itself calls no model.</p>
-    <ol class="steps">
-      <li><div><b>Record</b><span>A hook runs after every Read, Edit and Write. It parses the file with tree-sitter and records, per function or class, its span, a content hash and a separate signature hash.</span></div></li>
-      <li><div><b>Link</b><span>For each symbol an edit wrote, the recorder resolves what that code calls and links the edit to the current version of each callee with a <code>RESTS_ON</code> edge. Reading the definition is not required.</span></div></li>
-      <li><div><b>Check</b><span><code>premise check</code> snapshots the same symbols at two commits: the base ref now, and the fork point. One Cypher traversal returns every edit that rests on a version the base has changed since the fork.</span></div></li>
-      <li><div><b>Grade</b><span>For each stale edit, the function's contract is compared before and after: parameters, returned literals, raised errors, defaults. <code>broken</code> means the function is gone or a recorded call no longer fits its parameters. A contract is what a parser can read, not behaviour.</span></div></li>
-      <li><div><b>Follow the chain</b><span>Every resolved call is also a <code>CALLS</code> edge. A second traversal walks those edges backwards, up to six hops, to find code on the branch that is built on a stale edit.</span></div></li>
-      <li><div><b>Tell and track</b><span>The <code>Stop</code> hook reports open breaking findings to the agent once, with the old and new signature and the files to update. A finding is resolved when a later edit to the same file rests on the new version, or rewrites the calling function after it was flagged.</span></div></li>
+<section class="sec alt" id="how">
+  <div class="wrap">
+    <div class="center">
+      <h2>How it works</h2>
+      <p class="lead">Premise records what each agent's edits rest on, in a Relate graph. When a function an edit calls changes on the base branch, it tells the agent that made the edit.</p>
+    </div>
+    <ol class="cards">
+      <li><div class="eyebrow"><b>01</b>Record</div><div><h3>A hook runs after every Read, Edit and Write.</h3><p>It parses the file with tree-sitter and records, per function or class, its span, a content hash and a separate signature hash.</p></div></li>
+      <li><div class="eyebrow"><b>02</b>Link</div><div><h3>Each edit is linked to the version of the code it calls.</h3><p>The recorder resolves what the code calls and adds a <code>RESTS_ON</code> edge to each callee. Reading the definition is not required.</p></div></li>
+      <li><div class="eyebrow"><b>03</b>Check</div><div><h3>One traversal finds the edits that have gone stale.</h3><p><code>premise check</code> snapshots the same symbols at the base ref now and at the fork point, and returns every edit that rests on a version the base has changed since.</p></div></li>
+      <li><div class="eyebrow"><b>04</b>Grade</div><div><h3>A contract is compared before and after.</h3><p>Parameters, returned literals, raised errors, defaults. <code>broken</code> means the function is gone or a recorded call no longer fits its parameters. A contract is what a parser can read, not behaviour.</p></div></li>
+      <li><div class="eyebrow"><b>05</b>Follow the chain</div><div><h3>Code built on a stale edit is found too.</h3><p>Every resolved call is also a <code>CALLS</code> edge. A second traversal walks those edges backwards, up to six hops.</p></div></li>
+      <li><div class="eyebrow"><b>06</b>Tell and track</div><div><h3>The agent is told once, at the end of its turn.</h3><p>With the old and new signature and the files to update. A finding is resolved when a later edit to the same file rests on the new version, or rewrites the calling function after it was flagged.</p></div></li>
     </ol>
-    <p class="dim" style="margin-top: 22px">Hook latency per tool call: 40.4 ms median, 42.6 ms p95 (n=360, macOS arm64); a bare Python process is 17.1 ms. Hooks ship for Claude Code, agy (Antigravity CLI) and Codex CLI.</p>
+    <p class="small">Only deterministic code writes to the graph. No model output is stored as fact, and Premise itself calls no model. Hook latency per tool call: 40.4 ms median, 42.6 ms p95 (n=360, macOS arm64); a bare Python process is 17.1 ms. Hooks ship for Claude Code, agy (Antigravity CLI) and Codex CLI.</p>
   </div>
 </section>
 
 <section class="sec" id="evidence">
-  <div class="tag"><b>03</b><span class="caps">Evidence</span></div>
-  <div class="body">
-    <h2>What follows from the tests, and what does not.</h2>
-    <p>Two measurements, both on real code. Neither says how often this happens. The full method and raw rows are in the <a href="https://github.com/unshDee/premise#does-it-help">README</a>.</p>
+  <div class="wrap">
+    <div class="center">
+      <h2>Does it help</h2>
+      <p class="lead">Two measurements, both on real code. Neither says how often this happens.</p>
+    </div>
 
-    <h3>Real agents, with and without</h3>
-    <p class="dim">Seven real collisions from public repositories. The agent's branch holds one side's finished work and main holds the other. The agent (Claude Sonnet, file tools only) gets one closing turn, three ways, three runs each. Then main is merged into its branch and a fixed judge scans the merged code.</p>
-    <table class="runs">
-      <caption class="caps">Merged code works, out of 21 runs</caption>
-      <tbody>
-        <tr>
-          <th scope="row">Told nothing</th>
-          <td><div class="dots" role="img" aria-label="21 of 21 runs merged cleanly and were broken"><i class="no" style="--n: 21"></i></div></td>
-          <td><span class="n bad">0 of 21</span><small>2.9 turns · $0.02 per run</small></td>
-        </tr>
-        <tr>
-          <th scope="row">Told “<code>name</code> changed on main”</th>
-          <td><div class="dots" role="img" aria-label="10 runs worked, 11 ended in a merge conflict"><i class="ok" style="--n: 10"></i><i class="conf" style="--n: 11"></i></div></td>
-          <td><span class="n">10 of 21</span><small>40.5 turns · $0.34 per run</small></td>
-        </tr>
-        <tr>
-          <th scope="row">Given Premise's briefing</th>
-          <td><div class="dots" role="img" aria-label="19 runs worked, 2 ended in a merge conflict"><i class="ok" style="--n: 19"></i><i class="conf" style="--n: 2"></i></div></td>
-          <td><span class="n good">19 of 21</span><small>16.0 turns · $0.14 per run</small></td>
-        </tr>
-      </tbody>
-    </table>
+    <div class="trio">
+      <div class="stat bad">
+        <div class="eyebrow">Agent is told nothing</div>
+        <div class="n">0 <small>of 21</small></div>
+        <div class="dots" role="img" aria-label="21 of 21 runs merged cleanly and were broken"><i class="no" style="--n: 21"></i></div>
+        <p>2.9 turns, $0.02 per run</p>
+      </div>
+      <div class="stat">
+        <div class="eyebrow">Told “<span style="text-transform: none">name</span> changed on main”</div>
+        <div class="n">10 <small>of 21</small></div>
+        <div class="dots" role="img" aria-label="10 runs worked, 11 ended in a merge conflict"><i class="ok" style="--n: 10"></i><i class="conf" style="--n: 11"></i></div>
+        <p>40.5 turns, $0.34 per run</p>
+      </div>
+      <div class="stat good">
+        <div class="eyebrow">Given Premise's briefing</div>
+        <div class="n">19 <small>of 21</small></div>
+        <div class="dots" role="img" aria-label="19 runs worked, 2 ended in a merge conflict"><i class="ok" style="--n: 19"></i><i class="conf" style="--n: 2"></i></div>
+        <p>16.0 turns, $0.14 per run</p>
+      </div>
+    </div>
     <div class="key" aria-hidden="true">
-      <span><span class="dots"><i class="ok" style="--n: 1"></i></span>works after the merge</span>
+      <span><span class="dots"><i class="ok" style="--n: 1"></i></span>merged code works</span>
       <span><span class="dots"><i class="conf" style="--n: 1"></i></span>merge conflict</span>
       <span><span class="dots"><i class="no" style="--n: 1"></i></span>merges cleanly, broken</span>
     </div>
-    <p>Either notice removes the silent break. The difference is what the agent does next. Told only a name, agents rewrote about three files to match main by hand, and those edits collided with main's own. The briefing names the call sites, so agents changed about one file.</p>
+    <p class="after center" style="font-size: 16px; color: var(--ink-2)">Real agents on seven real collisions from public repositories. The agent's branch holds one side's finished work and main holds the other. The agent (Claude Sonnet, file tools only) gets one closing turn, three ways, three runs each. Then main is merged into its branch and a fixed judge scans the merged code. Either notice removes the silent break; told only a name, agents rewrote about three files by hand and those edits collided with main's own. The briefing names the call sites, so agents changed about one file. Method and raw rows are in the <a href="https://github.com/unshDee/premise#does-it-help">README</a>.</p>
 
-    <div class="cols">
-      <div>
+    <div class="split" style="margin-top: 48px">
+      <div class="box">
         <h3>What this test does not show</h3>
-        <ul class="plain">
+        <ul>
           <li>The judge checks that calls bind and removed names are gone. It does not run tests or check behaviour.</li>
           <li>Three runs per cell, one model, seven cases. In three cases the roles are swapped, so the notice reaches the side that could act on it.</li>
           <li>The agent that is told nothing has no reason to look at main, so its zero is the baseline, not a finding.</li>
           <li>The agent's earlier work is replayed into the graph as one write per file, not recorded from a live session.</li>
         </ul>
       </div>
-      <div>
+      <div class="box">
         <h3>Real collisions</h3>
-        <div class="big">
-          <span class="n">7 of 12</span>
-          <div class="dots" role="img" aria-label="7 of 12 cases flagged, 5 missed"><i class="hit" style="--n: 7"></i><i class="miss" style="--n: 5"></i></div>
-        </div>
+        <div class="big">7 of 12 <div class="dots" role="img" aria-label="7 of 12 cases flagged, 5 missed"><i class="hit" style="--n: 7"></i><i class="miss" style="--n: 5"></i></div></div>
         <p>Twelve Python cases where two PRs passed their checks, git merged them cleanly, and main broke. Replaying each, Premise's check named the call that broke in seven and missed five.</p>
-        <p class="dim">The seven are changes to how a function is called or whether it exists. The misses are changes in what a function returns or does, which Premise's contract does not describe. There is noise too: on one case the replay raises two further <code>broken</code> flags that git's merge resolved on its own.</p>
+        <p>The seven are changes to how a function is called or whether it exists. The misses are changes in what a function returns or does, which Premise's contract does not describe. There is noise too: on one case the replay raises two further <code>broken</code> flags that git's merge resolved on its own.</p>
       </div>
     </div>
 
     <div class="note">
-      <h3>What we do not claim: <i class="bad">how often this happens.</i></h3>
+      <h3>What we do not claim: <i>how often this happens.</i></h3>
       <p>We replayed 1,950 merged PRs from 13 repositories. Of 619 where the base had moved under new Python code, the check would have briefed the agent on one, and none of the candidates we read by hand was a real break. Merged PRs passed their checks, so this data filters out exactly the failures we are looking for. The twelve cases above show it happens, not how often.</p>
     </div>
   </div>
 </section>
 
-<section class="sec" id="limits">
-  <div class="tag"><b>04</b><span class="caps">Limits</span></div>
-  <div class="body">
-    <h2>What it does not do.</h2>
-    <ul class="plain">
+<section class="sec alt" id="limits">
+  <div class="wrap faq">
+    <h2>What it does not do</h2>
+    <ul class="rows">
       <li>Python only at symbol level. Other files are tracked as one whole-file hash.</li>
-      <li>Reads and edits made through Bash (<code>sed</code>, scripts, <code>cat</code>) are not recorded. Web fetches are not recorded.</li>
       <li>Inherited methods, values returned from calls, dynamic dispatch and star imports are not followed.</li>
       <li>The contract covers how a function is called and the literals and errors visible in its own body. A change in what it computes, in the shape of what it returns, or in an error raised further down is not named.</li>
       <li>The live check tells the branch whose calls went stale. When the function's author merges last, nobody is told.</li>
       <li>Premise cannot judge whether a rewrite is correct, only that it happened.</li>
+      <li>Web fetches are not recorded.</li>
       <li>It is a practical implementation of an established idea, not a new one. The README lists the <a href="https://github.com/unshDee/premise#prior-art">prior art</a>.</li>
     </ul>
   </div>
 </section>
 
 <section class="sec" id="relate">
-  <div class="tag"><b>05</b><span class="caps">Built on Relate</span></div>
-  <div class="body">
-    <h2>The graph is a directory in your repository.</h2>
-    <p>Premise keeps its graph in an embedded <a href="https://relatedb.ai/">Relate</a> store at <code>.premise/store</code> in the main checkout. No server, no configuration. All worktrees of a repository share the one store, which is what lets a check on branch B see what a session on branch A did.</p>
-    <pre class="model" aria-label="Part of the graph model">(:Session)-[:MADE]->(:ToolCall {tool, path, branch, ts, prompt})
+  <div class="wrap">
+    <div class="panel" style="background-image: url(media/braided-river.jpg)">
+      <div class="center">
+        <h2>Built on Relate</h2>
+        <p class="lead">The graph lives in an embedded <a href="https://relatedb.ai/">Relate</a> store at <code style="background: rgba(255,255,255,.12)">.premise/store</code> in the repository's main checkout. No server, no configuration. All worktrees share the one store, which is what lets a check on branch B see what a session on branch A did.</p>
+      </div>
+      <div class="glass">
+        <div class="eyebrow">Part of what the graph models</div>
+        <pre>(:Session)-[:MADE]->(:ToolCall {tool, path, branch, ts, prompt})
 (:Symbol {key: "path#qualname"})-[:HAS_VERSION]->(:SymbolVersion)
 (:ToolCall)-[:READ | :WROTE | :REPLACED]->(:SymbolVersion)
 (:ToolCall)-[:RESTS_ON {via, callers}]->(:SymbolVersion)
 (:SymbolVersion)-[:CALLS]->(:SymbolVersion)</pre>
-    <p>The repository includes the graph recorded by the demo race as a single file. Which edits on branch <code>b</code> rest on <code>convert_weights</code>, and through what:</p>
-    <pre class="cmd"><code>relate --read-only -d examples/demo.rl "MATCH (e:ToolCall {branch: 'b'})-[d:RESTS_ON]->(v:SymbolVersion {name: 'convert_weights'}) RETURN e.id, e.path, d.via, d.callers"</code></pre>
-    <pre class="out" aria-label="Query output">sess-b_03, cpu.py,       import, ["serve_on_cpu"]
+        <div class="eyebrow">Which edits on branch b rest on convert_weights, and through what</div>
+        <pre class="prompt">relate --read-only -d examples/demo.rl "MATCH (e:ToolCall {branch: 'b'})-[d:RESTS_ON]->(v:SymbolVersion {name: 'convert_weights'}) RETURN e.id, e.path, d.via, d.callers"</pre>
+        <pre class="out" aria-label="Query output">sess-b_03, cpu.py,       import, ["serve_on_cpu"]
 sess-b_04, width_log.py, import, ["log_width"]
 sess-b_05, test_cpu.py,  import, ["test_cpu_conversion_keeps_every_weight"]</pre>
+      </div>
+    </div>
   </div>
 </section>
 
-<section class="sec" id="try">
-  <div class="tag"><b>06</b><span class="caps">Try it</span></div>
-  <div class="body">
-    <h2>Watch the race on your own machine.</h2>
-    <pre class="cmd"><code>git clone https://github.com/unshDee/premise &amp;&amp; cd premise</code></pre>
-    <pre class="cmd"><code>uv venv --python 3.12 .venv &amp;&amp; uv pip install --python .venv/bin/python -e .</code></pre>
-    <pre class="cmd"><code>.venv/bin/premise demo --watch</code></pre>
-    <p class="dim" style="margin-top: 14px">The demo builds a throwaway git repo and opens a local page on <code>127.0.0.1</code>. Its sessions are synthesized hook payloads replayed through the real recorder, not live agents. To use Premise on your own repository, see <a href="https://github.com/unshDee/premise#using-it-on-your-own-repo">the README</a>.</p>
+<section class="sec alt" id="try">
+  <div class="wrap">
+    <div class="center">
+      <h2>Try it</h2>
+      <p class="lead">Three commands. The last one builds a throwaway git repo and replays the race on a local page.</p>
+    </div>
+    <div class="cmds">
+      <div class="bar"><code>git clone https://github.com/unshDee/premise &amp;&amp; cd premise</code><button class="copy" type="button">Copy</button></div>
+      <div class="bar"><code>uv venv --python 3.12 .venv &amp;&amp; uv pip install --python .venv/bin/python -e .</code><button class="copy" type="button">Copy</button></div>
+      <div class="bar"><code>.venv/bin/premise demo --watch</code><button class="copy" type="button">Copy</button></div>
+    </div>
+    <p class="small">The demo's sessions are synthesized hook payloads replayed through the real recorder, not live agents. The page is a local server on <code>127.0.0.1</code>. To use Premise on your own repository, see <a href="https://github.com/unshDee/premise#using-it-on-your-own-repo">the README</a>.</p>
     <figure class="shot">
-      <picture><source srcset="watch-stale-dark.png" media="(prefers-color-scheme: dark)">
-      <img src="watch-stale.png" width="1440" height="860" loading="lazy" alt="The premise watch page: branches main, a and b drawn as lines with a node per edit. Red dashed arcs run from agent A's change to three edits on b, under the headline: 3 edits on b will break when merged."></picture>
+      <img src="watch-stale.png" width="1440" height="860" loading="lazy" alt="The premise watch page: branches main, a and b drawn as lines with a node per edit. Red dashed arcs run from agent A's change to three edits on b, under the headline: 3 edits on b will break when merged.">
       <figcaption>The page that <code>premise demo --watch</code> opens, at the step where A lands on main.</figcaption>
     </figure>
   </div>
@@ -471,22 +486,62 @@ sess-b_05, test_cpu.py,  import, ["test_cpu_conversion_keeps_every_weight"]</pre
 </main>
 
 <footer>
-  <div>
-    <p><span class="word">premise<i>.</i></span></p>
-    <p>Built for the <a href="https://relate.devpost.com/">Relate by Neo4j Hackathon</a>. <a href="https://github.com/unshDee/premise/blob/main/LICENSE">MIT</a> licensed.</p>
-    <p>The code, benchmarks and documentation were written with Claude Code, directed and reviewed by the author.</p>
+  <div class="wrap foot">
+    <div>
+      <p>Built for the <a href="https://relate.devpost.com/">Relate by Neo4j Hackathon</a>. The code, benchmarks and documentation were written with Claude Code, directed and reviewed by the author.</p>
+    </div>
+    <div>
+      <h2>Project</h2>
+      <ul>
+        <li><a href="https://github.com/unshDee/premise">GitHub</a></li>
+        <li><a href="https://github.com/unshDee/premise#readme">README</a></li>
+        <li><a href="https://github.com/unshDee/premise/blob/main/LICENSE">MIT license</a></li>
+      </ul>
+    </div>
+    <div>
+      <h2>Built with</h2>
+      <ul>
+        <li><a href="https://relatedb.ai/">Relate</a></li>
+        <li><a href="https://tree-sitter.github.io/">tree-sitter</a></li>
+        <li><a href="https://rich.readthedocs.io/">Rich</a></li>
+      </ul>
+    </div>
+    <div>
+      <h2>This page</h2>
+      <ul>
+        <li><a href="CREDITS.md">Video credits</a></li>
+        <li><a href="#top">Back to top</a></li>
+      </ul>
+    </div>
   </div>
-  <nav aria-label="Footer">
-    <a href="https://github.com/unshDee/premise">GitHub</a>
-    <a href="https://github.com/unshDee/premise#readme">README</a>
-    <a href="https://relatedb.ai/">Relate</a>
-  </nav>
+  <div class="giant" aria-hidden="true">premise.</div>
 </footer>
 
-</div>
 <script>
-// The hero replay. Without this script the SVG is a still of step 3, which is also where reduced motion starts.
 (function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  // Background video: the poster stays unless motion is welcome and the clip can play.
+  var clip = $('clip');
+  if (!calm) { var p = clip.play(); if (p && p.catch) p.catch(function () {}); }
+
+  // Nav turns light once the dark part of the page has scrolled away.
+  var nav = $('nav'), dark = document.querySelector('.dark');
+  function tone() { nav.classList.toggle('scrolled', dark.getBoundingClientRect().bottom < 150); }
+  addEventListener('scroll', tone, { passive: true }); tone();
+
+  // Copy buttons.
+  document.querySelectorAll('.copy').forEach(function (b) {
+    b.onclick = function () {
+      if (!navigator.clipboard) return;
+      navigator.clipboard.writeText(b.previousElementSibling.textContent).then(function () {
+        b.textContent = 'Copied'; setTimeout(function () { b.textContent = 'Copy'; }, 1600);
+      });
+    };
+  });
+
+  // The replay. Without this script the SVG is a still of step 3, which is also where reduced motion starts.
   var steps = [
     'Agents A and B fork from the same base, each on its own branch.',
     'A removes the input_dtype parameter from convert_weights(). B adds three callers that still pass it, in files A never touched, and one function built on a caller.',
@@ -494,17 +549,15 @@ sess-b_05, test_cpu.py,  import, ["test_cpu_conversion_keeps_every_weight"]</pre
     'When B’s turn ends, Premise tells it: convert_weights on main no longer takes input_dtype.',
     'B merges main and updates its callers. Nothing stale is left.'
   ];
-  var hold = [2400, 4200, 4600, 4200, 4600];
-  var $ = function (id) { return document.getElementById(id); };
+  var hold = [2400, 4400, 4800, 4400, 4800];
   var svg = $('graph'), parts = svg.querySelectorAll('[data-from]'), cap = $('caption'), play = $('play');
   var step = 3, timer = null;
   function show(n) {
     step = (n + steps.length - 1) % steps.length + 1;
     parts.forEach(function (e) { e.classList.toggle('off', +e.dataset.from > step); });
     svg.setAttribute('class', step === 5 ? 'fixed' : step >= 3 ? 'stale' : '');
-    cap.innerHTML = '<span class="caps">Step ' + step + '</span>';
+    cap.innerHTML = '<b>Step ' + step + ' of ' + steps.length + '</b>';
     cap.appendChild(document.createTextNode(steps[step - 1]));
-    $('count').textContent = step + ' / ' + steps.length;
   }
   function run(on) {
     clearTimeout(timer); timer = null;
@@ -517,8 +570,7 @@ sess-b_05, test_cpu.py,  import, ["test_cpu_conversion_keeps_every_weight"]</pre
   $('fwd').onclick = function () { run(false); show(step + 1); };
   play.onclick = function () { run(!timer); };
   $('controls').hidden = false;
-  if (matchMedia('(prefers-reduced-motion: reduce)').matches) run(false);
-  else { show(1); run(true); }
+  if (calm) run(false); else { show(1); run(true); }
 })();
 </script>
 </body>
