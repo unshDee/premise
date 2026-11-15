@@ -2,6 +2,8 @@
 change a function that the PR's new code calls, after the PR last synced?
 
     python bench/replay.py owner/repo [owner/repo ...] [--prs 15]
+    python bench/replay.py owner/repo --pr 123 --pr 456    named PRs only, written
+                                                          to cases/ and left out of the summary
     python bench/replay.py --summary
     python bench/replay.py --sample 20     flagged cases to label by hand
 
@@ -72,13 +74,23 @@ def replay(repo, root, pr):
     if not sync:
         return {**row, "status": "no-merge-base"}
     row.update(head=head, base=base, sync=sync, base_commits=int(git("rev-list", "--count", f"{sync}..{base}")))
-    pr_files = git("diff", "--name-only", "--diff-filter=AM", sync, head, "--", "*.py").split("\n")
-    pr_files = [f for f in pr_files if f]
+    pr_files = [f for f in git("diff", "--name-only", "--diff-filter=AM", sync, head, "--", "*.py").split("\n") if f]
     if not pr_files:
         return {**row, "status": "no-python"}
     if sync == base:
         return {**row, "status": "base-unmoved"}
-    base_files = [f for f in git("diff", "--name-only", sync, base, "--", "*.py").split("\n") if f]
+    row.update(side(root, git, show, sync, head, base))
+    # The other direction: the base's new code calls a function this PR changed.
+    row["reverse"] = side(root, git, show, sync, base, head).get("findings", [])
+    return row
+
+
+def side(root, git, show, sync, mine, theirs):
+    """Functions `theirs` changed since `sync` that code `mine` wrote since then calls."""
+    row = {"findings": []}
+    pr_files = [f for f in git("diff", "--name-only", "--diff-filter=AM", sync, mine, "--", "*.py").split("\n") if f]
+    base_files = [f for f in git("diff", "--name-only", sync, theirs, "--", "*.py").split("\n") if f]
+    head, base = mine, theirs
 
     # What the base changed while the PR was open: {(file, name): (old, new|None)}
     moved = {}
@@ -125,7 +137,7 @@ def replay(repo, root, pr):
         resolved += len(pairs)
         for t in targets:
             hit = moved.get((t["path"], t["name"]))
-            if not hit or hit[0]["hash"] != t["hash"]:  # untouched by base, or the PR changed it too
+            if not hit:  # untouched by base
                 continue
             old, new = hit
             callers = [here[c]["full"] for c in t["callers"]]
@@ -133,21 +145,26 @@ def replay(repo, root, pr):
             row["findings"].append({
                 "callee": f"{t['path']}#{t['name']}", "caller_file": f, "callers": t["callers"],
                 "verdict": v or "format-only", "changes": [c["text"] for c in changes],
-                "test": "test" in f.lower(), "old": old["full"][:4000], "new": new and new["full"][:4000]})
+                "test": "test" in f.lower(), "both": hit[0]["hash"] != t["hash"],  # the PR changed the callee too
+                "old": old["full"][:4000], "new": new and new["full"][:4000]})
     row.update(calls=calls, resolved=resolved)
     return row
 
 
-def run(repo, prs):
+def run(repo, prs, only=()):
     OUT.mkdir(parents=True, exist_ok=True)
     root = OUT / "repos" / repo.replace("/", "__")
     if not root.exists():
         sh("git", "clone", "--quiet", "--no-checkout", "--single-branch",f"https://github.com/{repo}.git", str(root))
-    listed = json.loads(sh("gh", "pr", "list", "--repo", repo, "--state", "merged", "--limit", str(prs),
-                           "--json", "number,author,mergeCommit,headRefOid"))
+    fields = "number,author,mergeCommit,headRefOid"
+    listed = [json.loads(sh("gh", "pr", "view", str(n), "--repo", repo, "--json", fields)) for n in only] or json.loads(
+        sh("gh", "pr", "list", "--repo", repo, "--state", "merged", "--limit", str(prs), "--json", fields))
+    sh("git", "fetch", "-q", "origin", cwd=root, check=False)
     sh("git", "fetch", "-q", "origin", *[f"+refs/pull/{p['number']}/head:refs/pr/{p['number']}" for p in listed],
        cwd=root, check=False)
-    with open(OUT / f"{repo.replace('/', '__')}.jsonl", "w") as out:
+    dest = OUT / "cases" if only else OUT
+    dest.mkdir(exist_ok=True)
+    with open(dest / f"{repo.replace('/', '__')}.jsonl", "w") as out:
         for p in listed:
             try:
                 row = replay(repo, root, p)
@@ -155,7 +172,10 @@ def run(repo, prs):
                 row = {"repo": repo, "pr": p["number"], "status": "error", "error": str(e)[:200], "findings": []}
             out.write(json.dumps(row) + "\n")
             flags = Counter(f["verdict"] for f in row["findings"])
-            print(f"{repo}#{row['pr']}: {row['status']} {dict(flags) or ''}", flush=True)
+            rev = Counter(f["verdict"] for f in row.get("reverse", []))
+            print(f"{repo}#{row['pr']}: {row['status']} {dict(flags) or ''} reverse {dict(rev) or ''}", flush=True)
+            for f in (row["findings"] + [{**f, "verdict": "reverse " + f["verdict"]} for f in row.get("reverse", [])]) if only else ():
+                print(f"    {f['verdict']}{' (both sides changed it)' if f['both'] else ''}: {f['callee']} <- {f['caller_file']} {f['callers']}: {'; '.join(f['changes'])}")
 
 
 def rows():
@@ -202,12 +222,13 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("repos", nargs="*")
     ap.add_argument("--prs", type=int, default=15)
+    ap.add_argument("--pr", type=int, action="append", default=[])
     ap.add_argument("--summary", action="store_true")
     ap.add_argument("--sample", type=int)
     a = ap.parse_args()
     for repo in a.repos:
-        run(repo, a.prs)
+        run(repo, a.prs, a.pr)
     if a.sample:
         sample(a.sample)
-    if a.summary or a.repos:
+    if a.summary or (a.repos and not a.pr):
         summary()

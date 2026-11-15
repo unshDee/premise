@@ -1,0 +1,11 @@
+vllm-project/vllm --pr 63711 --pr 61798
+wandb/weave --pr 7021
+abicheck/abicheck --pr 1903
+plow-pbc/hermes-plugin-plow --pr 135
+NovaSky-AI/SkyRL --pr 610
+shizukutanaka/RekAI --pr 16
+NVIDIA-NeMo/RL --pr 3668 --pr 3391
+jentic/jentic-one --pr 1742 --pr 1869
+Lightning-AI/LitServe --pr 758 --pr 730
+nvidia-cosmos/cosmos-rl --pr 709
+kubernetes-sigs/inference-perf --pr 629 --pr 575
