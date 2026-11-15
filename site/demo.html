@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Premise: play the collision</title>
+<meta name="description" content="Play through the race premise demo builds: two branches that merge without a git conflict and break main, with and without Premise.">
+<meta name="theme-color" content="#060c0e">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="demo.css">
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100vh; color: #faf8f5; font: 16px/1.5 Inter, system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+         background: radial-gradient(90% 60% at 70% 0%, #17272d 0%, #0a1316 55%, #060c0e 100%) fixed #060c0e; -webkit-font-smoothing: antialiased; }
+  main { max-width: 1280px; margin: 0 auto; padding: 22px 40px 40px; }
+  .top { display: flex; align-items: baseline; justify-content: space-between; gap: 8px 24px; flex-wrap: wrap; margin-bottom: 18px; }
+  h1 { font: 400 clamp(30px, 4vw, 44px)/1.05 "Instrument Serif", "Iowan Old Style", Palatino, Georgia, serif; letter-spacing: -.02em; margin: 0; }
+  .top a { color: rgba(250, 248, 245, .7); font-size: 14px; font-weight: 500; text-underline-offset: 4px; }
+  .top a:hover { color: #fff; }
+  .top a:focus-visible { outline: 2px solid #5fb7ff; outline-offset: 3px; border-radius: 4px; }
+  @media (max-width: 780px) { main { padding: 16px 12px 28px; } }
+</style>
+</head>
+<body>
+<main>
+  <div class="top">
+    <h1>Git says no conflict. Play it.</h1>
+    <a href="index.html">Back to Premise</a>
+  </div>
+  <div id="premise-demo"></div>
+</main>
+<script src="demo.js" defer></script>
+</body>
+</html>
