@@ -11,15 +11,12 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 
 from . import check, recorder
+from .contract import header
 from .report import short
 
 PAGE = Path(__file__).with_name("watch.html")
 # ponytail: the agent is guessed from the tool-call id each CLI uses; store it on the Session if this drifts.
 AGENTS = {"toolu_": "Claude Code", "exec-": "Codex", "call_": "agy", "sess-": "demo agent"}
-
-
-def signature(text):
-    return next((x.strip() for x in (text or "").splitlines() if x.strip().startswith(("def ", "class ", "async "))), "")
 
 
 def model(cwd, base="main"):
@@ -66,9 +63,10 @@ def model(cwd, base="main"):
         for f in (x for x in flagged if x["branch"] == r["branch"]):
             s = symbols.setdefault(f["symbol"], {
                 "name": short(f["symbol"]), "file": f["symbol"].partition("#")[0], "severity": f["severity"],
-                "was": signature(f["rested_on"]), "now": signature(f["now"]),
+                "was": header(f["rested_on"]), "now": header(f["now"]), "changes": [],
                 "changed_by": [{"branch": c["branch"], "prompt": c["prompt"]} for c in f["changed_by"]], "edits": []})
-            s["edits"].append({"id": f["edit"], "file": f["file"], "fixed_by": f["fixes"],
+            s["changes"] += [c for c in f["changes"] if c not in s["changes"]]
+            s["edits"].append({"id": f["edit"], "file": f["file"], "fixed_by": f["fixes"], "verdict": f["verdict"],
                                "where": ", ".join(c + "()" for c in f["callers"] or [] if not c.startswith("<"))})
         panels.append({"branch": r["branch"], "merges_cleanly": r["merges_cleanly"], "symbols": list(symbols.values()),
                        "built": [{"id": d["edit"], "root": d["root"], "file": d["file"],

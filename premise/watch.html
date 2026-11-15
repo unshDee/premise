@@ -46,7 +46,7 @@
   .eyebrow { font: italic 14px var(--serif); color: var(--muted); display: flex; align-items: center; gap: 12px; }
   .eyebrow::after { content: ""; flex: 1; border-top: 1px solid var(--rule); }
   h1 { font: 400 clamp(26px, 3.1vw, 42px)/1.15 var(--serif); letter-spacing: -.025em; margin: 12px 0 8px; }
-  h1 i.bad { color: var(--red); } h1 i.good { color: var(--green); }
+  h1 i.bad { color: var(--red); } h1 i.good { color: var(--green); } h1 i.warn { color: var(--ochre); }
   .lede p { margin: 0; color: var(--muted); letter-spacing: .02em; }
   #frame { flex: 1; min-height: 0; padding: 18px; display: flex; flex-direction: column; background-image: radial-gradient(var(--rule) .8px, transparent .8px);
            background-size: 9px 9px; }
@@ -71,16 +71,16 @@
   .box { border-bottom: 1px solid var(--rule); padding: 18px 22px; }
   .box > .caps { color: var(--muted); display: flex; justify-content: space-between; margin-bottom: 10px; }
   .verdict { font: 400 19px/1.25 var(--serif); letter-spacing: -.01em; }
-  .bad .verdict { color: var(--red); } .good .verdict { color: var(--green); }
+  .bad .verdict { color: var(--red); } .good .verdict { color: var(--green); } .warn .verdict { color: var(--ochre); }
   .card { transition: background-color var(--t) var(--ease); }
   .card.bad { background-color: var(--red-wash); }
   .card.good { background-color: var(--green-wash); }
   .verdict { transition: color var(--t) var(--ease); }
-  .diff { margin: 12px 0 8px; border: 1px solid var(--rule); background: var(--panel); font-size: 12px; overflow-x: auto; white-space: nowrap; }
+  .diff { margin: 12px 0 8px; border: 1px solid var(--rule); background: var(--panel); font-size: 12px; overflow-wrap: anywhere; }
   .diff div { padding: 3px 10px; } .diff .was { background: var(--red-wash); } .diff .now { background: var(--green-wash); }
   .quote { font: italic 13.5px/1.45 var(--serif); color: var(--muted); margin: 4px 0 10px; }
   .row { display: flex; gap: 9px; align-items: baseline; padding: 2px 0; }
-  .row .ic { width: 12px; text-align: center; flex: none; }
+  .row .ic { width: 12px; text-align: center; flex: none; } .row b { flex: none; } .row .muted { min-width: 0; overflow-wrap: anywhere; }
   #feed div { padding: 3px 0; color: var(--muted); border-bottom: 1px dotted var(--faint); }
   #feed div:first-child { color: var(--ink); }
   #feed b, .row b { font-weight: 600; }
@@ -331,21 +331,25 @@ function put(node, html) { if (node.dataset.html === html) return; node.dataset.
 
 function panel(S) {
   const broken = id => S.role[id] === 'stale', fixed = id => S.role[id] === 'was-stale';
-  let totalBad = 0, totalOk = 0, totalBuilt = 0; const badOn = [], okOn = [];
+  const sure = e => e.verdict === 'broken';  // only this verdict claims the merge breaks; the others say re-check
+  let totalBad = 0, totalSure = 0, totalOk = 0, totalBuilt = 0; const badOn = [], sureOn = [], okOn = [];
   const cards = $('cards');
   while (cards.children.length > M.panels.length) cards.lastChild.remove();
   M.panels.forEach((p, n) => {
     const all = p.symbols.flatMap(s => s.edits), bad = all.filter(e => broken(e.id)).length, ok = all.filter(e => fixed(e.id)).length;
-    const built = p.built.filter(b => S.role[b.id] === 'built');
-    totalBad += bad; totalOk += ok; totalBuilt += built.length; if (bad) badOn.push(p.branch); else if (ok) okOn.push(p.branch);
-    const cls = bad ? 'bad' : ok ? 'good' : '';
-    const verdict = bad ? `${bad} edit${bad > 1 ? 's' : ''} will break` : ok ? 'Safe to merge' : 'Nothing stale so far';
-    const sub = bad ? `when ${esc(p.branch)} merges into ${esc(M.base)}${built.length ? ` · ${built.length} more built on ${bad > 1 ? 'them' : 'it'}` : ''}`
+    const will = all.filter(e => broken(e.id) && sure(e)).length, built = p.built.filter(b => S.role[b.id] === 'built');
+    totalBad += bad; totalSure += will; totalOk += ok; totalBuilt += built.length;
+    if (will) sureOn.push(p.branch); if (bad) badOn.push(p.branch); else if (ok) okOn.push(p.branch);
+    const cls = will ? 'bad' : bad ? 'warn' : ok ? 'good' : '';
+    const verdict = will ? `${will} edit${will > 1 ? 's' : ''} will break` : bad ? `${bad} edit${bad > 1 ? 's' : ''} to re-check`
+                  : ok ? 'Safe to merge' : 'Nothing stale so far';
+    const sub = bad ? `${will ? 'when' : 'before'} ${esc(p.branch)} merges into ${esc(M.base)}${will && bad > will ? ` · ${bad - will} more to re-check` : ''}${built.length ? ` · ${built.length} more built on ${bad > 1 ? 'them' : 'it'}` : ''}`
               : ok ? `${ok} stale edit${ok > 1 ? 's' : ''} fixed` : '';
     const syms = p.symbols.filter(s => s.edits.some(e => broken(e.id) || fixed(e.id))).map(s => `
       <div class="diff"><div class="was">− ${esc(s.was)}</div><div class="now">+ ${esc(s.now || '(removed)')}</div></div>
+      ${s.changes.length ? `<div>${esc(s.name)} ${esc(s.changes.join('; ').replace(/`/g, ''))}</div>` : ''}
       ${s.changed_by.map(c => `<div class="muted caps">changed on ${esc(c.branch)}</div>${c.prompt ? `<div class="quote">“${esc(c.prompt.slice(0, 150))}${c.prompt.length > 150 ? '…' : ''}”</div>` : ''}`).join('')}
-      ${s.edits.filter(e => broken(e.id) || fixed(e.id)).map(e => `<div class="row"><span class="ic" style="color:var(--${broken(e.id) ? 'red' : 'green'})">${broken(e.id) ? '✕' : '✓'}</span>
+      ${s.edits.filter(e => broken(e.id) || fixed(e.id)).map(e => `<div class="row"><span class="ic" style="color:var(--${!broken(e.id) ? 'green' : sure(e) ? 'red' : 'ochre'})">${!broken(e.id) ? '✓' : sure(e) ? '✕' : '!'}</span>
         <b>${esc(e.file)}</b><span class="muted">${esc(e.where)}</span></div>`).join('')}`).join('');
     const more = built.map(b => `<div class="row"><span class="ic" style="color:var(--orange)">▲</span><b>${esc(b.file)}</b>
         <span class="muted">${esc(b.path)}</span></div>`).join('');
@@ -356,9 +360,10 @@ function panel(S) {
     if (card.dataset.html !== html) { card.dataset.html = html; card.innerHTML = html; }
   });
   const list = a => a.map(esc).join(', ');
-  put($('headline'), totalBad ? `${totalBad} edit${totalBad > 1 ? 's' : ''} on ${list(badOn)} <i class="bad">will break</i> when merged`
+  put($('headline'), totalSure ? `${totalSure} edit${totalSure > 1 ? 's' : ''} on ${list(sureOn)} <i class="bad">will break</i> when merged`
+    : totalBad ? `${totalBad} edit${totalBad > 1 ? 's' : ''} on ${list(badOn)} <i class="warn">rest${totalBad > 1 ? '' : 's'} on code</i> that changed on ${esc(M.base)}`
     : totalOk ? `${list(okOn)} ${okOn.length > 1 ? 'are' : 'is'} <i class="good">safe</i> to merge` : `Two agents, one <i>codebase</i>`);
-  put($('subline'), totalBad ? `Git sees no conflict, so nothing else will catch this.${totalBuilt ? ` ${totalBuilt} more edit${totalBuilt > 1 ? 's are' : ' is'} built on ${totalBad > 1 ? 'them' : 'it'}.` : ''}`
+  put($('subline'), totalBad ? `${totalSure ? 'Git sees no conflict, so nothing else will catch this.' : 'Re-check them against the new version before merging.'}${totalBuilt ? ` ${totalBuilt} more edit${totalBuilt > 1 ? 's are' : ' is'} built on ${totalBad > 1 ? 'them' : 'it'}.` : ''}`
     : totalOk ? `${totalOk} stale edit${totalOk > 1 ? 's were' : ' was'} fixed after Premise told the agent.` : 'Each line is a branch. Each node is an edit an agent made.');
   const text = e => e.type === 'land' ? `<b>${esc(e.lane)}</b> landed on ${esc(M.base)}, git: no conflict`
     : e.type === 'told' ? `Premise told the agent on <b>${esc(e.lane)}</b>`
