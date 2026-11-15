@@ -84,6 +84,23 @@ assert race("method", meter,
             lambda a: (a.read("app/kit/meter.py"), [a.edit("app/kit/meter.py", f"class {c}:\n    def record(self, n):", f"class {c}:\n    def record(self, n, who):") for c in ("Meter", "Other")])) \
     == [("app/kit/meter.py#Meter.record", "signature")]
 
+
+# A caller changed through Bash (sed, a script) is found by snapshotting the
+# worktree around the call; a Bash call that changes nothing records no tool call.
+def b_runs_script(b):
+    b.bash("PreToolUse")
+    b.bash("PostToolUse")
+    b.bash("PreToolUse")
+    (b.cwd / "refunds.py").write_text(CALLER)
+    b.bash("PostToolUse")
+
+
+assert race("bash", {**base, "refunds.py": "def refund(items):\n    return 0\n"}, b_runs_script, edits(SIG)) \
+    == [("pricing.py#total", "signature")]
+got = check.read(W, "MATCH (t:ToolCall {branch: 'b'}) OPTIONAL MATCH (t)-[:REPLACED]->(v) "
+                    "RETURN t.id AS id, t.tool AS tool, v.name AS gone ORDER BY gone")
+assert got == [{"id": "s-b_02", "tool": "Bash", "gone": "<module>"}, {"id": "s-b_02", "tool": "Bash", "gone": "refund"}], got
+
 # --- recorder edge cases ------------------------------------------------------
 # CRLF file: editing one function replaces exactly the version that was read.
 repo, store = scenario("crlf", {"m.py": "def keep():\r\n    return 1\r\n\r\n\r\ndef change():\r\n    return 2\r\n"})

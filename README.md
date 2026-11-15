@@ -175,7 +175,7 @@ live agents.
 1. Install as above, in the repo's main checkout.
 2. Copy [`hooks/settings.example.json`](hooks/settings.example.json) to
    `.claude/settings.json` (for agy, see [Which agents](#which-agents)). It registers one command for `PostToolUse`
-   (Read, Edit, Write), `UserPromptSubmit` and `Stop`. The command finds the
+   (Read, Edit, Write, Bash), `PreToolUse` (Bash), `UserPromptSubmit` and `Stop`. The command finds the
    main checkout through git, so it also works from linked worktrees.
 3. Work as usual, in as many worktrees and sessions as you like. When a
    session's turn ends and its branch has edits that rest on code `main` has
@@ -211,6 +211,10 @@ read-only Cypher query.
    function or class: its span, a content hash and a separate signature hash.
    For an edit it compares the file before (`tool_response.originalFile`) and
    after, so it knows exactly which symbols the edit wrote and replaced.
+   Files changed by a Bash command (`sed`, a script, `git mv`) are recorded the
+   same way: the hook snapshots the worktree as a git tree before and after the
+   command, through a private index, and treats every file that differs as one
+   edit made with Bash.
 2. **Link.** For each symbol an edit wrote, the recorder resolves what that code
    calls, through same-file names, `import` statements and methods on names
    the code binds to a class, and links the edit to the current version of each
@@ -361,7 +365,21 @@ not be the session that made the edits.
 
 ## Known limits
 
-- Reads and edits made through Bash (`sed`, scripts, `cat`) are not recorded.
+- Reads made through Bash (`cat`, `grep`) are not recorded. Edits made through
+  Bash are, in Claude Code only, with these limits:
+  - Two Bash commands running at the same time in one worktree share one
+    snapshot, so their changes are recorded as one call or not at all. A
+    command still running in the background when the hook fires is missed.
+  - Only the worktree the command started in is looked at. A command that
+    changes files in another worktree is missed.
+  - A command that brings in other people's changes (`git merge`, `git pull`,
+    `git rebase`, `git checkout`) is recorded as this session editing those
+    files, which can show up later as a finding it did not earn.
+  - Files matched by `.gitignore` are skipped, and so is a change to an
+    existing binary file.
+  - The first snapshot in a worktree hashes every file once, so the first Bash
+    call in a large repository is slow. Snapshots leave unreachable objects
+    behind until `git gc` removes them.
 - Python only at symbol level. Other files are tracked as one whole-file hash,
   labelled `file` in the results.
 - Calls are resolved through imports and same-file names. A method call is
