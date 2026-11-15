@@ -14,7 +14,6 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600&display=swap">
-<link rel="stylesheet" href="demo.css">
 <style>
   :root {
     --night: #060c0e; --bg: #edeae4; --bg-2: #faf8f5; --card: #ffffff;
@@ -138,6 +137,8 @@
   .watch .lead { color: var(--snow-2); }
   #premise-demo { margin-top: 72px; } #premise-demo:empty { margin-top: 0; }
   .watch noscript figure { margin: 72px 0 0; }
+  .explainer { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; margin-top: 72px; border-radius: var(--glass-radius, 24px); background: #05090b; box-shadow: 0 30px 80px rgba(0, 0, 0, .45); }
+  .watch .play { text-align: center; margin: 28px 0 0; } .watch .play a { color: inherit; }
   .curve { height: 110px; margin-top: -110px; background: var(--bg); border-radius: 50% 50% 0 0 / 100% 100% 0 0; }
 
   /* light sections */
@@ -343,13 +344,12 @@
       </div>
     </div>
     <div class="wrap wide">
-      <div id="premise-demo" data-mode="compact"></div>
-      <noscript>
-        <figure class="shot">
-          <img src="watch-stale.png" width="1440" height="860" alt="The premise watch page: branches main, a and b drawn as lines with a node per edit. Red dashed arcs run from agent A's change to three edits on b, under the headline: 3 edits on b will break when merged.">
-          <figcaption>The demo needs JavaScript. This is the page that <code>premise demo --watch</code> opens.</figcaption>
-        </figure>
-      </noscript>
+      <video class="explainer" controls playsinline preload="metadata" poster="media/explainer.jpg" width="1280" height="720" aria-label="Explainer: two agents are given tasks, the merge is clean, main breaks, then the same race with Premise">
+        <source src="media/explainer-960.mp4" type="video/mp4" media="(max-width: 700px)">
+        <source src="media/explainer.mp4" type="video/mp4">
+        <track kind="captions" src="media/explainer.vtt" srclang="en" label="English" default>
+      </video>
+      <p class="play"><a href="demo.html">Play it yourself</a></p>
     </div>
   </section>
   <div class="curve" aria-hidden="true"></div>
@@ -644,6 +644,5 @@ sess-b_05, test_cpu.py,  import, ["test_cpu_conversion_keeps_every_weight"]</pre
   });
 })();
 </script>
-<script src="demo.js" defer></script>
 </body>
 </html>
