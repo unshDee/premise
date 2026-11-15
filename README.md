@@ -30,7 +30,7 @@ its callers:
 
 Two measurements, both on real code. Neither says how often this happens.
 
-**1. Real collisions.** We searched merged pull requests for fixes that
+**1. Real collisions.** I searched merged pull requests for fixes that
 describe a semantic merge conflict, and kept the twelve Python cases where the
 fix names both colliding PRs ([`bench/cases.txt`](bench/cases.txt)). In each,
 two PRs passed their checks, git merged them cleanly, and main broke.
@@ -81,11 +81,11 @@ What this test does not show:
 - The agent's earlier work is replayed into the graph as one write per file,
   not recorded from a live session.
 
-**What we do not claim: how often this happens.** We replayed 1,950 merged PRs
+**What I do not claim: how often this happens.** I replayed 1,950 merged PRs
 from 13 repositories. Of 619 where the base had moved under new Python code,
-the check would have briefed the agent on one, and none of the candidates we
+the check would have briefed the agent on one, and none of the candidates I
 read by hand was a real break. Merged PRs passed their checks, so this data filters out exactly
-the failures we are looking for. The twelve cases above show it happens, not
+the failures I am looking for. The twelve cases above show it happens, not
 how often.
 
 To reproduce (the replay needs the `gh` CLI; the agent run needs Claude Code
