@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Premise: the race, explained</title>
-<meta name="description" content="A small illustrative example: two coding agents change different files, git merges both without a conflict, the program breaks, and then the same race again with Premise.">
+<meta name="description" content="A small illustrative example: a lead agent hands two tasks to two coding agents at once, they change different files, git merges both without a conflict, the program breaks, and then the same race again with Premise.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;700&display=swap">
@@ -34,7 +34,7 @@
 
   #board { position: absolute; left: 0; top: 0; width: 3200px; height: 1400px; transform-origin: 0 0; }
   #board.measuring, #board.measuring * { transform: none !important; }
-  #board > svg { position: absolute; left: 0; top: 0; }
+  #board > svg { position: absolute; left: 0; top: 0; overflow: visible; }
   .glass { background: var(--glass-bg); border: 1px solid var(--glass-border); border-radius: var(--glass-radius); box-shadow: var(--glass-shadow);
     -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(170%); backdrop-filter: blur(var(--glass-blur)) saturate(170%); }
 
@@ -44,12 +44,16 @@
   .ihead .sub { font: 400 20px var(--sans); color: var(--fg2); }
   .ihead .sp { flex: 1; }
   .av { flex: none; width: 36px; height: 36px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font: 700 19px var(--sans); color: #1b1c1f; background: var(--lane); }
-  .a { --lane: var(--la); } .b { --lane: var(--lb); }
+  .a { --lane: var(--la); } .b { --lane: var(--lb); } .lead { --lane: var(--fg2); }
   .pill { display: inline-flex; align-items: center; gap: 8px; height: 34px; padding: 0 12px; border-radius: 17px; background: var(--raised); font: 500 20px var(--mono); color: var(--fg2); white-space: nowrap; }
   .pill.rec { color: var(--premise); font-family: var(--sans); } .pill i { width: 9px; height: 9px; border-radius: 50%; background: currentColor; }
+  .pill.from { background: none; box-shadow: inset 0 0 0 2px var(--raised); padding: 0 10px; }
+  .state { display: inline-flex; align-items: center; gap: 8px; font: 500 20px var(--sans); color: var(--fg3); }
+  .state .spin { width: 16px; height: 16px; border-radius: 50%; border: 3px solid var(--amber); border-top-color: transparent; }
   .ibody { padding: 0 16px 16px; }
 
   .ask { position: relative; height: 56px; padding: 0 64px 0 16px; display: flex; align-items: center; border-radius: 14px; background: var(--canvas); border: 2px solid var(--hair); font-size: 21px; white-space: nowrap; }
+  .ask.task { padding-right: 16px; }
   .ask .ph { position: absolute; left: 16px; color: var(--fg3); }
   .ask .send { position: absolute; right: 8px; top: 6px; width: 40px; height: 40px; border-radius: 50%; background: var(--blue); display: flex; align-items: center; justify-content: center; }
   .ghost { visibility: hidden; }
@@ -58,6 +62,7 @@
   .chip { display: inline-flex; align-items: center; gap: 9px; font: 20.5px/36px var(--mono); padding: 0 12px 0 10px; border-radius: 10px; background: var(--raised); color: var(--fg); white-space: nowrap; }
   .chip i { width: 10px; height: 10px; border-radius: 50%; background: var(--lane); }
   .chip b { font-weight: 500; color: var(--lane); }
+  .chip.words { font: 500 20px/36px var(--sans); color: var(--amber); padding: 0 14px; }
 
   .row { display: flex; font: 20.5px/34px var(--mono); border-radius: 6px; white-space: pre; }
   .row .sg { flex: none; width: 26px; text-align: center; color: var(--fg3); }
@@ -76,10 +81,6 @@
   .mrow { display: flex; align-items: center; gap: 10px; height: 54px; font-size: 20px; color: var(--fg2); }
   .mrow .sp { flex: 1; }
   .rule { height: 2px; margin: 8px 0; background: var(--hair); }
-
-  .person { display: flex; align-items: center; gap: 14px; padding: 0 18px; }
-  .person .av { width: 48px; height: 48px; background: var(--raised); }
-  .person b { display: block; font-size: 22px; } .person span { font-size: 20px; color: var(--fg2); }
 
   .node { position: absolute; height: 50px; padding: 0 14px; display: flex; align-items: center; border-radius: 12px; font: 20.5px var(--mono); white-space: nowrap; background: var(--raised); }
   .node.words { font: 500 20.5px var(--sans); }
@@ -101,8 +102,8 @@
   /* screen-space layer */
   #hud { position: absolute; inset: 0; }
   #hud .chipbar { position: absolute; top: 12px; left: 50%; height: 42px; padding: 0 18px; display: flex; align-items: center; gap: 12px; border-radius: 21px; font-size: 20px; color: var(--fg); white-space: nowrap; }
-  #hud .word { display: inline-flex; align-items: center; gap: 8px; font: 28px/1 var(--serif); }
-  #hud .word span { padding-bottom: 3px; }
+  .word { display: inline-flex; align-items: center; gap: 8px; font: 28px/1 var(--serif); }
+  .word span { padding-bottom: 3px; }
   #hud .sep { width: 1px; height: 18px; background: rgba(255, 255, 255, .3); }
   #hud .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--fg2); }
   #hud .dot.on { background: var(--premise); }
@@ -117,8 +118,9 @@
 
   #end { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; background: var(--canvas); }
   #end h1 { font: 400 84px/1.02 var(--serif); letter-spacing: -.022em; }
-  #end h2 { font: italic 400 48px/1.14 var(--serif); color: var(--premise); margin-top: 26px; max-width: 900px; text-wrap: balance; }
-  #end .url { font: 24px var(--mono); margin-top: 44px; padding: 10px 24px; border-radius: 99px; background: var(--island); }
+  #end h2 { font: 400 48px/1.14 var(--serif); color: var(--fg2); margin-top: 22px; }
+  #end .word { font-size: 52px; gap: 14px; margin-top: 56px; } #end .word span { padding-bottom: 6px; }
+  #end .url { font: 22px var(--mono); margin-top: 22px; padding: 9px 22px; border-radius: 99px; background: var(--island); color: var(--fg2); }
 
   #ctl { display: flex; align-items: center; gap: 14px; width: min(96vw, 900px); height: 52px; font-size: 15px; color: var(--fg2); }
   #ctl button { font: 500 15px var(--sans); color: #1b1c1f; background: var(--fg); border: 0; border-radius: 99px; padding: 8px 18px; min-width: 84px; cursor: pointer; }
@@ -128,16 +130,18 @@
 </style>
 </head>
 <body>
-<div id="fit"><div id="stage" role="img" aria-label="Animation of a small example: two coding agents change different files, git merges both without a conflict, the program breaks, and then the same race again with Premise. The callout text is also in media/explainer.vtt."></div></div>
-<div id="ctl"><button id="pp" type="button">Pause</button><input id="scrub" type="range" min="0" max="65000" step="100" value="0" aria-label="Position"><span id="clock"></span></div>
+<div id="fit"><div id="stage" role="img" aria-label="Animation of a small example: a lead agent hands two tasks to two coding agents at once, they change different files, git merges both without a conflict, the program breaks, and then the same race again with Premise. The callout text is also in media/explainer.vtt."></div></div>
+<div id="ctl"><button id="pp" type="button">Pause</button><input id="scrub" type="range" min="0" max="64000" step="100" value="0" aria-label="Position"><span id="clock"></span></div>
 <script>
 (function () {
   'use strict';
 
   // The example. It is illustrative: small enough to read, and shaped like the race Premise is for.
   var D = {
-    promptA: 'Add tax to the total.',
-    promptB: 'Print the total on the receipt.',
+    request: 'Add tax to the total and print it on the receipt.',
+    taskA: 'Add tax to the total.',
+    taskB: 'Print the total on the receipt.',
+    base: 'main @ 3f2a',   // the commit both branches start from
     oldDef: 'def total(price): return price',
     newDef: 'def total(price, tax): return price + tax',
     oldCall: 'print(total(price))',
@@ -154,10 +158,12 @@
     }
   };
 
-  var DURATION = 65000, STEPS = 6;
-  var REW = 34.0;   // by this time the rewind has undone everything the first run produced
-  var LAND = 40.8;  // second run: Agent A's change is on main
-  var FIX = 53.5;
+  var DURATION = 64000, STEPS = 6;
+  var GO = 4.1;     // both agents get their task and start, in the same instant
+  var REW = 32.2;   // by this time the rewind has undone everything the first run produced
+  var GO2 = 32.4;   // second run: both start again together
+  var LAND = 39.0;  // second run: Agent A's change is on main
+  var FIX = 51.7;
 
   /* ---------- time helpers: everything on screen is computed from t (seconds) ---------- */
   function cl(x) { return x < 0 ? 0 : x > 1 ? 1 : x; }
@@ -211,11 +217,18 @@
   }
   function row(kind, sign, text, emph) { return h('div', { class: 'row ' + kind }, [h('span', { class: 'sg', text: sign }), emph === false ? h('span', { text: text }) : code(text, emph)]); }
 
+  // the Premise mark (site/media/premise-mark.svg) and the word, in the surrounding text colour
+  function lockup(size) {
+    return h('span', { class: 'word' }, [s('svg', { viewBox: '0 0 32 32', width: size, height: size }, [
+      s('circle', { cx: 16, cy: 8, r: 5.5, fill: 'currentColor' }), s('circle', { cx: 6.5, cy: 24, r: 5.5, fill: 'currentColor' }),
+      s('circle', { cx: 25.5, cy: 24, r: 4.3, fill: 'none', stroke: 'currentColor', 'stroke-width': 2.4 })]), h('span', { text: 'premise' })]);
+  }
+
   /* ---------- the board ---------- */
   var stage = document.getElementById('stage');
   var wires = s('svg', { width: 3200, height: 1400 }, [
     s('defs', {}, [s('pattern', { id: 'dots', width: 40, height: 40, patternUnits: 'userSpaceOnUse' }, [s('circle', { cx: 20, cy: 20, r: 1.6, fill: '#34363b' })])]),
-    s('rect', { width: 3200, height: 1400, fill: 'url(#dots)' })
+    s('rect', { x: -1200, y: -600, width: 5200, height: 2800, fill: 'url(#dots)' })
   ]);
   var board = h('div', { id: 'board' }, [wires]);
   stage.appendChild(board);
@@ -239,53 +252,66 @@
 
   var EL = {};   // things the pointer and the callouts aim at
 
-  wire(380, 485, 520, 295, [[.4, null]]); wire(380, 515, 520, 715, [[.6, null]]);
-  EL.person = island(30, 440, 350, 120, 'person', [
-    h('span', { class: 'av' }, [s('svg', { width: 26, height: 26, viewBox: '0 0 26 26' }, [s('circle', { cx: 13, cy: 9, r: 5, fill: '#dfe1e5' }), s('path', { d: 'M3 25c0-6 4.500-9 10-9s10 3 10 9z', fill: '#dfe1e5' })])]),
-    h('div', {}, [h('b', { text: 'Person' }), h('span', { text: 'gives each agent a task' })])]);
-  EL.person.style.display = 'flex';
-
-  function agent(id, letter, y, prompt, focusAt, sentAt, call, chipWins, extra) {
-    var s1e = h('span', { class: 'caret' }), s2e = h('span', { class: 'ghost' }), typeAt = focusAt + .15;
+  // Lead agent: a person types one request; it hands out two sub-tasks in the same instant
+  (function () {
+    var text = D.request, focusAt = 1.0, typeAt = 1.15, sentAt = 3.0;
+    var s1e = h('span', { class: 'caret' }), s2e = h('span', { class: 'ghost' });
     var typed = at(h('span', {}, [s1e, s2e]), function (e, t) {
-      var n = Math.floor(cl((t - typeAt) * 50 / prompt.length) * prompt.length);
-      s1e.textContent = prompt.slice(0, n); s2e.textContent = prompt.slice(n);
+      var n = Math.floor(cl((t - typeAt) * 40 / text.length) * text.length);
+      s1e.textContent = text.slice(0, n); s2e.textContent = text.slice(n);
       s1e.className = t >= focusAt && t < sentAt ? 'caret' : '';
     });
-    var send = pressed(h('span', { class: 'send' }, [s('svg', { width: 20, height: 20, viewBox: '0 0 20 20' }, [s('path', { d: 'M10 16V4M4.500 9.500L10 4l5.500 5.500', fill: 'none', stroke: '#fff', 'stroke-width': 2.4, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' })])]), [sentAt], '#2a5cc0');
-    var box = at(h('div', { class: 'ask' }, [at(h('span', { class: 'ph', text: 'Give Agent ' + letter + ' a task' }), function (e, t) { vis(e, t < typeAt ? 1 : 0); }), typed, send]),
+    EL.leadSend = pressed(h('span', { class: 'send' }, [s('svg', { width: 20, height: 20, viewBox: '0 0 20 20' }, [s('path', { d: 'M10 16V4M4.500 9.500L10 4l5.500 5.500', fill: 'none', stroke: '#fff', 'stroke-width': 2.4, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' })])]), [sentAt], '#2a5cc0');
+    EL.leadAsk = at(h('div', { class: 'ask' }, [at(h('span', { class: 'ph', text: 'Ask for something' }), function (e, t) { vis(e, t < typeAt ? 1 : 0); }), typed, EL.leadSend]),
       function (e, t) { e.style.borderColor = t >= focusAt && t < sentAt ? '#3574f0' : ''; });
-    EL[id + 'Ask'] = box; EL[id + 'Send'] = send;
+    island(-320, 410, 680, 190, 'lead', [
+      h('div', { class: 'ihead' }, [h('span', { class: 'av' }, [s('svg', { width: 22, height: 22, viewBox: '0 0 26 26' }, [s('circle', { cx: 13, cy: 9, r: 5, fill: '#1b1c1f' }), s('path', { d: 'M3 25c0-6 4.500-9 10-9s10 3 10 9z', fill: '#1b1c1f' })])]),
+        'Lead agent', h('span', { class: 'sub', text: 'one request from a person' })]),
+      h('div', { class: 'ibody' }, [EL.leadAsk, h('div', { class: 'chips' }, [pop(h('span', { class: 'chip words', text: '2 sub-tasks, handed out together' }), sentAt + .1)])])]);
+    // both connectors leave the same point at the same moment
+    wire(360, 505, 520, 295, [[sentAt + .1, null]]); wire(360, 505, 520, 715, [[sentAt + .1, null]]);
+  })();
+
+  // An agent: its task arrives from the lead agent; `busy` are [from, to) spans in which it is working
+  function agent(id, letter, y, task, calls, busy, extra) {
+    var spin = h('span', { class: 'spin' }), word = h('span');
+    var state = at(h('span', { class: 'state' }, [spin, word]), function (e, t) {
+      var on = false, done = false;
+      busy.forEach(function (b) { if (t >= b[0] && t < b[1]) on = true; if (t >= b[1] && t < (b[2] == null ? 1e9 : b[2])) done = true; });
+      spin.style.display = on ? '' : 'none'; spin.style.transform = on ? 'rotate(' + ((t * 300) % 360).toFixed(1) + 'deg)' : '';
+      word.textContent = on ? 'working' : done ? '✓ done' : 'waiting'; e.style.color = on ? '#f2c55c' : done ? '#6aab73' : '';
+    });
+    var box = h('div', { class: 'ask task' }, [at(h('span', { class: 'ph', text: 'waiting for a task' }), function (e, t) { vis(e, 1 - inAt(t, GO, .25)); }), fade(h('span', { text: task }), [[GO, null]])]);
     return island(520, y, 680, 190, id, [
-      h('div', { class: 'ihead' }, [h('span', { class: 'av', text: letter }), 'Agent ' + letter, h('span', { class: 'pill', text: 'branch ' + id })]),
-      h('div', { class: 'ibody' }, [box, h('div', { class: 'chips' }, [pop(chip(call), chipWins)])]),
+      h('div', { class: 'ihead' }, [h('span', { class: 'av', text: letter }), 'Agent ' + letter, h('span', { class: 'pill', text: 'branch ' + id }), h('span', { class: 'pill from', text: D.base }), h('span', { class: 'sp' }), state]),
+      h('div', { class: 'ibody' }, [box, h('div', { class: 'chips' }, calls.map(function (c) { return pop(chip(c[0]), [[c[1], REW], [c[2], null]]); }))]),
       extra]);
   }
 
-  // Agent A, top lane: one changed line in pricing.py
-  agent('a', 'A', 200, D.promptA, 4.7, 5.8, 'Edit pricing.py', [[6.2, REW], [40.0, null]]);
-  wire(1200, 295, 1360, 290, [[6.6, REW], [40.0, null]]);
+  // Agent A, top lane: one changed line in pricing.py. Tool calls of A and B interleave.
+  agent('a', 'A', 200, D.taskA, [['Read pricing.py', 4.9, 32.6], ['Edit pricing.py', 6.2, 33.6]], [[GO, 20.4, REW], [GO2, 38.6]]);
+  wire(1200, 295, 1360, 290, [[6.2, REW], [33.6, null]]);
   EL.addRow = row('add', '+', D.newDef, /(tax)/);
   island(1360, 215, 680, 150, '', [
     h('div', { class: 'ihead' }, ['pricing.py', h('span', { class: 'sub', text: 'Agent A’s change' })]),
-    h('div', { class: 'ibody' }, [pop(row('del', '−', D.oldDef), [[7.4, REW], [40.0, null]]), pop(EL.addRow, [[7.6, REW], [40.0, null]])])
-  ], [[6.6, REW + .2], [40.0, null]]);
+    h('div', { class: 'ibody' }, [pop(row('del', '−', D.oldDef), [[6.4, REW], [33.6, null]]), pop(EL.addRow, [[6.6, REW], [33.6, null]])])
+  ], [[6.2, REW + .2], [33.6, null]]);
 
   // Agent B, bottom lane; the Premise message arrives inside its island
   var bf = D.brief;
   EL.what = h('p', { class: 'what', text: bf.what });
-  EL.site = pressed(h('p', { class: 'site' }, [h('b', { text: '✗' }), bf.site]), [52.0], '#393b40');
+  EL.site = pressed(h('p', { class: 'site' }, [h('b', { text: '✗' }), bf.site]), [50.2], '#393b40');
   var briefing = fade(h('div', { class: 'brief' }, [
-    pop(h('p', { class: 'from', text: 'Premise · message to Agent B when its turn ends' }), 44.8),
-    pop(h('p', { class: 'lead', text: bf.lead }), 45.0),
-    pop(EL.what, 45.4),
-    pop(h('div', {}, [h('p', { class: 'lab', text: bf.oldLabel }), h('p', { class: 'sig' }, [code(bf.oldSig)])]), 45.9),
-    pop(h('div', {}, [h('p', { class: 'lab', text: bf.newLabel }), h('p', { class: 'sig' }, [code(bf.newSig, /(tax)/)])]), 46.2),
-    pop(h('div', {}, [h('p', { class: 'lab', text: bf.editsLabel }), EL.site]), 46.6)
-  ]), [[44.6, null]]);
-  var pb = agent('b', 'B', 620, D.promptB, 13.7, 15.0, 'Edit receipt.py', [[15.4, REW], [36.4, null]], briefing);
-  at(pb, function (e, t) { e.style.height = (190 + 352 * ez((t - 43.9) / .9)).toFixed(1) + 'px'; });
-  wire(1200, 715, 1360, 700, [[15.8, REW], [36.4, null]]);
+    pop(h('p', { class: 'from', text: 'Premise · message to Agent B when its turn ends' }), 43.0),
+    pop(h('p', { class: 'lead', text: bf.lead }), 43.2),
+    pop(EL.what, 43.6),
+    pop(h('div', {}, [h('p', { class: 'lab', text: bf.oldLabel }), h('p', { class: 'sig' }, [code(bf.oldSig)])]), 44.1),
+    pop(h('div', {}, [h('p', { class: 'lab', text: bf.newLabel }), h('p', { class: 'sig' }, [code(bf.newSig, /(tax)/)])]), 44.4),
+    pop(h('div', {}, [h('p', { class: 'lab', text: bf.editsLabel }), EL.site]), 44.8)
+  ]), [[42.8, null]]);
+  var pb = agent('b', 'B', 620, D.taskB, [['Read pricing.py', 5.2, 32.8], ['Edit receipt.py', 6.5, 33.8]], [[GO, 20.4, REW], [GO2, 42.6, 50.3], [50.3, 52.4]], briefing);
+  at(pb, function (e, t) { e.style.height = (190 + 352 * ez((t - 42.1) / .9)).toFixed(1) + 'px'; });
+  wire(1200, 715, 1360, 700, [[6.5, REW], [33.8, null]]);
 
   // B's one line: the old call and, after the fix, the new one in its place
   var oldCall = at(row('add', '+', D.oldCall, /(total\(price\))/), function (e, t) { var gone = t >= FIX; e.className = 'row ' + (gone ? 'del' : 'add'); e.firstChild.textContent = gone ? '−' : '+'; vis(e, 1 - inAt(t, FIX + .5, .3)); });
@@ -293,11 +319,11 @@
   var newCall = fade(row('add over', '+', D.newCall, /(tax)/), [[FIX + .6, null]]);
   island(1360, 640, 680, 120, 'b', [
     h('div', { class: 'ihead' }, ['receipt.py', h('span', { class: 'sub', text: 'Agent B’s new line' }), h('span', { class: 'sp' }), pop(chip('Edit receipt.py', 'b'), FIX)]),
-    h('div', { class: 'ibody' }, [pop(h('div', { class: 'stack' }, [oldCall, newCall]), [[16.6, REW], [36.6, null]])])
-  ], [[15.8, REW + .2], [36.6, null]]);
+    h('div', { class: 'ibody' }, [pop(h('div', { class: 'stack' }, [oldCall, newCall]), [[6.8, REW], [33.8, null]])])
+  ], [[6.5, REW + .2], [33.8, null]]);
 
   // main: the two merges, then run the program
-  wire(2040, 290, 2200, 470, [[21.5, REW], [40.4, null]]); wire(2040, 700, 2200, 524, [[21.7, REW], [55.2, null]]);
+  wire(2040, 290, 2200, 470, [[19.9, REW], [38.6, null]]); wire(2040, 700, 2200, 524, [[20.1, REW], [53.4, null]]);
   function mergeRow(id, clicks) {
     var b = at(h('span', { class: 'btn' }), function (e, t) {
       var done = false, p = false; clicks.forEach(function (c, i) { if (t >= c && t < (i ? 1e9 : REW)) done = true; if (t >= c && t < c + .16) p = true; });
@@ -306,20 +332,20 @@
     EL['merge' + id] = b;
     return h('div', { class: 'mrow ' + id }, [h('span', { class: 'pill' }, [h('i', { style: 'background:var(--lane)' }), 'branch ' + id]), '→', h('span', { class: 'pill', text: 'main' }), h('span', { class: 'sp' }), b]);
   }
-  EL.run = pressed(h('span', { class: 'btn', text: 'Run' }), [25.0, 57.5], '#2a5cc0');
-  EL.err = fade(row('err', '', D.error, false), [[25.8, REW]]);
-  EL.pass = fade(row('ok over', '✓', 'ran with no error', false), [[58.2, null]]);
+  EL.run = pressed(h('span', { class: 'btn', text: 'Run' }), [23.4, 55.7], '#2a5cc0');
+  EL.err = fade(row('err', '', D.error, false), [[24.2, REW]]);
+  EL.pass = fade(row('ok over', '✓', 'ran with no error', false), [[56.4, null]]);
   var mainIsland = island(2200, 380, 860, 300, '', [
     h('div', { class: 'ihead' }, ['main', h('span', { class: 'sub', text: 'where both branches land' })]),
     h('div', { class: 'ibody' }, [
-      mergeRow('a', [23.2, 40.6]), mergeRow('b', [24.0, 56.6]), h('div', { class: 'rule' }),
+      mergeRow('a', [21.6, 38.8]), mergeRow('b', [22.4, 54.8]), h('div', { class: 'rule' }),
       h('div', { class: 'mrow' }, [row('cmd', '$', D.cmd, false), h('span', { class: 'sp' }), EL.run]),
       h('div', { class: 'stack' }, [EL.err, EL.pass])])
-  ], [[21.5, null]]);
-  at(mainIsland, function (e, t) { var bad = life(t, [[25.8, REW]]), ok = inAt(t, 58.2); e.style.borderColor = ok ? '#6aab73' : bad ? '#f75464' : ''; });
+  ], [[19.9, null]]);
+  at(mainIsland, function (e, t) { var bad = life(t, [[24.2, REW]]), ok = inAt(t, 56.4); e.style.borderColor = ok ? '#6aab73' : bad ? '#f75464' : ''; });
 
   // Premise graph: B's line rests on total(price); total(price, tax) replaces it
-  wire(1700, 760, 1700, 960, [[36.6, null]]);
+  wire(1700, 760, 1700, 960, [[33.9, null]]);
   (function () {
     var g = s('svg', { width: 680, height: 250, style: 'position:absolute;left:0;top:0' }), kids = [g];
     function line(d, a, color, redAt) {
@@ -330,38 +356,36 @@
       });
     }
     function redRing(el) { el.appendChild(at(h('span', { class: 'ring' }), function (e, t) { e.style.boxShadow = 'inset 0 0 0 2px #f75464'; vis(e, inAt(t, LAND, .5)); })); return el; }
-    EL.n1 = pop(redRing(h('div', { class: 'node words', style: 'left:20px;top:86px;width:130px' }, ['B’s line'])), 36.5);
+    EL.n1 = pop(redRing(h('div', { class: 'node words', style: 'left:20px;top:86px;width:130px' }, ['B’s line'])), 34.7);
     kids.push(EL.n1);
-    line('M150,111 H330', 36.7, '#9da0a8', LAND);
-    EL.rests = pop(h('span', { class: 'glab', style: 'left:190px;top:74px', text: 'rests on' }), 36.9);
+    line('M150,111 H330', 34.9, '#9da0a8', LAND);
+    EL.rests = pop(h('span', { class: 'glab', style: 'left:190px;top:74px', text: 'rests on' }), 35.1);
     kids.push(EL.rests);
     var v1 = h('span', { text: 'total(price)' });
     at(v1, function (e, t) { e.style.textDecoration = t >= LAND ? 'line-through' : ''; e.style.color = t >= LAND ? '#9da0a8' : ''; });
-    kids.push(pop(h('div', { class: 'node', style: 'left:330px;top:86px;width:176px' }, [v1]), 35.7));
-    EL.v2 = pop(h('div', { class: 'node', style: 'left:330px;top:176px;width:238px;box-shadow:inset 0 0 0 2px #56a8f5' }, ['total(price, tax)']), 40.4);
+    kids.push(pop(h('div', { class: 'node', style: 'left:330px;top:86px;width:176px' }, [v1]), 33.9));
+    EL.v2 = pop(h('div', { class: 'node', style: 'left:330px;top:176px;width:238px;box-shadow:inset 0 0 0 2px #56a8f5' }, ['total(price, tax)']), 38.6);
     kids.push(EL.v2);
-    line('M418,176 V136', 40.6, '#56a8f5');
-    kids.push(pop(h('span', { class: 'glab', style: 'left:434px;top:142px', text: 'replaces' }), 40.7));
-    kids.push(pop(h('span', { class: 'glab words', style: 'left:194px;top:188px;color:#56a8f5', text: 'A’s change' }), 40.4));
+    line('M418,176 V136', 38.8, '#56a8f5');
+    kids.push(pop(h('span', { class: 'glab', style: 'left:434px;top:142px', text: 'replaces' }), 38.9));
+    kids.push(pop(h('span', { class: 'glab words', style: 'left:194px;top:188px;color:#56a8f5', text: 'A’s change' }), 38.6));
     island(1360, 960, 680, 250, '', [
       h('div', { class: 'ihead' }, ['Premise', h('span', { class: 'sub', text: 'what each edit rests on' }), h('span', { class: 'sp' }), h('span', { class: 'pill rec' }, [h('i'), 'recording'])]),
       h('div', { style: 'position:absolute;left:0;top:0;width:100%;height:100%' }, kids)
-    ], [[34.0, null]]);
+    ], [[REW, null]]);
   })();
 
   /* ---------- camera: [start, duration, centre x, centre y, zoom] on the board ---------- */
   var SHOTS = [
-    [0, 0, 630, 505, 1],            // the person and both agents
-    [3.4, 1.1, 860, 295, 1.6],      // Agent A
-    [6.6, 1.1, 1700, 346, 1.6],     // A's change
-    [12.3, 1.2, 860, 715, 1.6],     // Agent B
-    [15.8, 1.1, 1700, 765, 1.6],    // B's new line
-    [21.5, 1.3, 2630, 566, 1.45],   // merge and run
-    [31.3, 1.2, 1560, 705, .41],    // pull back over the whole board for the rewind
-    [35.0, 1.2, 1700, 1135, 1.6],   // the graph
-    [43.9, 1.2, 900, 989, 1.45],  // the message in B's island, set left so B's tool call clears the top chip
-    [52.1, 1.1, 1700, 765, 1.6],    // the fix
-    [55.0, 1.2, 2630, 566, 1.45]    // merge and run again
+    [0, 0, 20, 505, 1.5],           // the lead agent takes one request
+    [3.1, 1.2, 860, 495, 1],        // both agents, working at the same time
+    [9.4, 1.2, 1700, 470, 1.15],    // the two edits, side by side in time
+    [19.9, 1.3, 2630, 566, 1.45],   // merge and run
+    [29.5, 1.2, 1370, 705, .37],    // pull back over the whole board for the rewind
+    [33.2, 1.2, 1700, 1135, 1.6],   // the graph
+    [42.1, 1.2, 1020, 874, 1.2],   // all of B's island with the message in it, set left; the callout sits to its right
+    [50.3, 1.1, 1700, 765, 1.6],    // the fix
+    [53.2, 1.2, 2630, 566, 1.45]    // merge and run again
   ];
   function camera(t) {
     var i = 0;
@@ -376,22 +400,21 @@
 
   /* ---------- pointer: [arrive, target, fx, fy, click]. Travel time, arc, overshoot and drift are derived. ---------- */
   var PATH = [
-    [0, null, 1000, 560],
-    [1.5, 'person', 1.06, .8],
-    [4.45, 'aAsk', .6, .55, 4.7], [5.55, 'aSend', .5, .55, 5.8],
-    [8.0, 'addRow', .46, .8],
-    [13.45, 'bAsk', .7, .55, 13.7], [14.75, 'bSend', .5, .55, 15.0],
-    [17.2, 'bMark', .6, .95],
-    [22.95, 'mergea', .5, .6, 23.2], [23.75, 'mergeb', .5, .6, 24.0], [24.75, 'run', .5, .6, 25.0],
-    [26.4, 'err', .3, .85],
-    [33.0, null, 1560, 1010],
-    [37.6, 'rests', .5, 1.15],
-    [41.0, 'v2', .7, .9],
-    [46.9, 'what', .78, .9],
-    [51.75, 'site', .32, .6, 52.0],
-    [53.4, 'bRow', .62, 1.2],
-    [56.35, 'mergeb', .5, .6, 56.6], [57.25, 'run', .5, .6, 57.5],
-    [58.7, 'pass', .4, .9]
+    [0, null, 250, 660],
+    [0.75, 'leadAsk', .78, .55, 1.0], [2.75, 'leadSend', .5, .55, 3.0],
+    [4.7, null, 1270, 530],
+    [10.9, 'addRow', .46, .8],
+    [15.6, 'bMark', .6, .95],
+    [21.35, 'mergea', .5, .6, 21.6], [22.15, 'mergeb', .5, .6, 22.4], [23.15, 'run', .5, .6, 23.4],
+    [24.8, 'err', .3, .85],
+    [31.2, null, 1370, 1030],
+    [35.8, 'rests', .5, 1.15],
+    [39.2, 'v2', .7, .9],
+    [45.1, 'what', .78, .9],
+    [49.95, 'site', .32, .6, 50.2],
+    [51.6, 'bRow', .62, 1.2],
+    [54.55, 'mergeb', .5, .6, 54.8], [55.45, 'run', .5, .6, 55.7],
+    [56.9, 'pass', .4, .9]
   ];
   var CLICKS = PATH.filter(function (p) { return p[4]; }).map(function (p) { return p[4]; });
   var pts = [], segs = [];   // PATH resolved by measure(): board points, and how each leg is travelled
@@ -421,13 +444,13 @@
 
   /* ---------- callouts: [open, close, step, text, x, y, width, target, fx, fy] in frame pixels ---------- */
   var CAPTIONS = [
-    [0.8, 3.4, 1, 'Two coding agents work on the same project, each on its own branch.', 566, 296, 560],
-    [8.2, 12.2, 2, 'Agent A is asked to add tax. Now total() needs two things: the price and the tax.', 300, 386, 640, 'addRow', .1, 1],
-    [17.4, 21.4, 3, 'At the same time, Agent B adds a line that calls total() the old way, with only the price.', 300, 348, 640, 'bRow', .1, 1],
-    [26.6, 31.2, 4, 'The agents changed different files, so git merges both with no conflict. Then the program crashes.', 320, 504, 640, 'err', .1, 1],
-    [32.4, 35.0, 0, 'Rewind. Same race, this time with Premise.', 380, 250, 520],
-    [37.8, 43.8, 5, 'Premise remembers that B’s line depends on total(). When A’s change reaches main, it knows B’s line is out of date.', 300, 474, 680, 'n1', .5, 1],
-    [47.1, 51.6, 6, 'When B finishes its turn, Premise tells it what changed and which line to fix.', 320, 600, 640, 'site', .1, 1]
+    [4.7, 9.3, 1, 'Both agents start from the same copy of the code and work at the same time. Neither can see what the other is doing.', 330, 262, 620],
+    [11.1, 15.0, 2, 'Agent A adds tax. Now total() needs two things: the price and the tax.', 420, 252, 600, 'addRow', .1, 1],
+    [15.8, 19.8, 3, 'Meanwhile, Agent B adds a line that calls total() the old way, with only the price.', 420, 420, 600, 'bRow', .9, 0],
+    [25.0, 29.4, 4, 'The agents changed different files, so git merges both with no conflict. Then the program crashes.', 320, 504, 640, 'err', .1, 1],
+    [30.6, 33.2, 0, 'Rewind. Same race, this time with Premise.', 380, 250, 520],
+    [36.0, 42.0, 5, 'Premise remembers that B’s line depends on total(). When A’s change reaches main, it knows B’s line is out of date.', 300, 474, 680, 'n1', .5, 1],
+    [45.3, 49.8, 6, 'When B finishes its turn, Premise tells it what changed and which line to fix.', 884, 420, 372, 'site', .45, .5]
   ];
   var tgs = [];   // callout targets on the board, from measure()
 
@@ -453,12 +476,7 @@
   /* ---------- screen-space layer ---------- */
   var actDot = h('span', { class: 'dot' }), actText = h('span');
   var hud = h('div', { id: 'hud' }, [
-    h('div', { class: 'chipbar glass', style: 'transform:translateX(-50%)' }, [
-      // the Premise mark (site/media/premise-mark.svg) and the word, in the chip's text colour
-      h('span', { class: 'word' }, [s('svg', { viewBox: '0 0 32 32', width: 19, height: 19 }, [
-        s('circle', { cx: 16, cy: 8, r: 5.5, fill: 'currentColor' }), s('circle', { cx: 6.5, cy: 24, r: 5.5, fill: 'currentColor' }),
-        s('circle', { cx: 25.5, cy: 24, r: 4.3, fill: 'none', stroke: 'currentColor', 'stroke-width': 2.4 })]), h('span', { text: 'premise' })]),
-      h('span', { class: 'sep' }), actDot, actText])]);
+    h('div', { class: 'chipbar glass', style: 'transform:translateX(-50%)' }, [lockup(19), h('span', { class: 'sep' }), actDot, actText])]);
   stage.appendChild(hud);
   var wire2 = s('line', { stroke: '#f2c55c', 'stroke-width': 2, 'stroke-linecap': 'round' }), dot2 = s('circle', { r: 5, fill: '#f2c55c' });
   var wireSvg = s('svg', { id: 'wire', width: 1280, height: 720 }, [wire2, dot2]);
@@ -475,10 +493,11 @@
   hud.appendChild(cursor);
 
   var end = h('div', { id: 'end' }, [
-    pop(h('h1', { text: 'Every edit rests on a premise.' }), 60.7),
-    pop(h('h2', { text: 'Premise tells your coding agent when that premise changes.' }), 61.6),
-    pop(h('p', { class: 'url', text: 'https://github.com/unshDee/premise' }), 62.4)]);
-  stage.appendChild(fade(end, [[60.3, null]]));
+    pop(h('h1', { text: 'Every edit rests on a premise.' }), 58.9),
+    pop(h('h2', { text: 'When it changes, your agent is told.' }), 59.8),
+    pop(lockup(40), 60.7),
+    pop(h('p', { class: 'url', text: 'https://github.com/unshDee/premise' }), 61.0)]);
+  stage.appendChild(fade(end, [[58.5, null]]));
 
   function seek(ms) {
     var t = Math.max(0, Math.min(DURATION, ms)) / 1000, i, c;
@@ -486,7 +505,7 @@
     var cam = camera(t), z = cam[2];
     function sx(p) { return [640 + (p[0] - cam[0]) * z, 360 + (p[1] - cam[1]) * z]; }
     board.style.transform = 'translate(' + (640 - cam[0] * z).toFixed(2) + 'px,' + (360 - cam[1] * z).toFixed(2) + 'px) scale(' + z.toFixed(5) + ')';
-    actDot.className = 'dot' + (t >= 33.8 ? ' on' : ''); actText.textContent = t >= 33.8 ? 'With Premise' : 'Without Premise';
+    actDot.className = 'dot' + (t >= 32.0 ? ' on' : ''); actText.textContent = t >= 32.0 ? 'With Premise' : 'Without Premise';
 
     // callouts: one at a time, with a line to what they explain
     var lineOn = 0, x1 = 0, y1 = 0, x2 = 0, y2 = 0;
@@ -511,7 +530,7 @@
     arrow.parentNode.setAttribute('transform', 'translate(' + cp[0].toFixed(2) + ',' + cp[1].toFixed(2) + ') scale(' + (press ? 1.24 : 1.46) + ')');
     ring.setAttribute('cx', cp[0].toFixed(2)); ring.setAttribute('cy', cp[1].toFixed(2));
     ring.setAttribute('r', (8 + 22 * Math.max(rp, 0)).toFixed(2)); ring.setAttribute('opacity', rp < 0 ? 0 : (.75 * (1 - rp)).toFixed(3));
-    vis(hud, 1 - inAt(t, 60.3, .5));
+    vis(hud, 1 - inAt(t, 58.5, .5));
   }
   window.seek = seek; window.DURATION = DURATION; window.CAPTIONS = CAPTIONS;
 
