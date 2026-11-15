@@ -68,6 +68,13 @@ class Session:
                                    "replace_all": False},
                           {"filePath": str(f), "originalFile": src.replace("\r\n", "\n")})  # as live
 
+    def bash(self, event):
+        """One half of a Bash call: "PreToolUse", then, once the caller has changed
+        files itself, "PostToolUse". ponytail: not captured from a live session."""
+        self.n += event == "PreToolUse"
+        return hook(self._payload(event, tool_name="Bash", tool_input={"command": "true"},
+                                  tool_use_id=f"{self.sid}_{self.n:02d}"), self.store)
+
     def write(self, path, content):
         f = self.cwd / path
         before = f.read_text() if f.exists() else None

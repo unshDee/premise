@@ -151,7 +151,7 @@ def check(cwd, branch=None, base="main", tell=False):
     root, main_root, current = recorder.git_context(Path(cwd).resolve())
     branch = branch or current
     out = {"branch": branch, "base": base, "findings": [], "resolved": [], "indirect": [], "built_on": [], "untold": [], "edits": [],
-           "error": None, "breaking": 0}
+           "error": None, "breaking": 0, "recorded": 0}
     base_commit = (git(root, "rev-parse", "--verify", "--quiet", f"{base}^{{commit}}") or b"").decode().strip()
     fork_commit = (git(root, "merge-base", base, branch) or b"").decode().strip()
     if not base_commit or not fork_commit:
@@ -216,6 +216,7 @@ def check(cwd, branch=None, base="main", tell=False):
             conn.execute(TOLD, {"branch": branch, "ids": [f["edit"] for f in out["untold"]], "ts": ts})
         branches = sorted({branch} | {c["branch"] for f in seen.values() for c in f["changed_by"]})
         out["edits"] = [dict(r) for r in conn.execute(EDITS, {"branches": branches})]
+        out["recorded"] = sum(e["branch"] == branch for e in out["edits"])  # 0: this branch was never seen editing
         conn.commit()
     finally:
         conn.close()

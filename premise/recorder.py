@@ -1,9 +1,11 @@
 """Premise recorder: Claude Code hook payload on stdin -> Relate directory store.
 
 Run as `python -m premise.recorder`. Handles PostToolUse for Read, Edit and
-Write, UserPromptSubmit (records the prompt) and Stop (checkpoints the store).
-Everything written is derived deterministically from the payload and files on
-disk. Never exits 2, so it can never block a tool call or a prompt.
+Write, PreToolUse and PostToolUse for Bash (the files a shell command changed,
+found by snapshotting the worktree around it), UserPromptSubmit (records the
+prompt) and Stop (checkpoints the store).
+Everything written is derived deterministically from the payload, files on
+disk and git. Never exits 2, so it can never block a tool call or a prompt.
 """
 import atexit
 import hashlib
@@ -443,6 +445,63 @@ def from_codex(p):
     return out
 
 
+def from_bash(p, root):
+    """One edit payload per file a Bash call changed, with the tool kept as "Bash".
+
+    PreToolUse snapshots the worktree as a git tree (tracked and untracked
+    files, minus .gitignore) and saves its id in the worktree's git dir.
+    PostToolUse takes that id back, snapshots again and diffs the two trees.
+    The snapshot goes through a private index, so the user's index is never
+    touched, and it does not matter whether the command also committed.
+    No saved snapshot means no baseline: nothing is recorded.
+    ponytail: one saved snapshot per worktree, so two Bash calls running at
+    once in one worktree are recorded as one or not at all; key it by
+    tool_use_id if that matters.
+    ponytail: only the worktree the hook's cwd is in is snapshotted; a command
+    that changes files in another worktree is missed.
+    ponytail: the first `git add -A` in a worktree hashes every file once
+    (seed the private index from the real one if that hurts), and every
+    snapshot leaves its blobs as unreachable objects until `git gc`.
+    ponytail: a command that brings in other people's changes (git merge,
+    pull, rebase, checkout) is recorded as this session editing those files;
+    compare HEAD before and after to tell the two apart.
+    """
+    if not (root / ".git").exists():
+        return []
+    env = dict(os.environ)
+
+    def git(*args, check=True):
+        r = subprocess.run(["git", *args], cwd=root, capture_output=True, env=env)
+        if r.returncode and check:
+            raise RuntimeError(f"git {args[0]}: {r.stderr.decode(errors='replace').strip()}")
+        return None if r.returncode else r.stdout
+
+    gitdir = Path(git("rev-parse", "--absolute-git-dir").decode().strip())
+    env["GIT_INDEX_FILE"] = str(gitdir / "premise-index")
+    git("add", "-A", "--", ".", ":(exclude).premise")  # the store itself, where it is not in .gitignore
+    tree, saved = git("write-tree").decode().strip(), gitdir / "premise-tree"
+    if p["hook_event_name"] == "PreToolUse":
+        saved.write_text(tree)
+        return []
+    if not saved.exists():
+        return []
+    old = saved.read_text()
+    saved.unlink()  # used once: a later call without its own PreToolUse has no baseline
+    out = []
+    changed = git("diff", "--name-only", "--no-renames", "-z", old, tree).decode().split("\0")
+    for i, rel in enumerate(filter(None, changed)):
+        before = git("show", f"{old}:{rel}", check=False)
+        try:
+            before = None if before is None else before.decode()
+        except UnicodeDecodeError:
+            continue  # binary: not something an agent's code rests on
+        if (root / rel).is_dir():
+            continue  # a nested repository, which git lists as one entry
+        out.append({**p, "tool_input": {"file_path": str(root / rel)}, "tool_response": {"originalFile": before},
+                    "tool_use_id": p["tool_use_id"] + (f"#{i}" if i else "")})
+    return out
+
+
 AGY_TOOLS = {"read_file": "Read", "write_file": "Write", "edit_file": "Edit"}
 
 
@@ -490,7 +549,8 @@ def main():
     p.setdefault("prompt_id", p.get("turn_id"))  # Codex names it turn_id
     event, tool = p.get("hook_event_name"), p.get("tool_name")
     calls = from_codex(p) if (event, tool) == ("PostToolUse", "apply_patch") else [p]
-    recorded = event == "UserPromptSubmit" or (event == "PostToolUse" and tool in ("Read", "Edit", "Write", "apply_patch"))
+    bash = tool == "Bash" and event in ("PreToolUse", "PostToolUse")
+    recorded = bash or event == "UserPromptSubmit" or (event == "PostToolUse" and tool in ("Read", "Edit", "Write", "apply_patch"))
     if not recorded and event != "Stop":
         return
     root, main_root, branch = git_context(Path(p["cwd"]))
@@ -508,6 +568,8 @@ def main():
             conn.close()
             said = tell(root, branch, p, "continue" if agy else "block")
         else:
+            if bash:
+                calls = from_bash(p, root)
             todo = [st for call in calls for st in statements(call, root, branch)]
             if not todo:
                 return
