@@ -1,0 +1,57 @@
+WEBVTT
+
+NOTE Captions for explainer.mp4, a re-enactment of the race `premise demo` builds. The same text is drawn in the frames.
+
+00:00:00.400 --> 00:00:04.000
+One repository. Two coding agents, each working on its own branch.
+
+00:00:04.000 --> 00:00:07.200
+A person gives Agent A its task: remove a parameter.
+
+00:00:07.200 --> 00:00:12.000
+Agent A removes input_dtype from convert_weights() and updates the three callers that existed.
+
+00:00:12.000 --> 00:00:15.200
+Meanwhile, a person gives Agent B its task on another branch.
+
+00:00:15.200 --> 00:00:21.000
+Agent B read the old convert_weights() and built on it: three new callers pass input_dtype, in files A never touched.
+
+00:00:21.000 --> 00:00:24.200
+Both branches merge into main. Git reports no conflict.
+
+00:00:24.200 --> 00:00:27.400
+The agents changed different files, so nothing warned anyone.
+
+00:00:27.400 --> 00:00:30.200
+Then the test runs on main.
+
+00:00:30.200 --> 00:00:34.400
+Main is broken. Agent A removed input_dtype; Agent B’s new callers still pass it.
+
+00:00:34.400 --> 00:00:38.000
+Rewind. Same two agents, same edits. This time Premise is recording.
+
+00:00:38.000 --> 00:00:42.500
+As Agent B reads and edits, Premise records what each edit rests on.
+
+00:00:42.500 --> 00:00:46.000
+Three of B’s edits rest on convert_weights(), the version B read.
+
+00:00:46.000 --> 00:00:50.500
+When Agent A’s change lands on main, those edges turn red: the code they rest on has changed.
+
+00:00:50.500 --> 00:00:54.000
+At the end of Agent B’s turn, Premise tells the agent, inside its own session.
+
+00:00:54.000 --> 00:01:00.500
+The briefing names what changed, shows the old and new signature, and lists the call sites to update.
+
+00:01:00.500 --> 00:01:05.500
+Agent B brings main into its branch and updates the three call sites.
+
+00:01:05.500 --> 00:01:09.500
+Then it merges, and this time the test passes on main.
+
+00:01:09.500 --> 00:01:15.000
+Every edit rests on a premise. Premise tells your coding agent when that premise changes. https://github.com/unshDee/premise
