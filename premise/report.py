@@ -11,6 +11,7 @@ from rich.padding import Padding
 from rich.syntax import Syntax
 from rich.text import Text
 
+from . import contract
 from .check import BREAKING
 
 LANES = ["bright_white", "cyan", "magenta", "blue", "yellow"]
@@ -203,9 +204,8 @@ def agent_message(result, findings):
                   else f"{symbol} on {base} {'; '.join(f['changes'])}" if f.get("changes")
                   else f"{symbol} on {base}: {f['severity']} changed"]
         if f["now"] is not None and f["severity"] == "signature":
-            first = lambda text: next((x.strip() for x in text.splitlines() if x.strip().startswith(("def ", "class ", "async "))), "")
-            lines += [f"  when the edits were written: {first(f['rested_on'] or '')}",
-                      f"  on {base} now:                 {first(f['now'])}"]
+            lines += [f"  when the edits were written: {contract.header(f['rested_on'] or '')}",
+                      f"  on {base} now:                 {contract.header(f['now'])}"]
         lines.append("  edits written against the old version:")
         for g in group:
             where = ", ".join(c for c in g["callers"] or [] if not c.startswith("<"))

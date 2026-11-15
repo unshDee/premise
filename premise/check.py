@@ -129,8 +129,13 @@ def grade(conn, f):
     if f["severity"] in ("removed", "file"):
         return "broken", []
     texts = [r["text"] for r in conn.execute(CALLERS, {"edit": f["edit"], "names": f["callers"] or []})]
-    v, changes = contract.verdict(f["rested_on"] or "", f["now"], texts, f["symbol"].rsplit("#", 1)[-1].rsplit(".", 1)[-1])
-    if v == "unknown":  # a class, or a span too long to store whole: fall back to the header comparison
+    leaf = f["symbol"].rsplit("#", 1)[-1].rsplit(".", 1)[-1]
+    v, changes = contract.verdict(f["rested_on"] or "", f["now"], texts, leaf)
+    if v == "unknown" and f["now"]:  # a span too long to store whole: the header still says how it is called
+        stub = [contract.header(t) + "\n    pass\n" for t in (f["rested_on"] or "", f["now"])]
+        if contract.verdict(*stub, texts, leaf)[0] == "broken":
+            v, changes = contract.verdict(*stub, texts, leaf)
+    if v == "unknown":  # a class, or a header that does not parse: fall back to the header comparison
         v = "broken" if f["severity"] == "signature" else "touched"
     return v, [c["text"] for c in changes]
 

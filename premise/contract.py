@@ -45,6 +45,23 @@ def _leaf(e):
     return e.attr if isinstance(e, ast.Attribute) else e.id if isinstance(e, ast.Name) else None
 
 
+def header(text):
+    """The `def ...:` header of a function's source, on one line, even when it
+    spans several or the body is cut short.
+    ponytail: counts brackets without reading strings, so a default like ")"
+    ends the header early."""
+    out, depth = [], 0
+    for line in (text or "").splitlines():
+        s = line.split("#")[0].strip()
+        if not out and not s.startswith(("def ", "async def ", "class ")):
+            continue
+        out.append(s)
+        depth += sum(s.count(c) for c in "([{") - sum(s.count(c) for c in ")]}")
+        if depth <= 0 and s.endswith(":"):
+            break
+    return " ".join(out).replace("( ", "(").replace(" )", ")").replace(",)", ")")
+
+
 def of(text):
     """Contract of the function whose source is `text`, or None if it is not
     one parseable function (a class, a module body, a truncated span).
@@ -229,6 +246,7 @@ def demo():
     assert verdict("def f(p):\n    return p.read() if p.ok else None\n",
                    "def f(p):\n    if not p.ok:\n        return None\n    return p.read()\n", [derefs], "f")[0] == "touched"
     assert verdict("class A:\n    pass\n", "class A:\n    x = 1\n", [], "A")[0] == "unknown"
+    assert header("@cache\nasync def f(\n    a,  # first\n    b=(1, 2),\n) -> int:\n    return a\n") == "async def f(a, b=(1, 2)) -> int:"
     print("contract checks passed")
 
 
