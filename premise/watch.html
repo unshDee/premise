@@ -6,171 +6,207 @@
 <title>Premise · watch</title>
 <style>
   :root {
-    --paper: #f9f7f3; --panel: #fdfcfa; --ink: #2f3238; --muted: #7b7e86; --rule: #cfcfd4; --faint: #ece9e3;
-    --red: #c2402a; --blue: #3a7fb5; --green: #2f8a5b; --ochre: #c58a12; --orange: #d2691e;
-    --red-wash: #f6dcd6; --green-wash: #dcefe3;
-    --l0: #2f3238; --l1: #3a7fb5; --l2: #7a5cc4; --l3: #1f8f8a; --l4: #a8507a;
-    --serif: "IBM Plex Serif", "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
-    --t: .65s; --ease: cubic-bezier(.4, 0, .2, 1);  /* one duration and one curve for every change of state */
-    --mono: "Lilex", "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    color-scheme: dark;
+    --page: radial-gradient(90% 60% at 70% 0%, #17272d 0%, #0a1316 55%, #060c0e 100%) fixed #060c0e;
+    --win: #10191d; --edge: rgba(255, 255, 255, .14); --line: rgba(255, 255, 255, .1); --hover: rgba(255, 255, 255, .06); --on: rgba(255, 255, 255, .13);
+    --fg: #faf8f5; --fg2: rgba(250, 248, 245, .72); --fg3: rgba(250, 248, 245, .5); --code: #0b1417; --raised: rgba(255, 255, 255, .03);
+    --accent: #ffb9a8; --red: #f0705a; --green: #5fcf9a; --orange: #f2a05c; --ochre: #f0c14b;
+    --add: #10231f; --del: #271917; --kw: #c3b0f5; --str: #e9cf96; --fn: #8cc0ea;
+    --l0: #e8e6e1; --l1: #7fb7e6; --l2: #b9a2f2; --l3: #8fd6c4; --l4: #e59bc0;
+    --sans: Inter, system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    --serif: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+    --mono: ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+    --t: .5s; --ease: cubic-bezier(.4, 0, .2, 1);
   }
-  @media (prefers-color-scheme: dark) {
-    :root { --paper: #17181b; --panel: #1c1d21; --ink: #e4e2dc; --muted: #8d9099; --rule: #3a3c42; --faint: #24262a;
-            --red: #e8684f; --blue: #6aa9da; --green: #58b987; --ochre: #e0a83a; --orange: #ee8f4a;
-            --red-wash: #3a211d; --green-wash: #1c3327; --l0: #e4e2dc; --l1: #6aa9da; --l2: #a58ee6; --l3: #4fc0ba; --l4: #d583ad; }
-  }
-  * { box-sizing: border-box; }
+  :root[data-theme=light] { color-scheme: light; --page: #e9e6e0; --win: #fbfaf7; --edge: rgba(0, 0, 0, .16); --line: rgba(0, 0, 0, .11); --hover: rgba(0, 0, 0, .05); --on: rgba(0, 0, 0, .1);
+            --fg: #23262b; --fg2: rgba(35, 38, 43, .78); --fg3: rgba(35, 38, 43, .56); --code: #ffffff; --raised: rgba(0, 0, 0, .025);
+            --accent: #c2402a; --red: #c2402a; --green: #23794e; --orange: #b85a12; --ochre: #96690a;
+            --add: #e3f4ea; --del: #fbe6e1; --kw: #6b45c2; --str: #8a5a00; --fn: #1f6aa8;
+            --l0: #2f3238; --l1: #2f77b0; --l2: #7250c2; --l3: #17807b; --l4: #a8507a; }
+  *, *::before, *::after { box-sizing: border-box; }
   html, body { height: 100%; margin: 0; }
-  body { background: var(--paper); color: var(--ink); font: 13px/1.55 var(--mono); display: grid;
-         grid-template-columns: 232px minmax(0, 1fr) 372px; grid-template-rows: 100%; }
-  .caps { text-transform: uppercase; letter-spacing: .09em; font-size: 11px; }
-  .muted { color: var(--muted); }
+  body { background: var(--page); color: var(--fg); font: 13.5px/1.45 var(--sans); padding: 16px; -webkit-font-smoothing: antialiased; }
+  button { font: inherit; color: inherit; background: none; border: 0; margin: 0; padding: 0; cursor: pointer; text-align: left; }
+  button:disabled { opacity: .4; cursor: default; }
+  :focus-visible { outline: 2px solid #5fb7ff; outline-offset: 2px; border-radius: 6px; }
+  p { margin: 0; } ins, del { text-decoration: none; } .muted { color: var(--fg3); }
+  .win { height: 100%; min-height: 560px; display: flex; flex-direction: column; overflow: hidden; background: var(--win); border: 1px solid var(--edge);
+         border-radius: 14px; box-shadow: 0 30px 90px rgba(0, 0, 0, .45), inset 0 1px 0 rgba(255, 255, 255, .06); }
 
-  /* left rail */
-  nav { border-right: 1px solid var(--rule); padding: 26px 22px; display: flex; flex-direction: column; gap: 22px; overflow: auto; }
-  .word { font: 400 30px/1 var(--serif); letter-spacing: -.02em; }
-  .word i { color: var(--red); }
-  .byline { font: italic 13px var(--serif); color: var(--muted); margin-top: 6px; }
-  .btns { display: flex; gap: 8px; }
-  button { font: 11px var(--mono); text-transform: uppercase; letter-spacing: .09em; padding: 7px 10px; cursor: pointer;
-           background: var(--panel); color: var(--red); border: 1px solid var(--red); border-radius: 2px; }
-  button.on { background: var(--red); color: var(--paper); }
-  button:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
-  .legend div { display: flex; align-items: center; gap: 10px; padding: 3px 0; }
-  .legend svg { flex: none; }
-  .stat b { font: 400 22px var(--serif); display: block; }
+  /* bar */
+  .bar { display: flex; align-items: center; gap: 8px 12px; padding: 9px 14px; border-bottom: 1px solid var(--line); }
+  .dots { display: flex; gap: 7px; margin-right: 2px; } .dots i { width: 11px; height: 11px; border-radius: 50%; }
+  .dots i:nth-child(1) { background: #e0705f; } .dots i:nth-child(2) { background: #dcae4a; } .dots i:nth-child(3) { background: #58b98a; }
+  .repo { color: var(--fg3); white-space: nowrap; } .repo b { color: var(--fg); font-weight: 600; } .repo b::before { content: "/"; color: var(--fg3); font-weight: 400; margin: 0 6px; }
+  #branches { display: flex; gap: 2px; padding: 3px; border-radius: 10px; background: var(--hover); box-shadow: inset 0 0 0 1px var(--line); min-width: 0; overflow-x: auto; }
+  #branches:empty { display: none; }
+  .br { flex: none; display: inline-flex; align-items: center; gap: 7px; padding: 4px 11px; border-radius: 7px; font: 500 13px/18px var(--mono); color: var(--fg2); white-space: nowrap; }
+  .br i { width: 8px; height: 8px; border-radius: 50%; border: 1.6px solid var(--lane); } .br small { font: 11.5px var(--sans); color: var(--fg3); }
+  .br:hover { background: var(--hover); color: var(--fg); } .br[aria-pressed=true] { background: var(--on); color: var(--fg); } .br[aria-pressed=true] i { background: var(--lane); }
+  .br em { font: 600 11px/16px var(--mono); padding: 0 5px; border-radius: 99px; font-style: normal; color: var(--flag); box-shadow: inset 0 0 0 1px currentColor; } .br em:empty { display: none; }
+  .space { flex: 1; } .stat { color: var(--fg3); font-size: 12px; white-space: nowrap; }
+  .seg { display: flex; gap: 2px; padding: 3px; border-radius: 10px; box-shadow: inset 0 0 0 1px var(--line); }
+  .seg button, .ctl { padding: 4px 12px; border-radius: 7px; font-weight: 500; color: var(--fg2); white-space: nowrap; } .ctl { box-shadow: inset 0 0 0 1px var(--line); }
+  .seg button:hover, .ctl:hover:not(:disabled) { background: var(--hover); color: var(--fg); }
+  .seg button.on { background: var(--accent); color: #10191d; } .ctl.on { background: var(--on); color: var(--fg); }
+  #live.on::before { content: ""; display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: currentColor; margin-right: 6px; animation: pulse 1.6s ease-in-out infinite; }
 
-  /* centre */
-  section { display: flex; flex-direction: column; min-width: 0; }
-  .lede { padding: 26px 34px 20px; border-bottom: 1px solid var(--rule); }
-  .eyebrow { font: italic 14px var(--serif); color: var(--muted); display: flex; align-items: center; gap: 12px; }
-  .eyebrow::after { content: ""; flex: 1; border-top: 1px solid var(--rule); }
-  h1 { font: 400 clamp(26px, 3.1vw, 42px)/1.15 var(--serif); letter-spacing: -.025em; margin: 12px 0 8px; }
-  h1 i.bad { color: var(--red); } h1 i.good { color: var(--green); } h1 i.warn { color: var(--ochre); }
-  .lede p { margin: 0; color: var(--muted); letter-spacing: .02em; }
-  #frame { flex: 1; min-height: 0; padding: 18px; display: flex; flex-direction: column; background-image: radial-gradient(var(--rule) .8px, transparent .8px);
-           background-size: 9px 9px; }
-  #stage { flex: 1; min-height: 0; overflow: auto; background: var(--panel); border: 1px solid var(--rule); position: relative; }
-  #stage::before, #stage::after { content: ""; position: absolute; width: 9px; height: 9px; border: 1px solid var(--red); pointer-events: none; }
-  #stage::before { top: 5px; left: 5px; border-right: 0; border-bottom: 0; }
-  #stage::after { bottom: 5px; right: 5px; border-left: 0; border-top: 0; }
+  /* layout */
+  .body { flex: 1; min-height: 0; display: grid; grid-template-columns: clamp(210px, 19vw, 270px) minmax(0, 1fr) clamp(290px, 27vw, 390px); }
+  .side, .main, .prem { display: flex; flex-direction: column; min-height: 0; min-width: 0; }
+  .side { border-right: 1px solid var(--line); } .prem { border-left: 1px solid var(--line); background: var(--raised); }
+  .head { flex: none; display: flex; align-items: baseline; gap: 10px; padding: 9px 14px; border-bottom: 1px solid var(--line); min-width: 0; min-height: 39px; }
+  .head strong { font-weight: 600; white-space: nowrap; } .head .sub { color: var(--fg3); font-size: 12px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .head code { font: 600 13px var(--mono); }
+  .chip { margin-left: auto; flex: none; font-size: 11.5px; line-height: 18px; padding: 0 8px; border-radius: 99px; color: var(--flag, var(--fg3)); box-shadow: inset 0 0 0 1px currentColor; white-space: nowrap; }
+  .is-stale { --flag: var(--red); } .is-warn, .is-change { --flag: var(--ochre); } .is-built { --flag: var(--orange); } .is-fix, .is-fixed { --flag: var(--green); }
+
+  /* edit list */
+  #list { flex: 1; min-height: 0; overflow: auto; padding: 6px; }
+  .none { padding: 14px 10px; color: var(--fg3); }
+  .edit { display: flex; align-items: flex-start; gap: 9px; width: 100%; padding: 7px 8px; border-radius: 8px; }
+  .edit:hover { background: var(--hover); } .edit[aria-current] { background: var(--on); }
+  .badge { flex: none; width: 18px; height: 18px; margin-top: 1px; border-radius: 5px; font: 600 10.5px/18px var(--mono); text-align: center; color: var(--flag, var(--fg3)); box-shadow: inset 0 0 0 1px currentColor; }
+  .is-stale > .badge, .is-fix > .badge, .is-change > .badge, .is-built > .badge, .is-warn > .badge { background: var(--flag); color: var(--code); box-shadow: none; }
+  .edit .f { min-width: 0; flex: 1; display: grid; } .edit .f b { font: 500 12.5px/18px var(--mono); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .edit .f small { font: 11.5px/16px var(--mono); color: var(--fg3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .cnt { flex: none; display: flex; gap: 5px; font: 11.5px/18px var(--mono); } .cnt ins { color: var(--green); } .cnt del { color: var(--red); }
+  .sep { display: flex; align-items: center; gap: 8px; padding: 5px 8px; font-size: 11.5px; color: var(--fg3); } .sep::before, .sep::after { content: ""; flex: 1; border-top: 1px solid var(--line); }
+  .sep.told { color: var(--ochre); }
+
+  /* code */
+  #code { flex: 1; min-height: 0; overflow: auto; background: var(--code); }
+  .lines { display: inline-block; min-width: 100%; padding-bottom: 14px; vertical-align: top; }
+  .bh { position: sticky; left: 0; display: flex; gap: 8px; align-items: baseline; padding: 10px 14px 4px; font: 11.5px var(--sans); color: var(--fg3); }
+  .bh code { font: 12px var(--mono); color: var(--fg2); } .bh em { font-style: normal; padding: 0 6px; border-radius: 99px; box-shadow: inset 0 0 0 1px var(--line); }
+  .ln { display: flex; font: 13px/22px var(--mono); white-space: pre; background: var(--code); }
+  .ln.add { background: var(--add); } .ln.del { background: var(--del); }
+  .gut { position: sticky; left: 0; flex: none; display: flex; background: inherit; color: var(--fg3); user-select: none; }
+  .gut i { font-style: normal; width: 38px; text-align: right; font-size: 12px; } .gut i:last-child { width: 26px; text-align: center; }
+  .add .gut i:last-child { color: var(--green); } .del .gut i:last-child { color: var(--red); }
+  .src { padding-right: 28px; } .del .src { color: var(--fg2); }
+  .t-kw { color: var(--kw); } .t-str { color: var(--str); } .t-com { color: var(--fg3); } .t-num { color: var(--orange); } .t-fn { color: var(--fn); }
+  .ln.flag { background: color-mix(in srgb, var(--flag) 17%, var(--code)); } .ln.flag .gut { box-shadow: inset 3px 0 0 var(--flag); color: var(--flag); }
+  .ln mark { color: inherit; background: color-mix(in srgb, var(--flag) 32%, transparent); border-radius: 3px; box-shadow: 0 0 0 1px color-mix(in srgb, var(--flag) 40%, transparent); }
+  .ann { background: color-mix(in srgb, var(--flag) 9%, var(--code)); }
+  .ann span { position: sticky; left: 0; display: inline-block; padding: 4px 14px 7px 102px; font: 12.5px/1.45 var(--sans); white-space: normal; }
+  .ann.top span { padding-left: 14px; } .ann b { color: var(--flag); margin-right: 7px; } .ann small { color: var(--fg3); font-size: 12px; }
+  .flash { animation: flash 1.4s ease-out; }
+  .banner { position: sticky; left: 0; padding: 12px 14px; border-bottom: 1px solid var(--line); background: color-mix(in srgb, var(--flag) 7%, var(--code)); display: grid; gap: 8px; white-space: normal; }
+  .banner > b { color: var(--flag); font-weight: 600; }
+  .empty { height: 100%; display: grid; place-content: center; gap: 6px; text-align: center; padding: 30px; color: var(--fg2); max-width: 560px; margin: 0 auto; }
+  .empty strong { font: 400 26px/1.15 var(--serif); color: var(--fg); }
+  .sigs { display: grid; gap: 6px; }
+  .sig { border-radius: 9px; padding: 6px 10px 7px; border: 1px solid var(--line); min-width: 0; } .sig span { display: block; font-size: 11.5px; color: var(--fg2); }
+  .sig code { display: block; font: 12px/1.5 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+  .sig.was { background: color-mix(in srgb, var(--red) 10%, transparent); border-color: color-mix(in srgb, var(--red) 30%, transparent); }
+  .sig.now { background: color-mix(in srgb, var(--green) 9%, transparent); border-color: color-mix(in srgb, var(--green) 28%, transparent); }
+
+  /* timeline strip */
+  #strip { flex: none; max-height: 34%; overflow: auto; border-top: 1px solid var(--line); background: var(--win); }
   svg { display: block; }
-  #transport { background: var(--panel); border: 1px solid var(--rule); border-top: 0; padding: 14px 18px 12px; }
-  #caption { font: 400 18px/1.35 var(--serif); letter-spacing: -.01em; min-height: 2.7em; }
-  #caption .caps { font-family: var(--mono); color: var(--red); margin-right: 10px; }
-  .controls { display: flex; align-items: center; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
-  .controls input[type=range] { flex: 1; min-width: 120px; accent-color: var(--red); }
-  .controls select { font: 11px var(--mono); text-transform: uppercase; letter-spacing: .09em; padding: 6px 6px; color: var(--ink);
-                     background: var(--panel); border: 1px solid var(--rule); border-radius: 2px; }
-  .controls .count { min-width: 58px; text-align: right; color: var(--muted); }
-  .controls .keys { color: var(--muted); }
-  .empty { padding: 56px 44px; max-width: 520px; color: var(--muted); }
+  .lane-name { font: 500 12.5px var(--mono); } .lbl { font: 10.5px var(--sans); fill: var(--fg3); }
+  .node { cursor: pointer; opacity: 0; transition: opacity var(--t) var(--ease); } .node.on { opacity: 1; }
+  .lane { transition: stroke-dashoffset var(--pace, .5s) linear; }
+  .arc { fill: none; stroke-width: 1.3; stroke-linecap: round; opacity: 0; transition: opacity var(--t) var(--ease), stroke var(--t) var(--ease); }
+  .arc.stale { stroke: var(--red); stroke-dasharray: 3 5; animation: flow 1.1s linear infinite; }
+  .arc.built { stroke: var(--orange); stroke-dasharray: 2 5; animation: flow 1.4s linear infinite; }
+  .arc.on { opacity: .9; } .arc.fixed { stroke: var(--green); opacity: .3; stroke-dasharray: none; animation: none; }
+  .look, .sel, .cur { opacity: 0; transition: opacity var(--t) var(--ease); }
+  .node[data-role=change] .change, .node[data-role=stale] .stale, .node[data-role=warn] .warn, .node[data-role=built] .built, .node[data-role=fix] .fix, .node[data-role=was] .was,
+  .node.selected .sel, .node.current .cur { opacity: 1; }
+  .cur { fill: none; stroke: var(--accent); stroke-width: 1; stroke-dasharray: 2 3; } .sel { fill: none; stroke: var(--fg); stroke-width: 1.4; }
 
-  /* right column */
-  aside { border-left: 1px solid var(--rule); overflow: auto; }
-  .box { border-bottom: 1px solid var(--rule); padding: 18px 22px; }
-  .box > .caps { color: var(--muted); display: flex; justify-content: space-between; margin-bottom: 10px; }
-  .verdict { font: 400 19px/1.25 var(--serif); letter-spacing: -.01em; }
-  .bad .verdict { color: var(--red); } .good .verdict { color: var(--green); } .warn .verdict { color: var(--ochre); }
-  .card { transition: background-color var(--t) var(--ease); }
-  .card.bad { background-color: var(--red-wash); }
-  .card.good { background-color: var(--green-wash); }
-  .verdict { transition: color var(--t) var(--ease); }
-  .diff { margin: 12px 0 8px; border: 1px solid var(--rule); background: var(--panel); font-size: 12px; overflow-wrap: anywhere; }
-  .diff div { padding: 3px 10px; } .diff .was { background: var(--red-wash); } .diff .now { background: var(--green-wash); }
-  .quote { font: italic 13.5px/1.45 var(--serif); color: var(--muted); margin: 4px 0 10px; }
-  .row { display: flex; gap: 9px; align-items: baseline; padding: 2px 0; }
-  .row .ic { width: 12px; text-align: center; flex: none; } .row b { flex: none; } .row .muted { min-width: 0; overflow-wrap: anywhere; }
-  #feed div { padding: 3px 0; color: var(--muted); border-bottom: 1px dotted var(--faint); }
-  #feed div:first-child { color: var(--ink); }
-  #feed b, .row b { font-weight: 600; }
+  /* premise panel */
+  #cards { flex: 1; min-height: 0; overflow: auto; }
+  .intro { padding: 12px 16px 0; color: var(--fg2); }
+  .card { padding: 14px 16px 16px; display: grid; gap: 9px; border-bottom: 1px solid var(--line); color: var(--fg2); min-width: 0; }
+  .card .on { display: flex; justify-content: space-between; gap: 10px; font-size: 12px; color: var(--fg3); }
+  .verdict { font: 400 24px/1.15 var(--serif); letter-spacing: -.01em; color: var(--flag, var(--fg)); transition: color var(--t) var(--ease); }
+  .what { color: var(--fg); } .what b { font: 600 12.5px var(--mono); }
+  .quote { font: italic 14px/1.4 var(--serif); color: var(--fg2); }
+  .lab { font-size: 12px; color: var(--fg3); margin-bottom: -5px; }
+  .site { display: flex; gap: 8px; align-items: baseline; width: calc(100% + 12px); margin: 0 -6px; padding: 4px 6px; border-radius: 7px; font: 12.5px/1.45 var(--mono); color: var(--fg); min-width: 0; }
+  .site:hover { background: var(--hover); } .site[aria-current] { background: var(--on); }
+  .site > i { flex: none; width: 13px; text-align: center; font-style: normal; color: var(--flag); } .site span { color: var(--fg3); min-width: 0; overflow-wrap: anywhere; }
+  .fixit { font-size: 12.5px; }
 
-  /* graph */
-  .lane-name { font: 400 17px var(--serif); }
-  .lane-agent, .lbl { font: 10.5px var(--mono); fill: var(--muted); letter-spacing: .04em; }
-  .lbl.caps { letter-spacing: .09em; }
-  .node { cursor: pointer; }
-  .lane { transition: stroke-dashoffset var(--pace, .65s) linear; }
-  .arc { fill: none; stroke-width: 1.4; stroke-linecap: round; opacity: 0; transition: opacity var(--t) var(--ease), stroke var(--t) var(--ease); }
-  .arc.stale { stroke: var(--red); stroke-dasharray: 4 6; animation: flow 1.1s linear infinite; }
-  .arc.built { stroke: var(--orange); stroke-dasharray: 2 6; animation: flow 1.4s linear infinite; }
-  .arc.on { opacity: 1; }
-  .arc.fixed { stroke: var(--green); opacity: .35; stroke-dasharray: none; animation: none; }
-  .dot { opacity: 0; transition: opacity var(--t) var(--ease); } .dot.on { opacity: 1; }
-  .node { opacity: 0; transform: scale(.85); transform-box: fill-box; transform-origin: center;
-          transition: opacity var(--t) var(--ease), transform var(--t) var(--ease); }
-  .node.on { opacity: 1; transform: none; }
-  .look { opacity: 0; transition: opacity var(--t) var(--ease); }
-  .node[data-role=change] .change, .node[data-role=stale] .stale, .node[data-role=built] .built,
-  .node[data-role=fix] .fix, .node[data-role=was] .was { opacity: 1; }
-  .sel { opacity: 0; transition: opacity var(--t) var(--ease); } .node.selected .sel { opacity: 1; }
-  .cur { opacity: 0; fill: none; stroke: var(--red); stroke-width: 1.2; transition: opacity var(--t) var(--ease); } .node.current .cur { opacity: 1; }
-  .ring { fill: none; stroke: var(--red); stroke-width: 1.5; opacity: 0; transform-box: fill-box; transform-origin: center; }
-  .ring.go { animation: ring 1.6s ease-out forwards; }
-  .swap { animation: fade var(--t) var(--ease); }
-  @keyframes flow { to { stroke-dashoffset: -20; } }
-  @keyframes ring { from { transform: scale(.4); opacity: .9; } to { transform: scale(9); opacity: 0; } }
-  @keyframes fade { from { opacity: 0; } }
+  /* transport */
+  .transport { flex: none; border-top: 1px solid var(--line); padding: 10px 14px; display: grid; gap: 8px; }
+  #caption { min-height: 1.45em; font-size: 14px; color: var(--fg); } #caption b { font-weight: 600; }
+  #caption .step { font: 500 10.5px/1.7 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--accent); padding: 0 7px; border-radius: 99px; box-shadow: inset 0 0 0 1px currentColor; margin-right: 9px; vertical-align: 1px; }
+  .controls { display: flex; align-items: center; gap: 8px; }
+  .controls input[type=range] { flex: 1; min-width: 80px; accent-color: var(--accent); }
+  .controls select { font: 12.5px var(--sans); padding: 4px 6px; color: var(--fg); background: var(--win); border: 1px solid var(--line); border-radius: 7px; }
+  .count { min-width: 52px; text-align: right; color: var(--fg3); font: 12px var(--mono); } .keys { color: var(--fg3); font-size: 12px; white-space: nowrap; }
+  .swap { animation: fade .25s var(--ease); }
+  @keyframes flow { to { stroke-dashoffset: -16; } }
+  @keyframes fade { from { opacity: 0; transform: translateY(4px); } }
+  @keyframes pulse { 50% { opacity: .35; } }
+  @keyframes flash { 0%, 35% { background: color-mix(in srgb, var(--flag, var(--accent)) 45%, var(--code)); } }
   @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
-  @media (max-width: 1080px) {
-    body { grid-template-columns: 1fr; grid-template-rows: auto; height: auto; }
-    nav { flex-direction: row; flex-wrap: wrap; align-items: center; border-right: 0; border-bottom: 1px solid var(--rule); padding: 16px; }
-    .legend, .stat, .controls .keys { display: none; } #frame { height: 560px; flex: none; padding: 12px; }
-    aside { border-left: 0; border-top: 1px solid var(--rule); } .lede { padding: 18px 16px; }
+  @media (max-width: 1180px) { .stat, .keys, .dots { display: none; } body { padding: 8px; } #caption { min-height: 2.9em; } }
+  @media (max-width: 860px) {  /* not a phone layout: the three panes stack and the page scrolls */
+    html, body { height: auto; } .win { height: auto; } .bar { flex-wrap: wrap; } .body { display: block; }
+    .side, .prem { border: 0; border-bottom: 1px solid var(--line); } #list { max-height: 220px; } #code { height: 420px; flex: none; } #strip { max-height: 200px; }
   }
 </style>
 </head>
 <body>
-<nav>
-  <div><div class="word">premise<i>.</i></div><div class="byline" id="repo">watching</div></div>
-  <div class="btns">
-    <button id="live" class="on" title="Follow the store as agents work">Live</button>
-    <button id="replay" title="Play how this happened from the start">Replay</button>
-  </div>
-  <div class="legend caps muted">
-    <div><svg width="16" height="16"><rect x="4" y="4" width="8" height="8" transform="rotate(45 8 8)" fill="var(--ochre)" stroke="var(--ink)"/></svg>breaking change</div>
-    <div><svg width="16" height="16"><circle cx="8" cy="8" r="6" fill="var(--red)"/></svg>uses the old version</div>
-    <div><svg width="16" height="16"><path d="M8 2 L14 13 L2 13 Z" fill="var(--orange)"/></svg>built on one of those</div>
-    <div><svg width="16" height="16"><circle cx="8" cy="8" r="6" fill="var(--panel)" stroke="var(--ochre)" stroke-width="1.5"/></svg>agent told</div>
-    <div><svg width="16" height="16"><circle cx="8" cy="8" r="6" fill="var(--green)"/></svg>fixed</div>
-    <div><svg width="16" height="16"><circle cx="8" cy="8" r="4" fill="var(--panel)" stroke="var(--ink)" stroke-width="1.4"/></svg>other edit</div>
-  </div>
-  <div class="stat caps muted"><b id="calls">0</b>tool calls recorded</div>
-  <div class="stat caps muted"><b id="branches">0</b>branches in the graph</div>
-</nav>
-<section>
-  <div class="lede">
-    <div class="eyebrow">Git catches textual conflicts. Premise catches premise conflicts.</div>
-    <h1 id="headline">Reading the graph…</h1>
-    <p id="subline">&nbsp;</p>
-  </div>
-  <div id="frame">
-    <div id="stage"></div>
-    <div id="transport">
-      <div id="caption" aria-live="polite">&nbsp;</div>
-      <div class="controls">
-        <button id="back" title="One step back (left arrow)">◀ Back</button>
-        <button id="play" title="Play or pause (space)">Play</button>
-        <button id="fwd" title="One step forward (right arrow)">Forward ▶</button>
-        <input id="scrub" type="range" min="0" max="0" value="0" aria-label="Step">
-        <span class="count" id="count">0 / 0</span>
-        <select id="speed" aria-label="Speed"><option value="2600">Slow</option><option value="1700" selected>Normal</option><option value="900">Fast</option></select>
-        <span class="keys caps">← → space</span>
-      </div>
+<div class="win">
+  <header class="bar">
+    <span class="dots" aria-hidden="true"><i></i><i></i><i></i></span>
+    <span class="repo">premise<b id="repo">…</b></span>
+    <div id="branches" role="group" aria-label="Branch"></div>
+    <span class="space"></span>
+    <span class="stat" id="stat"></span>
+    <button class="ctl" id="theme" title="Switch between the dark and light theme"></button>
+    <div class="seg">
+      <button id="live" class="on" title="Follow the store as agents work">Live</button>
+      <button id="replay" title="Play how this happened from the start">Replay</button>
     </div>
+  </header>
+  <div class="body">
+    <nav class="side" aria-label="Recorded edits">
+      <div class="head"><strong id="listhead">Edits</strong><span class="sub" id="listsub"></span></div>
+      <div id="list"></div>
+    </nav>
+    <section class="main">
+      <div class="head" id="filehead"></div>
+      <div id="code" tabindex="0" role="region" aria-label="Diff of the selected edit"><div class="empty"><strong>Reading the graph…</strong></div></div>
+      <div id="strip" aria-label="Branch timeline"></div>
+    </section>
+    <aside class="prem">
+      <div class="head"><strong>Premise</strong><span class="sub" id="premsub"></span></div>
+      <div id="cards"></div>
+    </aside>
   </div>
-</section>
-<aside>
-  <div id="cards"></div>
-  <div class="box"><div class="caps">Selected edit</div><div id="detail" class="muted">Click a node to see the edit behind it.</div></div>
-  <div class="box"><div class="caps">Timeline</div><div id="feed"></div></div>
-</aside>
+  <footer class="transport">
+    <div id="caption" aria-live="polite">&nbsp;</div>
+    <div class="controls">
+      <button class="ctl" id="back" title="One step back (left arrow)">◀ Back</button>
+      <button class="ctl" id="play" title="Play or pause (space)">Play</button>
+      <button class="ctl" id="fwd" title="One step forward (right arrow)">Forward ▶</button>
+      <input id="scrub" type="range" min="0" max="0" value="0" aria-label="Step">
+      <span class="count" id="count">0 / 0</span>
+      <select id="speed" aria-label="Speed"><option value="2600">Slow</option><option value="1700" selected>Normal</option><option value="900">Fast</option></select>
+      <span class="keys">← → space</span>
+    </div>
+  </footer>
+</div>
 <script>
 const LANES = ['var(--l0)', 'var(--l1)', 'var(--l2)', 'var(--l3)', 'var(--l4)'];
 const NS = 'http://www.w3.org/2000/svg';
-let M = null, k = 0, live = true, timer = null, raw = '', selected = null, started = false, G = null;
+const MARK = {change: '◆', stale: '✕', warn: '!', built: '▲', fix: '✓', fixed: '✓'};
+const ROLE = {change: 'The change that broke other edits', stale: 'Written against the old version', warn: 'Rests on code that changed', built: 'Built on a stale edit',
+              fix: 'The fix', fixed: 'Was stale, now fixed'};
+let M = null, k = 0, live = true, timer = null, raw = '', selected = null, branch = null, started = false, G = null, jump = false, shown = null, V = {};
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
+const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
+const ev = id => M.events.find(e => e.id === id);
+const color = name => LANES[Math.max(0, M.lanes.findIndex(l => l.name === name)) % LANES.length];
+const wrote = e => e.wrote.join(', ') || e.code.map(b => b.name === '<module>' ? 'top-level code' : b.name.split('.').pop() + '()' + (b.deleted ? ' (deleted)' : '')).join(', ') || 'the file';
 
 function el(name, attrs, parent, text) {
   const e = document.createElementNS(NS, name);
@@ -178,6 +214,13 @@ function el(name, attrs, parent, text) {
   if (text != null) e.textContent = text;
   if (parent) parent.appendChild(e);
   return e;
+}
+// Replace content only when it changed, and ease the new content in.
+function put(node, html) {
+  if (node.dataset.html === html) return false;
+  node.dataset.html = html; node.innerHTML = html;
+  node.classList.remove('swap'); void node.offsetWidth; node.classList.add('swap');
+  return true;
 }
 
 // What is true after the first k events: which edits exist, what has landed, which links are live.
@@ -193,101 +236,134 @@ function at(k) {
   M.links.forEach((l, n) => {
     if (!vis.has(l.to)) return;
     const fixed = l.fixed_by.some(id => vis.has(id));
-    const armed = l.kind === 'stale' ? vis.has(l.from) && landed.has(lane(l.from))
+    // A stale link with no `from` was changed on the base by something not recorded: it holds as soon as the edit exists.
+    const armed = l.kind === 'stale' ? l.from == null || vis.has(l.from) && landed.has(lane(l.from))
                                      : role[l.from] === 'stale' || role[l.from] === 'was-stale';
     if (!armed) return;
     links.push({...l, fixed, n});
-    if (l.kind === 'stale') { role[l.from] = role[l.from] || 'change'; role[l.to] = fixed ? 'was-stale' : 'stale'; }
+    if (l.kind === 'stale') { if (l.from != null) role[l.from] = role[l.from] || 'change'; role[l.to] = fixed ? 'was-stale' : 'stale'; }
     else if (!role[l.to]) role[l.to] = fixed ? 'was-built' : 'built';
     for (const id of l.fixed_by) if (vis.has(id)) role[id] = 'fix';
   });
-  return {vis, landed, told, seq, role, links, lane};
+  // One word per edit for marks and colours: only the `broken` verdict claims the merge breaks, the others say re-check.
+  const kind = id => { const r = role[id] || ''; return r.startsWith('was') ? 'fixed' : r === 'stale' && V[id] !== 'broken' ? 'warn' : r; };
+  return {vis, landed, told, seq, role, links, lane, kind};
 }
 
-// Draw every lane, link and node once. update() then only switches classes, so
-// CSS eases each change and the moving dashes and dots never restart.
+// Selection. Replay follows the step just taken; live opens on the first edit that is still stale.
+function pick(id, toLine) { const e = ev(id); if (!e) return; selected = id; branch = e.lane; jump = !!toLine; }
+function follow(S) {
+  const e = M.events[k - 1];
+  if (!e) { selected = null; return; }
+  if (e.type === 'edit') return pick(e.id);
+  const l = S.links.find(l => l.kind === 'stale' && !l.fixed && S.lane(e.type === 'land' ? l.from : l.to) === e.lane);
+  if (l) pick(l.to, true); else if (!S.vis.has(selected)) selected = null;
+}
+function home(S) {
+  const l = S.links.find(l => l.kind === 'stale' && !l.fixed), last = M.events.filter(e => e.type === 'edit').pop();
+  if (l) pick(l.to, true); else if (last) pick(last.id);
+}
+// The selected branch's events so far. The base shows what has landed on it.
+function rows(S) {
+  const landAt = {};
+  M.events.forEach((e, i) => { if (e.type === 'land') landAt[e.lane] = i; });
+  return M.events.filter((e, i) => i < k && (e.lane === branch || branch === M.base && e.type !== 'told' && i <= landAt[e.lane] && landAt[e.lane] < k));
+}
+function toBranch(name) {
+  pause(); branch = name;
+  const S = at(k), mine = rows(S).filter(e => e.type === 'edit');
+  selected = (mine.find(e => ['stale', 'warn', 'change', 'built'].includes(S.kind(e.id))) || mine[mine.length - 1] || {}).id || null;
+  jump = true; update();
+}
+
+// Draw the window's fixed parts and the timeline strip once per model. update() then only
+// switches classes on the strip, so CSS eases each change and the moving dashes never restart.
 function build() {
-  const stage = $('stage');
-  G = null;
-  if (M.error) { stage.innerHTML = `<div class="empty">Could not read the store: ${esc(M.error)}</div>`; return; }
-  $('calls').textContent = M.recorded.calls; $('branches').textContent = M.recorded.branches;
-  if (M.lanes.length < 2) {
-    $('headline').innerHTML = 'No <i class="good">broken</i> premises'; $('subline').textContent = `Nothing recorded rests on code that ${M.base} has since changed.`;
-    stage.innerHTML = `<div class="empty">This page updates by itself as agents work. A branch appears here the moment one of its edits rests on code that changed on ${esc(M.base)}.</div>`;
-    $('cards').innerHTML = ''; $('feed').innerHTML = ''; return;
+  G = null; V = {};
+  $('strip').replaceChildren();
+  if (M.error) {
+    $('branches').innerHTML = ''; put($('filehead'), ''); put($('list'), ''); put($('cards'), ''); put($('caption'), '&nbsp;');
+    for (const b of ['back', 'play', 'fwd', 'replay']) $(b).disabled = true;
+    put($('code'), `<div class="empty"><strong>Could not read the store</strong><p>${esc(M.error)}</p><p class="muted">The page keeps trying every second and a half.</p></div>`);
+    return;
   }
-  const n = M.events.length, all = at(n);
-  const step = Math.max(26, Math.min(74, (stage.clientWidth - 280) / Math.max(n, 1)));
-  const gap = Math.max(118, Math.min(190, (stage.clientHeight - 230) / Math.max(M.lanes.length - 1, 1)));
-  const top = Math.max(96, (stage.clientHeight - gap * (M.lanes.length - 1)) / 2);
-  const X0 = 132, x = i => X0 + 70 + i * step, y = i => top + i * gap;
+  $('repo').textContent = M.repo;
+  $('stat').textContent = `${plural(M.recorded.calls, 'tool call')} recorded on ${M.recorded.branches} branch${M.recorded.branches === 1 ? '' : 'es'}`;
+  for (const p of M.panels) for (const s of p.symbols) for (const e of s.edits) V[e.id] = e.verdict;
+  if (!M.lanes.some(l => l.name === branch)) branch = (M.panels[0] || {}).branch || M.base;
+  $('branches').innerHTML = M.lanes.length < 2 ? '' : M.lanes.map((l, i) => `<button class="br" data-branch="${esc(l.name)}" style="--lane:${LANES[i % LANES.length]}"
+    title="${i ? 'Branch ' + esc(l.name) : 'The base branch'}"><i></i>${esc(l.name)}<small>${esc(i ? l.agent || 'agent' : 'base')}</small><em></em></button>`).join('');
+  if (M.lanes.length < 2) {
+    put($('filehead'), ''); put($('list'), `<div class="none">No edits to show.</div>`);
+    $('listhead').textContent = 'Edits'; $('listsub').textContent = ''; $('premsub').textContent = '';
+    put($('code'), `<div class="empty"><strong>No broken premises</strong><p>Nothing recorded rests on code that ${esc(M.base)} has since changed.</p>
+      <p class="muted">This page updates by itself as agents work. A branch appears here the moment one of its edits rests on code that changed on ${esc(M.base)}.</p></div>`);
+    put($('cards'), `<div class="card is-fix"><div class="verdict">Nothing stale</div><p>${esc($('stat').textContent)}.</p></div>`);
+    live = true; $('live').classList.add('on'); transport();
+    return;
+  }
+  const stage = $('strip'), n = M.events.length, all = at(n);
+  const X0 = 30 + 7.6 * Math.max(...M.lanes.map(l => l.name.length + (l.agent || 'agent').length + 3)), gap = 34, top = 34;
+  const step = Math.max(14, Math.min(58, (stage.clientWidth - X0 - 90) / Math.max(n, 1)));
+  const x = i => X0 + 44 + i * step, y = i => top + i * gap;
   const laneAt = Object.fromEntries(M.lanes.map((l, i) => [l.name, i]));
-  const color = name => LANES[laneAt[name] % LANES.length];
-  const W = Math.max(stage.clientWidth - 2, x(n) + 60), H = Math.max(stage.clientHeight - 6, y(M.lanes.length - 1) + 110);
+  const W = Math.max(stage.clientWidth, x(n) + 40), H = y(M.lanes.length - 1) + 36;
   const svg = el('svg', {width: W, height: H, viewBox: `0 0 ${W} ${H}`});
   stage.replaceChildren(svg);  // in the document first, so path lengths can be measured
 
   const lanes = M.lanes.map((l, i) => {
     const landAt = M.events.findIndex(e => e.type === 'land' && e.lane === l.name);
-    const fork = `M ${X0 + 14} ${y(0)} C ${X0 + 44} ${y(0)} ${X0 + 26} ${y(i)} ${X0 + 62} ${y(i)}`;
+    const fork = `M ${X0 + 8} ${y(0)} C ${X0 + 30} ${y(0)} ${X0 + 14} ${y(i)} ${X0 + 36} ${y(i)}`;
     const end = landAt >= 0 ? x(landAt) : x(n - 1) + step / 2;
-    const d = i === 0 ? `M ${X0} ${y(0)} L ${W - 20} ${y(0)}`
-      : landAt >= 0 ? `${fork} L ${end - 26} ${y(i)} C ${end - 4} ${y(i)} ${end} ${y(i) - 20} ${end} ${y(0)}` : `${fork} L ${end} ${y(i)}`;
-    const path = el('path', {d, class: 'lane', fill: 'none', stroke: color(l.name), 'stroke-width': i === 0 ? 2 : 1.6, 'stroke-linecap': 'round'}, svg);
-    el('text', {x: 24, y: y(i) + 1, fill: color(l.name), class: 'lane-name'}, svg, l.name);
-    el('text', {x: 24, y: y(i) + 17, class: 'lane-agent caps'}, svg, (i === 0 ? 'base branch' : l.agent || 'agent').toUpperCase());
+    const d = i === 0 ? `M ${X0} ${y(0)} L ${W - 14} ${y(0)}`
+      : landAt >= 0 ? `${fork} L ${end - 16} ${y(i)} C ${end - 2} ${y(i)} ${end} ${y(i) - 10} ${end} ${y(0)}` : `${fork} L ${end} ${y(i)}`;
+    const path = el('path', {d, class: 'lane', fill: 'none', stroke: color(l.name), 'stroke-width': i === 0 ? 1.8 : 1.5, 'stroke-linecap': 'round'}, svg);
+    const name = el('text', {x: 14, y: y(i) + 4, fill: color(l.name), class: 'lane-name'}, svg, l.name);
+    el('tspan', {class: 'lbl', dx: 7}, name, i === 0 ? 'base' : l.agent || 'agent');
     const total = path.getTotalLength(), probe = el('path', {d: fork}, svg), forkLen = probe.getTotalLength();
     probe.remove();
     if (i > 0) { path.style.strokeDasharray = total; path.style.strokeDashoffset = total; }
     return {path, total, forkLen, landAt, base: i === 0};
   });
-  el('circle', {cx: X0, cy: y(0), r: 5, fill: 'var(--panel)', stroke: color(M.base), 'stroke-width': 1.6}, svg);
+  el('circle', {cx: X0, cy: y(0), r: 4, fill: 'var(--win)', stroke: color(M.base), 'stroke-width': 1.5}, svg);
 
   const pos = id => [x(all.seq[id]), y(laneAt[all.lane(id)])];
   const arcs = M.links.map(l => {
-    const [x1, y1] = pos(l.from), [x2, y2] = pos(l.to);
-    const d = y1 === y2 ? `M ${x1} ${y1} Q ${(x1 + x2) / 2} ${y1 + 62} ${x2} ${y2}`
+    const [x2, y2] = pos(l.to), [x1, y1] = l.from == null ? [x2, y(0)] : pos(l.from);  // no recorded changer: straight down from the base
+    const d = y1 === y2 ? `M ${x1} ${y1} Q ${(x1 + x2) / 2} ${y1 + 30} ${x2} ${y2}`
                         : `M ${x1} ${y1} C ${x1} ${y1 + (y2 - y1) * .7} ${x2} ${y1 + (y2 - y1) * .3} ${x2} ${y2}`;
-    const arc = el('path', {d, class: `arc ${l.kind}`}, svg);
-    const dot = el('circle', {r: 2.6, class: 'dot', fill: l.kind === 'stale' ? 'var(--red)' : 'var(--orange)'}, svg);
-    el('animateMotion', {dur: l.kind === 'stale' ? '2.2s' : '2.8s', repeatCount: 'indefinite', path: d}, dot);
-    return {arc, dot};
+    return el('path', {d, class: `arc ${l.kind}`}, svg);
   });
 
   const linked = new Set(M.links.flatMap(l => [l.from, l.to, ...l.fixed_by]));
   const nodes = M.events.map((e, i) => {
-    const cx = x(i), cy = y(laneAt[e.lane]), g = el('g', {class: 'node'}, svg);
-    let ring = null;
-    el('circle', {cx, cy: e.type === 'land' ? y(0) : cy, r: 17, class: 'cur'}, g);
+    const cx = x(i), cy = e.type === 'land' ? y(0) : y(laneAt[e.lane]), g = el('g', {class: 'node'}, svg);
+    el('circle', {cx, cy, r: 13, class: 'cur'}, g);
     if (e.type === 'land') {
-      ring = el('circle', {cx, cy: y(0), r: 10, class: 'ring'}, svg);
-      el('circle', {cx, cy: y(0), r: 6, fill: 'var(--panel)', stroke: color(e.lane), 'stroke-width': 2.2}, g);
-      el('text', {x: cx + 4, y: y(0) - 26, class: 'lbl caps'}, g, `${e.lane} LANDS · GIT: NO CONFLICT`);
+      el('circle', {cx, cy, r: 5, fill: 'var(--win)', stroke: color(e.lane), 'stroke-width': 2}, g);
+      const right = cx > W - 190;  // keep the label inside the strip
+      el('text', {x: cx + (right ? -9 : 9), y: cy - 12, class: 'lbl', 'text-anchor': right ? 'end' : 'start'}, g, `${e.lane} lands · git: no conflict`);
     } else if (e.type === 'told') {
-      el('circle', {cx, cy, r: 10, fill: 'var(--panel)', stroke: 'var(--ochre)', 'stroke-width': 1.8}, g);
-      el('text', {x: cx, y: cy + 4.5, 'text-anchor': 'middle', fill: 'var(--ochre)', 'font-weight': 700, 'font-size': 13}, g, '!');
-      el('text', {x: cx, y: cy + 28, 'text-anchor': 'middle', class: 'lbl caps'}, g, 'AGENT TOLD');
+      el('circle', {cx, cy, r: 7.5, fill: 'var(--win)', stroke: 'var(--ochre)', 'stroke-width': 1.6}, g);
+      el('text', {x: cx, y: cy + 4, 'text-anchor': 'middle', fill: 'var(--ochre)', 'font-weight': 700, 'font-size': 11}, g, '!');
+      el('title', {}, g, 'Premise told the agent');
     } else {
-      el('circle', {cx, cy, r: 15, class: 'sel', fill: 'none', stroke: 'var(--ink)', 'stroke-width': 1, 'stroke-dasharray': '2 3'}, g);
-      el('circle', {cx, cy, r: 4.5, fill: 'var(--panel)', stroke: color(e.lane), 'stroke-width': 1.5}, g);
+      el('circle', {cx, cy, r: 11, class: 'sel'}, g);
+      el('circle', {cx, cy, r: 3.6, fill: 'var(--win)', stroke: color(e.lane), 'stroke-width': 1.5}, g);
       if (linked.has(e.id)) {  // every look this edit can take, cross-faded by data-role
         const look = name => el('g', {class: `look ${name}`}, g);
-        const tag = (into, text) => (step >= 46 || into.classList.contains('change')) &&
-          el('text', {x: cx + 6, y: cy - 16, class: 'lbl', transform: `rotate(-28 ${cx + 6} ${cy - 16})`}, into, text);
-        const mark = (into, ch) => el('text', {x: cx, y: cy + 4, 'text-anchor': 'middle', fill: '#fff', 'font-size': 11, 'font-weight': 700}, into, ch);
-        let L = look('was');
-        el('circle', {cx, cy, r: 6, fill: 'var(--panel)', stroke: 'var(--green)', 'stroke-width': 1.6}, L);
-        L = look('change');
-        el('rect', {x: cx - 8, y: cy - 8, width: 16, height: 16, rx: 2, transform: `rotate(45 ${cx} ${cy})`, fill: 'var(--ochre)', stroke: 'var(--ink)', 'stroke-width': 1.2}, L);
-        tag(L, 'changes ' + [...new Set(M.links.filter(l => l.from === e.id && l.kind === 'stale').map(l => l.symbol))].join(', '));
-        L = look('stale'); el('circle', {cx, cy, r: 9, fill: 'var(--red)'}, L); mark(L, '✕'); tag(L, e.file);
-        L = look('built'); el('path', {d: `M ${cx} ${cy - 10} L ${cx + 10} ${cy + 8} L ${cx - 10} ${cy + 8} Z`, fill: 'var(--orange)'}, L); tag(L, e.file);
-        L = look('fix'); el('circle', {cx, cy, r: 9, fill: 'var(--green)'}, L); mark(L, '✓'); tag(L, e.file);
+        const mark = (into, ch) => el('text', {x: cx, y: cy + 3.5, 'text-anchor': 'middle', fill: 'var(--code)', 'font-size': 9.5, 'font-weight': 700}, into, ch);
+        el('circle', {cx, cy, r: 5, fill: 'var(--win)', stroke: 'var(--green)', 'stroke-width': 1.6}, look('was'));
+        el('rect', {x: cx - 6, y: cy - 6, width: 12, height: 12, rx: 2, transform: `rotate(45 ${cx} ${cy})`, fill: 'var(--ochre)'}, look('change'));
+        let L = look('stale'); el('circle', {cx, cy, r: 7, fill: 'var(--red)'}, L); mark(L, '✕');
+        L = look('warn'); el('circle', {cx, cy, r: 7, fill: 'var(--ochre)'}, L); mark(L, '!');
+        el('path', {d: `M ${cx} ${cy - 8} L ${cx + 8} ${cy + 6} L ${cx - 8} ${cy + 6} Z`, fill: 'var(--orange)'}, look('built'));
+        L = look('fix'); el('circle', {cx, cy, r: 7, fill: 'var(--green)'}, L); mark(L, '✓');
       }
-      el('title', {}, g, `${e.lane} · ${e.file}`);
-      g.addEventListener('click', () => { selected = e.id; update(); });
+      el('title', {}, g, `${e.lane} · ${e.file} · ${wrote(e)}`);
+      g.addEventListener('click', () => { pause(); pick(e.id, true); update(); });
     }
-    return {g, ring, e};
+    return {g, e};
   });
   G = {lanes, arcs, nodes, x, step, X0, stage};
   requestAnimationFrame(update);  // one frame later, so the first state eases in too
@@ -296,90 +372,151 @@ function build() {
 function update() {
   if (!G) return;
   const S = at(k), head = G.x(Math.max(k - 1, 0)) + G.step / 2;
-  $('repo').textContent = `${live ? 'Live on' : 'Replaying'} ${M.repo}`;
   for (const l of G.lanes) {
     if (l.base) continue;
-    const shown = l.landAt >= 0 && l.landAt < k ? l.total : Math.min(l.total, l.forkLen + Math.max(8, head - (G.X0 + 62)));
+    const shown = l.landAt >= 0 && l.landAt < k ? l.total : Math.min(l.total, l.forkLen + Math.max(6, head - (G.X0 + 36)));
     l.path.style.strokeDashoffset = l.total - shown;
   }
-  const live_ = new Map(S.links.map(l => [l.n, l]));
-  G.arcs.forEach(({arc, dot}, n) => {
-    const l = live_.get(n);
-    arc.classList.toggle('on', !!l); arc.classList.toggle('fixed', !!l && l.fixed); dot.classList.toggle('on', !!l && !l.fixed);
-  });
-  G.nodes.forEach(({g, ring, e}, i) => {
-    const on = i < k;
-    g.classList.toggle('on', on); g.classList.toggle('selected', selected != null && e.id === selected);
+  const on = new Map(S.links.map(l => [l.n, l]));
+  G.arcs.forEach((arc, n) => { const l = on.get(n); arc.classList.toggle('on', !!l); arc.classList.toggle('fixed', !!l && l.fixed); });
+  G.nodes.forEach(({g, e}, i) => {
+    g.classList.toggle('on', i < k); g.classList.toggle('selected', e.id != null && e.id === selected);
     g.classList.toggle('current', !live && i === k - 1);
-    const role = S.role[e.id] || '';
-    g.dataset.role = role.startsWith('was') ? 'was' : role;
-    if (ring) {  // one ripple, the first time this landing breaks something
-      const breaks = on && S.links.some(l => l.kind === 'stale' && !l.fixed && S.lane(l.from) === e.lane);
-      if (breaks && !ring.dataset.done) { ring.dataset.done = 1; ring.classList.add('go'); }
-      if (!on) { delete ring.dataset.done; ring.classList.remove('go'); }
-    }
+    g.dataset.role = S.kind(e.id) === 'fixed' ? 'was' : S.kind(e.id);
   });
   if (!live && G.stage.scrollWidth > G.stage.clientWidth)
-    G.stage.scrollTo({left: Math.max(0, head - G.stage.clientWidth + 140), behavior: 'smooth'});
-  transport(S);
-  panel(S);
+    G.stage.scrollTo({left: Math.max(0, head - G.stage.clientWidth + 120), behavior: 'smooth'});
+  transport(S); list(S); code(S); premise(S);
 }
 
-// Replace content only when it changed, and ease the new content in.
-function put(node, html) { if (node.dataset.html === html) return; node.dataset.html = html; node.innerHTML = html;
-  node.classList.remove('swap'); void node.offsetWidth; node.classList.add('swap'); }
-
-function panel(S) {
-  const broken = id => S.role[id] === 'stale', fixed = id => S.role[id] === 'was-stale';
-  const sure = e => e.verdict === 'broken';  // only this verdict claims the merge breaks; the others say re-check
-  let totalBad = 0, totalSure = 0, totalOk = 0, totalBuilt = 0; const badOn = [], sureOn = [], okOn = [];
-  const cards = $('cards');
-  while (cards.children.length > M.panels.length) cards.lastChild.remove();
-  M.panels.forEach((p, n) => {
-    const all = p.symbols.flatMap(s => s.edits), bad = all.filter(e => broken(e.id)).length, ok = all.filter(e => fixed(e.id)).length;
-    const will = all.filter(e => broken(e.id) && sure(e)).length, built = p.built.filter(b => S.role[b.id] === 'built');
-    totalBad += bad; totalSure += will; totalOk += ok; totalBuilt += built.length;
-    if (will) sureOn.push(p.branch); if (bad) badOn.push(p.branch); else if (ok) okOn.push(p.branch);
-    const cls = will ? 'bad' : bad ? 'warn' : ok ? 'good' : '';
-    const verdict = will ? `${will} edit${will > 1 ? 's' : ''} will break` : bad ? `${bad} edit${bad > 1 ? 's' : ''} to re-check`
-                  : ok ? 'Safe to merge' : 'Nothing stale so far';
-    const sub = bad ? `${will ? 'when' : 'before'} ${esc(p.branch)} merges into ${esc(M.base)}${will && bad > will ? ` · ${bad - will} more to re-check` : ''}${built.length ? ` · ${built.length} more built on ${bad > 1 ? 'them' : 'it'}` : ''}`
-              : ok ? `${ok} stale edit${ok > 1 ? 's' : ''} fixed` : '';
-    const syms = p.symbols.filter(s => s.edits.some(e => broken(e.id) || fixed(e.id))).map(s => `
-      <div class="diff"><div class="was">− ${esc(s.was)}</div><div class="now">+ ${esc(s.now || '(removed)')}</div></div>
-      ${s.changes.length ? `<div>${esc(s.name)} ${esc(s.changes.join('; ').replace(/`/g, ''))}</div>` : ''}
-      ${s.changed_by.map(c => `<div class="muted caps">changed on ${esc(c.branch)}</div>${c.prompt ? `<div class="quote">“${esc(c.prompt.slice(0, 150))}${c.prompt.length > 150 ? '…' : ''}”</div>` : ''}`).join('')}
-      ${s.edits.filter(e => broken(e.id) || fixed(e.id)).map(e => `<div class="row"><span class="ic" style="color:var(--${!broken(e.id) ? 'green' : sure(e) ? 'red' : 'ochre'})">${!broken(e.id) ? '✓' : sure(e) ? '✕' : '!'}</span>
-        <b>${esc(e.file)}</b><span class="muted">${esc(e.where)}</span></div>`).join('')}`).join('');
-    const more = built.map(b => `<div class="row"><span class="ic" style="color:var(--orange)">▲</span><b>${esc(b.file)}</b>
-        <span class="muted">${esc(b.path)}</span></div>`).join('');
-    const card = cards.children[n] || cards.appendChild(document.createElement('div'));
-    card.className = `box card ${cls}`;
-    const html = `<div class="caps"><span>Branch ${esc(p.branch)}</span><span>${bad ? (S.told.has(p.branch) ? 'agent told' : 'agent not told yet') : ''}</span></div>
-      <div class="verdict">${verdict}</div><div class="muted">${sub}</div>${syms}${more}`;
-    if (card.dataset.html !== html) { card.dataset.html = html; card.innerHTML = html; }
+function list(S) {
+  const mine = rows(S), n = mine.filter(e => e.type === 'edit').length;
+  document.querySelectorAll('.br').forEach(b => {
+    const p = M.panels.find(p => p.branch === b.dataset.branch), ids = p ? p.symbols.flatMap(s => s.edits.map(e => e.id)) : [];
+    const bad = ids.filter(id => S.role[id] === 'stale'), ok = ids.some(id => S.role[id] === 'was-stale');
+    b.setAttribute('aria-pressed', b.dataset.branch === branch);
+    b.classList.toggle('is-stale', bad.some(id => V[id] === 'broken')); b.classList.toggle('is-warn', bad.length > 0); b.classList.toggle('is-fix', !bad.length && ok);
+    b.lastChild.textContent = bad.length || (ok ? '✓' : '');
   });
-  const list = a => a.map(esc).join(', ');
-  put($('headline'), totalSure ? `${totalSure} edit${totalSure > 1 ? 's' : ''} on ${list(sureOn)} <i class="bad">will break</i> when merged`
-    : totalBad ? `${totalBad} edit${totalBad > 1 ? 's' : ''} on ${list(badOn)} <i class="warn">rest${totalBad > 1 ? '' : 's'} on code</i> that changed on ${esc(M.base)}`
-    : totalOk ? `${list(okOn)} ${okOn.length > 1 ? 'are' : 'is'} <i class="good">safe</i> to merge` : `Two agents, one <i>codebase</i>`);
-  put($('subline'), totalBad ? `${totalSure ? 'Git sees no conflict, so nothing else will catch this.' : 'Re-check them against the new version before merging.'}${totalBuilt ? ` ${totalBuilt} more edit${totalBuilt > 1 ? 's are' : ' is'} built on ${totalBad > 1 ? 'them' : 'it'}.` : ''}`
-    : totalOk ? `${totalOk} stale edit${totalOk > 1 ? 's were' : ' was'} fixed after Premise told the agent.` : 'Each line is a branch. Each node is an edit an agent made.');
-  const text = e => e.type === 'land' ? `<b>${esc(e.lane)}</b> landed on ${esc(M.base)}, git: no conflict`
-    : e.type === 'told' ? `Premise told the agent on <b>${esc(e.lane)}</b>`
-    : `<b>${esc(e.lane)}</b> ${e.tool === 'Write' ? 'wrote' : 'edited'} ${esc(e.wrote.join(', ') || 'top-level code')} in ${esc(e.file)}`;
-  $('feed').innerHTML = M.events.slice(0, k).reverse().slice(0, 10).map(e => `<div>${text(e)}</div>`).join('');
-  const e = M.events.find(e => e.id === selected);
-  if (e) {
-    const names = {change: 'The change that broke other edits.', stale: 'Written against the old version.', built: 'Built on a stale edit.',
-                   fix: 'The fix.', 'was-stale': 'Was stale, now fixed.', 'was-built': 'Was built on a stale edit, now fixed.'};
-    const ls = S.links.filter(l => l.to === e.id || l.from === e.id);
-    $('detail').innerHTML = `<div class="row"><b>${esc(e.file)}</b><span class="muted">on ${esc(e.lane)}</span></div>
-      <div>${e.tool === 'Write' ? 'wrote' : 'edited'} ${esc(e.wrote.join(', ') || 'top-level code')}</div>
-      <div class="quote" style="margin:6px 0">${esc(names[S.role[e.id]] || 'An ordinary edit.')}</div>
-      ${ls.map(l => `<div class="muted">${l.to === e.id ? '←' : '→'} ${l.kind === 'stale' ? 'uses' : 'built on'} ${esc(l.symbol)}${l.through ? ' through ' + esc(l.through.join(' → ')) : ''}${l.fixed ? ' (fixed)' : ''}</div>`).join('')}
-      <div class="muted" style="margin-top:6px;font-size:11px">${esc(e.id)}</div>`;
+  $('listhead').textContent = branch === M.base ? `Landed on ${branch}` : `Edits on ${branch}`;
+  $('listsub').textContent = n ? `${n} recorded` : '';
+  put($('list'), mine.map(e => {
+    if (e.type === 'land') return `<div class="sep">${esc(e.lane)} landed on ${esc(M.base)} · git: no conflict</div>`;
+    if (e.type === 'told') return `<div class="sep told">Premise told the agent</div>`;
+    const kind = S.kind(e.id), add = e.code.reduce((t, b) => t + b.rows.filter(r => r[0] === '+').length, 0), del = e.code.reduce((t, b) => t + b.rows.filter(r => r[0] === '-').length, 0);
+    return `<button class="edit ${kind ? 'is-' + kind : ''}" data-id="${esc(e.id)}"${e.id === selected ? ' aria-current="true"' : ''} title="${esc(ROLE[kind] || 'An ordinary edit')}">
+      <span class="badge">${MARK[kind] || '·'}</span><span class="f"><b>${esc(e.file)}</b><small>${branch === M.base ? esc(e.lane) + ' · ' : ''}${esc(wrote(e))}</small></span>
+      <span class="cnt">${e.code.length ? `<ins>+${add}</ins><del>−${del}</del>` : ''}</span></button>`;
+  }).join('') || `<div class="none">${!k ? 'Nothing has happened yet.' : branch === M.base ? `No recorded edit has landed on ${esc(branch)}.` : `No edits recorded on ${esc(branch)} yet.`}</div>`);
+}
+
+// A few lines of Python colouring. ponytail: one line at a time, so the middle lines of a
+// multi-line string are not coloured; use a real lexer if that ever matters.
+const TOK = /(#.*$)|((?:\b[rbfuRBFU]{1,2})?(?:"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'))|\b(def|class|return|if|elif|else|for|while|in|not|and|or|is|import|from|as|with|try|except|finally|raise|pass|lambda|yield|async|await|assert|break|continue|None|True|False)\b|\b(\d[\w.]*)|\b([A-Za-z_]\w*)(?=\()/g;
+function tok(s) {
+  let out = '', i = 0;
+  for (const m of s.matchAll(TOK)) {
+    out += esc(s.slice(i, m.index)) + `<span class="t-${m[1] ? 'com' : m[2] ? 'str' : m[3] ? 'kw' : m[4] ? 'num' : 'fn'}">${esc(m[0])}</span>`;
+    i = m.index + m[0].length;
   }
+  return out + esc(s.slice(i));
+}
+
+// Why the selected edit is flagged, one note per symbol it rests on, each with the name to look for in its text.
+function notes(e, S) {
+  const out = {};
+  for (const l of S.links) {
+    if (l.to !== e.id) continue;
+    const sym = l.kind === 'stale' ? l.symbol : l.through[0], root = M.links.find(x => x.kind === 'stale' && x.to === l.from);
+    // ponytail: a naive name match on the recorded text, not a parse. A call `name(` is preferred; with none, any line
+    // naming it is marked and labelled as a name match, so a string or another object's method of that name can be marked.
+    const name = '(\\b' + sym.replace(/\(\)$/, '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b)', call = new RegExp(name + '(?=\\s*\\()');
+    const called = e.code.some(b => b.rows.some(r => r[0] !== '-' && call.test(r[3])));
+    out[l.kind + sym] = out[l.kind + sym] || {
+      fn: sym.endsWith('()'),  // a whole file or top-level code has no name to look for
+      find: called ? call : new RegExp(sym.endsWith('()') ? name : '(?!)'), callers: l.callers || [],
+      kind: l.fixed ? 'fixed' : l.kind === 'built' ? 'built' : S.kind(e.id),
+      text: l.kind === 'stale' ? `${sym} ${l.what}` : `Built on ${sym}, which was written against the old ${root ? root.symbol : 'version'}`,
+      byName: !called,
+      tail: l.fixed ? 'fixed by a later edit' : l.kind !== 'stale' ? '' : l.from == null ? `changed on ${M.base} by an edit that was not recorded` : `changed on ${S.lane(l.from)}`};
+  }
+  return Object.values(out);
+}
+
+function code(S) {
+  const e = selected && S.vis.has(selected) && ev(selected);
+  if (!e) {
+    put($('filehead'), '');
+    put($('code'), `<div class="empty"><strong>${k ? 'No edit selected' : 'Nothing has happened yet'}</strong>
+      <p>${k ? 'Pick an edit on the left or a node on the timeline to see the code it wrote.' : 'Press Play or step forward to watch the branches being written.'}</p></div>`);
+    return;
+  }
+  const kind = S.kind(e.id), why = notes(e, S), mine = rows(S).filter(x => x.type === 'edit');
+  put($('filehead'), `<code>${esc(e.file)}</code><span class="sub">edit ${mine.indexOf(e) + 1} of ${mine.length} · ${esc(e.lane)} · ${e.tool === 'Write' ? 'wrote' : 'edited'} ${esc(wrote(e))}</span>
+    <span class="chip ${kind ? 'is-' + kind : ''}">${S.role[e.id] === 'was-built' ? 'Was built on a stale edit, now fixed' : ROLE[kind] || 'An ordinary edit'}</span>`);
+  let html = '';
+  if (S.role[e.id] === 'change') {  // the before and after of what this edit changed for others
+    const mineL = S.links.filter(l => l.from === e.id && l.kind === 'stale'), open = mineL.filter(l => !l.fixed);
+    const on = [...new Set(mineL.map(l => S.lane(l.to)))].map(esc).join(', ');
+    const syms = M.panels.flatMap(p => p.symbols).filter((s, i, a) => mineL.some(l => l.symbol === s.name) && a.findIndex(x => x.name === s.name && x.file === s.file) === i);
+    html += `<div class="banner is-change"><b>◆ ${open.length ? `This change broke ${plural(open.length, 'edit')} on ${on}` : `This change broke ${plural(mineL.length, 'edit')} on ${on}, fixed since`}</b>
+      ${syms.map(s => `${sigs(s)}<p><b>${esc(s.name)}</b> ${esc(s.what)}</p>`).join('')}</div>`;
+  }
+  // Mark the lines that name what changed, inside the functions the check says call it when it names any.
+  const inside = (b, n) => n.callers.some(c => c === b.name || c.startsWith(b.name + '.'));
+  const scoped = n => e.code.some(b => inside(b, n)), placed = new Set();
+  let body = '';
+  for (const b of e.code) {
+    const tags = [b.new && 'new', b.deleted && 'deleted'].filter(Boolean);
+    body += `<div class="bh"><code>${b.name === '<module>' ? 'top-level code' : esc(b.name)}</code>${tags.map(t => `<em>${t}</em>`).join('')}${b.name === '<module>' ? '<span>line numbers not recorded</span>' : ''}</div>`;
+    for (const [sign, o, n, text] of b.rows) {
+      const note = sign !== '-' && why.find(w => (!scoped(w) || inside(b, w)) && w.find.test(text));
+      const src = note ? text.split(note.find).map((part, i) => i % 2 ? `<mark>${tok(part)}</mark>` : tok(part)).join('') : tok(text);
+      body += `<div class="ln ${sign === '+' ? 'add' : sign === '-' ? 'del' : ''}${note ? ' flag is-' + note.kind : ''}"><span class="gut"><i>${o ?? ''}</i><i>${n ?? ''}</i><i>${sign === ' ' ? '' : sign === '-' ? '−' : '+'}</i></span><span class="src">${src}</span></div>`;
+      if (note && !placed.has(note)) { placed.add(note); body += ann(note, note.byName ? 'line found by name only' : ''); }
+    }
+    if (b.truncated) body += `<div class="bh"><em>truncated</em><span>the store keeps the first 8000 characters of a symbol; the rest was not recorded</span></div>`;
+  }
+  html += why.filter(w => !placed.has(w)).map(w => ann(w, e.code.length && w.fn ? 'no line in the recorded text names it' : '', true)).join('');
+  html += e.code.length ? `<div class="lines">${body}</div>`
+    : `<div class="empty"><strong>No recorded text for this edit</strong><p>The store keeps the text of Python functions and classes. This edit to ${esc(e.file)} was recorded, but not what it wrote.</p></div>`;
+  const fresh = put($('code'), html) || shown !== e.id || jump;
+  if (fresh) {  // bring the marked line, or the first changed one, into view
+    const row = $('code').querySelector('.ln.flag') || $('code').querySelector('.ln.add, .ln.del');
+    if (row) { $('code').scrollTop = row.offsetTop < $('code').clientHeight * .6 ? 0 : row.offsetTop - $('code').clientHeight / 3; if (jump && row.classList.contains('flag')) { row.classList.remove('flash'); void row.offsetWidth; row.classList.add('flash'); } }
+    else $('code').scrollTop = 0;
+  }
+  shown = e.id; jump = false;
+}
+const ann = (w, extra, top) => `<div class="ann is-${w.kind}${top ? ' top' : ''}"><span><b>${MARK[w.kind] || '!'}</b>${esc(w.text)}${[w.tail, extra].filter(Boolean).map(t => ` <small>· ${esc(t)}</small>`).join('')}</span></div>`;
+// The old and new header of a function. A whole file or top-level code has none, so nothing is shown for it.
+const sigs = s => !s.was && !s.now ? '' : `<div class="sigs"><div class="sig was"><span>when the edits were written</span><code>${esc(s.was || '(no recorded text)')}</code></div>
+  <div class="sig now"><span>on ${esc(M.base)} now</span><code>${esc(s.now || (s.severity === 'removed' ? '(removed)' : '(no recorded text)'))}</code></div></div>`;
+
+// What `premise check` reports for the selected branch, as of this step.
+function premise(S) {
+  const own = M.panels.filter(p => p.branch === branch), broken = id => S.role[id] === 'stale', fixed = id => S.role[id] === 'was-stale';
+  $('premsub').textContent = own.length ? `premise check ${branch}` : `checked against ${M.base}`;
+  const intro = own.length ? '' : `<p class="intro">${branch === M.base ? `${esc(branch)} is the base. Every other branch is checked against it:` : `No edit on ${esc(branch)} is flagged. The branches checked against ${esc(M.base)}:`}</p>`;
+  put($('cards'), intro + (own.length ? own : M.panels).map(p => {
+    const all = p.symbols.flatMap(s => s.edits), bad = all.filter(e => broken(e.id)).length, ok = all.filter(e => fixed(e.id)).length;
+    const will = all.filter(e => broken(e.id) && e.verdict === 'broken').length, built = p.built.filter(b => S.role[b.id] === 'built');
+    const verdict = will ? `${plural(will, 'edit')} will break` : bad ? `${plural(bad, 'edit')} to re-check` : ok ? 'Safe to merge' : 'Nothing stale so far';
+    const sub = bad ? `${will ? 'when' : 'before'} ${esc(p.branch)} merges into ${esc(M.base)}${will && bad > will ? ` · ${bad - will} more to re-check` : ''}${built.length ? ` · ${built.length} more built on ${bad > 1 ? 'them' : 'it'}` : ''}`
+              : ok ? `${plural(ok, 'stale edit')} fixed` : `No edit on ${esc(p.branch)} rests on changed code at this step.`;
+    const site = (id, mark, kind, file, where) => `<button class="site is-${kind}" data-id="${esc(id)}" data-jump="1"${id === selected ? ' aria-current="true"' : ''} title="Show this edit"><i>${mark}</i><b>${esc(file)}</b><span>${esc(where)}</span></button>`;
+    const syms = p.symbols.filter(s => s.edits.some(e => broken(e.id) || fixed(e.id))).map(s => `${sigs(s)}
+      <p class="what"><b>${esc(s.name)}</b> ${esc(s.what)} <span class="muted">${s.name === s.file ? '' : '· ' + esc(s.file)}</span></p>
+      ${s.changed_by.length ? '' : `<p class="muted">changed on ${esc(M.base)} by an edit that was not recorded</p>`}${s.changed_by.map(c => `<p class="muted">changed on ${esc(c.branch)}${c.prompt ? ', asked:' : ''}</p>${c.prompt ? `<p class="quote">“${esc(c.prompt.slice(0, 150))}${c.prompt.length > 150 ? '…' : ''}”</p>` : ''}`).join('')}
+      <p class="lab">written against the old version on ${esc(p.branch)}</p>
+      <div>${s.edits.filter(e => broken(e.id) || fixed(e.id)).map(e => site(e.id, MARK[S.kind(e.id)], S.kind(e.id), e.file, e.where)).join('')}</div>`).join('');
+    const more = built.length ? `<p class="lab">built on those edits, so broken with them</p><div>${built.map(b => site(b.id, '▲', 'built', b.file, b.path)).join('')}</div>` : '';
+    return `<div class="card ${will ? 'is-stale' : bad ? 'is-warn' : ok ? 'is-fix' : ''}">
+      <div class="on"><span>Branch ${esc(p.branch)}</span><span>${bad ? (S.told.has(p.branch) ? 'agent told' : 'agent not told yet') : ''}</span></div>
+      <div class="verdict">${verdict}</div><p>${sub}</p>
+      ${will && p.merges_cleanly ? '<p>Git sees no conflict, so nothing else will catch this.</p>' : ''}${syms}${more}
+      ${bad ? `<p class="fixit muted">To fix: merge ${esc(M.base)} into ${esc(p.branch)}, then update the code listed above.</p>` : ''}</div>`;
+  }).join(''));
 }
 
 async function poll() {
@@ -391,27 +528,28 @@ async function poll() {
   if (!started && pin >= 0) { live = false; k = Math.min(pin, n); $('live').classList.remove('on'); }
   else if (live) k = n;
   const first = !started; started = true;
+  if (!M.error && n && (first || !ev(selected))) live ? home(at(k)) : follow(at(k));
   build();
   if (first && M.autoplay && !(pin >= 0)) replay();
 }
 
 // One plain sentence about the step just taken, so a viewer can follow without knowing the model.
 function narrate(S) {
-  const n = M.events.length, others = M.lanes.length - 1;
+  const others = M.lanes.length - 1;
   if (!k) return `${others} agent${others > 1 ? 's' : ''} start work on separate branches of ${esc(M.base)}.`;
   const e = M.events[k - 1], who = `<b>${esc(e.lane)}</b>`, open = S.links.filter(l => l.kind === 'stale' && !l.fixed);
   if (e.type === 'land') {
-    const mine = open.filter(l => S.lane(l.from) === e.lane), on = [...new Set(mine.map(l => S.lane(l.to)))];
-    return `${who} lands on ${esc(M.base)}. Git sees no conflict` + (mine.length
-      ? `, but ${mine.length} edit${mine.length > 1 ? 's' : ''} on ${on.map(esc).join(', ')} still call${mine.length > 1 ? '' : 's'} the old ${esc(mine[0].symbol)}.` : '.');
+    const mine = open.filter(l => S.lane(l.from) === e.lane), uniq = f => [...new Set(mine.map(f))], n = uniq(l => l.to).length;
+    return `${who} lands on ${esc(M.base)}. Git sees no conflict` + (n
+      ? `, but ${plural(n, 'edit')} on ${uniq(l => S.lane(l.to)).map(esc).join(', ')} still rest${n > 1 ? '' : 's'} on the old ${uniq(l => l.symbol).map(esc).join(', ')}.` : '.');
   }
   if (e.type === 'told') return `The agent on ${who} ends its turn, and Premise tells it which of its edits rest on old code.`;
-  const did = `${who} ${e.tool === 'Write' ? 'writes' : 'edits'} ${esc(e.wrote.join(', ') || 'top-level code')} in ${esc(e.file)}`;
+  const did = `${who} ${e.tool === 'Write' ? 'writes' : 'edits'} ${e.wrote.length || e.code.length ? esc(wrote(e)) + ' in ' : ''}${esc(e.file)}`;
   const fixes = M.links.find(l => l.fixed_by.includes(e.id)), uses = M.links.find(l => l.to === e.id && l.kind === 'stale');
   const built = M.links.find(l => l.to === e.id && l.kind === 'built'), breaks = M.links.find(l => l.from === e.id && l.kind === 'stale');
   if (fixes) return `${did}, updating it for the new ${esc(fixes.kind === 'stale' ? fixes.symbol : M.links.find(l => l.to === fixes.from)?.symbol || 'version')}.` + (open.length ? '' : ` Nothing stale is left.`);
   if (breaks) return `${did}, changing ${esc(breaks.symbol)}. It is only on ${who}'s branch so far.`;
-  if (uses) return `${did}. It calls ${esc(uses.symbol)}` + (S.role[e.id] === 'stale' ? ', which has already changed.' : ' as it is today.');
+  if (uses) return `${did}. It ${uses.symbol.endsWith('()') ? 'calls' : 'rests on'} ${esc(uses.symbol)}` + (S.role[e.id] !== 'stale' ? ' as it is today.' : uses.from == null ? `, which has since changed on ${esc(M.base)}.` : ', which has already changed.');
   if (built) return `${did}. It is built on ${esc(built.through[0])}, which ${who} wrote earlier.`;
   return did + '.';
 }
@@ -420,9 +558,9 @@ function transport(S) {
   const n = M.events.length;
   $('scrub').max = n; $('scrub').value = k; $('count').textContent = `${k} / ${n}`;
   $('play').textContent = timer ? 'Pause' : 'Play'; $('play').classList.toggle('on', !!timer);
-  $('back').disabled = k <= 0; $('fwd').disabled = k >= n;
-  put($('caption'), live ? `<span class="caps">Live</span>Following the store. New edits appear here as agents make them.`
-                         : `<span class="caps">Step ${k}</span>${narrate(S)}`);
+  $('back').disabled = k <= 0; $('fwd').disabled = k >= n; $('play').disabled = $('replay').disabled = !n;
+  put($('caption'), live ? `<span class="step">Live</span>Following the store. New edits appear here as agents make them.`
+                         : `<span class="step">Step ${k}</span>${narrate(S)}`);
 }
 
 // Moments worth a longer look: a landing, the warning, and the end.
@@ -430,33 +568,44 @@ function dwell() {
   const e = M.events[k - 1], pace = +$('speed').value;
   return pace * (!e || k === M.events.length || e.type === 'land' || e.type === 'told' ? 2.4 : 1);
 }
+const ready = () => M && !M.error && M.events.length;
 function pause() { clearTimeout(timer); timer = null; $('replay').classList.remove('on'); }
 function leaveLive() { live = false; $('live').classList.remove('on'); }
 function go(to, pace) {  // move to step `to`; lines travel for `pace` ms so motion matches the rhythm
   k = Math.max(0, Math.min(M.events.length, to));
-  $('stage').style.setProperty('--pace', (pace || 650) + 'ms');
-  update();
+  $('strip').style.setProperty('--pace', (pace || 500) + 'ms');
+  follow(at(k)); update();
 }
 function tick() {
   if (k >= M.events.length) { pause(); return update(); }
   go(k + 1, +$('speed').value);
   timer = setTimeout(tick, dwell());
 }
-function play() { if (!M || M.error) return; leaveLive(); if (k >= M.events.length) go(0); clearTimeout(timer); timer = setTimeout(tick, 600); update(); }
-function step(by) { if (!M || M.error) return; pause(); leaveLive(); go(k + by); }
-function replay() { if (!M || M.error) return; pause(); leaveLive(); selected = null; go(0); $('replay').classList.add('on'); timer = setTimeout(tick, 1200); update(); }
+function play() { if (!ready()) return; leaveLive(); if (k >= M.events.length) go(0); clearTimeout(timer); timer = setTimeout(tick, 600); update(); }
+function step(by) { if (!ready()) return; pause(); leaveLive(); go(k + by); }
+function replay() { if (!ready()) return; pause(); leaveLive(); go(0); $('replay').classList.add('on'); timer = setTimeout(tick, 1200); update(); }
 
 $('replay').onclick = replay;
 $('play').onclick = () => timer ? (pause(), update()) : play();
 $('back').onclick = () => step(-1);
 $('fwd').onclick = () => step(1);
-$('scrub').oninput = ev => { pause(); leaveLive(); go(+ev.target.value); };
-$('live').onclick = () => { pause(); live = true; raw = ''; $('live').classList.add('on'); poll(); };
+$('scrub').oninput = ev => { if (!ready()) return; pause(); leaveLive(); go(+ev.target.value); };
+$('live').onclick = () => { pause(); live = true; raw = ''; selected = null; $('live').classList.add('on'); poll(); };
+document.addEventListener('click', ev => {
+  const b = ev.target.closest('[data-branch], [data-id]');
+  if (!b || !ready()) return;
+  if (b.dataset.branch) return toBranch(b.dataset.branch);
+  pause(); pick(b.dataset.id, true); update();
+});
 window.addEventListener('keydown', ev => {
   if (ev.target.matches('input, select, button') && ev.key === ' ') return;
+  if (ev.target.matches('input, select')) return;
   if (ev.key === 'ArrowRight') step(1); else if (ev.key === 'ArrowLeft') step(-1);
   else if (ev.key === ' ') { ev.preventDefault(); $('play').click(); }
 });
+function theme(t) { document.documentElement.dataset.theme = t; $('theme').textContent = t === 'light' ? 'Dark' : 'Light'; try { localStorage.theme = t; } catch {} }
+$('theme').onclick = () => theme(document.documentElement.dataset.theme === 'light' ? 'dark' : 'light');
+theme((() => { try { return localStorage.theme; } catch {} })() || 'dark');  // dark unless this browser chose light before
 let resizing; window.addEventListener('resize', () => { clearTimeout(resizing); resizing = setTimeout(() => M && build(), 150); });
 poll(); setInterval(poll, 1500);
 </script>
