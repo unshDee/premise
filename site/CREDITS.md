@@ -21,6 +21,6 @@ To swap the hero clip, replace these three files and keep the names.
 - Use here: shown once under the words "Built on", with a line stating the trademark and that Premise is not endorsed by Neo4j.
 - Note: no brand-guidelines link was found on the contest pages when this was fetched. If this page is used outside the hackathon submission, check the terms again or remove the logo.
 
-## watch-stale.png
+## watch-page.png
 
 A screenshot of Premise's own watch page (`premise demo --watch`), copied from `docs/watch-stale.png` in this repository.
