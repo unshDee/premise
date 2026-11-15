@@ -129,8 +129,6 @@
   .copy { flex: none; font: 500 13px/20px var(--sans); border: 0; border-radius: 999px; padding: 9px 16px; background: var(--snow); color: var(--night); cursor: pointer; text-shadow: none; }
   .copy:hover { background: #fff; }
   .hero .acts { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; margin-top: 22px; }
-  .hero .credit { position: absolute; right: 16px; bottom: 12px; font-size: 11px; color: rgba(250, 248, 245, .55); text-decoration: none; }
-  .hero .credit:hover { color: var(--snow); }
 
   /* demo mount */
   .watch { padding: 110px 0 200px; }
@@ -201,10 +199,8 @@
 
   /* limits: heading left, expanding rows right */
   .faq { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 64px; align-items: start; }
-  .faq h2 { font-size: clamp(42px, 5vw, 72px); }
-  .faq h2 small { display: block; font-size: .5em; font-style: italic; letter-spacing: -.01em; color: var(--ink-2); margin-top: .25em; }
   .faq details { border-top: 1px solid var(--line); } .faq details:last-child { border-bottom: 1px solid var(--line); }
-  .faq summary { list-style: none; cursor: pointer; display: flex; justify-content: space-between; align-items: center; gap: 24px; padding: 28px 0; font-size: clamp(19px, 1.7vw, 23px); line-height: 1.3; }
+  .faq summary { list-style: none; cursor: pointer; display: flex; justify-content: space-between; align-items: center; gap: 24px; padding: 20px 0; font-size: clamp(17px, 1.4vw, 19px); line-height: 1.3; }
   .faq summary::-webkit-details-marker { display: none; }
   .faq summary::after { content: "+"; font: 300 30px/1 var(--sans); flex: none; transition: transform .25s; }
   .faq details[open] summary::after { transform: rotate(45deg); }
@@ -265,7 +261,6 @@
     .hero .inner { padding: 96px 16px 110px; }
     .bar { padding: 10px 10px 10px 16px; } .bar code, .cmds .bar code { font-size: 13px; } .cmds .bar { padding: 10px 10px 10px 16px; border-radius: 16px; }
     .pill { font-size: 15px; padding: 12px 18px; }
-    .hero .credit { bottom: 72px; }
   }
   @media (prefers-reduced-motion: reduce) {
     html { scroll-behavior: auto; }
@@ -293,9 +288,9 @@
     <li><a href="#problem" aria-label="The problem"><span class="dot"></span><span class="tip">The problem</span></a></li>
     <li><a href="#how" aria-label="How it works"><span class="dot"></span><span class="tip">How it works</span></a></li>
     <li><a href="#evidence" aria-label="Does it help"><span class="dot"></span><span class="tip">Does it help</span></a></li>
-    <li><a href="#limits" aria-label="Limits"><span class="dot"></span><span class="tip">Limits</span></a></li>
     <li><a href="#relate" aria-label="Built on Relate"><span class="dot"></span><span class="tip">Built on Relate</span></a></li>
     <li><a href="#try" aria-label="Try it"><span class="dot"></span><span class="tip">Try it</span></a></li>
+    <li><a href="#faq" aria-label="Questions"><span class="dot"></span><span class="tip">Questions</span></a></li>
   </ol>
   <span class="sep" aria-hidden="true"></span>
   <a class="gh" href="https://github.com/unshDee/premise" aria-label="Premise on GitHub">
@@ -312,9 +307,9 @@
     <a href="#problem">The problem</a>
     <a href="#how">How it works</a>
     <a href="#evidence">Does it help</a>
-    <a href="#limits">Limits</a>
     <a href="#relate">Built on Relate</a>
     <a href="#try">Try it</a>
+    <a href="#faq">Questions</a>
     <a class="gh" href="https://github.com/unshDee/premise">GitHub</a>
   </nav>
 </details>
@@ -341,7 +336,6 @@
         <a class="pill glass" href="#watch">Watch it happen</a>
       </div>
     </div>
-    <a class="credit" href="CREDITS.md">Video: Mixkit</a>
   </section>
 
   <section class="watch" id="watch">
@@ -481,39 +475,7 @@
   </div>
 </section>
 
-<section class="sec alt" id="limits">
-  <div class="wrap faq">
-    <h2 class="rv">What it does not do <small>(yet)</small></h2>
-    <div class="rv">
-      <details>
-        <summary>Languages other than Python</summary>
-        <p>Today, Python only at symbol level. Other files are tracked as one whole-file hash.</p>
-      </details>
-      <details>
-        <summary>Changes in behaviour</summary>
-        <p>The contract currently covers how a function is called and the literals and errors visible in its own body. A change in what it computes, in the shape of what it returns, or in an error raised further down is not named.</p>
-      </details>
-      <details>
-        <summary>Dynamic calls</summary>
-        <p>Inherited methods, values returned from calls, dynamic dispatch and star imports are not followed today.</p>
-      </details>
-      <details>
-        <summary>When the function's author merges last</summary>
-        <p>The live check tells the branch whose calls went stale. When the function's author merges last, nobody is told: the replay checks that direction, the product does not yet.</p>
-      </details>
-      <details>
-        <summary>Whether the fix is right</summary>
-        <p>Premise cannot judge whether a rewrite is correct, only that it happened.</p>
-      </details>
-      <details>
-        <summary>A new idea</summary>
-        <p>Premise is a practical implementation of an established idea, not a new one. The README lists the <a href="https://github.com/unshDee/premise#prior-art">prior art</a>.</p>
-      </details>
-    </div>
-  </div>
-</section>
-
-<section class="sec" id="relate">
+<section class="sec alt" id="relate">
   <div class="wrap">
     <div class="panel rv" style="background-image: url(media/hero.jpg)">
       <div class="head">
@@ -533,7 +495,7 @@ sess-b_05, test_cpu.py,  import, ["test_cpu_conversion_keeps_every_weight"]</pre
   </div>
 </section>
 
-<section class="sec alt" id="try">
+<section class="sec" id="try">
   <div class="wrap">
     <div class="head rv">
       <h2>Try it</h2>
@@ -549,6 +511,38 @@ sess-b_05, test_cpu.py,  import, ["test_cpu_conversion_keeps_every_weight"]</pre
       <img src="watch-page.png" width="1440" height="860" loading="lazy" alt="The premise watch page, laid out like a desktop git client: the edits recorded on branch b on the left, the selected edit's code in the middle with the stale call to convert_weights marked, and Premise's report on the right reading 3 edits will break. A small branch graph and replay controls sit underneath.">
       <figcaption>The page that <code>premise demo --watch</code> opens.</figcaption>
     </figure>
+  </div>
+</section>
+
+<section class="sec alt" id="faq">
+  <div class="wrap faq">
+    <h2 class="rv">Questions</h2>
+    <div class="rv">
+      <details>
+        <summary>Which languages does it support?</summary>
+        <p>Python today, at the level of single functions. Other files are tracked as one whole-file hash.</p>
+      </details>
+      <details>
+        <summary>What kinds of change does it name?</summary>
+        <p>Changes to how a function is called, and to the literals and errors visible in its own body. A change in what it computes, in the shape of what it returns, or in an error raised further down is not named yet.</p>
+      </details>
+      <details>
+        <summary>Does it follow every call?</summary>
+        <p>Not yet. Inherited methods, values returned from calls, dynamic dispatch and star imports are not followed today.</p>
+      </details>
+      <details>
+        <summary>Who gets told?</summary>
+        <p>The branch whose calls went stale. When the function's author merges last, nobody is told yet: the replay checks that direction, the live check does not.</p>
+      </details>
+      <details>
+        <summary>Does it check the fix?</summary>
+        <p>No. Premise records that the agent rewrote the call, not whether the rewrite is correct.</p>
+      </details>
+      <details>
+        <summary>Is this a new idea?</summary>
+        <p>No. Premise is a practical implementation of an established idea. The README lists the <a href="https://github.com/unshDee/premise#prior-art">prior art</a>.</p>
+      </details>
+    </div>
   </div>
 </section>
 
@@ -587,7 +581,7 @@ sess-b_05, test_cpu.py,  import, ["test_cpu_conversion_keeps_every_weight"]</pre
     <div>
       <h2>This page</h2>
       <ul>
-        <li><a href="CREDITS.md">Media credits</a></li>
+        <li><a href="#faq">Questions</a></li>
         <li><a href="#top">Back to top</a></li>
       </ul>
     </div>
@@ -629,7 +623,7 @@ sess-b_05, test_cpu.py,  import, ["test_cpu_conversion_keeps_every_weight"]</pre
     var spy = new IntersectionObserver(function (es) {
       es.forEach(function (e) { if (e.isIntersecting) current(e.target.id); });
     }, { rootMargin: '-50% 0px -50% 0px' });
-    ['top', 'watch', 'problem', 'how', 'evidence', 'limits', 'relate', 'try'].forEach(function (id) { spy.observe($(id)); });
+    ['top', 'watch', 'problem', 'how', 'evidence', 'relate', 'try', 'faq'].forEach(function (id) { spy.observe($(id)); });
   }
   dock.querySelectorAll('nav a').forEach(function (a) { a.addEventListener('click', function () { dock.open = false; }); });
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape') dock.open = false; });

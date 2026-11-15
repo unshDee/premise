@@ -28,4 +28,3 @@ Things to know before citing it:
 ## Optional
 
 - [Prior art](https://github.com/unshDee/premise/blob/main/README.md#prior-art): Premise is a practical implementation of an established idea, not a new one
-- [Media credits](CREDITS.md): sources and licences for the footage and logo used on the site
