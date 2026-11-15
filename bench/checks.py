@@ -307,6 +307,10 @@ assert "9 edits downstream" in seen[2] and "syntax error" in seen[3] and "Nothin
 from premise import contract, report  # noqa: E402
 contract.demo()
 
+# A branch nothing was recorded on is reported as that, not as checked and clean.
+assert report.render(check.check(paths["b"], "main")).plain == "No edits were recorded on main, so there is nothing to check."
+assert check.check(paths["b"], "c")["recorded"] == 1
+
 # A function keeps its name and parameters but stops raising: the caller that
 # catches that error is `changed` (briefed, check still exits 0); a caller that
 # only passes the result on is `changed elsewhere` (reported, not briefed).

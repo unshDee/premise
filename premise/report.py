@@ -137,6 +137,8 @@ def render(result):
                     f"{base}", style="bold yellow")
     elif fixed:
         head = Text(f"✓ {branch} is safe to merge into {base}: {plural(fixed, 'stale edit')} fixed", "bold green")
+    elif not result["recorded"]:
+        return Text(f"No edits were recorded on {branch}, so there is nothing to check.", style="yellow")
     else:
         return Text(f"✓ Nothing on {branch} rests on code that changed on {base}.", style="bold green")
     parts = [head]
