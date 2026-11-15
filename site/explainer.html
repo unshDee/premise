@@ -7,128 +7,140 @@
 <meta name="description" content="A re-enactment of the race `premise demo` builds: two coding agents, a clean merge, a broken main, and the same race with Premise recording.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;700&display=swap">
 <style>
   /* The source of site/media/explainer.mp4. Every frame is a pure function of time: window.seek(ms).
-     Open with ?render to get a bare 1280x720 stage for frame capture; without it the page plays itself. */
+     One large board, a virtual camera over it, a pointer and callouts in screen space on top.
+     Open with ?render to get a bare 1280x720 stage for frame capture; without it the page plays itself.
+     Flat fills only: islands are opaque, and only the floating layer (callouts, top chips) is glass. */
   :root {
-    --night: #060c0e; --fg: #faf8f5; --fg2: rgba(250, 248, 245, .72); --fg3: rgba(250, 248, 245, .5);
-    --line: rgba(255, 255, 255, .12); --blush: #ffb9a8; --red: #f0705a; --green: #5fcf9a; --orange: #f2a05c;
-    --la: #7fb7e6; --lb: #b9a2f2;
-    --glass-bg: rgba(255, 255, 255, .07); --glass-border: rgba(255, 255, 255, .2); --glass-radius: 18px;
-    --glass-shadow: inset 0 1px 0 rgba(255, 255, 255, .22), inset 0 -1px 0 rgba(255, 255, 255, .04), 0 18px 48px rgba(0, 0, 0, .3);
+    --canvas: #1b1c1f; --island: #2b2d30; --raised: #393b40; --hair: #43454a; --fg: #dfe1e5; --fg2: #9da0a8; --fg3: #7a7e85;
+    --blue: #3574f0; --green: #6aab73; --addbg: #294436; --red: #f75464; --delbg: #45302b; --amber: #f2c55c; --premise: #f0705a;
+    --la: #56a8f5; --lb: #b189f5;
+    --glass-bg: rgba(86, 90, 100, .42); --glass-border: rgba(255, 255, 255, .26); --glass-blur: 18px; --glass-radius: 20px;
+    --glass-shadow: inset 0 1px 0 rgba(255, 255, 255, .3), 0 16px 40px rgba(0, 0, 0, .38);
     --serif: "Instrument Serif", "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
     --sans: Inter, system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-    --mono: ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+    --mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
   }
   * { box-sizing: border-box; }
-  html, body { margin: 0; height: 100%; background: var(--night); color: var(--fg); -webkit-font-smoothing: antialiased; }
+  html, body { margin: 0; height: 100%; background: var(--canvas); color: var(--fg); -webkit-font-smoothing: antialiased; }
   body { display: flex; flex-direction: column; align-items: center; justify-content: center; font: 16px/1.4 var(--sans); overflow: hidden; }
-  p, ul, h1, h2 { margin: 0; padding: 0; }
+  p, h1, h2 { margin: 0; padding: 0; }
   #fit { position: relative; flex: none; }
-  #stage { position: absolute; left: 0; top: 0; width: 1280px; height: 720px; overflow: hidden; transform-origin: 0 0;
-    background: radial-gradient(900px 520px at 12% -10%, rgba(15, 107, 111, .5), transparent 70%),
-      radial-gradient(800px 500px at 100% 110%, rgba(15, 107, 111, .32), transparent 70%), var(--night); }
+  #stage { position: absolute; left: 0; top: 0; width: 1280px; height: 720px; overflow: hidden; transform-origin: 0 0; background: var(--canvas); }
   body.render { display: block; }
   body.render #ctl { display: none; }
 
-  #top { position: absolute; left: 20px; right: 20px; top: 12px; height: 36px; display: flex; align-items: center; gap: 14px; font-size: 18px; color: var(--fg3); }
-  #top .repo { font: 18px var(--mono); color: var(--fg2); }
-  #top .note { margin-left: auto; }
-  #top code { font: 17px var(--mono); color: var(--fg2); }
-  .pill { display: inline-flex; align-items: center; gap: 8px; padding: 3px 13px; border-radius: 99px; font-size: 18px; font-weight: 500; color: var(--fg);
-    background: rgba(255, 255, 255, .1); box-shadow: inset 0 0 0 1px var(--line); white-space: nowrap; }
-  .pill i { width: 9px; height: 9px; border-radius: 50%; background: var(--fg3); }
-  .pill.on i { background: var(--red); box-shadow: 0 0 0 4px rgba(240, 112, 90, .25); }
+  #board { position: absolute; left: 0; top: 0; width: 5080px; height: 1960px; transform-origin: 0 0; }
+  #board.measuring, #board.measuring * { transform: none !important; }
+  #board > svg { position: absolute; left: 0; top: 0; }
+  .glass { background: var(--glass-bg); border: 1px solid var(--glass-border); border-radius: var(--glass-radius); box-shadow: var(--glass-shadow);
+    -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(170%); backdrop-filter: blur(var(--glass-blur)) saturate(170%); }
 
-  .panel { position: absolute; overflow: hidden; background: var(--glass-bg); border: 1px solid var(--glass-border); border-radius: var(--glass-radius); box-shadow: var(--glass-shadow); }
-  .phead { position: absolute; left: 0; right: 0; top: 0; height: 50px; padding: 0 18px; display: flex; align-items: center; gap: 12px; font-size: 21px; font-weight: 600; white-space: nowrap; }
-  .phead i { width: 12px; height: 12px; border-radius: 50%; background: var(--lane); flex: none; }
-  .phead .br { font: 18px var(--mono); color: var(--fg3); font-weight: 400; }
-  .phead .st { margin-left: auto; font-size: 18px; font-weight: 500; color: var(--green); }
+  /* islands */
+  .island { position: absolute; background: var(--island); border-radius: 20px; border: 2px solid var(--island); overflow: hidden; }
+  .ihead { height: 60px; padding: 0 18px; display: flex; align-items: center; gap: 12px; font-size: 22px; font-weight: 600; white-space: nowrap; }
+  .ihead .sub { font: 400 19px var(--sans); color: var(--fg2); }
+  .ihead .sp { flex: 1; }
+  .av { flex: none; width: 36px; height: 36px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font: 700 19px var(--sans); color: #1b1c1f; background: var(--lane); }
   .a { --lane: var(--la); } .b { --lane: var(--lb); }
-  .page { position: absolute; left: 0; right: 0; top: 50px; bottom: 0; padding: 0 18px 12px; }
-  .repo .page { top: 0; padding-top: 12px; }
+  .pill { display: inline-flex; align-items: center; gap: 8px; height: 32px; padding: 0 12px; border-radius: 16px; background: var(--raised); font: 500 18px var(--sans); color: var(--fg2); white-space: nowrap; }
+  .pill.mono { font: 500 18px var(--mono); }
+  .pill.ok { color: var(--green); } .pill.rec { color: var(--premise); } .pill i { width: 9px; height: 9px; border-radius: 50%; background: currentColor; }
+  .ibody { padding: 0 16px 16px; }
 
-  .ask { display: flex; gap: 10px; padding: 9px 13px; border-radius: 12px; background: rgba(255, 255, 255, .08); font-size: 20px; line-height: 27px; min-height: 72px; }
-  .ask b { flex: none; font-weight: 600; color: var(--blush); }
+  .ask { position: relative; height: 56px; padding: 0 64px 0 16px; display: flex; align-items: center; border-radius: 14px; background: var(--canvas); border: 2px solid var(--hair); font-size: 20px; white-space: nowrap; }
+  .ask .ph { position: absolute; left: 16px; color: var(--fg3); }
+  .ask .send { position: absolute; right: 8px; top: 6px; width: 40px; height: 40px; border-radius: 50%; background: var(--blue); display: flex; align-items: center; justify-content: center; }
   .ghost { visibility: hidden; }
-  .caret { box-shadow: 2px 0 0 var(--blush); }
-  .chips { display: flex; flex-wrap: wrap; gap: 7px 8px; margin-top: 10px; }
-  .chip { font: 18px/28px var(--mono); padding: 0 8px; border-radius: 7px; background: rgba(255, 255, 255, .07); box-shadow: inset 0 0 0 1px var(--line); color: var(--fg2); white-space: nowrap; }
+  .caret { box-shadow: 2px 0 0 var(--fg); }
+  .chips { display: flex; flex-wrap: wrap; gap: 12px 10px; margin-top: 18px; }
+  .chip { display: inline-flex; align-items: center; gap: 9px; font: 20.5px/36px var(--mono); padding: 0 12px 0 10px; border-radius: 10px; background: var(--raised); color: var(--fg); white-space: nowrap; }
+  .chip i { width: 10px; height: 10px; border-radius: 50%; background: var(--lane); }
   .chip b { font-weight: 500; color: var(--lane); }
-  .chip.git b { color: var(--fg); }
 
-  .rtitle { font-size: 20px; font-weight: 600; height: 32px; display: flex; align-items: center; gap: 10px; white-space: nowrap; }
-  .rtitle span { font: 18px var(--mono); font-weight: 400; color: var(--fg3); }
-  .rtitle .live { color: var(--red); font: 500 18px var(--sans); }
-  .flabel { font: 18px/26px var(--mono); color: var(--fg3); margin-top: 6px; }
-  .row { display: flex; font: 18px/29px var(--mono); border-radius: 5px; white-space: pre-wrap; }
-  .row .sg { flex: none; width: 22px; text-align: center; color: var(--fg3); }
-  .row.add { background: rgba(95, 207, 154, .13); } .row.add .sg { color: var(--green); }
-  .row.del { background: rgba(240, 112, 90, .13); } .row.del .sg { color: var(--red); }
-  .row.cmd { color: var(--fg); margin-top: 8px; } .row.cmd .sg { color: var(--blush); }
+  .flabel { display: flex; align-items: center; height: 30px; font: 18px var(--mono); color: var(--fg2); }
+  .flabel .chip { margin-left: auto; font-size: 18px; line-height: 28px; }
+  .row { display: flex; font: 20.5px/32px var(--mono); border-radius: 6px; }
+  .row .sg { flex: none; width: 24px; text-align: center; color: var(--fg3); }
+  .row .cd { flex: 1; min-width: 0; white-space: pre-wrap; padding-left: 4ch; text-indent: -4ch; }
+  .row.add { background: var(--addbg); } .row.add .sg { color: var(--green); }
+  .row.del { background: var(--delbg); } .row.del .sg { color: var(--red); }
+  .row.cmd .sg { color: var(--blue); font-weight: 700; }
   .row.out { color: var(--fg2); }
-  .row.tb .sg { display: none; }
-  .row.err { color: var(--red); font-weight: 600; }
-  .row.ok { color: var(--green); font-weight: 600; }
-  mark { color: #fff; background: rgba(240, 112, 90, .42); border-radius: 4px; padding: 1px 0; }
-  .add mark.plain { background: none; color: inherit; }
-  .box { margin-top: 10px; padding: 6px 12px 10px; border-radius: 12px; background: rgba(4, 10, 12, .55); box-shadow: inset 0 0 0 1px var(--line); }
-  svg { display: block; overflow: visible; }
-  svg text { font: 20px var(--sans); fill: var(--fg2); }
-  svg text.m { font: 18px var(--mono); fill: var(--fg3); }
+  .row.err { color: var(--red); font-weight: 700; }
+  .row.ok { color: var(--green); font-weight: 700; } .row.ok .sg { color: var(--green); }
+  .kw { color: #cf8e6d; } .str { color: #6aab73; } .num { color: #2aacb8; } .fn { color: #56a8f5; } .doc { color: #7a7e85; }
+  mark { color: #fff; background: #7a3038; border-radius: 4px; padding: 2px 0; }
+  .stack { position: relative; }
+  .stack > .over { position: absolute; left: 0; right: 0; top: 0; }
+  .fblock { height: 100px; }
+  .btn { display: inline-flex; align-items: center; justify-content: center; height: 40px; min-width: 130px; padding: 0 16px; border-radius: 10px; background: var(--blue); color: #fff; font: 600 19px var(--sans); white-space: nowrap; }
+  .btn.done { background: var(--raised); color: var(--green); }
+  .mrow { display: flex; align-items: center; gap: 10px; height: 52px; font-size: 20px; color: var(--fg2); }
+  .mrow .sp { flex: 1; }
+  .outs { height: 70px; }
 
-  .gwrap { position: relative; height: 270px; margin-top: 4px; }
-  .gwrap svg { position: absolute; left: 0; top: 0; }
-  .node { position: absolute; height: 46px; padding: 0 12px; display: flex; align-items: center; gap: 8px; border-radius: 11px; font: 18px var(--mono); white-space: nowrap;
-    background: rgba(255, 255, 255, .09); box-shadow: inset 0 0 0 1.5px var(--lb); }
-  .node .mk { position: absolute; right: 12px; font-weight: 700; }
-  .node .ring { position: absolute; inset: 0; border-radius: 11px; }
-  .sym { height: 112px; flex-direction: column; align-items: flex-start; justify-content: center; gap: 4px; box-shadow: inset 0 0 0 1.5px var(--fg3); }
+  .person { display: flex; align-items: center; gap: 14px; padding: 0 18px; }
+  .person .av { width: 48px; height: 48px; background: var(--raised); }
+  .person b { display: block; font-size: 22px; } .person span { font-size: 18px; color: var(--fg2); }
+
+  .node { position: absolute; height: 50px; padding: 0 14px; display: flex; align-items: center; border-radius: 12px; font: 20px var(--mono); white-space: nowrap; background: var(--raised); }
+  .node .mk { position: absolute; right: 14px; top: 0; line-height: 50px; font-weight: 700; }
+  .ring { position: absolute; inset: 0; border-radius: 12px; }
+  .sym { height: 104px; flex-direction: column; align-items: flex-start; justify-content: center; gap: 6px; }
   .sym .sub { position: relative; height: 26px; width: 100%; font: 18px var(--sans); color: var(--fg2); }
-  .sym .sub span { position: absolute; left: 0; top: 0; }
+  .sym .sub span { position: absolute; left: 0; top: 0; white-space: nowrap; }
   .glab { position: absolute; font: 18px var(--mono); color: var(--fg3); white-space: nowrap; }
-  .land { position: absolute; font: 600 18px var(--sans); color: var(--la); white-space: nowrap; }
+  .land { position: absolute; font: 600 19px var(--sans); color: var(--la); white-space: nowrap; }
 
-  .brief { border-left: 4px solid var(--red); padding: 2px 0 2px 18px; margin-top: 4px; }
-  .brief .from { font-size: 19px; font-weight: 500; color: var(--blush); }
-  .brief .lead { font-size: 23px; font-weight: 600; line-height: 34px; margin-top: 4px; }
-  .brief .what { font-size: 20px; line-height: 30px; color: var(--fg2); }
-  .brief code { font: 18px var(--mono); color: var(--fg); background: rgba(255, 255, 255, .1); border-radius: 5px; padding: 1px 6px; }
-  .brief .lab { font-size: 19px; line-height: 27px; color: var(--fg3); margin-top: 10px; }
-  .brief .sig { font: 18px/30px var(--mono); padding: 0 10px; border-radius: 6px; background: rgba(4, 10, 12, .55); white-space: nowrap; }
-  .brief .site { font: 18px/28px var(--mono); }
-  .brief .site b { display: inline-block; width: 26px; color: var(--red); }
-  .brief .site.built b { color: var(--orange); }
+  .brief { position: absolute; left: 16px; right: 16px; top: 270px; }
+  .brief > * { border-left: 4px solid var(--premise); padding-left: 12px; }
+  .brief .from { font-size: 19px; line-height: 30px; font-weight: 500; color: var(--premise); }
+  .brief .lead { font-size: 23px; font-weight: 600; line-height: 36px; white-space: nowrap; }
+  .brief .what { font-size: 20px; line-height: 32px; color: var(--fg2); }
+  .brief code { font: 19px var(--mono); color: var(--fg); background: var(--raised); border-radius: 6px; padding: 1px 6px; }
+  .brief .lab { font-size: 19px; line-height: 28px; color: var(--fg2); margin-top: 8px; white-space: nowrap; }
+  .brief .sig { font: 20.5px/34px var(--mono); padding: 0 6px; border-radius: 6px; background: var(--canvas); white-space: nowrap; }
+  .brief .site { font: 20.5px/32px var(--mono); white-space: nowrap; }
+  .brief .site b { display: inline-block; width: 30px; color: var(--red); }
+  .brief .site.built b { color: var(--amber); }
 
-  #cap { position: absolute; left: 20px; right: 20px; bottom: 14px; height: 94px; display: flex; align-items: center; justify-content: center; padding: 0 34px; text-align: center;
-    border-radius: 16px; background: rgba(4, 10, 12, .78); border: 1px solid var(--line); font-size: 27px; line-height: 35px; font-weight: 500; }
-  #cap p { max-width: 1120px; text-wrap: balance; }
+  /* screen-space layer */
+  #hud { position: absolute; inset: 0; }
+  #hud .chipbar { position: absolute; top: 12px; height: 40px; padding: 0 16px; display: flex; align-items: center; gap: 12px; border-radius: 20px; font-size: 18px; color: var(--fg); white-space: nowrap; }
+  #hud .word { font: 27px/1 var(--serif); padding-bottom: 3px; } #hud .word i { font-style: normal; color: var(--premise); }
+  #hud .sep { width: 1px; height: 18px; background: rgba(255, 255, 255, .3); }
+  #hud .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--fg2); }
+  #hud .dot.on { background: var(--premise); }
+  #hud code { font: 17px var(--mono); }
+  .callout { position: absolute; padding: 12px 20px 16px; font-size: 22px; line-height: 30px; font-weight: 500; transform-origin: 50% 0; }
+  .callout .step { display: block; font: 600 16px/24px var(--sans); letter-spacing: .04em; text-transform: uppercase; color: var(--amber); }
+  .callout p { text-wrap: pretty; }
+  .callout.big { padding: 22px 30px 26px; font: 400 40px/1.15 var(--serif); text-align: center; }
+  .callout.big p { text-wrap: balance; }
+  .callout.big .ic { display: block; font: 44px/1 var(--sans); color: var(--premise); margin-bottom: 8px; }
+  #wire, #cursor { position: absolute; left: 0; top: 0; overflow: visible; }
+  #cursor { filter: drop-shadow(0 3px 4px rgba(0, 0, 0, .45)); }
 
-  .over { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; background: rgba(6, 12, 14, .97); }
-  #rw { inset: 50px 0 116px; }
-  #rw .ic { font: 84px/1 var(--sans); color: var(--blush); }
-  #rw h2 { font: 400 62px/1.1 var(--serif); letter-spacing: -.02em; margin-top: 14px; }
-  #rw .bar { width: 520px; height: 4px; border-radius: 2px; margin-top: 30px; background: rgba(255, 255, 255, .12); overflow: hidden; }
-  #rw .bar i { display: block; height: 100%; background: var(--blush); transform-origin: 0 50%; }
-  #end { background: radial-gradient(900px 520px at 50% 0%, rgba(15, 107, 111, .55), transparent 70%), var(--night); }
+  #end { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; background: var(--canvas); }
   #end h1 { font: 400 84px/1.02 var(--serif); letter-spacing: -.022em; }
-  #end h2 { font: italic 400 50px/1.12 var(--serif); color: var(--blush); margin-top: 26px; max-width: 900px; text-wrap: balance; }
-  #end .url { font: 24px var(--mono); margin-top: 44px; padding: 10px 22px; border-radius: 99px; background: var(--glass-bg); border: 1px solid var(--glass-border); }
-  #end .note { position: absolute; bottom: 26px; font-size: 18px; color: var(--fg3); }
-  #end .note code { font: 17px var(--mono); color: var(--fg2); }
+  #end h2 { font: italic 400 48px/1.14 var(--serif); color: var(--premise); margin-top: 26px; max-width: 900px; text-wrap: balance; }
+  #end .url { font: 24px var(--mono); margin-top: 44px; padding: 10px 24px; border-radius: 99px; background: var(--island); }
+  #end .note { position: absolute; bottom: 26px; font-size: 18px; color: var(--fg2); }
+  #end .note code { font: 17px var(--mono); color: var(--fg); }
 
   #ctl { display: flex; align-items: center; gap: 14px; width: min(96vw, 900px); height: 52px; font-size: 15px; color: var(--fg2); }
-  #ctl button { font: 500 15px var(--sans); color: var(--night); background: var(--fg); border: 0; border-radius: 99px; padding: 8px 18px; min-width: 84px; cursor: pointer; }
+  #ctl button { font: 500 15px var(--sans); color: #1b1c1f; background: var(--fg); border: 0; border-radius: 99px; padding: 8px 18px; min-width: 84px; cursor: pointer; }
   #ctl button:focus-visible, #ctl input:focus-visible { outline: 2px solid #7cc4ff; outline-offset: 3px; }
-  #ctl input { flex: 1; accent-color: var(--blush); }
+  #ctl input { flex: 1; accent-color: var(--blue); }
   #ctl span { font-variant-numeric: tabular-nums; min-width: 92px; text-align: right; }
 </style>
 </head>
 <body>
-<div id="fit"><div id="stage" role="img" aria-label="Animated re-enactment of the race premise demo builds. The captions are also in media/explainer.vtt."></div></div>
-<div id="ctl"><button id="pp" type="button">Pause</button><input id="scrub" type="range" min="0" max="75000" step="100" value="0" aria-label="Position"><span id="clock"></span></div>
+<div id="fit"><div id="stage" role="img" aria-label="Animated re-enactment of the race premise demo builds. The callout text is also in media/explainer.vtt."></div></div>
+<div id="ctl"><button id="pp" type="button">Pause</button><input id="scrub" type="range" min="0" max="95000" step="100" value="0" aria-label="Position"><span id="clock"></span></div>
 <script>
 (function () {
   'use strict';
@@ -152,6 +164,7 @@
     testCmd: 'python -c "import test_cpu; test_cpu.test_cpu_conversion_keeps_every_weight()"',
     traceback: 'Traceback (most recent call last):\n  File "<string>", line 1, in <module>\n  File "test_cpu.py", line 6, in test_cpu_conversion_keeps_every_weight\n    assert len(' + CALL + '["weights"]) == 2\n               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^',
     error: "TypeError: convert_weights() got an unexpected keyword argument 'input_dtype'",
+    safe: 'b is safe to merge into main: 3 stale edits fixed',
     brief: {
       lead: 'Premise: 3 edits on branch b rest on code that has since changed on main.',
       what: ['kernels.py#convert_weights on main no longer takes ', 'input_dtype'],
@@ -167,41 +180,32 @@
   // Tool calls, in the order Session a and Session b make them in build(), then b's in resolve().
   var CALLS_A = ['Read kernels.py', 'Edit kernels.py', 'Edit kernels.py', 'Read loader.py', 'Edit loader.py', 'Read export.py', 'Edit export.py', 'Read benchmark.py', 'Edit benchmark.py'];
   var CALLS_B = ['Read kernels.py', 'Read cpu.py', 'Edit cpu.py', 'Write width_log.py', 'Write test_cpu.py', 'Edit cpu.py', 'Write warmup.py'];
-  var CALLS_FIX = ['git merge main', 'Edit cpu.py', 'Edit width_log.py', 'Edit test_cpu.py'];
   var FILES = ['cpu.py', 'width_log.py', 'test_cpu.py'];
 
-  var DURATION = 75000;
-  // [start, end, text] in seconds. site/media/explainer.vtt carries the same cues.
-  var CAPTIONS = [
-    [0.4, 4.0, 'One repository. Two coding agents, each working on its own branch.'],
-    [4.0, 7.2, 'A person gives Agent A its task: remove a parameter.'],
-    [7.2, 12.0, 'Agent A removes input_dtype from convert_weights() and updates the three callers that existed.'],
-    [12.0, 15.2, 'Meanwhile, a person gives Agent B its task on another branch.'],
-    [15.2, 21.0, 'Agent B read the old convert_weights() and built on it: three new callers pass input_dtype, in files A never touched.'],
-    [21.0, 24.2, 'Both branches merge into main. Git reports no conflict.'],
-    [24.2, 27.4, 'The agents changed different files, so nothing warned anyone.'],
-    [27.4, 30.2, 'Then the test runs on main.'],
-    [30.2, 34.4, 'Main is broken. Agent A removed input_dtype; Agent B’s new callers still pass it.'],
-    [34.4, 38.0, 'Rewind. Same two agents, same edits. This time Premise is recording.'],
-    [38.0, 42.5, 'As Agent B reads and edits, Premise records what each edit rests on.'],
-    [42.5, 46.0, 'Three of B’s edits rest on convert_weights(), the version B read.'],
-    [46.0, 50.5, 'When Agent A’s change lands on main, those edges turn red: the code they rest on has changed.'],
-    [50.5, 54.0, 'At the end of Agent B’s turn, Premise tells the agent, inside its own session.'],
-    [54.0, 60.5, 'The briefing names what changed, shows the old and new signature, and lists the call sites to update.'],
-    [60.5, 65.5, 'Agent B brings main into its branch and updates the three call sites.'],
-    [65.5, 69.5, 'Then it merges, and this time the test passes on main.']
-  ];
+  var DURATION = 95000, STEPS = 8;
+  var REW = 44.2;   // by this time the rewind has undone everything act 1 produced
+  var LAND = 55.5;  // act 2: Agent A's change is on main
+  var FIX = [74.5, 75.0, 75.5];
 
   /* ---------- time helpers: everything on screen is computed from t (seconds) ---------- */
   function cl(x) { return x < 0 ? 0 : x > 1 ? 1 : x; }
   function ez(x) { x = cl(x); return x * x * (3 - 2 * x); }
-  function inAt(t, a, d) { return ez((t - a) / (d || .35)); }
-  function win(t, a, b, d) { d = d || .35; return Math.min(ez((t - a) / d), ez((b - t) / d)); }
+  function ez5(x) { x = cl(x); return x * x * x * (x * (6 * x - 15) + 10); }
+  function inAt(t, a, d) { return ez((t - a) / (d || .3)); }
+  function life(t, wins, din, dout) {
+    var m = 0, i, w;
+    for (i = 0; i < wins.length; i++) { w = wins[i]; m = Math.max(m, Math.min(ez((t - w[0]) / (din || .3)), ez(((w[1] == null ? 1e9 : w[1]) - t) / (dout || .3)))); }
+    return m;
+  }
   var items = [];
   function at(el, fn) { items.push(function (t) { fn(el, t); }); return el; }
   function vis(el, o) { el.style.opacity = o.toFixed(3); el.style.visibility = o > 0 ? 'visible' : 'hidden'; }
-  function show(el, a, b) { return at(el, function (e, t) { vis(e, win(t, a, b == null ? 1e9 : b)); }); }
-  function pop(el, a) { return at(el, function (e, t) { var p = inAt(t, a, .25); vis(e, p); e.style.transform = 'translateY(' + ((1 - p) * 8).toFixed(2) + 'px)'; }); }
+  function fade(el, wins) { return at(el, function (e, t) { vis(e, life(t, wins)); }); }
+  function pop(el, wins) {
+    if (typeof wins === 'number') wins = [[wins, null]];
+    // no transform at rest: a settled element paints with its island, the same way on every seek
+    return at(el, function (e, t) { var p = life(t, wins); vis(e, p); e.style.transform = p < 1 ? 'translateY(' + ((1 - p) * 10).toFixed(2) + 'px)' : ''; });
+  }
 
   function h(tag, attrs, kids) {
     var e = document.createElement(tag), k;
@@ -209,224 +213,390 @@
     (kids || []).forEach(function (c) { if (c) e.appendChild(typeof c === 'string' ? document.createTextNode(c) : c); });
     return e;
   }
-  function s(tag, attrs) { var e = document.createElementNS('http://www.w3.org/2000/svg', tag), k; for (k in attrs) { if (k === 'text') e.textContent = attrs[k]; else e.setAttribute(k, attrs[k]); } return e; }
+  function s(tag, attrs, kids) {
+    var e = document.createElementNS('http://www.w3.org/2000/svg', tag), k;
+    for (k in attrs) { if (k === 'text') e.textContent = attrs[k]; else e.setAttribute(k, attrs[k]); }
+    (kids || []).forEach(function (c) { e.appendChild(c); });
+    return e;
+  }
 
+  // the small Python tokenizer from site/demo.js
+  var TOKEN = /("""[^]*?"""|f?"(?:\\.|[^"\\])*"|f?'(?:\\.|[^'\\])*')|(#.*)|\b(def|return|from|import|if|for|in|assert|None)\b|\b(\d+)\b|([A-Za-z_]\w*)(?=\()/g;
   var EMPH = /(input_dtype(?:="[^"]*"|=\w+)?)/;
-  function code(text, emph) {
-    var out = h('span', {});
-    (emph === false ? [text] : text.split(EMPH)).forEach(function (part, i) { out.appendChild(i % 2 ? h('mark', { text: part }) : document.createTextNode(part)); });
+  function code(text, emph, plain) {
+    var out = h('span', { class: 'cd' });
+    (emph === false ? [text] : text.split(EMPH)).forEach(function (part, i) {
+      var into = i % 2 ? h('mark') : out, last = 0, m;
+      TOKEN.lastIndex = 0;
+      while (!plain && (m = TOKEN.exec(part))) {
+        if (m.index > last) into.appendChild(document.createTextNode(part.slice(last, m.index)));
+        into.appendChild(h('span', { class: m[1] ? 'str' : m[2] ? 'doc' : m[3] ? 'kw' : m[4] ? 'num' : 'fn', text: m[0] }));
+        last = TOKEN.lastIndex;
+      }
+      into.appendChild(document.createTextNode(part.slice(last)));
+      if (i % 2) out.appendChild(into);
+    });
     return out;
   }
-  function row(kind, sign, text, emph) { return h('div', { class: 'row ' + kind }, [h('span', { class: 'sg', text: sign }), code(text, emph)]); }
+  function row(kind, sign, text, emph, plain) { return h('div', { class: 'row ' + kind }, [h('span', { class: 'sg', text: sign }), code(text, emph, plain)]); }
+  function term(kind, sign, text) { return row(kind, sign, text, kind === 'out tb' ? undefined : false, true); }
+  function mline(text, n) { return text.split('\n')[n]; }
+  function trim(x) { return x.replace(/^ +/, ''); }
+  function fixed(x) { return x.replace(', input_dtype="bf16")', ')'); }
 
-  function typed(text, a, cps) {
-    var s1 = h('span', { class: 'caret' }), s2 = h('span', { class: 'ghost' });
-    return at(h('span', {}, [s1, s2]), function (e, t) {
-      var n = Math.floor(cl((t - a) * cps / text.length) * text.length);
-      s1.textContent = text.slice(0, n); s2.textContent = text.slice(n);
-      s1.className = n < text.length && t > a - .4 ? 'caret' : '';
+  /* ---------- the board ---------- */
+  var stage = document.getElementById('stage');
+  var wires = s('svg', { width: 5080, height: 1960 }, [
+    s('defs', {}, [s('pattern', { id: 'dots', width: 40, height: 40, patternUnits: 'userSpaceOnUse' }, [s('circle', { cx: 20, cy: 20, r: 1.6, fill: '#34363b' })])]),
+    s('rect', { width: 5080, height: 1960, fill: 'url(#dots)' })
+  ]);
+  var board = h('div', { id: 'board' }, [wires]);
+  stage.appendChild(board);
+
+  // a connector that draws itself: horizontal S-curve, or a straight drop when x1 === x2
+  function wire(x1, y1, x2, y2, wins) {
+    var mx = (x1 + x2) / 2, d = x1 === x2 ? 'M' + x1 + ',' + y1 + ' V' + y2 : 'M' + x1 + ',' + y1 + ' C' + mx + ',' + y1 + ' ' + mx + ',' + y2 + ' ' + x2 + ',' + y2;
+    var p = s('path', { d: d, fill: 'none', stroke: '#5a5d66', 'stroke-width': 3, 'stroke-linecap': 'round', pathLength: 1, 'stroke-dasharray': 1 });
+    wires.appendChild(at(p, function (e, t) { var q = life(t, wins, .9, .7); e.setAttribute('stroke-dashoffset', (1 - q).toFixed(4)); e.style.visibility = q > 0 ? 'visible' : 'hidden'; }));
+    [[x1, y1, 0], [x2, y2, .8]].forEach(function (c) {
+      wires.appendChild(at(s('circle', { cx: c[0], cy: c[1], r: 6, fill: '#5a5d66' }), function (e, t) { vis(e, life(t, wins.map(function (w) { return [w[0] + c[2], w[1]]; }), .2, .4)); }));
     });
   }
-  function chips(list, a, step, cls) {
-    return h('div', { class: 'chips' }, list.map(function (c, i) {
-      var sp = c.indexOf(' ');
-      return pop(h('span', { class: 'chip' + (c.slice(0, 3) === 'git' ? ' git' : '') }, [h('b', { text: c.slice(0, sp) }), c.slice(sp)]), a + i * step);
-    }));
+  function island(x, y, w, ht, cls, kids, wins) {
+    var e = h('section', { class: 'island ' + (cls || ''), style: 'left:' + x + 'px;top:' + y + 'px;width:' + w + 'px;height:' + ht + 'px' }, kids);
+    board.appendChild(wins ? pop(e, wins) : e);
+    return e;
+  }
+  function pressed(el, times, on, off) { return at(el, function (e, t) { var p = false; times.forEach(function (c) { if (t >= c && t < c + .16) p = true; }); e.style.background = p ? on : off || ''; }); }
+  function chip(text, cls) { var sp = text.indexOf(' '); return h('span', { class: 'chip ' + (cls || '') }, [h('i'), h('b', { text: text.slice(0, sp) }), text.slice(sp)]); }
+
+  var EL = {};   // things the pointer and the callouts aim at
+
+  // person
+  wire(380, 560, 520, 355, [[.4, null]]); wire(380, 600, 520, 975, [[.6, null]]);
+  EL.person = island(60, 520, 320, 120, 'person', [
+    h('span', { class: 'av' }, [s('svg', { width: 26, height: 26, viewBox: '0 0 26 26' }, [s('circle', { cx: 13, cy: 9, r: 5, fill: '#dfe1e5' }), s('path', { d: 'M3 25c0-6 4.500-9 10-9s10 3 10 9z', fill: '#dfe1e5' })])]),
+    h('div', {}, [h('b', { text: 'Person' }), h('span', { text: 'gives each agent a task' })])]);
+  EL.person.style.display = 'flex';
+
+  function agent(id, letter, y, prompt, focusAt, sentAt, calls, c1, s1, c2, s2, merged, extra) {
+    var s1e = h('span', { class: 'caret' }), s2e = h('span', { class: 'ghost' }), typeAt = focusAt + .15;
+    var typed = at(h('span', {}, [s1e, s2e]), function (e, t) {
+      var n = Math.floor(cl((t - typeAt) * 56 / prompt.length) * prompt.length);
+      s1e.textContent = prompt.slice(0, n); s2e.textContent = prompt.slice(n);
+      s1e.className = t >= focusAt && t < sentAt ? 'caret' : '';
+    });
+    var send = pressed(h('span', { class: 'send' }, [s('svg', { width: 20, height: 20, viewBox: '0 0 20 20' }, [s('path', { d: 'M10 16V4M4.500 9.500L10 4l5.500 5.500', fill: 'none', stroke: '#fff', 'stroke-width': 2.4, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' })])]), [sentAt, id === 'b' ? 46.9 : -9], '#2a5cc0');
+    var box = at(h('div', { class: 'ask' }, [at(h('span', { class: 'ph', text: 'Give Agent ' + letter + ' a task' }), function (e, t) { vis(e, t < typeAt ? 1 : 0); }), typed, send]),
+      function (e, t) { e.style.borderColor = t >= focusAt && t < sentAt ? '#3574f0' : ''; });
+    EL[id + 'Ask'] = box; EL[id + 'Send'] = send;
+    return island(520, y, 1060, 310, id, [
+      h('div', { class: 'ihead' }, [h('span', { class: 'av', text: letter }), 'Agent ' + letter, h('span', { class: 'pill mono', text: 'branch ' + id }), h('span', { class: 'sp' }),
+        pop(h('span', { class: 'pill rec' }, [h('i'), 'Premise recording']), [[44.6, null]]), pop(h('span', { class: 'pill ok', text: '\u2713 merged into main' }), merged)]),
+      h('div', { class: 'ibody' }, [box, h('div', { class: 'chips' }, calls.map(function (c, i) { return pop(chip(c), [[c1 + i * s1, REW], [c2 + i * s2, null]]); }))]),
+      extra]);
   }
 
-  // main with branches a and b forking from one commit; merge times are optional
-  function tree(w, fork, mA, mB) {
-    var g = s('svg', { width: w, height: 150, viewBox: '0 0 ' + w + ' 150' });
-    function path(d, color, a, dur) {
-      var p = s('path', { d: d, fill: 'none', stroke: color, 'stroke-width': 4, 'stroke-linecap': 'round', pathLength: 1, 'stroke-dasharray': 1 });
-      g.appendChild(at(p, function (e, t) { var q = inAt(t, a, dur); e.setAttribute('stroke-dashoffset', (1 - q).toFixed(4)); e.style.visibility = q > 0 ? 'visible' : 'hidden'; }));
-    }
-    function dot(x, y, color, a) { g.appendChild(pop(s('circle', { cx: x, cy: y, r: 8, fill: '#060c0e', stroke: color, 'stroke-width': 4 }), a)); }
-    function label(x, y, text, a, cls) { g.appendChild(pop(s('text', { x: x, y: y, text: text, class: cls || '' }), a)); }
-    var ax = 620, bx = 760;
-    path('M30,124 H' + (w - 30), '#e8e6e1', -9, .1);
-    path('M200,124 C260,124 250,78 320,78 H' + ax, '#7fb7e6', fork, .9);
-    path('M200,124 C270,124 240,30 330,30 H' + bx, '#b9a2f2', fork + .25, .9);
-    dot(200, 124, '#e8e6e1', -9);
-    label(30, 104, 'main', -9, 'm');
-    label(350, 66, 'branch a · Agent A', fork + .7);
-    label(360, 18, 'branch b · Agent B', fork + .95);
-    if (mA != null) { path('M' + ax + ',78 C' + (ax + 60) + ',78 ' + (ax + 40) + ',124 ' + (ax + 100) + ',124', '#7fb7e6', mA, .5); dot(ax + 100, 124, '#7fb7e6', mA + .4); }
-    if (mB != null) { path('M' + bx + ',30 C' + (bx + 70) + ',30 ' + (bx + 60) + ',124 ' + (bx + 130) + ',124', '#b9a2f2', mB, .5); dot(bx + 130, 124, '#b9a2f2', mB + .4); }
-    return g;
-  }
+  // Agent A, top lane
+  agent('a', 'A', 200, D.promptA, 4.9, 6.8, CALLS_A, 7.5, .2, 53.4, .2, [[28.3, REW], [55.3, null]]);
+  wire(1580, 325, 1740, 325, [[9.1, REW], [54.3, null]]);
+  var delRow = row('del', '\u2212', D.oldSig);
+  EL.delMark = delRow.querySelector('mark');
+  island(1740, 200, 1060, 250, '', [
+    h('div', { class: 'ihead' }, ['kernels.py', h('span', { class: 'sub', text: 'Agent A\u2019s key edit, branch a' })]),
+    h('div', { class: 'ibody' }, [pop(delRow, [[9.9, REW], [54.5, null]]), pop(row('add', '+', D.newSig, false), [[10.05, REW], [54.5, null]]),
+      pop(row('del', '\u2212', D.gone[0]), [[10.2, REW], [54.5, null]]), pop(row('del', '\u2212', D.gone[1], false), [[10.3, REW], [54.5, null]])])
+  ], [[9.1, REW + .2], [54.3, null]]);
 
-  /* ---------- the stage ---------- */
-  var stage = document.getElementById('stage');
-  function note() { return h('span', { class: 'note' }, ['Re-enactment of the race ', h('code', { text: 'premise demo' }), ' builds.']); }
+  // Agent B, bottom lane; the Premise briefing arrives inside its island
+  var bf = D.brief, oldSig = h('p', { class: 'sig' }, [code(D.oldSig)]);
+  oldSig.firstChild.className = ''; EL.oldMark = oldSig.querySelector('mark');
+  var newSig = h('p', { class: 'sig' }, [code(D.newSig)]); newSig.firstChild.className = '';
+  EL.lead = h('p', { class: 'lead', text: bf.lead });
+  var sites = FILES.map(function (f) { return h('p', { class: 'site' }, [h('b', { text: '\u2717' }), f + ' (' + D.fns[f] + ')']); });
+  EL.site = pressed(sites[0], [72.7], '#393b40');
+  EL.what = h('p', { class: 'what' }, [bf.what[0], h('code', { text: bf.what[1] })]);
+  EL.built = h('p', { class: 'site built' }, [h('b', { text: '\u25b2' }), bf.built]);
+  var briefing = fade(h('div', { class: 'brief' }, [
+    pop(h('p', { class: 'from', text: 'Premise \u00b7 hook message when Agent B\u2019s turn ends' }), 61.1),
+    pop(EL.lead, 61.2),
+    pop(EL.what, 61.6),
+    pop(h('div', {}, [h('p', { class: 'lab', text: bf.oldLabel }), oldSig]), 65.5),
+    pop(h('div', {}, [h('p', { class: 'lab', text: bf.newLabel }), newSig]), 65.9),
+    pop(h('div', {}, [h('p', { class: 'lab', text: bf.editsLabel })].concat(sites)), 66.4),
+    pop(h('div', {}, [h('p', { class: 'lab', text: bf.builtLabel }), EL.built]), 66.9)
+  ]), [[60.9, null]]);
+  var pb = agent('b', 'B', 820, D.promptB, 16.1, 18.1, CALLS_B, 18.9, .16, 47.1, .55, [[29.2, REW], [83.9, null]], briefing);
+  at(pb, function (e, t) { e.style.height = (310 + 446 * ez((t - 60.3) / 1.0)).toFixed(1) + 'px'; });
+  wire(1580, 975, 1740, 975, [[19.9, REW], [48.0, null]]);
 
-  var act = at(h('span', { class: 'pill' }, [h('i'), h('span')]), function (e, t) {
-    var on = t >= 36;
-    e.className = 'pill' + (on ? ' on' : ''); e.lastChild.textContent = on ? 'With Premise recording' : 'Without Premise';
+  // B's callers: the stale line and, after the fix, the fixed one in its place
+  var fblocks = FILES.map(function (f, i) {
+    var stale = trim(D.calls[f]), a1 = 20.6 + i * .3, a2 = 48.2 + i * .55, tf = FIX[i];
+    var old = at(row('add', '+', stale), function (e, t) { var gone = t >= tf; e.className = 'row ' + (gone ? 'del' : 'add'); e.firstChild.textContent = gone ? '\u2212' : '+'; vis(e, 1 - inAt(t, tf + .45, .3)); });
+    var neu = fade(row('add', '+', fixed(stale)), [[tf + .55, null]]);
+    neu.className += ' over';
+    if (!i) EL.cpuMark = old.querySelector('mark');
+    if (i === 2) { EL.testMark = old.querySelector('mark'); EL.testFixed = neu; }
+    return pop(h('div', { class: 'fblock' }, [
+      h('div', { class: 'flabel' }, [f + ', line ' + D.lines[f], pop(chip('Edit ' + f, 'b'), tf)]),
+      h('div', { class: 'stack' }, [old, neu])]), [[a1, REW], [a2, null]]);
   });
-  stage.appendChild(h('header', { id: 'top' }, [h('span', { class: 'repo', text: 'one repository' }), act, note()]));
+  island(1740, 820, 1060, 384, 'b', [
+    h('div', { class: 'ihead' }, ['Agent B\u2019s new callers', h('span', { class: 'sub', text: 'branch b, in files A never touched' }), h('span', { class: 'sp' }), pop(chip('git merge main', 'b'), 74.1)]),
+    h('div', { class: 'ibody' }, fblocks)
+  ], [[19.9, REW + .2], [48.0, null]]);
 
-  function agent(id, name, branch, status, pages) {
-    var st = h('span', { class: 'st' });
-    at(st, function (e, t) { var cur = ''; status.forEach(function (x) { if (t >= x[0] && t < x[1]) cur = x[2]; }); e.textContent = cur; });
-    var el = h('section', { class: 'panel ' + id }, [h('div', { class: 'phead' }, [h('i'), name, h('span', { class: 'br', text: 'branch ' + branch }), st])].concat(pages));
-    stage.appendChild(el);
-    return el;
+  // main: the two merges
+  wire(2800, 325, 2960, 590, [[26.5, REW], [55.0, null]]); wire(2800, 1012, 2960, 716, [[26.7, REW], [83.0, null]]);
+  function mergeRow(id, clicks, outs) {
+    var b = at(h('span', { class: 'btn' }), function (e, t) {
+      var done = false, p = false; clicks.forEach(function (c, i) { if (t >= c && t < (i ? 1e9 : REW)) done = true; if (t >= c && t < c + .16) p = true; });
+      e.className = 'btn' + (done ? ' done' : ''); e.textContent = done ? '\u2713 Merged' : 'Merge'; e.style.background = p ? '#4b4e55' : '';
+    });
+    EL['merge' + id] = b;
+    return h('div', { class: id }, [
+      h('div', { class: 'mrow' }, [h('span', { class: 'pill mono' }, [h('i', { style: 'background:var(--lane)' }), 'branch ' + id]), '\u2192', h('span', { class: 'pill mono', text: 'main' }), h('span', { class: 'sp' }), b]),
+      h('div', { class: 'outs stack' }, outs)]);
   }
-  function ask(text, a) { return h('p', { class: 'ask' }, [h('b', { text: 'Person' }), typed(text, a, 55)]); }
-  function page(a, b, kids) { return show(h('div', { class: 'page' }, kids), a, b); }
+  function outs(text, n1, n2, wins, over) { var e = fade(h('div', { class: over ? 'over' : '' }, [term('out', '', mline(text, n1)), term('out', '', mline(text, n2))]), wins); return e; }
+  var outB = outs(D.mergeB, 0, 5, [[29.2, REW]]);
+  EL.outB = outB;
+  island(2960, 480, 760, 330, '', [
+    h('div', { class: 'ihead' }, ['main', h('span', { class: 'sub', text: 'where both branches land' })]),
+    h('div', { class: 'ibody' }, [
+      mergeRow('a', [28.1, 55.3], [outs(D.mergeA, 1, 6, [[28.3, REW], [55.5, null]])]),
+      mergeRow('b', [29.0, 83.7], [outB, outs(D.mergeBFixed, 1, 6, [[83.9, null]], true)])])
+  ], [[26.5, null]]);
 
-  var MERGED = '✓ merged into main';
-  var pa = agent('a', 'Agent A', 'a', [[22.0, 35.6, MERGED], [48.0, 99, MERGED]], [
-    page(0, 35.2, [ask(D.promptA, 4.3), chips(CALLS_A, 6.0, .28)]),
-    page(36, 99, [chips(CALLS_A, 46.2, .18)])
-  ]);
+  // the test on main
+  wire(3720, 640, 3880, 640, [[34.0, REW], [84.6, null]]);
+  EL.run = pressed(h('span', { class: 'btn', text: 'Run test' }), [35.4, 86.0], '#2a5cc0');
+  EL.err = term('err', '', D.error);
+  EL.pass = fade(term('ok over', '\u2713', 'exit status 0: the test passes'), [[86.7, null]]);
+  var testIsland = island(3880, 480, 1060, 300, '', [
+    h('div', { class: 'ihead' }, ['main', h('span', { class: 'sub', text: 'after both merges' }), h('span', { class: 'sp' }), EL.run]),
+    h('div', { class: 'ibody' }, [
+      pop(term('cmd', '$', D.testCmd), [[35.5, REW], [86.1, null]]),
+      h('div', { class: 'stack' }, [
+        // two leading spaces cut from the File and assert lines; the caret line and the <string> frame are left out
+        fade(h('div', {}, [term('out', '', mline(D.traceback, 0)), term('out', '', mline(D.traceback, 2).slice(2)), term('out tb', '', mline(D.traceback, 3).slice(2)), EL.err]), [[36.4, REW]]),
+        EL.pass])])
+  ], [[34.0, null]]);
+  at(testIsland, function (e, t) { var bad = life(t, [[36.4, REW]]), ok = inAt(t, 86.7); e.style.borderColor = ok ? '#6aab73' : bad ? '#f75464' : ''; });
 
-  var bf = D.brief;
-  var briefing = h('div', { class: 'brief' }, [
-    pop(h('p', { class: 'from', text: 'Premise · hook message when Agent B’s turn ends' }), 51.0),
-    pop(h('p', { class: 'lead', text: bf.lead }), 51.2),
-    pop(h('p', { class: 'what' }, [bf.what[0], h('code', { text: bf.what[1] })]), 52.0),
-    pop(h('div', {}, [h('p', { class: 'lab', text: bf.oldLabel }), h('p', { class: 'sig' }, [code(D.oldSig)])]), 54.0),
-    pop(h('div', {}, [h('p', { class: 'lab', text: bf.newLabel }), h('p', { class: 'sig' }, [code(D.newSig)])]), 54.5),
-    pop(h('div', {}, [h('p', { class: 'lab', text: bf.editsLabel })].concat(FILES.map(function (f) {
-      return h('p', { class: 'site' }, [h('b', { text: '✗' }), f + ' (' + D.fns[f] + ')']);
-    }))), 56.2),
-    pop(h('div', {}, [h('p', { class: 'lab', text: bf.builtLabel }), h('p', { class: 'site built' }, [h('b', { text: '▲' }), bf.built])]), 57.2)
-  ]);
-  var pb = agent('b', 'Agent B', 'b', [[23.3, 35.6, MERGED], [66.3, 99, MERGED]], [
-    page(0, 35.2, [ask(D.promptB, 12.3), chips(CALLS_B, 14.2, .3)]),
-    page(36, 50.6, [chips(CALLS_B, 38.4, .45)]),
-    page(50.8, 60.5, [briefing]),
-    page(60.8, 99, [chips(CALLS_FIX, 61.0, .4)])
-  ]);
-
-  function rpage(a, b, title, sub, kids) {
-    return show(h('div', { class: 'page' }, [h('div', { class: 'rtitle' }, [title, sub ? h('span', { text: sub }) : null])].concat(kids)), a, b);
-  }
-  function mline(text, n) { return text.split('\n')[n]; }
-
-  // graph: B's edits on the left, the version of convert_weights() they rest on at the right
-  var LAND = 48.0;
-  function graph() {
-    var g = s('svg', { width: 1212, height: 270, viewBox: '0 0 1212 270' }), wrap = h('div', { class: 'gwrap' }, [g]);
-    function edge(d, a, color) {
-      [['rgba(250,248,245,.6)', null], [color, LAND]].forEach(function (c) {
+  // Premise graph: B's edits on the left, the version of convert_weights() they rest on at the right
+  wire(2270, 1204, 2270, 1320, [[48.2, null]]);
+  board.appendChild(pop(h('span', { class: 'glab', style: 'left:2096px;top:1284px;color:#f0705a', text: 'Premise records' }), [[48.6, null]]));
+  (function () {
+    var W = 1060, g = s('svg', { width: W, height: 330, style: 'position:absolute;left:0;top:0' }), kids = [g];
+    var GREEN = [79.9, 80.1, 80.3], GW = 80.5;
+    function edge(d, a, color, tg) {
+      [['#9da0a8', null], [color, LAND], ['#6aab73', tg]].forEach(function (c) {
         var p = s('path', { d: d, fill: 'none', stroke: c[0], 'stroke-width': 3, 'stroke-linecap': 'round', pathLength: 1, 'stroke-dasharray': 1 });
-        g.appendChild(at(p, function (e, t) {
-          var q = inAt(t, a, .5); e.setAttribute('stroke-dashoffset', (1 - q).toFixed(4));
-          vis(e, q > 0 ? (c[1] == null ? 1 : inAt(t, c[1], .5)) : 0);
-        }));
+        g.appendChild(at(p, function (e, t) { var q = inAt(t, a, .5); e.setAttribute('stroke-dashoffset', (1 - q).toFixed(4)); vis(e, q > 0 ? (c[1] == null ? 1 : inAt(t, c[1], .5)) : 0); }));
       });
     }
-    function node(x, y, w, text, a, mark, color) {
-      var ring = at(h('span', { class: 'ring' }), function (e, t) { e.style.boxShadow = 'inset 0 0 0 2px ' + color; vis(e, inAt(t, LAND, .5)); });
-      var mk = at(h('span', { class: 'mk', text: mark }), function (e, t) { e.style.color = color; vis(e, inAt(t, LAND, .5)); });
-      wrap.appendChild(pop(h('div', { class: 'node', style: 'left:' + x + 'px;top:' + y + 'px;width:' + w + 'px' }, [text, ring, mk]), a));
+    function ringed(el, color, tg) {
+      el.appendChild(at(h('span', { class: 'ring' }), function (e, t) { e.style.boxShadow = 'inset 0 0 0 2px ' + (t >= tg ? '#6aab73' : color); vis(e, Math.max(inAt(t, LAND, .5), inAt(t, tg, .3))); }));
+      return el;
     }
-    var t0 = 38.4, st = .45, ys = [18, 96, 174];
+    function node(x, y, w, text, a, mark, color, tg) {
+      var mk = at(h('span', { class: 'mk' }), function (e, t) { var ok = t >= tg; e.textContent = ok ? '\u2713' : mark; e.style.color = ok ? '#6aab73' : color; vis(e, inAt(t, LAND, .5)); });
+      var n = pop(ringed(h('div', { class: 'node', style: 'left:' + x + 'px;top:' + y + 'px;width:' + w + 'px' }, [text, mk]), color, tg), a);
+      kids.push(n); return n;
+    }
+    var ys = [76, 150, 224];
     FILES.forEach(function (f, i) {
-      var a = t0 + st * (2 + i), y = ys[i] + 23, ye = 96 + i * 24;
-      node(330, ys[i], 250, (i ? 'Write ' : 'Edit ') + f, a, '✗', '#f0705a');
-      edge('M580,' + y + ' C700,' + y + ' 680,' + ye + ' 800,' + ye, a + .2, '#f0705a');
-      wrap.appendChild(pop(h('span', { class: 'glab', style: 'left:596px;top:' + (i === 2 ? 206 : ys[i] - 6) + 'px', text: 'RESTS_ON' }), a + .3));
+      var a = 48.2 + .55 * i, y = ys[i] + 25, ye = 155 + i * 20;
+      node(290, ys[i], 280, (i ? 'Write ' : 'Edit ') + f, a, '\u2717', '#f75464', GREEN[i]);
+      edge('M570,' + y + ' C640,' + y + ' 620,' + ye + ' 690,' + ye, a + .2, '#f75464', GREEN[i]);
+      var lab = pop(h('span', { class: 'glab', style: 'left:584px;top:' + (i === 2 ? 256 : ys[i] - 6) + 'px', text: 'RESTS_ON' }), a + .3);
+      if (i === 1) EL.rests = lab;
+      kids.push(lab);
     });
-    node(24, 96, 222, 'Write warmup.py', t0 + st * 6, '▲', '#f2a05c');
-    edge('M246,119 H330', t0 + st * 6 + .2, '#f2a05c');
-    wrap.appendChild(pop(h('span', { class: 'glab', style: 'left:24px;top:150px', text: 'calls log_width()' }), t0 + st * 6 + .3));
-    var ring = at(h('span', { class: 'ring' }), function (e, t) { e.style.boxShadow = 'inset 0 0 0 2px #f0705a'; vis(e, inAt(t, LAND, .5)); });
+    node(20, 150, 230, 'Write warmup.py', 50.4, '\u25B2', '#f2c55c', GW);
+    edge('M250,175 H290', 50.6, '#f2c55c', GW);
+    kids.push(pop(h('span', { class: 'glab', style: 'left:20px;top:208px', text: 'calls log_width()' }), 50.7));
     var sub = h('span', { class: 'sub' }, [
       at(h('span', { text: 'the version Agent B read' }), function (e, t) { vis(e, 1 - inAt(t, LAND, .4)); }),
-      at(h('span', {}, ['on main no longer takes ', h('mark', { text: 'input_dtype' })]), function (e, t) { vis(e, inAt(t, LAND + .2, .4)); })
-    ]);
-    wrap.appendChild(pop(h('div', { class: 'node sym', style: 'left:800px;top:64px;width:412px' }, ['kernels.py#convert_weights', sub, ring]), t0));
-    wrap.appendChild(pop(h('span', { class: 'land', style: 'left:800px;top:22px', text: 'Agent A’s change lands on main' }), LAND - .2));
-    return wrap;
+      at(h('span', {}, ['on main no longer takes ', h('mark', { text: 'input_dtype' })]), function (e, t) { vis(e, inAt(t, LAND + .2, .4)); })]);
+    EL.sym = pop(ringed(h('div', { class: 'node sym', style: 'left:690px;top:123px;width:356px' }, ['kernels.py#convert_weights', sub]), '#f75464', GW), 47.1);
+    kids.push(EL.sym);
+    EL.land = pop(h('span', { class: 'land', style: 'left:692px;top:86px', text: 'Agent A\u2019s change lands on main' }), LAND - .2);
+    kids.push(EL.land);
+    island(1740, 1320, W, 330, '', [
+      h('div', { class: 'ihead' }, ['Premise graph', h('span', { class: 'sub', text: 'what each edit rests on' }), h('span', { class: 'sp' }),
+        pop(h('span', { class: 'pill ok', text: '\u2713 ' + D.safe.split(': ')[1] }), GW + .1), h('span', { class: 'pill rec' }, [h('i'), 'recording'])]),
+      h('div', { style: 'position:absolute;left:0;top:0;width:100%;height:100%' }, kids)
+    ], [[44.6, null]]);
+  })();
+
+  /* ---------- camera: [start, duration, centre x, centre y, zoom] on the board ---------- */
+  var SHOTS = [
+    [0, 0, 840, 660, .66],         // establishing: person and both agents
+    [3.6, 1.1, 1050, 456, 1.17],    // Agent A
+    [9.1, 1.1, 2270, 414, 1.17],    // A's edit
+    [14.7, 1.2, 1050, 1076, 1.17],  // Agent B
+    [19.9, 1.1, 2270, 1073, 1.17],  // B's callers
+    [26.5, 1.3, 3340, 728, 1.17],   // the merges
+    [34.0, 1.1, 4410, 724, 1.1],    // the test
+    [36.5, .8, 4410, 724, 1.17],    // push in on the failure
+    [41.9, 1.2, 2540, 900, .25],    // pull back over the whole board for the rewind
+    [45.5, 1.2, 1050, 1076, 1.17],  // Agent B again
+    [47.5, 1.2, 2270, 1572, 1.15],  // the graph
+    [60.3, 1.2, 1050, 1348, 1.17],  // the briefing in B's island
+    [72.8, 1.2, 2270, 1073, 1.17],  // the fix
+    [79.1, 1.1, 2270, 1572, 1.15],  // the graph turns green
+    [82.2, 1.2, 3340, 728, 1.17],   // merge
+    [84.6, 1.1, 4410, 724, 1.17]    // test
+  ];
+  function camera(t) {
+    var i = 0;
+    while (i + 1 < SHOTS.length && t >= SHOTS[i + 1][0]) i++;
+    var to = SHOTS[i], from = SHOTS[Math.max(i - 1, 0)], q = to[1] ? ez5((t - to[0]) / to[1]) : 1;
+    var x = from[2] + (to[2] - from[2]) * q, y = from[3] + (to[3] - from[3]) * q, z = Math.exp(Math.log(from[4]) + (Math.log(to[4]) - Math.log(from[4])) * q);
+    // long pans pull back a little in the middle, so the eye keeps its bearings
+    var far = Math.sqrt(Math.pow(to[2] - from[2], 2) + Math.pow(to[3] - from[3], 2));
+    if (from[4] > .5 && to[4] > .5) z *= 1 - Math.min(.2, far / 7000) * Math.sin(Math.PI * q);
+    return [x, y, z];
   }
 
-  var pr = h('section', { class: 'panel repo' }, [
-    rpage(.3, 6.2, 'The repository', '', [h('div', { style: 'margin-top:14px' }, [tree(1208, .8)])]),
-    rpage(6.4, 14.8, 'Agent A’s key edit', 'kernels.py, branch a', [h('div', { class: 'box' }, [
-      pop(row('del', '−', D.oldSig), 6.5), pop(row('add', '+', D.newSig, false), 6.7),
-      pop(row('del', '−', D.gone[0]), 7.0), pop(row('del', '−', D.gone[1], false), 7.1)])]),
-    rpage(15.0, 21.0, 'Agent B’s new callers', 'branch b, in files A never touched', FILES.map(function (f, i) {
-      return pop(h('div', {}, [h('p', { class: 'flabel', text: f + ', line ' + D.lines[f] }), row('add', '+', D.calls[f].replace(/^ +/, ''))]), 15.2 + i * .5);
-    })),
-    rpage(21.3, 27.4, 'main', '', [h('div', { style: 'margin-top:10px' }, [tree(1208, -9, 22.0, 23.3)]), h('div', { class: 'box', style: 'margin-top:22px' }, [
-      pop(row('cmd', '$', 'git merge --no-edit a'), 21.6), pop(row('out', '', mline(D.mergeA, 1)), 22.0), pop(row('out', '', mline(D.mergeA, 6)), 22.0),
-      pop(row('cmd', '$', 'git merge --no-edit b'), 22.9), pop(row('out', '', mline(D.mergeB, 0)), 23.3), pop(row('out', '', mline(D.mergeB, 5)), 23.3)])]),
-    rpage(27.6, 35.2, 'main', 'after both merges', [h('div', { class: 'box', style: 'margin-top:22px' }, [
-      pop(row('cmd', '$', D.testCmd), 27.8),
-      // two leading spaces cut from the File and assert lines so the longest one fits at 18px
-      pop(row('out tb', '', mline(D.traceback, 0)), 29.6), pop(row('out tb', '', mline(D.traceback, 2).slice(2)), 29.6), pop(row('out tb', '', mline(D.traceback, 3).slice(2)), 29.6),
-      pop(row('err tb', '', D.error, false), 30.0)])]),
-    show(h('div', { class: 'page' }, [h('div', { class: 'rtitle' }, ['Premise graph', h('span', { text: 'what each edit rests on' }), h('span', { class: 'live', text: '● recording' })]), graph()]), 36, 60.9),
-    rpage(61.1, 65.5, 'Agent B’s fix', 'branch b, after git merge main', [
-      pop(h('div', {}, [h('p', { class: 'flabel', text: 'cpu.py, line 7' }), row('del', '−', D.calls['cpu.py'].replace(/^ +/, '')),
-        row('add', '+', D.calls['cpu.py'].replace(/^ +/, '').replace(', input_dtype="bf16")', ')'))]), 61.4),
-      pop(h('div', {}, [h('p', { class: 'flabel', text: 'width_log.py, line 5' }), row('add', '+', D.calls['width_log.py'].replace(/^ +/, '').replace(', input_dtype="bf16")', ')'))]), 61.8),
-      pop(h('div', {}, [h('p', { class: 'flabel', text: 'test_cpu.py, line 6' }), row('add', '+', D.calls['test_cpu.py'].replace(/^ +/, '').replace(', input_dtype="bf16")', ')'))]), 62.2)]),
-    rpage(65.7, 99, 'main', '', [h('div', { style: 'margin-top:10px' }, [tree(1208, -9, -9, 66.3)]), h('div', { class: 'box', style: 'margin-top:22px' }, [
-      pop(row('cmd', '$', 'git merge --no-edit b'), 65.9), pop(row('out', '', mline(D.mergeBFixed, 1)), 66.3), pop(row('out', '', mline(D.mergeBFixed, 6)), 66.3),
-      pop(row('cmd', '$', D.testCmd), 66.6), pop(row('ok', '✓', 'exit status 0: the test passes', false), 67.0)])])
-  ]);
-  stage.appendChild(pr);
+  /* ---------- pointer: [arrive, travel time, target, fx, fy, click] ; targets are measured on the board ---------- */
+  var PATH = [
+    [0, 0, null, 1500, 900],
+    [1.6, 1.3, 'person', 1.08, .7],
+    [4.8, 1.3, 'aAsk', .8, .55, 4.9], [6.7, .5, 'aSend', .5, .55, 6.8],
+    [10.5, 1.4, 'delMark', .5, .8],
+    [16.0, 1.4, 'bAsk', .8, .55, 16.1], [18.0, .5, 'bSend', .5, .55, 18.1],
+    [21.5, 1.6, 'cpuMark', .5, .8],
+    [28.0, 1.5, 'mergea', .5, .6, 28.1], [28.9, .6, 'mergeb', .5, .6, 29.0],
+    [35.3, 1.3, 'run', .5, .6, 35.4], [37.6, 1.0, 'err', .3, .8],
+    [43.3, 1.4, null, 2540, 1330],
+    [46.8, 1.3, 'bSend', .5, .55, 46.9],
+    [50.6, 1.7, 'rests', .5, 1],
+    [55.2, .8, 'land', .9, 1],
+    [61.7, 1.4, 'lead', .04, 1.1],
+    [66.3, .8, 'oldMark', .5, .9],
+    [72.6, .8, 'site', .34, .6, 72.7],
+    [74.3, 1.4, 'cpuMark', .5, .8],
+    [80.2, 1.1, 'sym', .5, .95],
+    [83.6, 1.4, 'mergeb', .5, .6, 83.7],
+    [85.9, 1.3, 'run', .5, .6, 86.0], [87.4, .9, 'pass', .2, .9]
+  ];
+  var CLICKS = PATH.filter(function (p) { return p[5]; }).map(function (p) { return p[5]; });
+  var pts = [];   // PATH resolved to board coordinates by measure()
+  function pointer(t) {
+    var i = 0;
+    while (i + 1 < PATH.length && t >= PATH[i + 1][0] - PATH[i + 1][1]) i++;
+    if (!i) return pts[0];   // i is now the waypoint being travelled to, or already reached
+    var a = pts[i - 1], b = pts[i], p = cl((t - (PATH[i][0] - PATH[i][1])) / PATH[i][1]);
+    p = 1 - Math.pow(1 - ez(p), 1.7);   // quick start, long slow arrival
+    // a shallow arc instead of a straight line
+    var dx = b[0] - a[0], dy = b[1] - a[1], bow = (i % 2 ? -1 : 1) * .12, cx = (a[0] + b[0]) / 2 - dy * bow, cy = (a[1] + b[1]) / 2 + dx * bow, u = 1 - p;
+    return [u * u * a[0] + 2 * u * p * cx + p * p * b[0], u * u * a[1] + 2 * u * p * cy + p * p * b[1]];
+  }
 
-  // panel geometry per beat: [x, y, w, h, opacity]
-  var LAY = {
-    std: { a: [16, 56, 616, 278, 1], b: [648, 56, 616, 278, 1], r: [16, 346, 1248, 250, 1] },
-    repo: { a: [16, 56, 616, 50, .6], b: [648, 56, 616, 50, .6], r: [16, 118, 1248, 478, 1] },
-    graph: { a: [16, 56, 616, 210, 1], b: [648, 56, 616, 210, 1], r: [16, 278, 1248, 318, 1] },
-    brief: { a: [16, 56, 616, 210, 0], b: [16, 56, 1248, 540, 1], r: [16, 278, 1248, 318, 0] }
-  };
-  var KEYS = [[0, 'std'], [21.0, 'repo'], [35.4, 'graph'], [50.5, 'brief'], [60.5, 'graph'], [65.5, 'repo']];
-  var PANELS = { a: pa, b: pb, r: pr };
-  items.push(function (t) {
-    var i = 0, k, j;
-    while (i + 1 < KEYS.length && t >= KEYS[i + 1][0]) i++;
-    var to = LAY[KEYS[i][1]], from = LAY[KEYS[Math.max(i - 1, 0)][1]], p = ez((t - KEYS[i][0]) / .7);
-    var dim = { a: 1 - .62 * Math.max(win(t, 12, 21), win(t, 38, 46), win(t, 60.5, 65.5)), b: 1 - .62 * win(t, 4, 12), r: 1 };
-    for (k in PANELS) {
-      var v = []; for (j = 0; j < 5; j++) v[j] = from[k][j] + (to[k][j] - from[k][j]) * p;
-      var st = PANELS[k].style;
-      st.left = v[0].toFixed(1) + 'px'; st.top = v[1].toFixed(1) + 'px'; st.width = v[2].toFixed(1) + 'px'; st.height = v[3].toFixed(1) + 'px';
-      vis(PANELS[k], v[4] * dim[k]);
-    }
-    pr.style.borderColor = t >= 30 && t < 35.2 ? 'rgba(240,112,90,' + (.2 + .6 * inAt(t, 30, .4)).toFixed(3) + ')' : '';
-    pb.style.zIndex = t >= 50.5 && t < 61.3 ? 2 : '';
+  /* ---------- callouts: [open, close, step, text, x, y, width, target, fx, fy] in frame pixels ---------- */
+  var CAPTIONS = [
+    [0.9, 3.6, 1, 'One repository. Two coding agents, each working on its own branch.', 500, 304, 520],
+    [5.0, 7.5, 2, 'A person gives Agent A its task: remove a parameter.', 330, 402, 560, 'aAsk', .3, 1],
+    [10.7, 14.6, 2, 'Agent A removes input_dtype from convert_weights() and updates the three callers that existed.', 330, 384, 620, 'delMark', .5, 1],
+    [16.25, 18.9, 3, 'Meanwhile, a person gives Agent B its task on another branch.', 330, 402, 600, 'bAsk', .3, 1],
+    [21.7, 26.4, 3, 'Agent B read the old convert_weights() and built on it: three new callers pass input_dtype, in files A never touched.', 330, 496, 640, 'testMark', .5, 1],
+    [29.5, 33.9, 4, 'Both branches merge into main. Git reports no conflict: the agents changed different files, so nothing warned anyone.', 330, 432, 640, 'outB', .3, 1],
+    [37.8, 41.8, 5, 'The test runs on main and fails. Agent A removed input_dtype; Agent B\u2019s new callers still pass it.', 330, 396, 620, 'err', .3, 1],
+    [43.0, 45.6, 0, 'Rewind. Same two agents, same edits. This time Premise is recording.', 330, 218, 620],
+    [50.8, 55.0, 6, 'As Agent B reads and edits, Premise records what each edit rests on. Three rest on convert_weights(), the version B read.', 300, 432, 680, 'rests', .5, 1],
+    [56.2, 60.2, 6, 'When Agent A\u2019s change lands on main, those edges turn red: the code they rest on has changed.', 300, 432, 640, 'sym', .2, 1],
+    [62.1, 65.3, 7, 'At the end of Agent B\u2019s turn, Premise tells the agent, inside its own session.', 330, 250, 620, 'what', .3, 1],
+    [67.2, 72.2, 7, 'The briefing names what changed, shows the old and new signature, and lists the call sites to update.', 330, 594, 660, 'built', .3, 1],
+    [75.9, 79.0, 8, 'Agent B brings main into its branch and updates the three call sites.', 330, 496, 600, 'testFixed', .3, 1],
+    [87.0, 89.8, 8, 'Agent B merges, and this time the test passes on main.', 330, 396, 560, 'pass', .3, 1]
+  ];
+  var tgs = [];   // callout targets on the board, from measure()
+
+  function at2(key, fx, fy) {
+    var r = EL[key].getBoundingClientRect(), b = board.getBoundingClientRect(), k = b.width / 5080;
+    return [(r.left - b.left + r.width * fx) / k, (r.top - b.top + r.height * fy) / k];
+  }
+  function measure() {
+    board.className = 'measuring';
+    pts = PATH.map(function (p) { return p[2] ? at2(p[2], p[3], p[4]) : [p[3], p[4]]; });
+    tgs = CAPTIONS.map(function (c) { return c[7] ? at2(c[7], c[8], c[9]) : null; });
+    board.className = '';
+  }
+
+  /* ---------- screen-space layer ---------- */
+  function note() { return ['Re-enactment of the race ', h('code', { text: 'premise demo' }), ' builds.']; }
+  var actDot = h('span', { class: 'dot' }), actText = h('span');
+  var hud = h('div', { id: 'hud' }, [
+    h('div', { class: 'chipbar glass', style: 'left:16px' }, [h('span', { class: 'word' }, ['premise', h('i', { text: '.' })]), h('span', { class: 'sep' }), actDot, actText]),
+    h('div', { class: 'chipbar glass', style: 'right:16px' }, note())]);
+  stage.appendChild(hud);
+  var wire2 = s('line', { stroke: '#f2c55c', 'stroke-width': 2, 'stroke-linecap': 'round' }), dot2 = s('circle', { r: 5, fill: '#f2c55c' });
+  var wireSvg = s('svg', { id: 'wire', width: 1280, height: 720 }, [wire2, dot2]);
+  hud.appendChild(wireSvg);
+  var boxes = CAPTIONS.map(function (c) {
+    var e = h('div', { class: 'callout glass' + (c[2] ? '' : ' big'), style: 'left:' + c[4] + 'px;top:' + c[5] + 'px;width:' + c[6] + 'px' },
+      [c[2] ? h('span', { class: 'step', text: c[2] + ' of ' + STEPS }) : h('span', { class: 'ic', text: '\u21BA' }), h('p', { text: c[3] })]);
+    hud.appendChild(e); return e;
   });
+  var ring = s('circle', { r: 8, fill: 'none', stroke: '#fff', 'stroke-width': 2.5 });
+  // an arrow pointer in the familiar shape, drawn here: black with a white outline
+  var arrow = s('path', { d: 'M1 1V21.500L6.200 16.700l3.400 8 3.500-1.500-3.400-7.800h7.100z', fill: '#000', stroke: '#fff', 'stroke-width': 1.7, 'stroke-linejoin': 'round' });
+  var cursor = s('svg', { id: 'cursor', width: 1280, height: 720 }, [ring, s('g', {}, [arrow])]);
+  hud.appendChild(cursor);
 
-  // rewind card
-  var rwIcon = h('div', { class: 'ic', text: '↺' }), rwBar = h('i');
-  stage.appendChild(at(h('div', { id: 'rw', class: 'over' }, [rwIcon, h('h2', { text: 'Same race, with Premise recording' }), h('div', { class: 'bar' }, [rwBar])]), function (e, t) {
-    vis(e, win(t, 34.4, 38.0, .45));
-    rwIcon.style.transform = 'rotate(' + (-360 * ez((t - 34.6) / 2.2)).toFixed(1) + 'deg)';
-    rwBar.style.transform = 'scaleX(' + (1 - ez((t - 34.8) / 2.4)).toFixed(4) + ')';
-  }));
-
-  var capText = h('p');
-  stage.appendChild(at(h('div', { id: 'cap' }, [capText]), function (e, t) {
-    var o = 0, i, c;
-    for (i = 0; i < CAPTIONS.length; i++) { c = CAPTIONS[i]; if (t >= c[0] && t < c[1]) { capText.textContent = c[2]; o = win(t, c[0], c[1], .22); } }
-    capText.style.opacity = o.toFixed(3);
-    vis(e, 1 - inAt(t, 69.5, .5));
-  }));
-
-  stage.appendChild(show(h('div', { id: 'end', class: 'over' }, [
-    pop(h('h1', { text: 'Every edit rests on a premise.' }), 69.9),
-    pop(h('h2', { text: 'Premise tells your coding agent when that premise changes.' }), 71.2),
-    pop(h('p', { class: 'url', text: 'https://github.com/unshDee/premise' }), 72.2),
-    note()
-  ]), 69.5));
+  var end = h('div', { id: 'end' }, [
+    pop(h('h1', { text: 'Every edit rests on a premise.' }), 90.3),
+    pop(h('h2', { text: 'Premise tells your coding agent when that premise changes.' }), 91.4),
+    pop(h('p', { class: 'url', text: 'https://github.com/unshDee/premise' }), 92.3),
+    h('p', { class: 'note' }, note())]);
+  stage.appendChild(fade(end, [[89.9, null]]));
 
   function seek(ms) {
-    var t = Math.max(0, Math.min(DURATION, ms)) / 1000;
-    for (var i = 0; i < items.length; i++) items[i](t);
+    var t = Math.max(0, Math.min(DURATION, ms)) / 1000, i, c;
+    for (i = 0; i < items.length; i++) items[i](t);
+    var cam = camera(t), z = cam[2];
+    function sx(p) { return [640 + (p[0] - cam[0]) * z, 360 + (p[1] - cam[1]) * z]; }
+    board.style.transform = 'translate(' + (640 - cam[0] * z).toFixed(2) + 'px,' + (360 - cam[1] * z).toFixed(2) + 'px) scale(' + z.toFixed(5) + ')';
+    actDot.className = 'dot' + (t >= 44.4 ? ' on' : ''); actText.textContent = t >= 44.4 ? 'With Premise recording' : 'Without Premise';
+
+    // callouts: one at a time, with a line to what they explain
+    var lineOn = 0;
+    for (i = 0; i < CAPTIONS.length; i++) {
+      c = CAPTIONS[i];
+      var o = Math.min(ez((t - c[0]) / .25), ez((c[1] - t) / .2));
+      vis(boxes[i], o);
+      boxes[i].style.transform = 'scale(' + (.92 + .08 * o).toFixed(4) + ')';
+      if (o > 0 && tgs[i]) {
+        var p = sx(tgs[i]), x0 = c[4], y0 = c[5], x1 = x0 + c[6], y1 = y0 + boxes[i].offsetHeight;
+        wire2.setAttribute('x1', Math.max(x0 + 24, Math.min(x1 - 24, p[0])).toFixed(1)); wire2.setAttribute('y1', (p[1] < y0 ? y0 : y1).toFixed(1));
+        wire2.setAttribute('x2', p[0].toFixed(1)); wire2.setAttribute('y2', p[1].toFixed(1));
+        dot2.setAttribute('cx', p[0].toFixed(1)); dot2.setAttribute('cy', p[1].toFixed(1));
+        lineOn = o;
+      }
+    }
+    vis(wireSvg, lineOn);
+
+    // pointer
+    var cp = sx(pointer(t)), press = 0, rp = -1;
+    for (i = 0; i < CLICKS.length; i++) { if (t >= CLICKS[i] - .05 && t < CLICKS[i] + .14) press = 1; if (t >= CLICKS[i] && t < CLICKS[i] + .45) rp = (t - CLICKS[i]) / .45; }
+    arrow.parentNode.setAttribute('transform', 'translate(' + cp[0].toFixed(2) + ',' + cp[1].toFixed(2) + ') scale(' + (press ? 1.22 : 1.42) + ')');
+    ring.setAttribute('cx', cp[0].toFixed(2)); ring.setAttribute('cy', cp[1].toFixed(2));
+    ring.setAttribute('r', (8 + 22 * Math.max(rp, 0)).toFixed(2)); ring.setAttribute('opacity', rp < 0 ? 0 : (.75 * (1 - rp)).toFixed(3));
+    vis(cursor, 1 - inAt(t, 89.9, .4));
+    vis(hud, 1 - inAt(t, 89.9, .5));
   }
   window.seek = seek; window.DURATION = DURATION; window.CAPTIONS = CAPTIONS; window.DATA = D;
 
   /* ---------- player (not used when rendering frames) ---------- */
   var render = /[?&]render\b/.test(location.search), fit = document.getElementById('fit');
+  var now = 0;
+  measure();
+  // positions depend on text metrics, so measure again once the web fonts are in
+  window.READY = (document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve()).then(function () { measure(); seek(now); return true; });
   if (render) {
     document.body.className = 'render';
     fit.style.cssText = 'width:1280px;height:720px';
@@ -434,10 +604,11 @@
     return;
   }
   var pp = document.getElementById('pp'), scrub = document.getElementById('scrub'), clock = document.getElementById('clock');
-  var now = 0, playing = true, last = null;
+  var playing = true, last = null;
   function size() {
     var k = Math.min(innerWidth / 1280, (innerHeight - 52) / 720);
     fit.style.width = 1280 * k + 'px'; fit.style.height = 720 * k + 'px'; stage.style.transform = 'scale(' + k + ')';
+    measure();
   }
   function fmt(ms) { var x = Math.floor(ms / 1000); return Math.floor(x / 60) + ':' + ('0' + x % 60).slice(-2); }
   function draw() {
