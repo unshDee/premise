@@ -521,27 +521,27 @@ sess-b_05, test_cpu.py,  import, ["test_cpu_conversion_keeps_every_weight"]</pre
     <div class="rv">
       <details>
         <summary>Which languages does it support?</summary>
-        <p>Python today, at the level of single functions. Other files are tracked as one whole-file hash.</p>
+        <p>Python, at the level of single functions. It parses with tree-sitter, which has grammars for most languages; Python is the one wired up today. Every other file is already tracked as a whole-file hash.</p>
       </details>
       <details>
         <summary>What kinds of change does it name?</summary>
-        <p>Changes to how a function is called, and to the literals and errors visible in its own body. A change in what it computes, in the shape of what it returns, or in an error raised further down is not named yet.</p>
+        <p>The ones that break callers without a git conflict: a function that gains or loses a parameter, or is renamed or removed, plus the literals and errors visible in its body. A change in what a function computes or returns is not named yet.</p>
       </details>
       <details>
         <summary>Does it follow every call?</summary>
-        <p>Not yet. Inherited methods, values returned from calls, dynamic dispatch and star imports are not followed today.</p>
+        <p>It follows direct calls to imported and local functions. Inherited methods, values returned from calls, dynamic dispatch and star imports are not followed yet.</p>
       </details>
       <details>
-        <summary>Who gets told?</summary>
-        <p>The branch whose calls went stale. When the function's author merges last, nobody is told yet: the replay checks that direction, the live check does not.</p>
+        <summary>Who gets told, and when?</summary>
+        <p>The agent whose code went stale, at the end of its turn and before it merges, while it still has the context to fix it. The other direction, when the function's author merges last, is checked in the replay and is not live yet.</p>
       </details>
       <details>
-        <summary>Does it check the fix?</summary>
-        <p>No. Premise records that the agent rewrote the call, not whether the rewrite is correct.</p>
+        <summary>Does Premise use a model?</summary>
+        <p>No. The recorder and the check are deterministic code, so the graph holds only what happened, never a guess. It tracks that a flagged call was rewritten; judging whether the rewrite is right stays with your tests.</p>
       </details>
       <details>
-        <summary>Is this a new idea?</summary>
-        <p>No. Premise is a practical implementation of an established idea. The README lists the <a href="https://github.com/unshDee/premise#prior-art">prior art</a>.</p>
+        <summary>Why not rely on tests or a merge queue?</summary>
+        <p>They run after the work is done, and catch a break only where a test happens to cover it. Premise tells the agent earlier, and names the function that changed and the calls that rest on it. It works alongside them.</p>
       </details>
     </div>
   </div>
