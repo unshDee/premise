@@ -1,0 +1,28 @@
+name: site
+
+# Deploys site/ to the Cloudflare Pages project `premise` (premise.anshdawda.me)
+# on every push that changes it. Needs two repository secrets:
+# CLOUDFLARE_API_TOKEN (Account · Cloudflare Pages · Edit) and CLOUDFLARE_ACCOUNT_ID.
+on:
+  push:
+    branches: [main, contracts]
+    paths: ["site/**", ".github/workflows/site.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency: site
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      # The explainer's source and renders are not served (the video is on YouTube), nor is the credits note.
+      - run: rsync -a --exclude 'media/explainer*.mp4' --exclude media/explainer.vtt --exclude explainer.html --exclude CREDITS.md site/ dist/
+      - uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: pages deploy dist --project-name=premise --branch=main
