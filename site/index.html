@@ -570,7 +570,7 @@ sess-b_05, test_cpu.py,  import, ["test_cpu_conversion_keeps_every_weight"]</pre
       </details>
       <details>
         <summary>Who gets told, and when?</summary>
-        <p>The agent whose code went stale, at the end of its turn and before it merges, while it still has the context to fix it. The other direction, when the function's author merges last, is checked in the replay and is not live yet.</p>
+        <p>Both sides of a race, each at the end of its turn and before it merges: the agent whose calls went stale, and the agent that changed a function main has since gained callers of. If both sides changed the same function, Premise leaves it to git's conflict.</p>
       </details>
       <details>
         <summary>Does Premise use a model?</summary>
