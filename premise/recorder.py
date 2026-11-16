@@ -211,7 +211,7 @@ def parse(src, suffix, rel):
     return out, imports
 
 
-def module_file(module, level, importer, root):
+def module_file(module, level, importer, root, is_file=Path.is_file):
     """File a module name refers to, or None (third-party, stdlib, namespace package).
     ponytail: looks in every directory from the importer up to the repo root
     (nearest first) and in src/; no sys.path, no installed packages."""
@@ -225,12 +225,12 @@ def module_file(module, level, importer, root):
         if parts:
             cands.insert(0, b.joinpath(*parts).with_suffix(".py"))
         for cand in cands:
-            if cand.is_file():
+            if is_file(cand):
                 return cand
     return None
 
 
-def resolve_calls(written, here, imports, path, root):
+def resolve_calls(written, here, imports, path, root, read=Path.read_bytes, is_file=Path.is_file):
     """What the freshly written symbols call.
 
     Returns (targets, method_leafs, pairs): targets are symbol entries (current
@@ -240,13 +240,15 @@ def resolve_calls(written, here, imports, path, root):
     are {caller, callee} version keys, one per resolved call.
     ponytail: no scope analysis, so a local variable that shadows an import
     still resolves to the import. Inherited methods are not found.
+    `read` and `is_file` let `premise check` resolve against a commit's tree
+    instead of the files on disk.
     """
     cache = {path: ({e["name"]: e for e in here}, imports)}
 
     def file_of(f):
         if f not in cache:
             rel = str(f.relative_to(root)) if f.is_relative_to(root) else str(f)
-            syms, imp = parse(f.read_bytes(), f.suffix, rel)
+            syms, imp = parse(read(f), f.suffix, rel)
             cache[f] = ({e["name"]: e for e in syms}, imp)
         return cache[f]
 
@@ -264,12 +266,12 @@ def resolve_calls(written, here, imports, path, root):
             if rest:  # `from pkg import mod` then `mod.f()`
                 cands.append((f"{module}.{name}".strip("."), ".".join(rest)))
             for module, qual in cands:
-                g = module_file(module, level, f, root)
+                g = module_file(module, level, f, root, is_file)
                 found = found or (g and find(qual, g, hops=hops - 1))
         elif head in imports["mod"]:
             full = imports["mod"][head].split(".") + rest
             for k in range(len(full) - 1, 0, -1):
-                g = module_file(".".join(full[:k]), 0, f, root)
+                g = module_file(".".join(full[:k]), 0, f, root, is_file)
                 found = found or (g and find(".".join(full[k:]), g, hops=hops - 1))
         else:  # a method on a name this span, its class or the module bound to a class
             key, method = (".".join(parts[:2]), parts[2:]) if head == "self" else (head, rest)
@@ -382,7 +384,9 @@ def statements(p, root, branch):
 
 
 def tell(root, branch, p, decision="block"):
-    """At the end of a turn, hand the agent any breaking stale edit it has not been told about.
+    """At the end of a turn, hand the agent any breaking stale edit, and any
+    function it changed that new code on the base still calls the old way,
+    that it has not been told about.
 
     A Stop hook that prints {"decision": "block", "reason": ...} keeps a Claude
     Code agent working with `reason` as feedback; agy spells it "continue".
@@ -394,8 +398,9 @@ def tell(root, branch, p, decision="block"):
     try:
         from . import check, report
         result = check.check(root, branch, base, tell=True)
-        if result["untold"]:
-            print(json.dumps({"decision": decision, "reason": report.agent_message(result, result["untold"])}))
+        if result["untold"] or result["untold_breaks"]:
+            print(json.dumps({"decision": decision, "reason": report.agent_message(
+                result, result["untold"], result["untold_breaks"])}))
             return True
     except Exception as e:  # the warning is best effort; the turn was already recorded
         print(f"premise tell: {type(e).__name__}: {e}", file=sys.stderr)
