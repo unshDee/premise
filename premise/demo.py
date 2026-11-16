@@ -112,13 +112,14 @@ def commit(wt, message):
     git("commit", "-qm", message, cwd=wt)
 
 
-def build(run):
+def build(run, first="a"):
     """The race, modelled on vllm-project/vllm #65542 and #63711, which merged
     cleanly and broke the main branch (fixed in #65810). A removes the
-    `input_dtype` parameter of convert_weights() and lands on main; B, in another
-    worktree from the same base, adds callers that still pass it, in files A
-    never touches; C (control) edits a different function in the same file.
-    Returns {"repo", "store", "a", "b", "c"} paths. B and C are left unmerged.
+    `input_dtype` parameter of convert_weights(); B, in another worktree from
+    the same base, adds callers that still pass it, in files A never touches;
+    C (control) edits a different function in the same file. `first` (A by
+    default) lands on main; the others are left unmerged.
+    Returns {"repo", "store", "a", "b", "c"} paths.
     ponytail: in the real case B also edited the function A changed; here it does not."""
     shutil.rmtree(run, ignore_errors=True)
     repo, store = new_repo(run)
@@ -163,7 +164,7 @@ def build(run):
     for s, msg in ((a, "convert_weights(): remove input_dtype and the 8-bit activation path"),
                    (b, "CPU path: serve 8-bit weights, log the width"), (c, "describe: no colon")):
         commit(s.cwd, msg)
-    assert git("merge", "--no-edit", "a", cwd=repo).returncode == 0  # A lands first
+    assert git("merge", "--no-edit", first, cwd=repo).returncode == 0
     return {"repo": repo, "store": store, "a": a.cwd, "b": b.cwd, "c": c.cwd}
 
 
@@ -181,3 +182,9 @@ def resolve(paths):
     b.stop()
     commit(b.cwd, "stop passing input_dtype to convert_weights()")
     return told
+
+
+def tell(paths, branch):
+    """The text the Stop hook hands `branch`'s agent at the end of its next turn."""
+    out = Session(paths[branch], f"sess-{branch}", paths["store"]).stop()[1].stdout
+    return json.loads(out)["reason"] if out.strip() else ""

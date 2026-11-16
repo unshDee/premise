@@ -41,7 +41,13 @@ def main():
         con.print(Panel(demo.resolve(paths), border_style="yellow", padding=(0, 2)), "")
         con.print(Rule("3. Agent b merged main and fixed its callers", style="dim"), "")
         con.print(report.render(check.check(cwd)), "")
-        con.print(f"[dim]demo repo: {paths['repo']} (sessions are replayed hook payloads, not live agents)[/dim]")
+        con.print(Rule("4. The other order: b's callers land first, and agent a, who changed the function, is told",
+                       style="dim"), "")
+        other = demo.build(Path(tempfile.mkdtemp(prefix="premise-demo-")) / "run", first="b")
+        os.environ["PREMISE_STORE"] = str(other["store"])
+        con.print(Panel(demo.tell(other, "a"), border_style="yellow", padding=(0, 2)), "")
+        os.environ["PREMISE_STORE"] = str(paths["store"])
+        con.print(f"[dim]demo repos: {paths['repo']}, {other['repo']} (sessions are replayed hook payloads, not live agents)[/dim]")
         con.print("[dim]modelled on vllm-project/vllm #65542 and #63711, which merged cleanly and broke main (fixed in #65810)[/dim]")
         if args.watch:
             args.command = "watch"

@@ -275,6 +275,12 @@ r = check.check(paths["b"])
 assert sorted(f["file"] for f in r["findings"]) == ["cpu.py", "test_cpu.py"], r["findings"]
 assert [f["file"] for f in r["resolved"]] == ["width_log.py"] and not r["indirect"], (r["resolved"], r["indirect"])
 
+# The demo's other order: B's callers land first, and A, the function's author, is told about them.
+paths = demo.build(W / "author", first="b")
+os.environ["PREMISE_STORE"] = str(paths["store"])
+said = demo.tell(paths, "a")
+assert all(f"{f} (" in said for f in ("cpu.py", "width_log.py", "test_cpu.py")) and "warmup.py" not in said, said
+
 paths = demo.build(W / "resolve")
 os.environ["PREMISE_STORE"] = str(paths["store"])
 assert demo.resolve(paths).startswith("Premise: 3 edits")
