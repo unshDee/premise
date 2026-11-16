@@ -431,7 +431,7 @@ examples/       a recorded store to inspect without running anything
 docs/           spike notes and measurements
 ```
 
-## Prior art
+## Related work
 
 Premise is a practical implementation of an established idea, not a new one.
 

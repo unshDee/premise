@@ -27,4 +27,4 @@ Things to know before citing it:
 
 ## Optional
 
-- [Prior art](https://github.com/unshDee/premise/blob/main/README.md#prior-art): Premise is a practical implementation of an established idea, not a new one
+- [Related work](https://github.com/unshDee/premise/blob/main/README.md#related-work): research on coordinating parallel coding agents

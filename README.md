@@ -225,7 +225,7 @@ The warning goes to whichever agent next ends a turn in that worktree.
 
 The full list: [docs/DETAILS.md](docs/DETAILS.md#known-limits).
 
-## Prior art
+## Related work
 
 Related research on coordinating parallel coding agents:
 
