@@ -72,7 +72,7 @@ def model(cwd, base="main"):
     results = []
     for b in (r["branch"] for r in recorded if r["branch"] != base):
         r = check.check(cwd, b, base)
-        if not r["error"] and (r["findings"] or r["resolved"]):
+        if not r["error"] and any(r[x] for x in ("findings", "resolved", "breaks", "breaks_resolved")):
             results.append(r)
     edits = {e["id"]: e for r in results for e in r["edits"]}
     flagged = [dict(f, open=o, branch=r["branch"]) for r in results
@@ -93,10 +93,10 @@ def model(cwd, base="main"):
     for b in set(changes.values()) - {base}:  # where a changer's work reaches the base
         mine = [e["ts"] for e in edits.values() if e["branch"] == b and (e["id"] in changes or e["ts"] < base_ts + 10**9)]
         events.append({"ts": max(base_ts, max(mine) + 1), "type": "land", "lane": b})
-    for b in checked:
-        told = [f["told"] for f in flagged if f["branch"] == b and f["told"]]
+    for r in results:
+        told = [f["told"] for x in ("findings", "resolved", "breaks", "breaks_resolved") for f in r[x] if f["told"]]
         if told:
-            events.append({"ts": min(told), "type": "told", "lane": b})
+            events.append({"ts": min(told), "type": "told", "lane": r["branch"]})
     events.sort(key=lambda e: e["ts"])
     for e in events:
         del e["ts"]  # nanoseconds do not survive JSON numbers; the order is what matters
@@ -123,7 +123,20 @@ def model(cwd, base="main"):
             s["what"] = what(f, s["changes"])
             s["edits"].append({"id": f["edit"], "file": f["file"], "fixed_by": f["fixes"], "verdict": f["verdict"],
                                "where": ", ".join(c + "()" for c in f["callers"] or [] if not c.startswith("<"))})
+        # The other direction: functions this branch changed that callers now on the base still call the old way.
+        cut = {}
+        for o, fs in ((True, r["breaks"]), (False, r["breaks_resolved"])):
+            for f in fs:
+                s = cut.setdefault(f["symbol"], {"name": short(f["symbol"]), "file": f["symbol"].partition("#")[0],
+                                                 "severity": f["severity"], "was": header(f["was"]), "now": header(f["new"]),
+                                                 "changes": [], "callers": []})
+                s["changes"] += [c for c in f["changes"] if c not in s["changes"]]
+                s["what"] = f"was removed on {r['branch']}" if f["new"] is None else f"changed on {r['branch']}: it " + (
+                    "; ".join(s["changes"]).replace("`", "") or f"has a new {f['severity']}")
+                s["callers"].append({"file": f["caller_file"], "where": "" if f["caller"].startswith("<") else f["caller"] + "()",
+                                     "open": o, "verdict": f["verdict"], "edit": f["edit"], "fixed_by": f["fixes"]})
         panels.append({"branch": r["branch"], "merges_cleanly": r["merges_cleanly"], "symbols": list(symbols.values()),
+                       "breaks": list(cut.values()),
                        "built": [{"id": d["edit"], "root": d["root"], "file": d["file"],
                                   "path": " → ".join([short(d["wrote"]), *(n.split(".")[-1] + "()" for n in d["through"])])}
                                  for d in r["built_on"]]})
