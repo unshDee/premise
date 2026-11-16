@@ -361,5 +361,23 @@ code, still, out = cli()
 assert (code, still) == (0, []) and [f["caller_file"] for f in out["breaks_resolved"]] == ["refunds.py"], out
 assert a.stop()[1].stdout == ""
 
+# The other direction, `changed`: A's classify() stops raising after callers of
+# the old one landed on main. The caller that catches the error is briefed with
+# "Re-check" and the check exits 0; the caller that only passes the result on is not reported.
+repo, store = scenario("contract-author-last", {"classify.py": CLASSIFY})
+a, b = (demo.Session(demo.worktree(repo, x), f"s-{x}", store) for x in "ab")
+a.edit("classify.py", "        raise LowConfidence(doc)", "        return None")
+b.write("ingest.py", "from classify import LowConfidence, classify\n\n\ndef ingest(d):\n    try:\n        return classify(d)\n"
+                     "    except LowConfidence:\n        return 'review'\n")
+b.write("log.py", "from classify import classify\n\n\ndef log(d):\n    print(classify(d))\n")
+demo.commit(b.cwd, "b")
+assert demo.git("merge", "--no-edit", "b", cwd=repo).returncode == 0
+result = check.check(a.cwd, tell=True)
+assert [(f["caller_file"], f["verdict"]) for f in result["breaks"]] == [("ingest.py", "changed")], result["breaks"]
+said = report.agent_message(result, [], result["untold_breaks"])
+assert "no longer raises LowConfidence" in said and "Re-check" in said and "ingest.py (ingest)" in said, said
+assert "log.py" not in said, said
+assert cli()[0] == 0, cli()
+
 shutil.rmtree(W)
 print("all checks passed")
