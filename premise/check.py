@@ -219,18 +219,18 @@ def breaks(conn, root, show, branch, now, fork, base_commit, fork_commit, ts):
         files = set(out("diff", "--name-only", "-z", "--diff-filter=AM", fork_commit, base_commit, "--", "*.py")) \
             & {x.partition(":")[2] for x in out("grep", "-lzF", *[a for leaf in leafs for a in ("-e", leaf)],
                                                 base_commit, "--", "*.py")}
-        tree = set(out("ls-tree", "-r", "-z", "--name-only", base_commit)) if files else set()
-        pairs = []
+        tree = {str(root / x) for x in out("ls-tree", "-r", "-z", "--name-only", base_commit)} if files else set()
+        pairs, new, parsed = [], [], {}  # parsed: files read at the base commit, shared by every file's calls
         for f in sorted(files):
             here, imports = recorder.parse(show(base_commit, f), ".py", f)
-            before = recorder.parse(show(fork_commit, f), ".py", f)[0]
-            conn.execute(SNAPSHOT, {"name": now, "syms": here})
-            conn.execute(SNAPSHOT, {"name": fork, "syms": before})
-            old = {e["vkey"] for e in before}
+            old = {e["vkey"] for e in recorder.parse(show(fork_commit, f), ".py", f)[0]}
+            # BREAKS wants a caller on the base that was not at the fork: only the new versions can be one.
+            new += [e for e in here if e["vkey"] not in old]
             pairs += recorder.resolve_calls(
                 [e for e in here if e["vkey"] not in old], here, imports, root / f, root,
                 read=lambda p: show(base_commit, p.relative_to(root)),
-                is_file=lambda p: p.is_relative_to(root) and str(p.relative_to(root)) in tree)[2]
+                is_file=lambda p: str(p) in tree, cache=parsed)[2]
+        conn.execute(SNAPSHOT, {"name": now, "syms": new})
         conn.execute(recorder.CALLS, {"pairs": pairs})
 
     def judge(symbol, was, sig, text):

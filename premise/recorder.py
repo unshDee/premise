@@ -230,7 +230,7 @@ def module_file(module, level, importer, root, is_file=Path.is_file):
     return None
 
 
-def resolve_calls(written, here, imports, path, root, read=Path.read_bytes, is_file=Path.is_file):
+def resolve_calls(written, here, imports, path, root, read=Path.read_bytes, is_file=Path.is_file, cache=None):
     """What the freshly written symbols call.
 
     Returns (targets, method_leafs, pairs): targets are symbol entries (current
@@ -241,9 +241,11 @@ def resolve_calls(written, here, imports, path, root, read=Path.read_bytes, is_f
     ponytail: no scope analysis, so a local variable that shadows an import
     still resolves to the import. Inherited methods are not found.
     `read` and `is_file` let `premise check` resolve against a commit's tree
-    instead of the files on disk.
+    instead of the files on disk; `cache` ({file: parsed}) lets it share the
+    parsed files across calls that all read the same tree.
     """
-    cache = {path: ({e["name"]: e for e in here}, imports)}
+    cache = {} if cache is None else cache
+    cache[path] = ({e["name"]: e for e in here}, imports)
 
     def file_of(f):
         if f not in cache:
