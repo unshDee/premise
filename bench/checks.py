@@ -5,6 +5,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from premise import check, demo
@@ -121,6 +122,14 @@ demo.commit(b.cwd, "b")
 b.bash("PostToolUse")
 got = check.read(repo, "MATCH (t:ToolCall {branch: 'b'}) RETURN t.id AS id")
 assert got == [{"id": "s-b_02"}], got
+
+# Agents run Bash calls in parallel: the hooks in one worktree take turns instead of failing on git's index lock.
+repo, store = scenario("bash-parallel", base)
+s = demo.Session(repo, "s", store)
+with ThreadPoolExecutor(4) as pool:
+    for event in ("PreToolUse", "PostToolUse"):
+        assert [r.returncode for _, r in pool.map(lambda _: s.bash(event), range(4))] == [0] * 4
+assert not (store.parent / "dropped.jsonl").exists()
 
 # --- recorder edge cases ------------------------------------------------------
 # CRLF file: editing one function replaces exactly the version that was read.

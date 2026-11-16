@@ -459,9 +459,9 @@ def from_bash(p, root):
     The snapshot goes through a private index, so the user's index is never
     touched, and it does not matter whether the command also committed.
     No saved snapshot means no baseline: nothing is recorded.
-    ponytail: one saved snapshot per worktree, so two Bash calls running at
-    once in one worktree are recorded as one or not at all; key it by
-    tool_use_id if that matters.
+    ponytail: one saved snapshot per worktree, taken under a file lock, so two
+    Bash calls running at once in one worktree are recorded as one or not at
+    all; key it by tool_use_id if that matters.
     ponytail: only the worktree the hook's cwd is in is snapshotted; a command
     that changes files in another worktree is missed.
     ponytail: the first `git add -A` in a worktree hashes every file once
@@ -492,43 +492,47 @@ def from_bash(p, root):
 
     gitdir = Path(git("rev-parse", "--absolute-git-dir").decode().strip())
     env["GIT_INDEX_FILE"] = str(gitdir / "premise-index")
-    git("add", "-A")
-    # The store itself, where it is not in .gitignore. Not an exclude pathspec:
-    # git add fails on one that names an ignored path.
-    git("rm", "-r", "-q", "--cached", "--ignore-unmatch", ".premise")
-    tree, saved = git("write-tree").decode().strip(), gitdir / "premise-tree"
-    # [commit, ref]; ref is "HEAD" when detached, and the list is empty before the first commit
-    head = (git("rev-parse", "HEAD", "--symbolic-full-name", "HEAD", check=False) or b"").decode().split()
-    if p["hook_event_name"] == "PreToolUse":
-        saved.write_text("\n".join([tree, *head]))
-        return []
-    if not saved.exists():
-        return []
-    old, *was = saved.read_text().split()
-    saved.unlink()  # used once: a later call without its own PreToolUse has no baseline
-    if any((gitdir / f).exists() for f in ("MERGE_HEAD", "REBASE_HEAD", "CHERRY_PICK_HEAD")):
-        return []
-    if was and was != head:
-        if was[1:] != head[1:] or git("merge-base", "--is-ancestor", was[0], head[0], check=False) is None:
-            return []  # another branch, or HEAD did not move forward
-        new = ("rev-list", "--count", f"{was[0]}..{head[0]}")
-        # --exclude takes the name as --branches sees it, without refs/heads/
-        if git(*new) != git(*new, "--not", "--exclude=" + head[1].removeprefix("refs/heads/"),
-                            "--branches", "--remotes", "--tags"):
-            return []  # some of the new commits were already on another ref
-    out = []
-    changed = git("diff", "--name-only", "--no-renames", "-z", old, tree).decode().split("\0")
-    for i, rel in enumerate(filter(None, changed)):
-        before = git("show", f"{old}:{rel}", check=False)
-        try:
-            before = None if before is None else before.decode()
-        except UnicodeDecodeError:
-            continue  # binary: not something an agent's code rests on
-        if (root / rel).is_dir():
-            continue  # a nested repository, which git lists as one entry
-        out.append({**p, "tool_input": {"file_path": str(root / rel)}, "tool_response": {"originalFile": before},
-                    "tool_use_id": p["tool_use_id"] + (f"#{i}" if i else "")})
-    return out
+    import fcntl
+    # Agents run Bash calls in parallel: one snapshot at a time per worktree, or git add fails on the index lock.
+    with open(gitdir / "premise-index.flock", "w") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        git("add", "-A")
+        # The store itself, where it is not in .gitignore. Not an exclude pathspec:
+        # git add fails on one that names an ignored path.
+        git("rm", "-r", "-q", "--cached", "--ignore-unmatch", ".premise")
+        tree, saved = git("write-tree").decode().strip(), gitdir / "premise-tree"
+        # [commit, ref]; ref is "HEAD" when detached, and the list is empty before the first commit
+        head = (git("rev-parse", "HEAD", "--symbolic-full-name", "HEAD", check=False) or b"").decode().split()
+        if p["hook_event_name"] == "PreToolUse":
+            saved.write_text("\n".join([tree, *head]))
+            return []
+        if not saved.exists():
+            return []
+        old, *was = saved.read_text().split()
+        saved.unlink()  # used once: a later call without its own PreToolUse has no baseline
+        if any((gitdir / f).exists() for f in ("MERGE_HEAD", "REBASE_HEAD", "CHERRY_PICK_HEAD")):
+            return []
+        if was and was != head:
+            if was[1:] != head[1:] or git("merge-base", "--is-ancestor", was[0], head[0], check=False) is None:
+                return []  # another branch, or HEAD did not move forward
+            new = ("rev-list", "--count", f"{was[0]}..{head[0]}")
+            # --exclude takes the name as --branches sees it, without refs/heads/
+            if git(*new) != git(*new, "--not", "--exclude=" + head[1].removeprefix("refs/heads/"),
+                                "--branches", "--remotes", "--tags"):
+                return []  # some of the new commits were already on another ref
+        out = []
+        changed = git("diff", "--name-only", "--no-renames", "-z", old, tree).decode().split("\0")
+        for i, rel in enumerate(filter(None, changed)):
+            before = git("show", f"{old}:{rel}", check=False)
+            try:
+                before = None if before is None else before.decode()
+            except UnicodeDecodeError:
+                continue  # binary: not something an agent's code rests on
+            if (root / rel).is_dir():
+                continue  # a nested repository, which git lists as one entry
+            out.append({**p, "tool_input": {"file_path": str(root / rel)}, "tool_response": {"originalFile": before},
+                        "tool_use_id": p["tool_use_id"] + (f"#{i}" if i else "")})
+        return out
 
 
 AGY_TOOLS = {"read_file": "Read", "write_file": "Write", "edit_file": "Edit"}
