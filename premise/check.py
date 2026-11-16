@@ -73,8 +73,9 @@ ORDER BY ts
 # the fork (`c`: on the base now, not at the fork) that calls that version.
 MINE = """
 MATCH (:ToolCall {branch: $branch})-[:REPLACED]->(was:SymbolVersion)<-[:HAS]-(:Ref {name: $fork})
+MATCH (was)<-[:HAS_VERSION]-(sym:Symbol)
 WHERE was.kind = 'symbol' AND was.name <> '<module>'
-RETURN DISTINCT was.leaf AS leaf
+RETURN DISTINCT was.leaf AS leaf, was.text AS text, was.sig AS sig, sym.key AS symbol
 """
 BREAKS = """
 MATCH (e:ToolCall {branch: $branch})-[:REPLACED]->(was:SymbolVersion)<-[:HAS]-(:Ref {name: $fork})
@@ -168,6 +169,20 @@ def grade(severity, symbol, old, new, texts):
     return v, [c["text"] for c in changes]
 
 
+def could_brief(was, sig, new):
+    """False when no caller can be briefed about a change from source `was`
+    (signature hash `sig`) to `new` (the branch's LATEST row, None if removed),
+    whatever it does: grade() briefs only a removal, a call that stops fitting,
+    or a contract change (contract.verdict)."""
+    if new is None:
+        return True
+    old, now = contract.of(was or ""), contract.of(new["text"] or "")
+    if not old or not now:  # a class or a cut span: grade() goes by the signature
+        return new["sig"] != sig
+    bind = lambda c: (c["params"], c["kwonly"], sorted(c["defaults"]), c["vararg"], c["kwarg"])
+    return bind(old) != bind(now) or bool(contract.diff(old, now))
+
+
 def breaks(conn, root, show, branch, now, fork, base_commit, fork_commit, ts):
     """(open, resolved): functions `branch` changed that code the base gained
     since the fork still calls the old way.
@@ -192,7 +207,13 @@ def breaks(conn, root, show, branch, now, fork, base_commit, fork_commit, ts):
     def out(*args):
         return [x for x in (git(root, *args) or b"").decode().split("\0") if x]
 
-    leafs = [r["leaf"] for r in conn.execute(MINE, {"branch": branch, "fork": fork})]
+    def current(symbol):
+        rows = list(conn.execute(LATEST, {"branch": branch, "symbol": symbol}))
+        return rows[0] if rows and rows[0]["how"] == "WROTE" else None
+
+    # Callers are searched for only where one could be briefed: a body-only change never is.
+    leafs = sorted({r["leaf"] for r in conn.execute(MINE, {"branch": branch, "fork": fork})
+                    if could_brief(r["text"], r["sig"], current(r["symbol"]))})
     if leafs and fork_commit != base_commit:
         # Files the base added or changed since the fork that mention one of those names at all.
         files = set(out("diff", "--name-only", "-z", "--diff-filter=AM", fork_commit, base_commit, "--", "*.py")) \
@@ -211,10 +232,6 @@ def breaks(conn, root, show, branch, now, fork, base_commit, fork_commit, ts):
                 read=lambda p: show(base_commit, p.relative_to(root)),
                 is_file=lambda p: p.is_relative_to(root) and str(p.relative_to(root)) in tree)[2]
         conn.execute(recorder.CALLS, {"pairs": pairs})
-
-    def current(symbol):
-        rows = list(conn.execute(LATEST, {"branch": branch, "symbol": symbol}))
-        return rows[0] if rows and rows[0]["how"] == "WROTE" else None
 
     def judge(symbol, was, sig, text):
         new = current(symbol)
