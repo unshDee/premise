@@ -15,8 +15,9 @@ tells the other agent, the one that changed the function, which callers on the
 base its change breaks.
 
 In a test with real agents on seven real collisions from public repositories,
-the merged code worked in 19 of 21 runs with Premise's briefing, 10 of 21 with
-a plain "this function changed" notice, and 0 of 21 with no notice
+the merged code worked in 16 of 21 runs with Premise's briefing, 14 of 21 with
+a plain "this function changed" notice, and 0 of 21 with no notice. No briefed
+run left the code silently broken
 ([details](#does-it-help)).
 
 ![Three edits on branch b use a function whose signature changed on main](report-stale.svg)
@@ -55,31 +56,44 @@ vllm #63711 the replay raises two further `broken` flags that git's merge
 resolved on its own.
 
 **2. Real agents, with and without.** [`bench/agents.py`](../bench/agents.py)
-takes the seven caught cases. The agent's branch holds one side's finished
-work and main holds the other. The agent (Claude Sonnet, file tools only) gets
-one closing turn, three ways, three runs each. Then main is merged into its
+takes the seven caught cases. The agent's branch holds the PR as it really
+merged and main holds the base it merged into, so in three cases (abicheck,
+hermes, SkyRL) the agent is the function's author and gets the other
+direction's briefing. The agent (Claude Sonnet, file tools only) gets one
+closing turn, three ways, three runs each. Then main is merged into its
 branch and a fixed judge scans the merged code for calls the function no longer
 accepts and for names that are gone.
 
 | What the agent is told | Works after the merge | Merge conflict | Merges cleanly, broken | Turns | Cost per run |
 | --- | --- | --- | --- | --- | --- |
 | Nothing | 0 of 21 | 0 | 21 | 2.9 | $0.02 |
-| "`name` changed on main" | 10 of 21 | 11 | 0 | 40.5 | $0.34 |
-| Premise's briefing | 19 of 21 | 2 | 0 | 16.0 | $0.14 |
+| Only which name changed | 14 of 21 | 4 | 3 | 27.2 | $0.23 |
+| Premise's briefing | 16 of 21 | 5 | 0 | 14.0 | $0.12 |
 
-Either notice removes the silent break. The difference is what the agent does
-next. Told only a name, agents rewrote about three files to match main by hand,
-and those edits collided with main's own. The briefing names the call sites,
-so agents changed about one file. Raw rows are in
+The plain notice is "`name` changed on main" or, where the agent is the
+function's author, "main has gained code that calls `name`, which this branch
+changed". Any notice beats none. With the briefing no run left the code
+silently broken (the plain notice did three times), and agents took half the
+turns and half the cost, changing 1.2 files on average against 2.0. Every
+briefed failure was a merge conflict, which git reports. Three of the five are
+SkyRL: the fix meant editing a test that exists only on main, and the agent,
+which has no git, copied the test into its branch instead of merging main
+first, so both sides added it. One is vllm #63711 and one is weave #7021, where
+the agent also edited a file main had changed. Raw rows are in
 [`bench/results/agents.jsonl`](../bench/results/agents.jsonl).
 
 What this test does not show:
 
 - The judge checks that calls bind and removed names are gone. It does not run
   tests or check behaviour.
-- Three runs per cell, one model, seven cases. In three cases (abicheck, hermes,
-  SkyRL) the roles are swapped: the PR that really merged last is treated as
-  landing first, so the notice reaches the side that could act on it.
+- Three runs per cell, one model, seven cases: too few to rank the briefing
+  against the plain notice by how often the code works (16 against 14).
+- The agent has file tools only, no shell, so it cannot merge main or run
+  tests. In SkyRL, merging main first is what the briefing asks for.
+- An earlier run swapped roles in abicheck, hermes and SkyRL, so that every
+  agent was the caller's side. It scored 19 of 21 with the briefing, 10 with a
+  plain notice and 0 with none; its rows are in the git history of
+  `bench/results/agents.jsonl`.
 - The agent that is told nothing has no reason to look at main, so its zero is
   the baseline, not a finding.
 - The agent's earlier work is replayed into the graph as one write per file,
@@ -93,7 +107,7 @@ the failures I am looking for. The twelve cases above show it happens, not
 how often.
 
 To reproduce (the replay needs the `gh` CLI; the agent run needs Claude Code
-signed in and cost $10.47):
+signed in; the last full run came to $7.76 at Claude Code's list prices):
 
 ```bash
 xargs -L1 .venv/bin/python bench/replay.py < bench/cases.txt

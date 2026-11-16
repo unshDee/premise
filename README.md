@@ -43,12 +43,14 @@ each (Claude Sonnet). After the merge, did the code work?
 | What the agent is told | Works | Merge conflict | Merges cleanly, broken | Cost per run |
 | --- | --- | --- | --- | --- |
 | Nothing | 0 of 21 | 0 | 21 | $0.02 |
-| "`name` changed on main" | 10 of 21 | 11 | 0 | $0.34 |
-| Premise's briefing | 19 of 21 | 2 | 0 | $0.14 |
+| Only which name changed | 14 of 21 | 4 | 3 | $0.23 |
+| Premise's briefing | 16 of 21 | 5 | 0 | $0.12 |
 
-A plain notice makes agents rewrite about three files by hand, and those edits
-collide with main. The briefing names the call sites, so agents change about
-one file.
+Any notice beats none. With the briefing no run left the code silently broken,
+and agents took half the turns and half the cost of a plain notice. Every
+briefed failure was a merge conflict, which git reports; three of the five are
+one case (SkyRL), where the fix meant editing a test that exists only on main
+and the agents, which have no git, copied it over instead of merging.
 
 **Real collisions.** Twelve merged pull-request pairs where both passed their
 checks, git merged them cleanly, and main broke
@@ -67,9 +69,12 @@ Limits of these numbers:
 
 - The judge checks that calls fit and removed names are gone. It does not run
   tests.
-- One model, seven cases, three runs per cell.
-- They show the problem happens and that the briefing helps. They do not show
-  how often it happens.
+- One model, seven cases, three runs per cell: too few to rank the briefing
+  against a plain notice by how often the code works (16 against 14).
+- The agents have file tools only, no shell or git, so they cannot merge main
+  before fixing.
+- They show the problem happens and that telling the agent fixes most of it.
+  They do not show how often it happens.
 
 Each case, the method, the caveats in full and how to reproduce:
 [docs/DETAILS.md](docs/DETAILS.md#does-it-help).

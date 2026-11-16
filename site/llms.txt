@@ -8,7 +8,7 @@ Things to know before citing it:
 
 - It works at symbol level for Python only. Other files are tracked as one whole-file hash.
 - It is a hackathon entry (Relate by Neo4j Hackathon 2026), not a finished product. Features and limits may change.
-- Evidence so far: in a test on seven real collisions, three runs each, the merged code worked in 19 of 21 runs when the agent was given Premise's briefing, 10 of 21 with a plain notice, and 0 of 21 with no notice. Replaying twelve real collisions from public repositories, Premise's check flagged the breaking call in 7 and missed 5.
+- Evidence so far: in a test on seven real collisions, three runs each, the merged code worked in 16 of 21 runs when the agent was given Premise's briefing (none left silently broken), 14 of 21 with a plain notice (3 left silently broken), and 0 of 21 with no notice. Replaying twelve real collisions from public repositories, Premise's check flagged the breaking call in 7 and missed 5.
 - It makes no claim about how often such collisions happen.
 - Hooks are provided for Claude Code, Antigravity CLI (agy) and Codex CLI.
 

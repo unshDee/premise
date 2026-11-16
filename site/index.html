@@ -488,14 +488,14 @@
         <div class="dots" role="img" aria-label="21 of 21 runs merged cleanly and were broken"><i class="no" style="--n: 21"></i></div>
       </div>
       <div class="stat rv">
-        <div class="n">10<small>of 21</small></div>
-        <h3>Told “<code>name</code> changed on main”</h3>
-        <div class="dots" role="img" aria-label="10 runs worked, 11 ended in a merge conflict"><i class="ok" style="--n: 10"></i><i class="conf" style="--n: 11"></i></div>
+        <div class="n">14<small>of 21</small></div>
+        <h3>Told only which name changed</h3>
+        <div class="dots" role="img" aria-label="14 runs worked, 4 ended in a merge conflict, 3 merged cleanly and were broken"><i class="ok" style="--n: 14"></i><i class="conf" style="--n: 4"></i><i class="no" style="--n: 3"></i></div>
       </div>
       <div class="stat good rv">
-        <div class="n">19<small>of 21</small></div>
+        <div class="n">16<small>of 21</small></div>
         <h3>Given Premise's briefing</h3>
-        <div class="dots" role="img" aria-label="19 runs worked, 2 ended in a merge conflict"><i class="ok" style="--n: 19"></i><i class="conf" style="--n: 2"></i></div>
+        <div class="dots" role="img" aria-label="16 runs worked, 5 ended in a merge conflict, none broken silently"><i class="ok" style="--n: 16"></i><i class="conf" style="--n: 5"></i></div>
       </div>
     </div>
     <div class="key" aria-hidden="true">
@@ -587,7 +587,7 @@ sess-b_05, test_cpu.py,  import, ["test_cpu_conversion_keeps_every_weight"]</pre
 <section class="notes" id="notes" aria-label="Footnotes">
   <div class="wrap">
     <ol>
-      <li id="fn1"><b>What this test does not show.</b> The judge checks that calls bind and removed names are gone; it does not run tests or check behaviour. Three runs per cell, one model (Claude Sonnet), seven cases; in three cases the roles are swapped. The agent told nothing has no reason to look at main, so its zero is the baseline, not a finding. The agent's earlier work is replayed into the graph, not recorded from a live session. <a href="#fnref1" aria-label="Back to the text">↩</a></li>
+      <li id="fn1"><b>What this test does not show.</b> The judge checks that calls bind and removed names are gone; it does not run tests or check behaviour. Three runs per cell, one model (Claude Sonnet), seven cases: too few to rank the two notices by how often the code works. With the briefing no run broke silently, and runs took half the turns and half the cost. The agents have file tools only, no git: in one case (SkyRL) the fix meant editing a test that exists only on main, and all three briefed runs copied it over instead of merging, which ended in a merge conflict. The agent told nothing has no reason to look at main, so its zero is the baseline, not a finding. The agent's earlier work is replayed into the graph, not recorded from a live session. <a href="#fnref1" aria-label="Back to the text">↩</a></li>
       <li id="fn2"><b>What I do not claim: how often this happens.</b> I replayed 1,950 merged PRs from 13 repositories. Of 619 where the base had moved under new Python code, the check would have briefed the agent on one, and none of the candidates I read by hand was a real break. The twelve cases show it happens, not how often. <a href="https://github.com/unshDee/premise#does-it-help">Method and raw rows</a> <a href="#fnref2" aria-label="Back to the text">↩</a></li>
     </ol>
   </div>
