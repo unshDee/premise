@@ -25,7 +25,7 @@ jobs:
           import relate
           conn = relate.connect("examples/demo.rl", read_only=True)
           n = conn.execute(
-              "MATCH (:ToolCall {branch: 'b'})-[:RESTS_ON {via: 'import'}]->(v:SymbolVersion {name: 'total'}) "
+              "MATCH (:ToolCall {branch: 'b'})-[:RESTS_ON {via: 'import'}]->(v:SymbolVersion {name: 'convert_weights'}) "
               "RETURN count(*) AS n").single()["n"]
           assert n == 3, n
           PY
