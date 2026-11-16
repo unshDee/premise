@@ -249,6 +249,11 @@ function at(k) {
   const kind = id => { const r = role[id] || ''; return r.startsWith('was') ? 'fixed' : r === 'stale' && V[id] !== 'broken' ? 'warn' : r; };
   return {vis, landed, told, seq, role, links, lane, kind};
 }
+// The other direction, as of this step: callers on the base of what the branch changed, shown once the change is made.
+// ponytail: a caller resolved with no recorded fix (the function went back to the old way) shows as fixed from the start, and
+// one fixed since shows as to re-check before its fix, since the check grades it against the fixed text only.
+const breaksAt = (p, S) => p.breaks.map(s => ({...s, callers: s.callers.filter(c => S.vis.has(c.edit))
+  .map(c => ({...c, fixed: !c.open && (!c.fixed_by.length || c.fixed_by.some(id => S.vis.has(id)))}))})).filter(s => s.callers.length);
 
 // Selection. Replay follows the step just taken; live opens on the first edit that is still stale.
 function pick(id, toLine) { const e = ev(id); if (!e) return; selected = id; branch = e.lane; jump = !!toLine; }
@@ -393,10 +398,12 @@ function list(S) {
   const mine = rows(S), n = mine.filter(e => e.type === 'edit').length;
   document.querySelectorAll('.br').forEach(b => {
     const p = M.panels.find(p => p.branch === b.dataset.branch), ids = p ? p.symbols.flatMap(s => s.edits.map(e => e.id)) : [];
-    const bad = ids.filter(id => S.role[id] === 'stale'), ok = ids.some(id => S.role[id] === 'was-stale');
+    const cs = p ? breaksAt(p, S).flatMap(s => s.callers) : [], cut = cs.filter(c => !c.fixed);
+    const bad = ids.filter(id => S.role[id] === 'stale'), ok = ids.some(id => S.role[id] === 'was-stale') || cs.length > 0;
     b.setAttribute('aria-pressed', b.dataset.branch === branch);
-    b.classList.toggle('is-stale', bad.some(id => V[id] === 'broken')); b.classList.toggle('is-warn', bad.length > 0); b.classList.toggle('is-fix', !bad.length && ok);
-    b.lastChild.textContent = bad.length || (ok ? '✓' : '');
+    b.classList.toggle('is-stale', bad.some(id => V[id] === 'broken') || cut.some(c => c.verdict === 'broken'));
+    b.classList.toggle('is-warn', bad.length + cut.length > 0); b.classList.toggle('is-fix', !bad.length && !cut.length && ok);
+    b.lastChild.textContent = bad.length + cut.length || (ok ? '✓' : '');
   });
   $('listhead').textContent = branch === M.base ? `Landed on ${branch}` : `Edits on ${branch}`;
   $('listsub').textContent = n ? `${n} recorded` : '';
@@ -490,8 +497,8 @@ function code(S) {
 }
 const ann = (w, extra, top) => `<div class="ann is-${w.kind}${top ? ' top' : ''}"><span><b>${MARK[w.kind] || '!'}</b>${esc(w.text)}${[w.tail, extra].filter(Boolean).map(t => ` <small>· ${esc(t)}</small>`).join('')}</span></div>`;
 // The old and new header of a function. A whole file or top-level code has none, so nothing is shown for it.
-const sigs = s => !s.was && !s.now ? '' : `<div class="sigs"><div class="sig was"><span>when the edits were written</span><code>${esc(s.was || '(no recorded text)')}</code></div>
-  <div class="sig now"><span>on ${esc(M.base)} now</span><code>${esc(s.now || (s.severity === 'removed' ? '(removed)' : '(no recorded text)'))}</code></div></div>`;
+const sigs = (s, was = 'when the edits were written', now = `on ${M.base} now`) => !s.was && !s.now ? '' : `<div class="sigs"><div class="sig was"><span>${esc(was)}</span><code>${esc(s.was || '(no recorded text)')}</code></div>
+  <div class="sig now"><span>${esc(now)}</span><code>${esc(s.now || (s.severity === 'removed' ? '(removed)' : '(no recorded text)'))}</code></div></div>`;
 
 // What `premise check` reports for the selected branch, as of this step.
 function premise(S) {
@@ -511,11 +518,28 @@ function premise(S) {
       <p class="lab">written against the old version on ${esc(p.branch)}</p>
       <div>${s.edits.filter(e => broken(e.id) || fixed(e.id)).map(e => site(e.id, MARK[S.kind(e.id)], S.kind(e.id), e.file, e.where)).join('')}</div>`).join('');
     const more = built.length ? `<p class="lab">built on those edits, so broken with them</p><div>${built.map(b => site(b.id, '▲', 'built', b.file, b.path)).join('')}</div>` : '';
+    // The other direction, worded as `premise check` words it (report.render_breaks).
+    const cut = breaksAt(p, S), cs = cut.flatMap(s => s.callers), open = cs.filter(c => !c.fixed), n = open.length;
+    const sure = open.filter(c => c.verdict === 'broken').length, named = f => cut.filter(s => s.callers.some(f)).map(s => s.name).join(', ');
+    const callers = !p.breaks.length ? '' : `<div class="card ${sure ? 'is-stale' : n ? 'is-warn' : cs.length ? 'is-fix' : ''}">
+      <div class="on"><span>Branch ${esc(p.branch)} · callers on ${esc(M.base)}</span><span>${n ? (S.told.has(p.branch) ? 'agent told' : 'agent not told yet') : ''}</span></div>
+      <div class="verdict">${sure ? `${plural(sure, 'caller')} will break` : n ? `${plural(n, 'caller')} to re-check` : cs.length ? 'Callers fixed' : 'Nothing broken so far'}</div>
+      <p>${n ? `${esc(p.branch)} changed ${esc(named(c => !c.fixed))}, and ${plural(n, 'caller')} now on ${esc(M.base)} still call${n === 1 ? 's' : ''} the old version`
+           : cs.length ? `${esc([...new Set(cs.map(c => c.file))].join(', '))} no longer breaks with ${esc(p.branch)}'s change to ${esc(named(c => c.fixed))}`
+           : `Nothing ${esc(p.branch)} changed is called the old way on ${esc(M.base)} at this step.`}</p>
+      ${n && p.merges_cleanly ? '<p>Git sees no conflict, so nothing else will catch this.</p>' : ''}
+      ${cut.map(s => `${sigs(s, `on ${M.base}, as its callers were written`, `on ${p.branch} now`)}
+        <p class="what"><b>${esc(s.name)}</b> ${esc(s.what)} <span class="muted">${s.name === s.file ? '' : '· ' + esc(s.file)}</span></p>
+        <p class="lab">callers on ${esc(M.base)} written against the old version</p>
+        <div>${s.callers.map(c => { const kind = c.fixed ? 'fixed' : c.verdict === 'broken' ? 'stale' : 'warn';
+          return site(c.fixed && c.fixed_by[0] || c.edit, MARK[kind], kind, c.file, c.where); }).join('')}</div>`).join('')}
+      ${n ? `<p class="fixit muted">To fix: merge ${esc(M.base)} into ${esc(p.branch)}, then update the callers listed above.</p>` : ''}</div>`;
+    if (!p.symbols.length && p.breaks.length) return callers;
     return `<div class="card ${will ? 'is-stale' : bad ? 'is-warn' : ok ? 'is-fix' : ''}">
       <div class="on"><span>Branch ${esc(p.branch)}</span><span>${bad ? (S.told.has(p.branch) ? 'agent told' : 'agent not told yet') : ''}</span></div>
       <div class="verdict">${verdict}</div><p>${sub}</p>
       ${will && p.merges_cleanly ? '<p>Git sees no conflict, so nothing else will catch this.</p>' : ''}${syms}${more}
-      ${bad ? `<p class="fixit muted">To fix: merge ${esc(M.base)} into ${esc(p.branch)}, then update the code listed above.</p>` : ''}</div>`;
+      ${bad ? `<p class="fixit muted">To fix: merge ${esc(M.base)} into ${esc(p.branch)}, then update the code listed above.</p>` : ''}</div>` + callers;
   }).join(''));
 }
 
@@ -543,7 +567,8 @@ function narrate(S) {
     return `${who} lands on ${esc(M.base)}. Git sees no conflict` + (n
       ? `, but ${plural(n, 'edit')} on ${uniq(l => S.lane(l.to)).map(esc).join(', ')} still rest${n > 1 ? '' : 's'} on the old ${uniq(l => l.symbol).map(esc).join(', ')}.` : '.');
   }
-  if (e.type === 'told') return `The agent on ${who} ends its turn, and Premise tells it which of its edits rest on old code.`;
+  if (e.type === 'told') return `The agent on ${who} ends its turn, and Premise tells it ` + ((M.panels.find(p => p.branch === e.lane) || {}).symbols?.length
+    ? 'which of its edits rest on old code.' : `which callers on ${esc(M.base)} still call the old version of what it changed.`);
   const did = `${who} ${e.tool === 'Write' ? 'writes' : 'edits'} ${e.wrote.length || e.code.length ? esc(wrote(e)) + ' in ' : ''}${esc(e.file)}`;
   const fixes = M.links.find(l => l.fixed_by.includes(e.id)), uses = M.links.find(l => l.to === e.id && l.kind === 'stale');
   const built = M.links.find(l => l.to === e.id && l.kind === 'built'), breaks = M.links.find(l => l.from === e.id && l.kind === 'stale');

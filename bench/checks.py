@@ -371,9 +371,14 @@ assert not check.check(b.cwd)["breaks"]                           # B changed no
 demo.commit(a.cwd, "a")
 assert demo.git("merge", "--no-edit", "main", cwd=a.cwd).returncode == 0
 assert cli()[:2] == (1, [("pricing.py#total", "refunds.py", "refund", "broken")]), cli()
+# The watch page shows a branch with only this direction, open and then fixed.
+cut = lambda: [(s["name"], c["file"], c["where"], c["open"]) for p in watch.model(a.cwd)["panels"] if p["branch"] == "a"
+               for s in p["breaks"] for c in s["callers"]]
+assert cut() == [("total()", "refunds.py", "refund()", True)], cut()
 a.edit("refunds.py", "total(items, 0.2)", "total(items, tax_rate=0.2)")
 code, still, out = cli()
 assert (code, still) == (0, []) and [f["caller_file"] for f in out["breaks_resolved"]] == ["refunds.py"], out
+assert cut() == [("total()", "refunds.py", "refund()", False)], cut()
 assert a.stop()[1].stdout == ""
 
 # The other direction, `changed`: A's classify() stops raising after callers of
