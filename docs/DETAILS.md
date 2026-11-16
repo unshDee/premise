@@ -10,7 +10,9 @@ in different files, git merges cleanly and the code is broken. Premise records
 what each agent's edits rest on, in a [Relate](https://relatedb.ai/) graph. When
 a function an edit calls changes on the base branch, Premise tells the agent
 that made the edit what changed and which of its call sites are affected, and
-the agent fixes them before the merge.
+the agent fixes them before the merge. When the callers land first, Premise
+tells the other agent, the one that changed the function, which callers on the
+base its change breaks.
 
 In a test with real agents on seven real collisions from public repositories,
 the merged code worked in 19 of 21 runs with Premise's briefing, 10 of 21 with
@@ -169,7 +171,7 @@ uv venv --python 3.12 .venv && uv pip install --python .venv/bin/python -e .
 ```
 
 `premise demo` builds a throwaway git repo with three agent sessions in three
-worktrees and prints the story in three steps:
+worktrees and prints the story in four steps:
 
 1. **The race.** Agent A removes the `input_dtype` parameter from
    `convert_weights()` and lands on `main`. Agent B, forked from the same base,
@@ -180,6 +182,9 @@ worktrees and prints the story in three steps:
 2. **The warning.** The exact text Premise hands agent B when its turn ends:
    `convert_weights` on main no longer takes `input_dtype`.
 3. **The fix.** B merges `main` and updates its callers; the report turns green.
+4. **The other order.** The same race in a second repo, where B's callers land
+   on `main` first. Now A, the agent that changed `convert_weights()`, is told
+   which callers on `main` its change breaks.
 
 A third session, C, edits a different function in the same file as
 `convert_weights` and is never flagged.

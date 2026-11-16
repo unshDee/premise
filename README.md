@@ -15,13 +15,17 @@
 ## The problem
 
 Agent A changes a function. Agent B, on another branch, writes calls to the old
-version in different files. Git merges both without a conflict, and the code is
-broken.
+version in different files. Git merges both without a conflict, in either
+order, and the code is broken.
 
 Premise records what each agent's edits rest on, in a
-[Relate](https://relatedb.ai/) graph. When a function changes on the base
-branch, Premise tells the agent whose edits call it what changed and which
-files to fix, at the end of that agent's turn and before it merges.
+[Relate](https://relatedb.ai/) graph, and tells whichever agent has not merged
+yet, at the end of its turn:
+
+- If A's change lands first, B is told what changed and which of its files
+  still call the old version.
+- If B's callers land first, A is told which callers on the base its change
+  breaks.
 
 ![Three edits on branch b use a function whose signature changed on main](docs/report-stale.svg)
 
@@ -88,7 +92,8 @@ The demo builds a throwaway repository and replays one race on a local page.
 Agent A removes a parameter from `convert_weights()`. Agent B has added three
 callers that still pass it. Git merges both, the code raises `TypeError`,
 Premise tells B, and B fixes its callers. Drop `--watch` to print the same
-story in the terminal.
+story in the terminal, followed by the other order: B's callers land first and
+Premise tells A.
 
 ![The watch page: branch b's edits with three marked stale, the diff with the stale call marked, and Premise's report](docs/watch-stale.png)
 
