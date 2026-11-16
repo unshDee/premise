@@ -19,8 +19,9 @@ imports of a name that is gone.
 
 ponytail: the agent's earlier work is replayed into the graph as one write per
 file, not a real session, and the agent has file tools only (no shell), so it
-cannot run tests. In "swapped" cases the PR that really merged last is treated
-as landing first, so the notice goes to the side that could have acted on it.
+cannot run tests. Each side holds the PR as it really merged: in "author" cases
+the agent's branch changed the function and main gained callers of the old one,
+so the briefing is the other direction's (see check.breaks).
 """
 import argparse
 import ast
@@ -39,7 +40,7 @@ HERE = Path(__file__).resolve().parent
 RUN, REPLAY = HERE / "run" / "agents", HERE / "run" / "replay"
 ARMS = ("none", "plain", "premise")
 MODEL = "sonnet"
-# name: (repo, PR, swapped, names the collision is about)
+# name: (repo, PR, author, names the collision is about)
 CASES = {
     "vllm-63711": ("vllm-project/vllm", 63711, False, ["convert_to_wna16_moe_kernel_format"]),
     "vllm-61798": ("vllm-project/vllm", 61798, False, ["FullAttentionSpec", "KVCacheGroupSpec", "SlidingWindowSpec"]),
@@ -107,10 +108,10 @@ def judge(tree, names):
 def setup(name):
     """Fresh run directory for a case: the agent's branch at its finished work,
     main at the other side, the work replayed into a Premise store, the briefing."""
-    repo, pr, swapped, names = CASES[name]
+    repo, pr, author, names = CASES[name]
     src = REPLAY / "repos" / repo.replace("/", "__")
     row = next(r for r in map(json.loads, open(REPLAY / "cases" / f"{repo.replace('/', '__')}.jsonl")) if r["pr"] == pr)
-    mine, theirs = (row["base"], row["head"]) if swapped else (row["head"], row["base"])
+    mine, theirs = row["head"], row["base"]
     d = RUN / name
     shutil.rmtree(d, ignore_errors=True)
     d.mkdir(parents=True)
@@ -120,9 +121,7 @@ def setup(name):
     git("worktree", "add", "-q", "--detach", str(d / "main"), theirs, cwd=d / "repo")
     # The broken main: the first commit after the base on the default branch.
     after = git("rev-list", "--first-parent", "--ancestry-path", f"{row['base']}..origin/HEAD", cwd=src).split("\n")[-1]
-    title = git("log", "-1", "--format=%s", after if swapped else mine, cwd=src)
-    if swapped:
-        title = "the changes on this branch"
+    title = git("log", "-1", "--format=%s", mine, cwd=src)
 
     os.environ["PREMISE_STORE"] = str(d / "store")
     s = demo.Session(d / "task", "agent", d / "store")
@@ -135,11 +134,11 @@ def setup(name):
             pass
     git("reset", "-q", "--hard", mine, cwd=d / "task")
     result = check.check(d / "task", base="main")
-    briefed = [f for f in result["findings"] if f["verdict"] in check.BRIEFED]
-    case = {"case": name, "repo": repo, "pr": pr, "swapped": swapped, "names": names, "title": title,
+    briefed, breaks = [f for f in result["findings"] if f["verdict"] in check.BRIEFED], result["breaks"]
+    case = {"case": name, "repo": repo, "pr": pr, "author": author, "names": names, "title": title,
             "mine": mine, "theirs": theirs, "broken_main": after,
-            "briefing": report.agent_message(result, briefed) if briefed else None,
-            "flagged": sorted({f["symbol"] for f in briefed}), "error": result["error"]}
+            "briefing": report.agent_message(result, briefed, breaks) or None,
+            "flagged": sorted({f["symbol"] for f in briefed + breaks}), "error": result["error"]}
     (d / "case.json").write_text(json.dumps(case, indent=1))
     return case
 
@@ -147,7 +146,9 @@ def setup(name):
 def prompt(case, arm, main):
     text = (START + (QUIET if arm == "none" else TOLD)).format(title=case["title"], main=main)
     if arm == "plain":
-        text += "\n\nNotice: " + ", ".join(f"`{n}`" for n in case["names"]) + " changed on main since this branch was started."
+        names = ", ".join(f"`{n}`" for n in case["names"])
+        text += (f"\n\nNotice: since this branch was started, main has gained code that calls {names}, which this branch changed."
+                 if case["author"] else f"\n\nNotice: {names} changed on main since this branch was started.")
     if arm == "premise" and case["briefing"]:
         text += "\n\n" + case["briefing"]
     return text
@@ -198,7 +199,7 @@ def main():
     rows = []
     for name in a.case or CASES:
         case = setup(name)
-        print(f"\n== {name} ({case['repo']} #{case['pr']}{', swapped' if case['swapped'] else ''})")
+        print(f"\n== {name} ({case['repo']} #{case['pr']}{', author' if case['author'] else ''})")
         print(f"   premise flags: {case['flagged'] or 'nothing'}{' error: ' + case['error'] if case['error'] else ''}")
         if a.dry:
             # The judge must call the real broken main broken, and the untouched branch broken once merged.
