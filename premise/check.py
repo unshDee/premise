@@ -198,6 +198,9 @@ def breaks(conn, root, branch, now, fork, base_commit, fork_commit, ts):
     ponytail: only when the base still holds the function as it was at the
     fork. If both sides changed it, nothing is reported here (git usually
     reports that one as a conflict).
+    ponytail: two `git show` per candidate file and one per module a call
+    resolves into (0.25-0.8 s on three real PRs); feed one
+    `git cat-file --batch` instead if the Stop hook gets slow.
     """
     def out(*args):
         return [x for x in (git(root, *args) or b"").decode().split("\0") if x]
@@ -263,6 +266,8 @@ def check(cwd, branch=None, base="main", tell=False):
     carries history: `findings` are still open, `resolved` were fixed by a later
     edit that rests on the new version. With `tell`, open breaking findings not
     yet reported to the agent are returned in `untold` and marked as told.
+    `breaks`, `breaks_resolved` and `untold_breaks` are the same for the other
+    direction; see breaks().
     """
     root, main_root, current = recorder.git_context(Path(cwd).resolve())
     branch = branch or current

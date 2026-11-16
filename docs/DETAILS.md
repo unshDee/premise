@@ -261,6 +261,26 @@ branch landing there.
    rests on the new version, or rewrites the calling function after it was
    flagged. Merging the base without touching the callers leaves it open.
    Premise cannot judge whether a rewrite is correct, only that it happened.
+7. **The other direction.** The branch that changed a function can merge
+   last, after callers of the old version have landed on the base from someone
+   else. Those callers were not written by this branch's sessions, so `premise
+   check` reads them from git: it takes the Python files the base added or
+   changed since the fork that mention the name of a function this branch
+   replaced, snapshots them, resolves the calls of every span that is new
+   since the fork in the base commit's tree, and stores them as `CALLS` edges.
+   One query then returns each caller on the base, absent at the fork, that
+   calls a version this branch `REPLACED`. Each is graded with the same
+   contract code against the branch's latest version of the function, and a
+   `broken` or `changed` one is recorded as a `BREAKS` edge from the branch's
+   edit to the caller version. The `Stop` hook tells the author once, with
+   both signatures and the callers; `premise check` exits 1 while a `broken`
+   one is open. Every check grades it again against what the branch holds
+   now, so it closes when the branch has merged the base and rewritten the
+   caller so that it fits, or when the function takes the old calls again.
+   Merging the base alone leaves it open. Run against the three real
+   collisions in `bench/cases.txt` where the function's author merged last
+   (abicheck, hermes-plugin-plow, SkyRL), with the PR's changes replayed as
+   one recorded session, it names the same broken functions as the replay.
 
 Only deterministic code writes to the graph. No model output is stored as fact;
 prompts are stored as the text the user typed.
@@ -287,6 +307,7 @@ main checkout (git-ignored). The reasons:
 (:ToolCall)-[:RESTS_ON {via, callers}]->(:SymbolVersion)
 (:Ref {name, commit})-[:HAS]->(:SymbolVersion)        snapshots written by `premise check`
 (:ToolCall)-[:FLAGGED {severity, ts, told}]->(:SymbolVersion)   stale against this version
+(:ToolCall)-[:BREAKS {callee, ts, told}]->(:SymbolVersion)      this edit's change to `callee` breaks this caller on the base
 (:SymbolVersion)-[:CALLS]->(:SymbolVersion)           which version of the code calls which
 ```
 
@@ -416,9 +437,22 @@ not be the session that made the edits.
 - The contract covers how a function is called and the literals and errors
   visible in its own body. A change in what it computes, in the shape of what
   it returns, or in an error raised further down is not named.
-- The live check tells the branch whose calls went stale. When the function's
-  author merges last, nobody is told; the replay checks that direction, the
-  product does not yet.
+- The check works in both directions: it tells the branch whose calls went
+  stale, and the branch that changed a function the base has since gained
+  callers of. The second direction has these limits:
+  - It reports only while the base still holds the function as it was at the
+    fork. If both sides changed it, nothing is reported; git usually reports
+    that as a conflict.
+  - Callers on the base are resolved the same way as an agent's own calls, so
+    the same calls are missed: inherited methods, dynamic dispatch, star
+    imports. There is no name-match fallback for methods here.
+  - Callers are told to the author only. Whoever landed them on the base is
+    not told.
+  - It adds two `git show` calls per candidate file to the check. On the
+    three real cases it took 0.25 to 0.8 s of a 0.5 to 2 s check.
+  - Like the first direction, it only knows the changes a recorded session
+    made. A function changed by hand, or by a command the Bash hook does not
+    record, is not checked.
 - Web fetches are not recorded.
 
 ## Layout
