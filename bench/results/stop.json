@@ -8,25 +8,25 @@
       "this": {
         "first": {
           "n": 5,
-          "median_ms": 216.7,
-          "max_ms": 245.6
+          "median_ms": 201.1,
+          "max_ms": 210.8
         },
         "later": {
           "n": 5,
-          "median_ms": 212.7,
-          "max_ms": 222.0
+          "median_ms": 203.7,
+          "max_ms": 206.1
         }
       },
       "vs": {
         "first": {
           "n": 5,
-          "median_ms": 266.2,
-          "max_ms": 279.2
+          "median_ms": 225.9,
+          "max_ms": 245.9
         },
         "later": {
           "n": 5,
-          "median_ms": 258.6,
-          "max_ms": 268.0
+          "median_ms": 218.4,
+          "max_ms": 222.5
         }
       }
     },
@@ -36,25 +36,25 @@
       "this": {
         "first": {
           "n": 5,
-          "median_ms": 225.4,
-          "max_ms": 236.7
+          "median_ms": 235.0,
+          "max_ms": 239.8
         },
         "later": {
           "n": 5,
-          "median_ms": 229.7,
-          "max_ms": 232.9
+          "median_ms": 233.5,
+          "max_ms": 237.0
         }
       },
       "vs": {
         "first": {
           "n": 5,
-          "median_ms": 375.1,
-          "max_ms": 384.4
+          "median_ms": 232.2,
+          "max_ms": 235.4
         },
         "later": {
           "n": 5,
-          "median_ms": 423.2,
-          "max_ms": 431.7
+          "median_ms": 230.4,
+          "max_ms": 234.2
         }
       }
     },
@@ -64,25 +64,25 @@
       "this": {
         "first": {
           "n": 5,
-          "median_ms": 32832.9,
-          "max_ms": 33519.2
+          "median_ms": 32387.8,
+          "max_ms": 32647.5
         },
         "later": {
           "n": 5,
-          "median_ms": 32963.0,
-          "max_ms": 38243.1
+          "median_ms": 32345.2,
+          "max_ms": 33001.3
         }
       },
       "vs": {
         "first": {
           "n": 5,
-          "median_ms": 57424.8,
-          "max_ms": 58340.6
+          "median_ms": 32521.1,
+          "max_ms": 32677.1
         },
         "later": {
           "n": 5,
-          "median_ms": 58065.2,
-          "max_ms": 59567.9
+          "median_ms": 32380.2,
+          "max_ms": 32543.9
         }
       }
     },
@@ -92,25 +92,25 @@
       "this": {
         "first": {
           "n": 5,
-          "median_ms": 43087.7,
-          "max_ms": 44357.2
+          "median_ms": 40685.8,
+          "max_ms": 41320.5
         },
         "later": {
           "n": 5,
-          "median_ms": 42917.7,
-          "max_ms": 43756.9
+          "median_ms": 40847.3,
+          "max_ms": 41351.6
         }
       },
       "vs": {
         "first": {
           "n": 5,
-          "median_ms": 70528.7,
-          "max_ms": 71911.8
+          "median_ms": 41879.3,
+          "max_ms": 42384.4
         },
         "later": {
           "n": 5,
-          "median_ms": 70846.4,
-          "max_ms": 71467.7
+          "median_ms": 41797.2,
+          "max_ms": 42211.7
         }
       }
     },
@@ -120,25 +120,25 @@
       "this": {
         "first": {
           "n": 5,
-          "median_ms": 1114.5,
-          "max_ms": 1161.0
+          "median_ms": 780.3,
+          "max_ms": 791.1
         },
         "later": {
           "n": 5,
-          "median_ms": 1123.3,
-          "max_ms": 1162.1
+          "median_ms": 786.1,
+          "max_ms": 794.1
         }
       },
       "vs": {
         "first": {
           "n": 5,
-          "median_ms": 1417.5,
-          "max_ms": 1454.4
+          "median_ms": 1101.8,
+          "max_ms": 1145.3
         },
         "later": {
           "n": 5,
-          "median_ms": 1422.5,
-          "max_ms": 1454.8
+          "median_ms": 1097.7,
+          "max_ms": 1103.8
         }
       }
     },
@@ -148,25 +148,25 @@
       "this": {
         "first": {
           "n": 5,
-          "median_ms": 523.8,
-          "max_ms": 527.0
+          "median_ms": 372.4,
+          "max_ms": 375.5
         },
         "later": {
           "n": 5,
-          "median_ms": 524.0,
-          "max_ms": 527.2
+          "median_ms": 373.2,
+          "max_ms": 376.1
         }
       },
       "vs": {
         "first": {
           "n": 5,
-          "median_ms": 1151.2,
-          "max_ms": 1159.9
+          "median_ms": 510.6,
+          "max_ms": 561.9
         },
         "later": {
           "n": 5,
-          "median_ms": 1151.8,
-          "max_ms": 1161.0
+          "median_ms": 511.4,
+          "max_ms": 513.3
         }
       }
     },
@@ -176,25 +176,25 @@
       "this": {
         "first": {
           "n": 5,
-          "median_ms": 833.3,
-          "max_ms": 853.6
+          "median_ms": 638.4,
+          "max_ms": 645.9
         },
         "later": {
           "n": 5,
-          "median_ms": 837.8,
-          "max_ms": 841.0
+          "median_ms": 635.1,
+          "max_ms": 649.9
         }
       },
       "vs": {
         "first": {
           "n": 5,
-          "median_ms": 1975.7,
-          "max_ms": 1994.9
+          "median_ms": 829.7,
+          "max_ms": 837.3
         },
         "later": {
           "n": 5,
-          "median_ms": 1977.1,
-          "max_ms": 1978.5
+          "median_ms": 827.7,
+          "max_ms": 832.5
         }
       }
     },
@@ -204,25 +204,25 @@
       "this": {
         "first": {
           "n": 5,
-          "median_ms": 1000.5,
-          "max_ms": 1012.9
+          "median_ms": 1015.8,
+          "max_ms": 1022.6
         },
         "later": {
           "n": 5,
-          "median_ms": 1003.9,
-          "max_ms": 1022.1
+          "median_ms": 1012.7,
+          "max_ms": 1020.9
         }
       },
       "vs": {
         "first": {
           "n": 5,
-          "median_ms": 1155.5,
-          "max_ms": 1159.0
+          "median_ms": 994.1,
+          "max_ms": 994.8
         },
         "later": {
           "n": 5,
-          "median_ms": 1160.9,
-          "max_ms": 1162.9
+          "median_ms": 986.6,
+          "max_ms": 990.1
         }
       }
     },
@@ -232,31 +232,31 @@
       "this": {
         "first": {
           "n": 5,
-          "median_ms": 423.1,
-          "max_ms": 427.6
+          "median_ms": 422.9,
+          "max_ms": 435.2
         },
         "later": {
           "n": 5,
-          "median_ms": 422.6,
-          "max_ms": 425.2
+          "median_ms": 417.1,
+          "max_ms": 423.1
         }
       },
       "vs": {
         "first": {
           "n": 5,
-          "median_ms": 688.4,
-          "max_ms": 693.0
+          "median_ms": 412.1,
+          "max_ms": 419.4
         },
         "later": {
           "n": 5,
-          "median_ms": 682.1,
-          "max_ms": 686.2
+          "median_ms": 409.4,
+          "max_ms": 414.1
         }
       }
     }
   },
   "code": {
-    "this": "2720f60",
-    "vs": "6252bff"
+    "this": "8ae6097",
+    "vs": "e11aefe"
   }
 }
