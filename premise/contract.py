@@ -128,6 +128,12 @@ def _calls(tree, leaf):
     return [n for n in ast.walk(tree) if isinstance(n, ast.Call) and _leaf(n.func) == leaf]
 
 
+def calls(text, leaf):
+    """Does source `text` call `leaf`? True when it does not parse: cannot tell."""
+    tree = _tree(text)
+    return tree is None or bool(_calls(tree, leaf))
+
+
 def fits(call, c):
     """Does this call still bind to the parameters in contract `c`?"""
     if any(isinstance(a, ast.Starred) for a in call.args) or any(k.arg is None for k in call.keywords):

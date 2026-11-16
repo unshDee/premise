@@ -61,7 +61,8 @@ def main():
             con.print(report.render(result))
         if result["error"]:
             return 2
-        return 1 if result["breaking"] or (args.strict and result["findings"]) else 0
+        broken = result["breaking"] or any(f["verdict"] == "broken" for f in result["breaks"])
+        return 1 if broken or (args.strict and (result["findings"] or result["breaks"])) else 0
 
 
 if __name__ == "__main__":

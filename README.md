@@ -110,7 +110,7 @@ are replayed hook payloads, not live agents.
 
 | Command | What it does |
 | --- | --- |
-| `premise` | Report for this branch against `main`. Exits 1 if a breaking stale edit is open |
+| `premise` | Report for this branch against `main`. Exits 1 if a breaking finding is open, in either direction |
 | `premise --base develop --branch feature-x` | The same for another base or branch |
 | `premise check --json` | The same result for scripts and CI. `--strict` fails on any open finding |
 | `premise watch` | The live page for this repository |
@@ -139,6 +139,11 @@ without telling the agent.
    calls away.
 6. **Tell and track.** The agent is told once, at the end of its turn. A
    finding closes when a later edit rewrites the call.
+7. **The other direction.** The check also takes the functions this branch
+   changed, resolves the calls in code `main` gained since the fork, and
+   reports the callers that still call the old version. The function's author
+   is told once, and the finding closes when the branch has merged `main` and
+   updated those callers, or the function takes the old calls again.
 
 Only deterministic code writes to the graph. Premise calls no model.
 
@@ -158,6 +163,7 @@ what a session on branch A did.
 (:SymbolVersion)-[:CALLS]->(:SymbolVersion)
 (:Ref {name, commit})-[:HAS]->(:SymbolVersion)
 (:ToolCall)-[:FLAGGED {severity, told}]->(:SymbolVersion)
+(:ToolCall)-[:BREAKS {callee, told}]->(:SymbolVersion)
 ```
 
 Relate features it relies on:
@@ -218,8 +224,10 @@ The warning goes to whichever agent next ends a turn in that worktree.
   star imports are not.
 - The check reads how a function is called and the literals and errors in its
   own body. A change in what it computes or returns is not named.
-- The agent whose calls went stale is told. When the function's author merges
-  last, nobody is told yet.
+- Both sides of a race are told: the agent whose calls went stale, and the
+  agent that changed a function `main` has since gained callers of. The second
+  works only while `main` still holds the function as it was at the fork; if
+  both sides changed it, Premise says nothing and leaves it to git's conflict.
 - Edits made through Bash are recorded in Claude Code only, and reads through
   Bash are not.
 

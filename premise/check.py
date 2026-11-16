@@ -2,7 +2,9 @@
 
 `check()` is the only writer here. It snapshots what the base ref and the fork
 point say about the symbols a branch rested on (deterministically, from git),
-then runs one Cypher traversal (stale.cypher).
+then runs one Cypher traversal (stale.cypher). `breaks()` is the other
+direction: functions the branch changed that new code on the base still calls
+the old way.
 """
 import subprocess
 import time
@@ -66,6 +68,48 @@ RETURN e.id AS edit, e.tool AS tool, e.path AS file, e.ts AS ts, w.key AS vkey,
        e1.id AS root, sym.key AS symbol
 ORDER BY ts
 """
+# The other direction. A function this branch changed (it REPLACED the version
+# at the fork, which the base still holds), and a caller the base gained since
+# the fork (`c`: on the base now, not at the fork) that calls that version.
+MINE = """
+MATCH (:ToolCall {branch: $branch})-[:REPLACED]->(was:SymbolVersion)<-[:HAS]-(:Ref {name: $fork})
+WHERE was.kind = 'symbol' AND was.name <> '<module>'
+RETURN DISTINCT was.leaf AS leaf
+"""
+BREAKS = """
+MATCH (e:ToolCall {branch: $branch})-[:REPLACED]->(was:SymbolVersion)<-[:HAS]-(:Ref {name: $fork})
+MATCH (:Ref {name: $now})-[:HAS]->(was)<-[:CALLS]-(c:SymbolVersion)<-[:HAS]-(:Ref {name: $now})
+MATCH (was)<-[:HAS_VERSION]-(sym:Symbol)
+OPTIONAL MATCH (f:Ref {name: $fork})-[:HAS]->(c)
+WITH e, was, sym, c, f WHERE f IS NULL AND was.kind = 'symbol' AND was.name <> '<module>'
+RETURN e.id AS edit, was.key AS callee, sym.key AS symbol, was.text AS was, was.sig AS sig,
+       c.key AS caller, c.text AS text
+"""
+# What `check` remembers about it: the branch's edit BREAKS a caller version on the base.
+BREAK = """
+MATCH (e:ToolCall {id: $edit}), (c:SymbolVersion {key: $caller})
+MERGE (e)-[g:BREAKS {callee: $callee}]->(c) ON CREATE SET g.ts = $ts
+"""
+BROKEN = """
+MATCH (e:ToolCall {branch: $branch})-[g:BREAKS]->(c:SymbolVersion)
+MATCH (was:SymbolVersion {key: g.callee})<-[:HAS_VERSION]-(sym:Symbol)
+OPTIONAL MATCH (n:Ref {name: $now})-[:HAS]->(c)
+OPTIONAL MATCH (rw:ToolCall {branch: $branch})-[:REPLACED]->(c)
+RETURN e.id AS edit, e.ts AS ts, sym.key AS symbol, was.text AS was, was.sig AS sig, c.key AS ckey,
+       c.path AS caller_file, c.name AS caller, c.text AS text, g.ts AS flagged, g.told AS told,
+       n IS NOT NULL AS on_base, collect(DISTINCT rw.id) AS fixes
+ORDER BY ts, symbol, caller_file, caller
+"""
+TOLD_BREAKS = """
+MATCH (:ToolCall {branch: $branch})-[g:BREAKS]->(c:SymbolVersion)
+WHERE c.key IN $callers AND g.told IS NULL SET g.told = $ts
+"""
+# The branch's own latest word on a symbol: the newest edit that touched it
+# either wrote a version (the row is WROTE) or only removed one.
+LATEST = """
+MATCH (t:ToolCall {branch: $branch})-[r:WROTE|REPLACED]->(v:SymbolVersion)<-[:HAS_VERSION]-(:Symbol {key: $symbol})
+RETURN type(r) AS how, v.text AS text, v.sig AS sig, t.ts AS ts ORDER BY ts DESC, how DESC LIMIT 1
+"""
 SUPERSEDED = "MATCH (:ToolCall {branch: $branch})-[:REPLACED]->(v:SymbolVersion) RETURN v.key AS key"
 EDITS = """
 MATCH (t:ToolCall) WHERE t.branch IN $branches AND t.tool <> 'Read'
@@ -124,20 +168,95 @@ def snapshot(conn, name, commit, root, paths):
     conn.execute(SNAPSHOT, {"name": name, "syms": syms})
 
 
-def grade(conn, f):
-    """(verdict, [what changed]) for a flagged edit; see contract.verdict."""
-    if f["severity"] in ("removed", "file"):
+def grade(severity, symbol, old, new, texts):
+    """(verdict, [what changed]) for `symbol` going from source `old` to `new`
+    under callers with source `texts`; see contract.verdict."""
+    if severity in ("removed", "file"):
         return "broken", []
-    texts = [r["text"] for r in conn.execute(CALLERS, {"edit": f["edit"], "names": f["callers"] or []})]
-    leaf = f["symbol"].rsplit("#", 1)[-1].rsplit(".", 1)[-1]
-    v, changes = contract.verdict(f["rested_on"] or "", f["now"], texts, leaf)
-    if v == "unknown" and f["now"]:  # a span too long to store whole: the header still says how it is called
-        stub = [contract.header(t) + "\n    pass\n" for t in (f["rested_on"] or "", f["now"])]
+    leaf = symbol.rsplit("#", 1)[-1].rsplit(".", 1)[-1]
+    v, changes = contract.verdict(old or "", new, texts, leaf)
+    if v == "unknown" and new:  # a span too long to store whole: the header still says how it is called
+        stub = [contract.header(t) + "\n    pass\n" for t in (old or "", new)]
         if contract.verdict(*stub, texts, leaf)[0] == "broken":
             v, changes = contract.verdict(*stub, texts, leaf)
     if v == "unknown":  # a class, or a header that does not parse: fall back to the header comparison
-        v = "broken" if f["severity"] == "signature" else "touched"
+        v = "broken" if severity == "signature" else "touched"
     return v, [c["text"] for c in changes]
+
+
+def breaks(conn, root, branch, now, fork, base_commit, fork_commit, ts):
+    """(open, resolved): functions `branch` changed that code the base gained
+    since the fork still calls the old way.
+
+    The base's callers were not written by this branch's sessions, so their
+    calls are resolved here, in the base commit's tree, and stored as CALLS
+    edges; BREAKS (the query) then finds them. A finding is a BREAKS edge from
+    the branch's edit to the caller version, and is graded again on every
+    check against what the branch holds now: it closes when the branch has
+    rewritten the caller to fit (after merging the base), or the function
+    takes the old calls again.
+    ponytail: only when the base still holds the function as it was at the
+    fork. If both sides changed it, nothing is reported here (git usually
+    reports that one as a conflict).
+    ponytail: two `git show` per candidate file and one per module a call
+    resolves into (0.25-0.8 s on three real PRs); feed one
+    `git cat-file --batch` instead if the Stop hook gets slow.
+    """
+    def out(*args):
+        return [x for x in (git(root, *args) or b"").decode().split("\0") if x]
+
+    leafs = [r["leaf"] for r in conn.execute(MINE, {"branch": branch, "fork": fork})]
+    if leafs and fork_commit != base_commit:
+        # Files the base added or changed since the fork that mention one of those names at all.
+        files = set(out("diff", "--name-only", "-z", "--diff-filter=AM", fork_commit, base_commit, "--", "*.py")) \
+            & {x.partition(":")[2] for x in out("grep", "-lzF", *[a for leaf in leafs for a in ("-e", leaf)],
+                                                base_commit, "--", "*.py")}
+        tree = set(out("ls-tree", "-r", "-z", "--name-only", base_commit)) if files else set()
+        pairs = []
+        for f in sorted(files):
+            here, imports = recorder.parse(git(root, "show", f"{base_commit}:{f}"), ".py", f)
+            before = recorder.parse(git(root, "show", f"{fork_commit}:{f}"), ".py", f)[0]
+            conn.execute(SNAPSHOT, {"name": now, "syms": here})
+            conn.execute(SNAPSHOT, {"name": fork, "syms": before})
+            old = {e["vkey"] for e in before}
+            pairs += recorder.resolve_calls(
+                [e for e in here if e["vkey"] not in old], here, imports, root / f, root,
+                read=lambda p: git(root, "show", f"{base_commit}:{p.relative_to(root)}"),
+                is_file=lambda p: p.is_relative_to(root) and str(p.relative_to(root)) in tree)[2]
+        conn.execute(recorder.CALLS, {"pairs": pairs})
+
+    def current(symbol):
+        rows = list(conn.execute(LATEST, {"branch": branch, "symbol": symbol}))
+        return rows[0] if rows and rows[0]["how"] == "WROTE" else None
+
+    def judge(symbol, was, sig, text):
+        new = current(symbol)
+        severity = "removed" if not new else "signature" if new["sig"] != sig else "body"
+        v, changes = grade(severity, symbol, was, new and new["text"], [text])
+        if not new and not contract.calls(text, symbol.rsplit("#", 1)[-1].rsplit(".", 1)[-1]):
+            v = None  # removed, and this caller no longer calls it
+        return severity, new and new["text"], v, changes
+
+    for r in list(conn.execute(BREAKS, {"branch": branch, "now": now, "fork": fork})):
+        if judge(r["symbol"], r["was"], r["sig"], r["text"])[2] in BRIEFED:
+            conn.execute(BREAK, {"edit": r["edit"], "caller": r["caller"], "callee": r["callee"], "ts": ts})
+    found, seen = ([], []), set()
+    for f in [dict(r) for r in conn.execute(BROKEN, {"branch": branch, "now": now})]:
+        text, on_base = f.pop("text"), f.pop("on_base")
+        if f["fixes"]:  # the branch rewrote the caller: judge what it holds now
+            mine = current(f"{f['caller_file']}#{f['caller']}")
+            text = mine["text"] if mine else ""
+        f["severity"], f["new"], f["verdict"], f["changes"] = judge(f["symbol"], f["was"], f.pop("sig"), text)
+        if (f["symbol"], f["ckey"]) in seen:  # two edits replaced the same version
+            continue
+        seen.add((f["symbol"], f["ckey"]))
+        if f["verdict"] not in BRIEFED:
+            found[1].append(f)
+        elif f["fixes"] or on_base:  # else the base has moved on from that caller
+            found[0].append(f)
+    # A class and its method are both spans: keep the innermost one.
+    return [[f for f in fs if not any(g["symbol"] == f["symbol"] and g["caller_file"] == f["caller_file"]
+                                      and g["caller"].startswith(f["caller"] + ".") for g in fs)] for fs in found]
 
 
 def check(cwd, branch=None, base="main", tell=False):
@@ -147,11 +266,13 @@ def check(cwd, branch=None, base="main", tell=False):
     carries history: `findings` are still open, `resolved` were fixed by a later
     edit that rests on the new version. With `tell`, open breaking findings not
     yet reported to the agent are returned in `untold` and marked as told.
+    `breaks`, `breaks_resolved` and `untold_breaks` are the same for the other
+    direction; see breaks().
     """
     root, main_root, current = recorder.git_context(Path(cwd).resolve())
     branch = branch or current
     out = {"branch": branch, "base": base, "findings": [], "resolved": [], "indirect": [], "built_on": [], "untold": [], "edits": [],
-           "error": None, "breaking": 0, "recorded": 0}
+           "breaks": [], "breaks_resolved": [], "untold_breaks": [], "error": None, "breaking": 0, "recorded": 0}
     base_commit = (git(root, "rev-parse", "--verify", "--quiet", f"{base}^{{commit}}") or b"").decode().strip()
     fork_commit = (git(root, "merge-base", base, branch) or b"").decode().strip()
     if not base_commit or not fork_commit:
@@ -163,7 +284,7 @@ def check(cwd, branch=None, base="main", tell=False):
     try:
         conn.autocommit = False
         paths = [r["path"] for r in conn.execute(
-            "MATCH (:ToolCall {branch: $branch})-[:RESTS_ON]->(v:SymbolVersion) RETURN DISTINCT v.path AS path",
+            "MATCH (:ToolCall {branch: $branch})-[:RESTS_ON|BREAKS]->(v:SymbolVersion) RETURN DISTINCT v.path AS path",
             {"branch": branch})]
         snapshot(conn, now, base_commit, root, paths)
         snapshot(conn, fork, fork_commit, root, paths)
@@ -186,7 +307,8 @@ def check(cwd, branch=None, base="main", tell=False):
             f.pop("rewrote", None)
             f["now"] = None if removed else f["now"]
             cur = f.pop("cur")
-            f["verdict"], f["changes"] = grade(conn, f)
+            texts = [r["text"] for r in conn.execute(CALLERS, {"edit": f["edit"], "names": f["callers"] or []})]
+            f["verdict"], f["changes"] = grade(f["severity"], f["symbol"], f["rested_on"], f["now"], texts)
             if f["verdict"] is None:  # only formatting or comments changed
                 continue
             # Still open while the base holds what it was flagged against (or still lacks the symbol).
@@ -211,9 +333,12 @@ def check(cwd, branch=None, base="main", tell=False):
         out["indirect"] = list(indirect.values())
         out["built_on"] = list(history.values())  # ever built on a flagged edit, fixed or not
         out["breaking"] = sum(f["verdict"] == "broken" for f in out["findings"])
+        out["breaks"], out["breaks_resolved"] = breaks(conn, root, branch, now, fork, base_commit, fork_commit, ts)
         if tell:
             out["untold"] = [f for f in out["findings"] if f["verdict"] in BRIEFED and not f["told"]]
             conn.execute(TOLD, {"branch": branch, "ids": [f["edit"] for f in out["untold"]], "ts": ts})
+            out["untold_breaks"] = [f for f in out["breaks"] if not f["told"]]
+            conn.execute(TOLD_BREAKS, {"branch": branch, "callers": [f["ckey"] for f in out["untold_breaks"]], "ts": ts})
         branches = sorted({branch} | {c["branch"] for f in seen.values() for c in f["changed_by"]})
         out["edits"] = [dict(r) for r in conn.execute(EDITS, {"branches": branches})]
         out["recorded"] = sum(e["branch"] == branch for e in out["edits"])  # 0: this branch was never seen editing

@@ -3,6 +3,7 @@ import json
 import os
 import shutil
 import subprocess
+import sys
 import tempfile
 from pathlib import Path
 
@@ -324,6 +325,41 @@ assert {f["file"]: f["verdict"] for f in result["findings"]} == {"ingest.py": "c
 assert result["breaking"] == 0 and [f["file"] for f in result["untold"]] == ["ingest.py"]
 said = report.agent_message(result, result["untold"])
 assert "no longer raises LowConfidence" in said and "Re-check" in said, said
+
+# The other direction: A changes total(); a caller of the old total() lands on
+# main from B first, in a file A never touches. A is told once at the end of
+# its turn and `premise check` on A exits 1. Merging main alone is not a fix;
+# updating the caller is.
+repo, store = scenario("author-last", base)
+a, b = (demo.Session(demo.worktree(repo, x), f"s-{x}", store) for x in "ab")
+a.edit("pricing.py", *SIG)
+b.write("refunds.py", CALLER)
+demo.commit(b.cwd, "b")
+assert demo.git("merge", "--no-edit", "b", cwd=repo).returncode == 0
+
+
+def cli():
+    res = subprocess.run([sys.executable, "-m", "premise", "check", "--json"], cwd=a.cwd, capture_output=True, text=True,
+                         env={**os.environ, "PYTHONPATH": str(ROOT)})
+    out = json.loads(res.stdout)
+    return res.returncode, [(f["symbol"], f["caller_file"], f["caller"], f["verdict"]) for f in out["breaks"]], out
+
+
+out = a.stop()[1].stdout
+said = json.loads(out)["reason"] if out else ""
+assert "pricing.py#total on a takes its arguments differently" in said and "refunds.py (refund)" in said, said
+assert "def total(items, tax_rate):" in said and "def total(items, *, tax_rate):" in said, said
+assert a.stop()[1].stdout == ""                                   # not repeated
+assert cli()[:2] == (1, [("pricing.py#total", "refunds.py", "refund", "broken")]), cli()
+assert "a changed total()" in report.render(check.check(a.cwd)).renderables[0].plain
+assert not check.check(b.cwd)["breaks"]                           # B changed nothing main calls
+demo.commit(a.cwd, "a")
+assert demo.git("merge", "--no-edit", "main", cwd=a.cwd).returncode == 0
+assert cli()[:2] == (1, [("pricing.py#total", "refunds.py", "refund", "broken")]), cli()
+a.edit("refunds.py", "total(items, 0.2)", "total(items, tax_rate=0.2)")
+code, still, out = cli()
+assert (code, still) == (0, []) and [f["caller_file"] for f in out["breaks_resolved"]] == ["refunds.py"], out
+assert a.stop()[1].stdout == ""
 
 shutil.rmtree(W)
 print("all checks passed")
