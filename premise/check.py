@@ -127,11 +127,27 @@ def git(root, *args):
     return r.stdout if r.returncode == 0 else None
 
 
-def snapshot(conn, name, commit, root, paths):
+def cat_file(root):
+    """(show, process): show(commit, path) is `git show commit:path` (bytes, or
+    None if absent) answered by one long-lived `git cat-file --batch`."""
+    p = subprocess.Popen(["git", "cat-file", "--batch"], cwd=root, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                         stderr=subprocess.DEVNULL)
+
+    def show(commit, path):
+        if "\n" in str(path):  # the batch reads one name per line
+            return git(root, "show", f"{commit}:{path}")
+        p.stdin.write(f"{commit}:{path}\n".encode())
+        p.stdin.flush()
+        head = p.stdout.readline().split()  # "<sha> <type> <size>", or "<name> missing"
+        return p.stdout.read(int(head[-1]) + 1)[:-1] if head[-1].isdigit() else None
+    return show, p
+
+
+def snapshot(conn, name, commit, show, paths):
     """Record which symbol versions `commit` holds for `paths` under Ref `name`."""
     syms = []
     for path in paths:
-        syms += recorder.parse(git(root, "show", f"{commit}:{path}"), Path(path).suffix, path)[0]
+        syms += recorder.parse(show(commit, path), Path(path).suffix, path)[0]
     conn.execute(SNAPSHOT_RESET, {"name": name, "commit": commit, "ts": time.time_ns()})
     conn.execute(SNAPSHOT, {"name": name, "syms": syms})
 
@@ -152,7 +168,7 @@ def grade(severity, symbol, old, new, texts):
     return v, [c["text"] for c in changes]
 
 
-def breaks(conn, root, branch, now, fork, base_commit, fork_commit, ts):
+def breaks(conn, root, show, branch, now, fork, base_commit, fork_commit, ts):
     """(open, resolved): functions `branch` changed that code the base gained
     since the fork still calls the old way.
 
@@ -166,9 +182,12 @@ def breaks(conn, root, branch, now, fork, base_commit, fork_commit, ts):
     ponytail: only when the base still holds the function as it was at the
     fork. If both sides changed it, nothing is reported here (git usually
     reports that one as a conflict).
-    ponytail: two `git show` per candidate file and one per module a call
-    resolves into (0.25-0.8 s on three real PRs); feed one
-    `git cat-file --batch` instead if the Stop hook gets slow.
+    ponytail: a candidate is any file the base changed that mentions one of
+    those names at all, parsed at both commits and stored on every check. A
+    common name (`__init__`) makes that most of what the base changed: ~190
+    files and 30-40 s per check on two vllm PRs, nearly all parsing and
+    storing. Narrow the names (the class for a method) or skip files whose
+    blobs were already stored if that matters.
     """
     def out(*args):
         return [x for x in (git(root, *args) or b"").decode().split("\0") if x]
@@ -182,14 +201,14 @@ def breaks(conn, root, branch, now, fork, base_commit, fork_commit, ts):
         tree = set(out("ls-tree", "-r", "-z", "--name-only", base_commit)) if files else set()
         pairs = []
         for f in sorted(files):
-            here, imports = recorder.parse(git(root, "show", f"{base_commit}:{f}"), ".py", f)
-            before = recorder.parse(git(root, "show", f"{fork_commit}:{f}"), ".py", f)[0]
+            here, imports = recorder.parse(show(base_commit, f), ".py", f)
+            before = recorder.parse(show(fork_commit, f), ".py", f)[0]
             conn.execute(SNAPSHOT, {"name": now, "syms": here})
             conn.execute(SNAPSHOT, {"name": fork, "syms": before})
             old = {e["vkey"] for e in before}
             pairs += recorder.resolve_calls(
                 [e for e in here if e["vkey"] not in old], here, imports, root / f, root,
-                read=lambda p: git(root, "show", f"{base_commit}:{p.relative_to(root)}"),
+                read=lambda p: show(base_commit, p.relative_to(root)),
                 is_file=lambda p: p.is_relative_to(root) and str(p.relative_to(root)) in tree)[2]
         conn.execute(recorder.CALLS, {"pairs": pairs})
 
@@ -248,14 +267,15 @@ def check(cwd, branch=None, base="main", tell=False):
         return out
     now, fork = f"now:{base}:{branch}", f"fork:{base}:{branch}"  # one snapshot pair per (base, branch)
     ts = time.time_ns()
+    show, cat = cat_file(root)
     conn, _ = recorder.connect(recorder.store_path(main_root))
     try:
         conn.autocommit = False
         paths = [r["path"] for r in conn.execute(
             "MATCH (:ToolCall {branch: $branch})-[:RESTS_ON|BREAKS]->(v:SymbolVersion) RETURN DISTINCT v.path AS path",
             {"branch": branch})]
-        snapshot(conn, now, base_commit, root, paths)
-        snapshot(conn, fork, fork_commit, root, paths)
+        snapshot(conn, now, base_commit, show, paths)
+        snapshot(conn, fork, fork_commit, show, paths)
         for r in list(conn.execute(STALE, {"branch": branch, "now": now, "fork": fork})):
             conn.execute(FLAG, {"edit": r["edit"], "target": r["target"], "severity": r["severity"], "ts": ts,
                                 "by": [c["edit"] for c in r["changed_by"] if c.get("edit")]})
@@ -301,7 +321,7 @@ def check(cwd, branch=None, base="main", tell=False):
         out["indirect"] = list(indirect.values())
         out["built_on"] = list(history.values())  # ever built on a flagged edit, fixed or not
         out["breaking"] = sum(f["verdict"] == "broken" for f in out["findings"])
-        out["breaks"], out["breaks_resolved"] = breaks(conn, root, branch, now, fork, base_commit, fork_commit, ts)
+        out["breaks"], out["breaks_resolved"] = breaks(conn, root, show, branch, now, fork, base_commit, fork_commit, ts)
         if tell:
             out["untold"] = [f for f in out["findings"] if f["verdict"] in BRIEFED and not f["told"]]
             conn.execute(TOLD, {"branch": branch, "ids": [f["edit"] for f in out["untold"]], "ts": ts})
@@ -313,6 +333,8 @@ def check(cwd, branch=None, base="main", tell=False):
         conn.commit()
     finally:
         conn.close()
+        with cat:  # closes its pipes and waits for it to exit
+            pass
     landed = (git(root, "log", "-1", "--format=%ct", base_commit) or b"0").decode().strip()
     clean = subprocess.run(["git", "merge-tree", "--write-tree", base, branch], cwd=root, capture_output=True)
     out.update(base_commit=base_commit, fork_commit=fork_commit, base_ts=int(landed) * 10**9,

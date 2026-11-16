@@ -1,0 +1,262 @@
+{
+  "rounds": 5,
+  "calls_per_round": 2,
+  "repos": {
+    "demo-b": {
+      "told_agent": true,
+      "check_exit": 1,
+      "this": {
+        "first": {
+          "n": 5,
+          "median_ms": 216.7,
+          "max_ms": 245.6
+        },
+        "later": {
+          "n": 5,
+          "median_ms": 212.7,
+          "max_ms": 222.0
+        }
+      },
+      "vs": {
+        "first": {
+          "n": 5,
+          "median_ms": 266.2,
+          "max_ms": 279.2
+        },
+        "later": {
+          "n": 5,
+          "median_ms": 258.6,
+          "max_ms": 268.0
+        }
+      }
+    },
+    "demo-a": {
+      "told_agent": true,
+      "check_exit": 1,
+      "this": {
+        "first": {
+          "n": 5,
+          "median_ms": 225.4,
+          "max_ms": 236.7
+        },
+        "later": {
+          "n": 5,
+          "median_ms": 229.7,
+          "max_ms": 232.9
+        }
+      },
+      "vs": {
+        "first": {
+          "n": 5,
+          "median_ms": 375.1,
+          "max_ms": 384.4
+        },
+        "later": {
+          "n": 5,
+          "median_ms": 423.2,
+          "max_ms": 431.7
+        }
+      }
+    },
+    "vllm-63711": {
+      "told_agent": true,
+      "check_exit": 1,
+      "this": {
+        "first": {
+          "n": 5,
+          "median_ms": 32832.9,
+          "max_ms": 33519.2
+        },
+        "later": {
+          "n": 5,
+          "median_ms": 32963.0,
+          "max_ms": 38243.1
+        }
+      },
+      "vs": {
+        "first": {
+          "n": 5,
+          "median_ms": 57424.8,
+          "max_ms": 58340.6
+        },
+        "later": {
+          "n": 5,
+          "median_ms": 58065.2,
+          "max_ms": 59567.9
+        }
+      }
+    },
+    "vllm-61798": {
+      "told_agent": true,
+      "check_exit": 1,
+      "this": {
+        "first": {
+          "n": 5,
+          "median_ms": 43087.7,
+          "max_ms": 44357.2
+        },
+        "later": {
+          "n": 5,
+          "median_ms": 42917.7,
+          "max_ms": 43756.9
+        }
+      },
+      "vs": {
+        "first": {
+          "n": 5,
+          "median_ms": 70528.7,
+          "max_ms": 71911.8
+        },
+        "later": {
+          "n": 5,
+          "median_ms": 70846.4,
+          "max_ms": 71467.7
+        }
+      }
+    },
+    "weave-7021": {
+      "told_agent": true,
+      "check_exit": 1,
+      "this": {
+        "first": {
+          "n": 5,
+          "median_ms": 1114.5,
+          "max_ms": 1161.0
+        },
+        "later": {
+          "n": 5,
+          "median_ms": 1123.3,
+          "max_ms": 1162.1
+        }
+      },
+      "vs": {
+        "first": {
+          "n": 5,
+          "median_ms": 1417.5,
+          "max_ms": 1454.4
+        },
+        "later": {
+          "n": 5,
+          "median_ms": 1422.5,
+          "max_ms": 1454.8
+        }
+      }
+    },
+    "rekai-16": {
+      "told_agent": true,
+      "check_exit": 1,
+      "this": {
+        "first": {
+          "n": 5,
+          "median_ms": 523.8,
+          "max_ms": 527.0
+        },
+        "later": {
+          "n": 5,
+          "median_ms": 524.0,
+          "max_ms": 527.2
+        }
+      },
+      "vs": {
+        "first": {
+          "n": 5,
+          "median_ms": 1151.2,
+          "max_ms": 1159.9
+        },
+        "later": {
+          "n": 5,
+          "median_ms": 1151.8,
+          "max_ms": 1161.0
+        }
+      }
+    },
+    "abicheck-1903": {
+      "told_agent": true,
+      "check_exit": 1,
+      "this": {
+        "first": {
+          "n": 5,
+          "median_ms": 833.3,
+          "max_ms": 853.6
+        },
+        "later": {
+          "n": 5,
+          "median_ms": 837.8,
+          "max_ms": 841.0
+        }
+      },
+      "vs": {
+        "first": {
+          "n": 5,
+          "median_ms": 1975.7,
+          "max_ms": 1994.9
+        },
+        "later": {
+          "n": 5,
+          "median_ms": 1977.1,
+          "max_ms": 1978.5
+        }
+      }
+    },
+    "hermes-135": {
+      "told_agent": true,
+      "check_exit": 1,
+      "this": {
+        "first": {
+          "n": 5,
+          "median_ms": 1000.5,
+          "max_ms": 1012.9
+        },
+        "later": {
+          "n": 5,
+          "median_ms": 1003.9,
+          "max_ms": 1022.1
+        }
+      },
+      "vs": {
+        "first": {
+          "n": 5,
+          "median_ms": 1155.5,
+          "max_ms": 1159.0
+        },
+        "later": {
+          "n": 5,
+          "median_ms": 1160.9,
+          "max_ms": 1162.9
+        }
+      }
+    },
+    "skyrl-610": {
+      "told_agent": true,
+      "check_exit": 1,
+      "this": {
+        "first": {
+          "n": 5,
+          "median_ms": 423.1,
+          "max_ms": 427.6
+        },
+        "later": {
+          "n": 5,
+          "median_ms": 422.6,
+          "max_ms": 425.2
+        }
+      },
+      "vs": {
+        "first": {
+          "n": 5,
+          "median_ms": 688.4,
+          "max_ms": 693.0
+        },
+        "later": {
+          "n": 5,
+          "median_ms": 682.1,
+          "max_ms": 686.2
+        }
+      }
+    }
+  },
+  "code": {
+    "this": "2720f60",
+    "vs": "6252bff"
+  }
+}
