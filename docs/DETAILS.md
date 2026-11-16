@@ -390,10 +390,14 @@ From `bench/`, on macOS arm64, Python 3.12, Relate 1.0.1. Raw output is in
 | --- | --- |
 | Hook latency per tool call | 40.4 ms median, 42.6 ms p95 (n=360); a bare Python process is 17.1 ms |
 | Stop hook on the base branch (checkpoint only) | 85.7 ms median |
-| Stop hook on a feature branch (checkpoint and check) | 245 ms median (n=12, demo repo) |
+| Stop hook on a feature branch (checkpoint and check, both directions) | 0.20 s median on the demo repo; 0.39 to 0.81 s on five real PRs; 7.3 s and 8.0 s on two vllm PRs ([`bench/stop.py`](../bench/stop.py), 10 calls each) |
 | Two sessions writing flat out, 360 calls | 13 lock conflicts, all retried, 0 writes lost |
 | Four sessions writing flat out, 720 calls | 315 lock conflicts, all retried, 0 writes lost, worst call 3.8 s |
 | Scripted race (`bench/race.py`) | 3 of 3 stale callers flagged, 0 false positives, control clean |
+
+The two vllm PRs change many functions with common names (`__init__`, `apply`),
+so the other direction reads about 190 files the base changed. The example hook
+configurations give the Stop hook 60 s.
 
 CI runs `bench/checks.py` and `bench/race.py` on every push
 ([workflow](../.github/workflows/ci.yml)). `bench/checks.py` covers the edge cases: a caller written without reading the

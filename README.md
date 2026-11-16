@@ -204,7 +204,7 @@ macOS arm64, Python 3.12, Relate 1.0.1. Raw output is in
 | Measure | Value |
 | --- | --- |
 | Hook latency per tool call | 40.4 ms median, 42.6 ms p95 (a bare Python process is 17.1 ms) |
-| Stop hook on a feature branch | 245 ms median |
+| Stop hook at the end of a turn (runs the check) | 0.2 s on the demo repo, 0.4 to 0.8 s on five real PRs, 7 to 8 s on two large vllm PRs |
 | Two sessions writing flat out, 360 calls | 13 lock conflicts, all retried, 0 writes lost |
 | Four sessions writing flat out, 720 calls | 315 lock conflicts, all retried, 0 writes lost |
 | Scripted race | 3 of 3 stale callers flagged, 0 false positives |
