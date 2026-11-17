@@ -122,6 +122,45 @@ ORDER BY ts
 
 BRANCHES = "MATCH (t:ToolCall) RETURN t.branch AS branch, count(t) AS calls ORDER BY branch"
 
+# `premise blame`: who wrote this exact version of a symbol, and on what premise.
+# $versions holds one {symbol, hash} per symbol of a file as it is on disk,
+# hashed the way the recorder hashes it. For each: every edit that WROTE that
+# version, its session, the prompt it belongs to, the version of each function
+# the written code calls that the edit RESTS_ON, and what `premise check`
+# found: the edit FLAGGED for that callee; callers on the base that the
+# branch's change to this symbol BREAKS (recorded on whichever of the branch's
+# edits replaced the version at the fork); another branch's change that
+# BREAKS this very version.
+# Newest edit first, this branch's before other branches'.
+# ponytail: the OPTIONAL MATCHes multiply rows before collect(DISTINCT); fine
+# for tens of callees and callers, aggregate each in its own WITH if not.
+BLAME = """
+UNWIND $versions AS x
+MATCH (:Symbol {key: x.symbol})-[:HAS_VERSION]->(v:SymbolVersion {hash: x.hash})<-[:WROTE]-(e:ToolCall)<-[:MADE]-(s:Session)
+OPTIONAL MATCH (s)-[:ASKED]->(q:Prompt {id: e.prompt})
+OPTIONAL MATCH (e)-[d:RESTS_ON]->(old:SymbolVersion)<-[:HAS_VERSION]-(callee:Symbol) WHERE v.name IN d.callers
+OPTIONAL MATCH (e)-[g:FLAGGED]->(:SymbolVersion)<-[:HAS_VERSION]-(callee)
+OPTIONAL MATCH (:ToolCall {branch: e.branch})-[b:BREAKS]->(caller:SymbolVersion) WHERE b.callee STARTS WITH x.symbol + '@'
+OPTIONAL MATCH (v)<-[k:BREAKS]-(by:ToolCall)
+RETURN x.symbol AS symbol, e.id AS edit, e.tool AS tool, e.ts AS ts, e.branch AS branch, s.id AS session,
+       q.text AS prompt, v.text AS text,
+       collect(DISTINCT {symbol: callee.key, path: old.path, name: old.name, hash: old.hash, sig: old.sig,
+                         kind: old.kind, text: old.text, via: d.via, flagged: g.severity}) AS rests_on,
+       collect(DISTINCT caller.path + '#' + caller.name) AS breaks,
+       collect(DISTINCT {branch: by.branch, symbol: split(k.callee, '@')[0]}) AS broken_by
+ORDER BY symbol, branch = $branch DESC, ts DESC
+"""
+# Every recorded edit that wrote or removed a version of each symbol, newest first.
+HISTORY = """
+UNWIND $symbols AS key
+MATCH (:Symbol {key: key})-[:HAS_VERSION]->(v:SymbolVersion)<-[r:WROTE|REPLACED]-(e:ToolCall)
+OPTIONAL MATCH (q:Prompt {id: e.prompt})
+RETURN key AS symbol, e.id AS edit, e.tool AS tool, e.ts AS ts, e.branch AS branch, q.text AS prompt,
+       collect(CASE WHEN type(r) = 'WROTE' THEN v.hash END)[0] AS wrote,
+       collect(CASE WHEN type(r) = 'REPLACED' THEN v.hash END)[0] AS replaced
+ORDER BY symbol, ts DESC
+"""
+
 
 def git(root, *args):
     r = subprocess.run(["git", *args], cwd=root, capture_output=True)
@@ -356,6 +395,99 @@ def check(cwd, branch=None, base="main", tell=False):
     clean = subprocess.run(["git", "merge-tree", "--write-tree", base, branch], cwd=root, capture_output=True)
     out.update(base_commit=base_commit, fork_commit=fork_commit, base_ts=int(landed) * 10**9,
                merges_cleanly={0: True, 1: False}.get(clean.returncode))  # None: git too old to say
+    return out
+
+
+def blame(path, line=None, base="main", history=False):
+    """Which recorded edit wrote the code in `path` as it is on disk now: the
+    symbol containing `line`, or every symbol in the file. Read-only.
+
+    Each symbol is hashed the way the recorder hashes it and matched to a
+    recorded version by that hash only. For a match: the newest edit that
+    wrote it (this branch first), its session and prompt, and each callee it
+    rested on with what `base` holds now, judged by stale.cypher's rule and
+    graded like a finding. No match: `edit` is None and `latest` is the
+    newest recorded version of the symbol, if any.
+    ponytail: method calls the recorder matched by name only (RESTS_ON via
+    'name') carry no caller, so they are not listed under what it rests on.
+    ponytail: FLAGGED and BREAKS edges stay after a fix, and only `premise
+    check` (which writes) can tell open from fixed; blame reports that the
+    edge exists and points there.
+    """
+    path = Path(path).resolve()
+    root, _, branch = recorder.git_context(path.parent)
+    out = {"file": str(path), "line": line, "branch": branch, "base": base, "entries": [], "error": None}
+    if not path.is_file() or not (root / ".git").exists():
+        out["error"] = f"{path}: " + ("not in a git repository" if path.is_file() else "no such file")
+        return out
+    rel = out["file"] = str(path.relative_to(root))
+    syms = sorted(recorder.parse(path.read_bytes(), path.suffix, rel)[0], key=lambda s: (s["start"], -s["end"]))
+    if line is not None:
+        if not 1 <= line <= syms[0]["end"]:
+            out["error"] = f"{rel} has no line {line}"
+            return out
+        inside = [s for s in syms if s["start"] <= line <= s["end"] and not s["name"].startswith("<")]
+        syms = [min(inside, key=lambda s: s["end"] - s["start"])] if inside else syms[:1]  # <module> or <file>
+    keys = [s["skey"] for s in syms]
+    wrote, past = {}, {}
+    for r in read(root, BLAME, {"versions": [{"symbol": s["skey"], "hash": s["hash"]} for s in syms], "branch": branch}):
+        wrote.setdefault(r["symbol"], []).append(r)
+    for r in read(root, HISTORY, {"symbols": keys}):
+        past.setdefault(r["symbol"], []).append(r)
+
+    commit = lambda ref: (git(root, "rev-parse", "--verify", "--quiet", f"{ref}^{{commit}}") or b"").decode().strip()
+    now, fork = commit(base), (git(root, "merge-base", base, "HEAD") or b"").decode().strip()
+    parsed = {}
+
+    def at(rev, callee):
+        if (rev, callee["path"]) not in parsed:
+            src = git(root, "show", f"{rev}:{callee['path']}")
+            parsed[rev, callee["path"]] = {e["skey"]: e for e in recorder.parse(src, Path(callee["path"]).suffix, callee["path"])[0]}
+        return parsed[rev, callee["path"]].get(callee["symbol"])
+
+    def judge(callee, text):
+        """What `base` holds now for a version the edit rested on: 'same', 'unchanged'
+        since the fork, the severity stale.cypher would give it, or, for a symbol
+        the base did not have at the fork, 'absent' or 'added' (never stale)."""
+        if not (now and fork):
+            return {"base": None}
+        cur, was = at(now, callee), at(fork, callee)
+        if cur and cur["hash"] == callee["hash"]:
+            return {"base": "same"}
+        if not was:
+            return {"base": "added" if cur else "absent"}
+        if not cur or cur["hash"] != was["hash"]:  # stale.cypher's WHERE, given cur differs from what the edit rested on
+            severity = "removed" if not cur else "file" if callee["kind"] == "file" else \
+                "signature" if cur["sig"] != callee["sig"] else "body"
+            verdict, changes = grade(severity, callee["symbol"], callee["text"], cur and cur["text"], [text])
+            return {"base": severity, "verdict": verdict, "changes": changes}
+        return {"base": "unchanged"}
+
+    for s in syms:
+        rows, hist = wrote.get(s["skey"], []), past.get(s["skey"], [])
+        e = {"symbol": s["skey"], "name": s["name"], "lines": [s["start"], s["end"]], "hash": s["hash"],
+             "edit": None, "also": [], "rests_on": [], "breaks": [], "broken_by": [], "latest": None}
+        if rows:
+            r = rows[0]
+            e["edit"] = {"id": r["edit"], "tool": r["tool"], "ts": r["ts"], "branch": r["branch"],
+                         "session": r["session"], "prompt": r["prompt"]}
+            e["also"] = [x["edit"] for x in rows[1:]]  # the same content written again, e.g. after a revert
+            callees = {}
+            for c in r["rests_on"]:  # one per callee; a flagged row wins over an unflagged one
+                if c["symbol"] and not callees.get(c["symbol"], {}).get("flagged"):
+                    callees[c["symbol"]] = c
+            for c in callees.values():
+                c.update(judge(c, r["text"]))
+                for k in ("text", "sig", "kind"):
+                    c.pop(k)
+            e["rests_on"], e["breaks"] = list(callees.values()), [b for b in r["breaks"] if b]
+            e["broken_by"] = [b for b in r["broken_by"] if b["branch"]]
+        else:
+            e["latest"] = next(({"id": h["edit"], "tool": h["tool"], "ts": h["ts"], "branch": h["branch"],
+                                 "hash": h["wrote"]} for h in hist if h["wrote"]), None)
+        if history:
+            e["history"] = hist
+        out["entries"].append(e)
     return out
 
 
