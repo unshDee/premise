@@ -4,6 +4,7 @@
 then says in plain words what broke and what fixed it.
 `agent_message()` is the text the Stop hook hands back to the agent.
 """
+import datetime
 import difflib
 
 from rich.console import Group
@@ -229,6 +230,78 @@ def render(result):
         parts += [Text(""), Text.assemble(("Fixed: ", "bold green"), ", ".join(dict.fromkeys(files)),
                                           f" updated for the new {short(symbol)}")]
     return Group(*parts, *([Text(""), *mine] if mine else []))
+
+
+def when(ts):
+    return datetime.datetime.fromtimestamp(ts / 1e9).strftime("%Y-%m-%d %H:%M")
+
+
+def quote(prompt, cut=None):
+    if not prompt:
+        return ""
+    return f"“{prompt[:cut]}{'…' * (cut is not None and len(prompt) > cut)}”"
+
+
+def render_blame(result):
+    """`premise blame`: one block for a line, one row per symbol for a whole file."""
+    if result["error"]:
+        return Text(f"! {result['error']}", style="yellow")
+    base, parts, one = result["base"], [], result["line"] is not None
+    for e in result["entries"]:
+        name = {"<module>": "top-level code", "<file>": "whole file"}.get(e["name"], e["name"] + "()")
+        lines = "" if e["name"].startswith("<") else f"lines {e['lines'][0]}-{e['lines'][1]}"
+        ed = e["edit"]
+        # What `premise check` recorded about this code; FLAGGED and BREAKS edges are kept after a fix.
+        flags = (["this edit rests on code that changed"] if any(c["flagged"] for c in e["rests_on"]) else []) \
+            + ([f"{ed['branch']}'s change to it breaks {plural(len(e['breaks']), 'caller')} on {base}"] if e["breaks"] else []) \
+            + [f"{b['branch']}'s change to {short(b['symbol'])} breaks it" for b in e["broken_by"]]
+        if not one:  # compact: one row per symbol
+            parts.append(Text.assemble(f"  {lines:<14}", (f"{name:<28}", "bold"), *(
+                [f"{ed['tool']} {ed['id']} · {ed['branch']} · {when(ed['ts'])}  ", (quote(ed["prompt"], 60), "dim italic"),
+                 ("  ✗ flagged" if flags else "", "bold red")]
+                if ed else [("no recorded edit wrote this version", "yellow")])))
+            continue
+        parts.append(Text.assemble((f"{result['file']}:{result['line']}", "bold"), f"  {name}  ", (lines, "dim")))
+        if not ed:
+            parts.append(Text("  ! no recorded edit wrote this version", style="bold yellow"))
+            la = e["latest"]
+            parts.append(Text(f"    the latest recorded version, written by {la['tool']} {la['id']} on {la['branch']} "
+                              f"at {when(la['ts'])}, differs from the code on disk" if la else
+                              "    no version of it was ever recorded", style="dim"))
+        else:
+            parts.append(Text(f"  written by {ed['tool']} {ed['id']} · {when(ed['ts'])} · branch {ed['branch']} · "
+                              f"session {ed['session']}"))
+            if ed["prompt"]:
+                parts.append(Text(f"  asked: {quote(ed['prompt'])}", style="italic"))
+            if e["also"]:
+                parts.append(Text(f"  the same version was also written by {', '.join(e['also'])}", style="dim"))
+            if e["rests_on"]:
+                parts.append(Text("  rests on:", style="dim"))
+            for c in e["rests_on"]:
+                state = {None: ("cannot compare with " + base, "dim"), "same": (f"{base} still holds this version", "green"),
+                         "unchanged": (f"{base} has not changed it since the fork", "green"),
+                         "absent": (f"not on {base}", "dim"),
+                         "added": (f"{base} added another version of it since the fork", "yellow"),
+                         "removed": (f"removed on {base}", "bold red")}.get(c["base"])
+                if not state:  # changed on the base since the fork: say how, as the check does
+                    why = "; ".join(c["changes"]) or ("only formatting or comments" if c["verdict"] is None
+                                                      else f"its {c['base']}")
+                    state = (f"changed on {base} since: {why}" + (f" ({c['verdict']})" if c["verdict"] else ""),
+                             "bold red" if c["verdict"] == "broken" else "yellow")
+                parts.append(Text.assemble("    ", (c["path"], "bold"), f"  {short(c['symbol'])}  ", state))
+            if flags:
+                parts.append(Text(f"  ✗ premise check flagged this: {'; '.join(flags)}. Run `premise check` for what "
+                                  "is still open.", style="bold red"))
+        if e.get("history"):
+            parts.append(Text("    history, newest first:" if one else "      history, newest first:", style="dim"))
+        for h in e.get("history", []):
+            how = "removed it" if not h["wrote"] else "wrote this version" if h["wrote"] == e["hash"] else \
+                f"wrote {h['wrote']}"
+            parts.append(Text.assemble("      " if one else "        ", (f"{when(h['ts'])}  {h['tool']} {h['edit']} on "
+                                       f"{h['branch']}: {how}  ", "dim"), (quote(h["prompt"], 60), "dim italic")))
+    if not one:
+        parts.insert(0, Text(result["file"], style="bold"))
+    return Group(*parts)
 
 
 def agent_message(result, findings, breaks=()):

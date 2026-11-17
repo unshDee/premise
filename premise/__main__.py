@@ -1,5 +1,5 @@
-"""premise: report on this branch (`check`, the default); `demo` for a seeded race;
-`hook` for Claude Code."""
+"""premise: report on this branch (`check`, the default); `blame <path>[:<line>]`
+for the recorded edit that wrote some code; `demo` for a seeded race; `hook` for Claude Code."""
 import argparse
 import json
 import os
@@ -10,10 +10,12 @@ from pathlib import Path
 
 def main():
     ap = argparse.ArgumentParser(prog="premise", description=__doc__)
-    ap.add_argument("command", nargs="?", default="check", choices=["check", "watch", "demo", "hook"])
+    ap.add_argument("command", nargs="?", default="check", choices=["check", "blame", "watch", "demo", "hook"])
+    ap.add_argument("target", nargs="?", help="blame: <path>[:<line>]")
     ap.add_argument("--base", default="main", help="ref the branch will merge into (default: main)")
     ap.add_argument("--branch", help="branch to check (default: the one checked out here)")
-    ap.add_argument("--json", action="store_true", help="check: print the result as JSON")
+    ap.add_argument("--json", action="store_true", help="check, blame: print the result as JSON")
+    ap.add_argument("--history", action="store_true", help="blame: also list every recorded edit to the symbol")
     ap.add_argument("--strict", action="store_true", help="check: body-only changes also fail")
     ap.add_argument("--watch", action="store_true", help="demo: open the live page and replay the race there")
     ap.add_argument("--port", type=int, default=7373, help="watch: port on 127.0.0.1 (default 7373)")
@@ -58,6 +60,18 @@ def main():
         from . import watch
         watch.serve(cwd, args.base, args.port, not args.no_open, autoplay=args.watch)
         return 0
+
+    if args.command == "blame":  # exit 0: a recorded edit wrote it (any symbol, for a whole file); 1: none did; 2: error
+        if not args.target:
+            ap.error("blame needs <path>[:<line>]")
+        path, _, line = args.target.rpartition(":")
+        path, line = (path, int(line)) if path and line.isdigit() else (args.target, None)
+        result = check.blame(path, line, args.base, args.history)
+        if args.json:
+            print(json.dumps(result, indent=2))
+        else:
+            con.print(report.render_blame(result))
+        return 2 if result["error"] else 0 if any(e["edit"] for e in result["entries"]) else 1
 
     if args.command == "check":
         result = check.check(cwd, args.branch, args.base)
