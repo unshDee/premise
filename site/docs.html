@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Premise: documentation</title>
+<meta name="description" content="The full documentation for Premise: how it was measured and what that does not show, how it works, every Relate query, setup on your own repository, and its known limits.">
+<meta name="theme-color" content="#faf8f5">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23060c0e'/%3E%3Cg transform='translate(5 5) scale(.6875)' fill='%23faf8f5'%3E%3Ccircle cx='16' cy='8' r='5.5'/%3E%3Ccircle cx='6.5' cy='24' r='5.5'/%3E%3Ccircle cx='25.5' cy='24' r='4.3' fill='none' stroke='%23faf8f5' stroke-width='2.4'/%3E%3C/g%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Serif&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+  :root {
+    --night: #060c0e; --bg: #faf8f5; --bg-2: #edeae4; --ink: #10262e; --ink-2: rgba(16, 38, 46, .74); --line: rgba(16, 38, 46, .16);
+    --snow: #faf8f5; --teal: #0f6b6f; --gold: #ffd9b0; --code: #10191d;
+    --serif: "Instrument Serif", "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+    --sans: Inter, system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    --mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 17px/1.65 var(--sans); -webkit-font-smoothing: antialiased; }
+  a { color: var(--teal); text-underline-offset: 3px; }
+  :focus-visible { outline: 2px solid var(--teal); outline-offset: 3px; border-radius: 4px; }
+  .skip { position: absolute; left: -999px; } .skip:focus { left: 12px; top: 12px; z-index: 40; background: #fff; color: #000; padding: 8px 12px; border-radius: 8px; }
+
+  .top { display: flex; align-items: center; justify-content: space-between; gap: 16px; max-width: 1056px; margin: 0 auto; padding: 22px 32px; }
+  .brand { display: inline-flex; align-items: center; gap: 10px; font: 400 30px/1 var(--serif); letter-spacing: -.01em; color: var(--ink); text-decoration: none; }
+  .brand svg { width: .8em; height: .8em; }
+  .top nav { display: flex; gap: 22px; font-size: 15px; font-weight: 500; }
+  .top nav a { color: var(--ink-2); text-decoration: none; } .top nav a:hover { color: var(--ink); text-decoration: underline; }
+
+  .layout { display: grid; grid-template-columns: 220px minmax(0, 700px); gap: 72px; justify-content: center; max-width: 1056px; margin: 0 auto; padding: 24px 32px 96px; }
+  .toc { position: sticky; top: 24px; align-self: start; max-height: calc(100vh - 48px); overflow-y: auto; font-size: 14.5px; }
+  .toc summary { font: 12px/1.5 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--ink-2); list-style: none; padding: 4px 0 10px; }
+  .toc summary::-webkit-details-marker { display: none; }
+  .toc ol { list-style: none; margin: 0; padding: 0; border-left: 1px solid var(--line); }
+  .toc a { display: block; padding: 5px 0 5px 14px; margin-left: -1px; border-left: 2px solid transparent; color: var(--ink-2); text-decoration: none; line-height: 1.35; }
+  .toc a:hover { color: var(--ink); }
+  .toc a[aria-current] { color: var(--ink); font-weight: 600; border-left-color: var(--teal); }
+
+  article h1 { font: 400 clamp(44px, 6vw, 64px)/1 var(--serif); letter-spacing: -.02em; margin: 8px 0 28px; }
+  article h2 { font: 400 clamp(32px, 4vw, 40px)/1.1 var(--serif); letter-spacing: -.01em; margin: 72px 0 18px; padding-top: 24px; border-top: 1px solid var(--line); }
+  article h3 { font: 600 18px/1.4 var(--sans); margin: 36px 0 10px; }
+  article h1, article h2, article h3 { scroll-margin-top: 20px; }
+  article p, article ul, article ol { margin: 0 0 18px; }
+  article ul, article ol { padding-left: 24px; } article li { margin-bottom: 6px; } article li > ul { margin: 6px 0 0; }
+  article strong { font-weight: 600; }
+  article img { display: block; max-width: 100%; height: auto; margin: 28px 0; border-radius: 10px; box-shadow: 0 1px 2px rgba(16, 38, 46, .08), 0 16px 40px rgba(16, 38, 46, .12); }
+  article :not(pre) > code { font: .86em var(--mono); background: rgba(16, 38, 46, .07); padding: 2px 5px; border-radius: 5px; overflow-wrap: anywhere; }
+  article pre { margin: 0 0 18px; padding: 16px 18px; overflow-x: auto; background: var(--code); color: var(--snow); border-radius: 10px; font: 13.5px/1.6 var(--mono); }
+  article pre code { font: inherit; }
+  article pre, article code { font-feature-settings: "liga" 0, "calt" 0; }   /* keep -> and <> as typed */
+  .table { overflow-x: auto; margin: 0 0 22px; }
+  .table code { overflow-wrap: normal; }
+  table { border-collapse: collapse; width: 100%; font-size: 15px; line-height: 1.5; }
+  th, td { text-align: left; vertical-align: top; padding: 9px 14px 9px 0; border-bottom: 1px solid var(--line); }
+  th { font-weight: 600; border-bottom-color: rgba(16, 38, 46, .4); }
+  td + td, th + th { padding-left: 14px; }
+  .note { color: var(--ink-2); }
+
+  footer { border-top: 1px solid var(--line); background: var(--bg-2); color: var(--ink-2); font-size: 15px; }
+  footer div { max-width: 1056px; margin: 0 auto; padding: 32px; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px 32px; }
+  footer p { margin: 0; } footer ul { list-style: none; display: flex; flex-wrap: wrap; gap: 6px 22px; margin: 0; padding: 0; }
+
+  @media (max-width: 1023px) {
+    .layout { grid-template-columns: minmax(0, 1fr); gap: 0; padding: 8px 16px 72px; }
+    .top { padding: 18px 16px; } footer div { padding: 28px 16px; }
+    .brand { font-size: 26px; }
+    .toc { position: static; max-height: none; overflow: visible; border: 1px solid var(--line); border-radius: 10px; padding: 4px 16px; margin-bottom: 12px; background: #fff; }
+    .toc summary { cursor: pointer; padding: 10px 0; }
+    .toc summary::after { content: "+"; float: right; font: 300 20px/1 var(--sans); }
+    .toc[open] summary::after { content: "\2212"; }
+    .toc ol { margin-bottom: 12px; }
+    article h2 { margin-top: 56px; }
+    table { font-size: 14px; } th, td { padding-right: 10px; } td + td, th + th { padding-left: 10px; }
+  }
+  @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+</style>
+</head>
+<body>
+<a class="skip" href="#doc">Skip to content</a>
+<header class="top">
+  <a class="brand" href="./"><svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="8" r="5.5" fill="currentColor"/><circle cx="6.5" cy="24" r="5.5" fill="currentColor"/><circle cx="25.5" cy="24" r="4.3" fill="none" stroke="currentColor" stroke-width="2.4"/></svg>premise</a>
+  <nav aria-label="Site"><a href="./">Home</a><a href="https://github.com/unshDee/premise">GitHub</a></nav>
+</header>
+
+<div class="layout">
+  <details class="toc" id="toc" open hidden>
+    <summary>Contents</summary>
+    <nav aria-label="Contents"><ol id="toc-list"></ol></nav>
+  </details>
+  <main id="doc">
+    <article id="article">
+      <h1>Premise documentation</h1>
+      <noscript><p>This page renders its text with JavaScript. The same text is a plain Markdown file: <a href="docs.md">docs.md</a>, also <a href="https://github.com/unshDee/premise/blob/main/site/docs.md">on GitHub</a>.</p></noscript>
+      <p class="note" id="status" hidden></p>
+    </article>
+  </main>
+</div>
+
+<footer>
+  <div>
+    <p>Built for the <a href="https://relate.devpost.com/">Relate by Neo4j Hackathon</a>. Co-written with Claude Code, directed and reviewed by <a href="https://github.com/unshDee">me</a>.</p>
+    <ul>
+      <li><a href="./">Home</a></li>
+      <li><a href="docs.md">This page as Markdown</a></li>
+      <li><a href="https://github.com/unshDee/premise/blob/main/LICENSE">MIT license</a></li>
+    </ul>
+  </div>
+</footer>
+
+<script src="md.js"></script>
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var REPO = 'https://github.com/unshDee/premise/blob/main/';
+  // Links in docs.md are written for GitHub, where the file sits in site/. Those that leave site/ go to the repository.
+  var url = function (u) { return u.indexOf('../') === 0 ? REPO + u.slice(3) : u; };
+
+  fetch('docs.md').then(function (r) { if (!r.ok) throw new Error(r.status); return r.text(); }).then(function (md) {
+    var out = renderMarkdown(md, { url: url });
+    $('article').innerHTML = out.html;
+    var h2 = out.headings.filter(function (h) { return h.level === 2; });
+    $('toc-list').innerHTML = h2.map(function (h) {
+      return '<li><a href="#' + h.id + '">' + h.text.replace(/[`*]/g, '').replace(/&/g, '&amp;').replace(/</g, '&lt;') + '</a></li>';
+    }).join('');
+    $('toc').hidden = false;
+    setup(h2.map(function (h) { return $(h.id); }));
+    // The browser looked for the #anchor before the text existed. Go there now, and again once the images
+    // above it have their size.
+    var t = location.hash && $(decodeURIComponent(location.hash.slice(1)));
+    if (t) {
+      t.scrollIntoView();
+      Promise.all([].map.call($('article').querySelectorAll('img'), function (i) { return i.decode().catch(function () {}); }))
+        .then(function () { t.scrollIntoView(); });
+    }
+  }).catch(function () {
+    var s = $('status'); s.hidden = false;
+    s.innerHTML = 'The documentation did not load. Read it as Markdown: <a href="docs.md">docs.md</a>, also <a href="https://github.com/unshDee/premise/blob/main/site/docs.md">on GitHub</a>.';
+  });
+
+  function setup(heads) {
+    var toc = $('toc'), links = toc.querySelectorAll('a'), wide = matchMedia('(min-width: 1024px)');
+    var fit = function () { toc.open = wide.matches; };
+    fit(); wide.addEventListener('change', fit);
+    links.forEach(function (a) { a.addEventListener('click', function () { if (!wide.matches) toc.open = false; }); });
+
+    // Mark the section being read: the last h2 whose top has passed a line a third of the way down the screen.
+    var ticking = false;
+    function mark() {
+      ticking = false;
+      var line = innerHeight / 3, cur = -1;
+      heads.forEach(function (h, i) { if (h.getBoundingClientRect().top <= line) cur = i; });
+      if (innerHeight + scrollY >= document.documentElement.scrollHeight - 2) cur = heads.length - 1;
+      links.forEach(function (a, i) { if (i === cur) a.setAttribute('aria-current', 'location'); else a.removeAttribute('aria-current'); });
+    }
+    addEventListener('scroll', function () { if (!ticking) { ticking = true; requestAnimationFrame(mark); } }, { passive: true });
+    addEventListener('resize', mark);
+    mark();
+  }
+})();
+</script>
+</body>
+</html>
