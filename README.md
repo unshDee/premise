@@ -146,6 +146,7 @@ At [premise.anshdawda.me/docs](https://premise.anshdawda.me/docs), and as [`site
 
 - [How it works](https://premise.anshdawda.me/docs#how-it-works): record, link, check, grade, follow the chain, tell and track, the other direction
 - [Using it on your own repo](https://premise.anshdawda.me/docs#using-it-on-your-own-repo): hooks, commands, settings
+- [Blame for agents](https://premise.anshdawda.me/docs#blame-for-agents): `premise blame path:line` shows the edit that wrote a line, the prompt behind it and what it rested on
 - [Which agents](https://premise.anshdawda.me/docs#which-agents): Claude Code, agy, Codex CLI
 - [Measurements](https://premise.anshdawda.me/docs#measurements): hook latency, lock conflicts, the scripted race
 - [Known limits](https://premise.anshdawda.me/docs#known-limits)

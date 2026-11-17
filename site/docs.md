@@ -262,6 +262,7 @@ More queries are in [How Relate is used](#how-relate-is-used).
 | `premise check --json` | The same result for scripts and CI. `--strict` also fails on any open finding, not only `broken` ones |
 | `premise watch` | The live page for this repository. `--port`, `--no-open` |
 | `premise demo` | The seeded race described above. `--watch` replays it in the live page |
+| `premise blame path:line` | Which recorded edit wrote this code, the prompt behind it, and what it rested on. `--history`, `--json` |
 
 How to read the report: each branch is a horizontal line and each node on it is
 one edit, with time running left to right. `◆` is the change that broke
@@ -269,6 +270,52 @@ something, `✗` an edit written against the old version, `▲` an edit built on
 those, `!` the moment the agent
 was told, `✓` the edit that fixed it. The line that rises to the base is the
 branch landing there.
+
+## Blame for agents
+
+`premise blame` is git blame for coding agents. For a line of code it shows
+the recorded agent edit that wrote it, the prompt that edit belongs to, and
+what the edit rested on: each function the code calls, and whether `main` still
+holds the version the agent saw. It answers from the Relate graph with one
+read-only Cypher query (`BLAME` in
+[`premise/check.py`](../premise/check.py)), so it never blocks a recording
+hook, and it calls no model.
+
+```
+premise blame pricing.py:42            the function, class or top-level code containing line 42
+premise blame pricing.py               one row per symbol in the file
+premise blame pricing.py:42 --history  also every recorded edit to that symbol, newest first
+premise blame pricing.py:42 --json     the same for scripts
+```
+
+`--base` sets the branch to compare against (default `main`). Exit codes: 0
+when a recorded edit wrote the code on disk (for a whole file, at least one
+symbol), 1 when none did, 2 on an error such as a missing file or line.
+
+```
+$ premise blame test_cpu.py:6
+test_cpu.py:6  test_cpu_conversion_keeps_every_weight()  lines 4-6
+  written by Write sess-b_05 · 2026-11-17 23:57 · branch b · session sess-b
+  asked: “Serve 8-bit weights on the CPU path and log the width each layer is served at.”
+  rests on:
+    kernels.py  convert_weights()  changed on main since: no longer takes `input_dtype` (broken)
+  ✗ premise check flagged this: this edit rests on code that changed. Run `premise check` for what is still open.
+```
+
+The match is exact. The code on disk is hashed the way the recorder hashes
+it, and only a recorded version with that hash counts. If the code was changed
+by hand, by an unrecorded tool, or before recording started, blame says "no
+recorded edit wrote this version" and names the newest recorded version,
+which differs. Files other than Python are matched as one whole-file hash.
+
+What it cannot tell you:
+
+- Who changed code that no hook saw. It never guesses.
+- Whether a flagged finding is still open. Findings stay in the graph after a
+  fix, and `premise check` decides open or fixed.
+- What a method call matched only by name rested on. Those are not listed.
+- Anything about lines inside a function: the unit is the whole function,
+  class, top-level code or file.
 
 ## How it works
 
