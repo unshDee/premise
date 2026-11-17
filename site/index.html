@@ -281,6 +281,10 @@
     <li><a href="#faq" aria-label="Questions"><span class="dot"></span><span class="tip">Questions</span></a></li>
   </ol>
   <span class="sep" aria-hidden="true"></span>
+  <a class="gh" href="docs.html" aria-label="Documentation">
+    <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 1.5h6l3 3v10h-9z"/><path d="M6 8h4M6 10.5h4"/></svg>
+    <span class="tip">Docs</span>
+  </a>
   <a class="gh" href="https://github.com/unshDee/premise" aria-label="Premise on GitHub">
     <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg>
     <span class="tip">GitHub</span>
@@ -298,7 +302,8 @@
     <a href="#relate">Built on Relate</a>
     <a href="#try">Try it</a>
     <a href="#faq">Questions</a>
-    <a class="gh" href="https://github.com/unshDee/premise">GitHub</a>
+    <a class="gh" href="docs.html">Docs</a>
+    <a href="https://github.com/unshDee/premise">GitHub</a>
   </nav>
 </details>
 
@@ -469,7 +474,7 @@
   </div>
 
   <div class="wrap">
-    <p class="hmore"><a href="https://github.com/unshDee/premise#how-it-works">All six steps, in the README</a></p>
+    <p class="hmore"><a href="docs.html#how-it-works">All seven steps, in the docs</a></p>
   </div>
 </section>
 <script src="how.js?v=2"></script>
@@ -527,7 +532,7 @@
 sess-b_04, width_log.py, import, ["log_width"]
 sess-b_05, test_cpu.py,  import, ["test_cpu_conversion_keeps_every_weight"]</pre>
       </div>
-      <p class="head"><a class="more" href="https://github.com/unshDee/premise#how-it-uses-relate">How Relate is used</a></p>
+      <p class="head"><a class="more" href="docs.html#how-relate-is-used">How Relate is used</a></p>
       <p class="marks">Relate, Neo4j and their logos are trademarks of Neo4j, Inc., used here only to identify the product. Premise is an independent hackathon entry and is not endorsed by Neo4j.</p>
     </div>
   </div>
@@ -544,7 +549,7 @@ sess-b_05, test_cpu.py,  import, ["test_cpu_conversion_keeps_every_weight"]</pre
       <div class="bar"><code>uv venv --python 3.12 .venv &amp;&amp; uv pip install --python .venv/bin/python -e .</code><button class="copy" type="button">Copy</button></div>
       <div class="bar"><code>.venv/bin/premise demo --watch</code><button class="copy" type="button">Copy</button></div>
     </div>
-    <p class="quiet rv">The demo's sessions are replayed hook payloads, not live agents. Hooks ship for Claude Code, agy and Codex CLI: <a href="https://github.com/unshDee/premise#using-it-on-your-own-repo">using it on your own repo</a>.</p>
+    <p class="quiet rv">The demo's sessions are replayed hook payloads, not live agents. Hooks ship for Claude Code, agy and Codex CLI: <a href="docs.html#using-it-on-your-own-repo">using it on your own repo</a>.</p>
     <figure class="shot rv">
       <img src="watch-page.png" width="1440" height="860" loading="lazy" alt="The premise watch page, laid out like a desktop git client: the edits recorded on branch b on the left, the selected edit's code in the middle with the stale call to convert_weights marked, and Premise's report on the right reading 3 edits will break. A small branch graph and replay controls sit underneath.">
       <figcaption>The page that <code>premise demo --watch</code> opens.</figcaption>
@@ -588,7 +593,7 @@ sess-b_05, test_cpu.py,  import, ["test_cpu_conversion_keeps_every_weight"]</pre
   <div class="wrap">
     <ol>
       <li id="fn1"><b>What this test does not show.</b> The judge checks that calls bind and removed names are gone; it does not run tests or check behaviour. Three runs per cell, one model (Claude Sonnet), seven cases: too few to rank the two notices by how often the code works. With the briefing no run broke silently, and runs took half the turns and half the cost. The agents have file tools only, no git: in one case (SkyRL) the fix meant editing a test that exists only on main, and all three briefed runs copied it over instead of merging, which ended in a merge conflict. The agent told nothing has no reason to look at main, so its zero is the baseline, not a finding. The agent's earlier work is replayed into the graph, not recorded from a live session. <a href="#fnref1" aria-label="Back to the text">↩</a></li>
-      <li id="fn2"><b>What I do not claim: how often this happens.</b> I replayed 1,950 merged PRs from 13 repositories. Of 619 where the base had moved under new Python code, the check would have briefed the agent on one, and none of the candidates I read by hand was a real break. The twelve cases show it happens, not how often. <a href="https://github.com/unshDee/premise#does-it-help">Method and raw rows</a> <a href="#fnref2" aria-label="Back to the text">↩</a></li>
+      <li id="fn2"><b>What I do not claim: how often this happens.</b> I replayed 1,950 merged PRs from 13 repositories. Of 619 where the base had moved under new Python code, the check would have briefed the agent on one, and none of the candidates I read by hand was a real break. The twelve cases show it happens, not how often. <a href="docs.html#does-it-help">Method and raw rows</a> <a href="#fnref2" aria-label="Back to the text">↩</a></li>
     </ol>
   </div>
 </section>
@@ -604,7 +609,7 @@ sess-b_05, test_cpu.py,  import, ["test_cpu_conversion_keeps_every_weight"]</pre
       <h2>Project</h2>
       <ul>
         <li><a href="https://github.com/unshDee/premise">GitHub</a></li>
-        <li><a href="https://github.com/unshDee/premise#readme">README</a></li>
+        <li><a href="docs.html">Docs</a></li>
         <li><a href="https://github.com/unshDee/premise/blob/main/LICENSE">MIT license</a></li>
       </ul>
     </div>

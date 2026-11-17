@@ -14,11 +14,11 @@ Things to know before citing it:
 
 ## Docs
 
-- [README](https://github.com/unshDee/premise/blob/main/README.md): what it does, the evidence and its limits, how it works, setup, and known limits
-- [Does it help?](https://github.com/unshDee/premise/blob/main/README.md#does-it-help): the two measurements, how they were run, and what they do not show
-- [How it works](https://github.com/unshDee/premise/blob/main/README.md#how-it-works): record, link, check, grade, follow the chain, tell and track
-- [How Relate is used](https://github.com/unshDee/premise/blob/main/README.md#how-it-uses-relate): the graph model and example queries
-- [Using it on your own repo](https://github.com/unshDee/premise/blob/main/README.md#using-it-on-your-own-repo): install and hook setup
+- [Documentation](docs.md): the full documentation as one Markdown file (the same text renders at [docs.html](docs.html)): what it does, the evidence and its limits, how it works, setup, and known limits
+- [Does it help?](docs.html#does-it-help): the two measurements, how they were run, and what they do not show
+- [How it works](docs.html#how-it-works): record, link, check, grade, follow the chain, tell and track
+- [How Relate is used](docs.html#how-relate-is-used): the graph model, the traversals and example queries
+- [Using it on your own repo](docs.html#using-it-on-your-own-repo): install and hook setup
 
 ## Try it
 
@@ -27,4 +27,4 @@ Things to know before citing it:
 
 ## Optional
 
-- [Related work](https://github.com/unshDee/premise/blob/main/README.md#related-work): research on coordinating parallel coding agents
+- [Related work](docs.html#related-work): research on coordinating parallel coding agents
