@@ -23,4 +23,4 @@ To swap the hero clip, replace these three files and keep the names.
 
 ## watch-page.png
 
-A screenshot of Premise's own watch page (`premise demo --watch`), copied from `docs/watch-stale.png` in this repository.
+A screenshot of Premise's own watch page (`premise demo --watch`), also used by the documentation (`docs.md`).
