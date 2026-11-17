@@ -399,5 +399,29 @@ assert "no longer raises LowConfidence" in said and "Re-check" in said and "inge
 assert "log.py" not in said, said
 assert cli()[0] == 0, cli()
 
+# `premise blame`: the recorded edit that wrote a line, its prompt and its callee;
+# a line outside any function is the file's top-level code; after a change no
+# hook saw, no recorded edit wrote the code on disk (exit 1), and the last one that did is named.
+repo, store = scenario("blame", base)
+s = demo.Session(repo, "s", store)
+s.prompt("add refunds")
+s.write("refunds.py", CALLER)
+
+
+def blame(target):
+    res = subprocess.run([sys.executable, "-m", "premise", "blame", target, "--json"], cwd=repo, capture_output=True,
+                         text=True, env={**os.environ, "PYTHONPATH": str(ROOT)})
+    return res.returncode, json.loads(res.stdout)["entries"][0]
+
+
+code, e = blame("refunds.py:5")
+assert code == 0 and (e["name"], e["edit"]["id"], e["edit"]["prompt"]) == ("refund", "s_01", "add refunds"), e
+assert [(c["symbol"], c["base"]) for c in e["rests_on"]] == [("pricing.py#total", "same")], e["rests_on"]
+code, e = blame("refunds.py:1")
+assert code == 0 and (e["name"], e["edit"]["id"]) == ("<module>", "s_01"), e
+(repo / "refunds.py").write_text(CALLER.replace("0.2", "0.25"))
+code, e = blame("refunds.py:5")
+assert code == 1 and e["edit"] is None and e["latest"]["id"] == "s_01", e
+
 shutil.rmtree(W)
 print("all checks passed")
