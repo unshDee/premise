@@ -1,16 +1,36 @@
 """premise: report on this branch (`check`, the default); `blame <path>[:<line>]`
-for the recorded edit that wrote some code; `demo` for a seeded race; `hook` for Claude Code."""
+for the recorded edit that wrote some code; `demo` for a seeded race; `hook` for Claude Code;
+`mcp` serves the graph read-only to an MCP host over stdio (needs the Relate CLI)."""
 import argparse
 import json
 import os
+import shutil
 import sys
 import tempfile
 from pathlib import Path
 
 
+def mcp(extra):
+    """Replace this process with `relate serve` on the repository's store, read-only, MCP over stdio.
+    Arguments after `premise mcp` go to `relate serve`."""
+    from . import recorder
+    store = recorder.store_path(recorder.git_context(Path.cwd().resolve())[1])
+    cli = shutil.which("relate") or shutil.which("relate", path=Path.home() / ".local" / "bin")
+    if not cli:
+        sys.exit("premise mcp needs the Relate CLI, which the relate-db package does not include. "
+                 "Install it to ~/.local/bin: curl -sSfL https://relatedb.ai/install.sh | bash")
+    if not store.exists():
+        sys.exit(f"premise mcp: no store at {store} yet. The first hook call creates it; PREMISE_STORE overrides the path")
+    # A directory store may have a recorder writing to it: follow its commits. A .rl file cannot be followed.
+    mode = "--read-only=live" if store.is_dir() else "--read-only"
+    os.execv(cli, [cli, "serve", "-d", str(store), mode, "--mcp", "stdio", *extra])
+
+
 def main():
+    if sys.argv[1:2] == ["mcp"]:  # before argparse: everything after `mcp` is for `relate serve`
+        return mcp(sys.argv[2:])
     ap = argparse.ArgumentParser(prog="premise", description=__doc__)
-    ap.add_argument("command", nargs="?", default="check", choices=["check", "blame", "watch", "demo", "hook"])
+    ap.add_argument("command", nargs="?", default="check", choices=["check", "blame", "watch", "demo", "hook", "mcp"])
     ap.add_argument("target", nargs="?", help="blame: <path>[:<line>]")
     ap.add_argument("--base", default="main", help="ref the branch will merge into (default: main)")
     ap.add_argument("--branch", help="branch to check (default: the one checked out here)")
