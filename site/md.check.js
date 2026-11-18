@@ -18,7 +18,7 @@ assert.ok(r('| a | `b | c` |\n| --- | --- |\n| 1 | 2 |').includes('<th scope="co
 // The real document: every section has its GitHub id, and no Markdown is left over in the text.
 const doc = render(fs.readFileSync(path.join(__dirname, 'docs.md'), 'utf8'));
 const ids = doc.headings.filter((h) => h.level === 2).map((h) => h.id);
-for (const id of ['does-it-help', 'watch-page', 'try-it', 'using-it-on-your-own-repo', 'how-it-works', 'how-relate-is-used',
+for (const id of ['does-it-help', 'watch-page', 'try-it', 'using-it-on-your-own-repo', 'graph-queries-for-agents', 'how-it-works', 'how-relate-is-used',
   'measurements', 'which-agents', 'known-limits', 'layout', 'related-work', 'ai-use', 'license']) assert.ok(ids.includes(id), id);
 const text = doc.html.replace(/<pre[\s\S]*?<\/pre>/g, '').replace(/<code>[^<]*<\/code>/g, '').replace(/<[^>]+>/g, '');
 assert.ok(!/\*\*|\]\(|`|^#/m.test(text), 'leftover Markdown: ' + (text.match(/.*(\*\*|\]\(|`).*/) || [''])[0]);

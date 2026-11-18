@@ -263,6 +263,7 @@ More queries are in [How Relate is used](#how-relate-is-used).
 | `premise watch` | The live page for this repository. `--port`, `--no-open` |
 | `premise demo` | The seeded race described above. `--watch` replays it in the live page |
 | `premise blame path:line` | Which recorded edit wrote this code, the prompt behind it, and what it rested on. `--history`, `--json` |
+| `premise mcp` | Serves the graph read-only to an MCP host over stdio, for an agent to query. Needs the Relate CLI. See [Graph queries for agents](#graph-queries-for-agents) |
 
 How to read the report: each branch is a horizontal line and each node on it is
 one edit, with time running left to right. `◆` is the change that broke
@@ -316,6 +317,63 @@ What it cannot tell you:
 - What a method call matched only by name rested on. Those are not listed.
 - Anything about lines inside a function: the unit is the whole function,
   class, top-level code or file.
+
+## Graph queries for agents
+
+An agent can query the graph itself, mid-task, through Relate's own MCP
+server. `premise mcp` starts that server on the repository's store, read-only,
+over stdio. It finds the store the way the hooks do: in the main checkout,
+from any worktree, or at `PREMISE_STORE`. It follows a recorder's writes as
+they land. It needs the Relate CLI, which the `relate-db` package does not
+include ([install](https://relatedb.ai/docs/get-started/install/)); without
+it, `premise mcp` exits with one line that says so.
+
+1. Copy [`hooks/mcp.example.json`](../hooks/mcp.example.json) to `.mcp.json`
+   at the root of the repository. It registers one server, `premise-graph`,
+   which runs `premise mcp` with the main checkout's `.venv`. Claude Code asks
+   once before it uses a project's server.
+2. Copy [`premise/questions.cypher`](../premise/questions.cypher) into the
+   repository, say as `premise-questions.cypher`, and tell the agent where it
+   is, for example with one line in
+   `CLAUDE.md`: "Before changing a function, ask the premise-graph server who
+   rests on it, with the saved questions in premise-questions.cypher."
+
+The server has two tools: `read_cypher`, which runs one read-only statement
+with parameters, and `get_schema`. Nothing it serves can write. The saved
+questions are named, commented Cypher statements. The comment above each says
+when to ask it, the parameters it takes and the columns it returns. An agent
+sends a block unchanged as `statement`, with its parameters.
+
+| Question | Ask it when | Parameters |
+| --- | --- | --- |
+| `rests_on` | Before changing a function: which recorded edits, on which branches, call it | `name` |
+| `reaches` | Everything that reaches a function through a chain of up to six calls | `name` |
+| `stale` | What a branch rests on that the base has changed since the fork | `branch`, `now`, `fork` |
+| `who_wrote` | Which edit, session and prompt wrote each version of a function | `symbol` |
+| `branch_edits` | What a branch has changed so far, edit by edit | `branch` |
+| `findings` | What `premise check` has recorded against a branch, `FLAGGED` and `BREAKS` | `branch` |
+
+`rests_on` with `{"name": "convert_weights"}`, on the demo's store, returns
+one row per edit, such as:
+
+```json
+{"branch": "b", "edit": "sess-b_03", "file": "cpu.py", "callers": ["serve_on_cpu"], "via": "import", "defined_in": "kernels.py", "version": "0ab0e847497032f9", "prompt": "Serve 8-bit weights on the CPU path and log the width each layer is served at.", "tool": "Edit", "ts": 1795036770424717000}
+```
+
+What to know:
+
+- `stale` reads the snapshots of the base that the last `premise check` wrote.
+  The `Stop` hook runs one; run `premise check` for fresh ones.
+- `findings` lists what was recorded, open or fixed. `premise check` decides
+  which are still open.
+- A function is matched by name, so same-named functions in different files
+  all appear. `defined_in` tells them apart.
+- Arguments after `premise mcp` go to `relate serve`. Without them it binds
+  no port.
+- Codex CLI and agy read MCP servers from their own files
+  (`.codex/config.toml`, `.agents/mcp_config.json`). Their documentation does
+  not say which directory a server starts in, and I have not checked it, so
+  there is no example for them yet.
 
 ## How it works
 
@@ -624,7 +682,7 @@ not be the session that made the edits.
 
 ```
 premise/        recorder (hook), check and queries, report, demo builder and its fixture repo
-hooks/          Claude Code hook configuration
+hooks/          hook configuration for each agent, and an MCP server configuration
 bench/          real-collision replay, agent test, race, latency, concurrency and regression checks
 examples/       a recorded store to inspect without running anything
 docs/           spike notes
