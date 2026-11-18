@@ -1,12 +1,15 @@
 """Regression checks for recorder and check edge cases. Run: .venv/bin/python bench/checks.py"""
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
 import tempfile
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+
+import relate
 
 from premise import check, demo
 
@@ -422,6 +425,40 @@ assert code == 0 and (e["name"], e["edit"]["id"]) == ("<module>", "s_01"), e
 (repo / "refunds.py").write_text(CALLER.replace("0.2", "0.25"))
 code, e = blame("refunds.py:5")
 assert code == 1 and e["edit"] is None and e["latest"]["id"] == "s_01", e
+
+# Saved questions (premise/questions.cypher): each runs unchanged, with the
+# parameters it documents, on the demo graph.
+QUESTIONS = {}
+for block in re.split(r"(?m)^// ## ", (ROOT / "premise" / "questions.cypher").read_text())[1:]:
+    QUESTIONS[block.split("\n", 1)[0]] = ("// ## " + block, json.loads(re.search(r"(?m)^// Parameters: (\{.*?\})", block)[1]))
+conn = relate.connect(str(ROOT / "examples" / "demo.rl"), read_only=True)
+got = {name: [dict(r) for r in conn.execute(q, p)] for name, (q, p) in QUESTIONS.items()}
+conn.close()
+assert len(got) == 6 and all(got.values()), {name: len(rows) for name, rows in got.items()}
+assert sorted((r["edit"], r["severity"]) for r in got["stale"]) == [(f"sess-b_0{i}", "signature") for i in (3, 4, 5)]
+assert ["log_width", "convert_weights"] in [r["through"] for r in got["reaches"] if r["caller"] == "warm_up"], got["reaches"]
+
+# `premise mcp` from a linked worktree serves the store in the main checkout,
+# and an agent's read_cypher call with a saved question gets its rows.
+cli = shutil.which("relate") or shutil.which("relate", path=Path.home() / ".local" / "bin")
+if not cli:
+    print("skipped premise mcp: the Relate CLI is not installed")
+else:
+    repo, _ = scenario("mcp", base)
+    s = demo.Session(demo.worktree(repo, "x"), "s", repo / ".premise" / "store")  # where the hooks put it
+    s.write("refunds.py", CALLER)
+    asks = [{"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {
+                "protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "checks", "version": "0"}}},
+            {"jsonrpc": "2.0", "method": "notifications/initialized"},
+            {"jsonrpc": "2.0", "id": 2, "method": "tools/call", "params": {
+                "name": "read_cypher", "arguments": {"statement": QUESTIONS["rests_on"][0], "parameters": {"name": "total"}}}}]
+    env = {k: v for k, v in os.environ.items() if k != "PREMISE_STORE"} | {"PYTHONPATH": str(ROOT)}
+    res = subprocess.run([sys.executable, "-m", "premise", "mcp"], cwd=s.cwd, env=env, capture_output=True, text=True,
+                         input="".join(json.dumps(m) + "\n" for m in asks), timeout=60)
+    reply = json.loads(res.stdout.splitlines()[-1])["result"]
+    rows = json.loads(reply["content"][0]["text"])["rows"]
+    assert not reply["isError"] and [(r["branch"], r["edit"], r["file"], r["callers"], r["via"], r["defined_in"])
+                                     for r in rows] == [("x", "s_01", "refunds.py", ["refund"], "import", "pricing.py")], res
 
 shutil.rmtree(W)
 print("all checks passed")
