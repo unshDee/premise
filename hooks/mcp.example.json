@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "premise-graph": {
+      "command": "sh",
+      "args": [
+        "-c",
+        "[ -z \"$CLAUDE_PROJECT_DIR\" ] || cd \"$CLAUDE_PROJECT_DIR\"; d=\"$(dirname \"$(git rev-parse --path-format=absolute --git-common-dir)\")\"; exec \"$d/.venv/bin/python\" -m premise mcp"
+      ]
+    }
+  }
+}
