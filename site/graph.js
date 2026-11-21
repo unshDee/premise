@@ -404,7 +404,7 @@ function reveal(lit) {   // scroll the drawing so the lit nodes are in view
   const at = (a, b, size, o) => Math.max(0, b - a + 40 > size ? a + o - 24 : (a + b) / 2 + o - size / 2);
   box.scrollTo({ left: inX ? box.scrollLeft : at(x0, x1, box.clientWidth, ox), top: inY ? box.scrollTop : at(y0, y1, box.clientHeight, 0), behavior: REDUCED.matches ? 'auto' : 'smooth' });
 }
-function select(i) { state.sel = i; inspect(); paint(false); }
+function select(i) { state.sel = i; paint(false); inspect(); }   // paint first: it may draw the Read calls the panel names
 
 // ---- the tour ---------------------------------------------------------------------------------------------------
 function tint(q) {   // a little colour for a Cypher statement: keywords, labels, relationship types, strings
