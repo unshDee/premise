@@ -271,11 +271,16 @@ function sentence(n) {   // what the node is, in words, for the details panel
 function inspect() {
   const box = $('insp'), i = state.sel;
   box.replaceChildren();
+  $('insp-close').hidden = i < 0;
+  $('insp-h').textContent = i < 0 ? 'Inspector: how to read the drawing' : `Inspector: ${G.N[i].label}`;
   if (i < 0) return box.append(key());
   const n = G.N[i];
   const [lead, rest] = sentence(n);
   box.append(h('p', { class: 'say' }, [h('b', { text: lead }), rest]));
   if (n.label === 'SymbolVersion' && n.p.text) box.append(h('pre', { tabindex: 0, 'aria-label': 'The code of this version', text: n.p.text }));
+  const dl = h('dl', { class: 'props', 'aria-label': 'Properties' });
+  for (const k of Object.keys(n.p).sort()) if (!(k === 'text' && n.label === 'SymbolVersion')) dl.append(h('dt', { text: k }), h('dd', { text: fmt(n.p[k]) }));
+  box.append(h('h3', { class: 'sub', text: 'Properties' }), dl, h('h3', { class: 'sub', text: 'Relationships' }));
   const ul = h('ul', { class: 'links', 'aria-label': 'Relationships' });
   for (const j of G.adj[i].slice().sort((a, b) => ORDER.indexOf(G.R[a].type) - ORDER.indexOf(G.R[b].type) || a - b)) {
     const r = G.R[j], m = G.N[other(j, i)], li = h('li');
@@ -285,32 +290,28 @@ function inspect() {
     ul.append(li);
   }
   box.append(ul);
-  const dl = h('dl');
-  for (const k of Object.keys(n.p).sort()) dl.append(h('dt', { text: k }), h('dd', { text: fmt(n.p[k]) }));
-  box.append(h('details', {}, [h('summary', { text: `All properties of (:${n.labels.join(':')})` }), dl]));
-  const q = h('button', { class: 'btn quiet', type: 'button', text: 'Query its relationships' });
+  const q = h('button', { class: 'btn quiet', type: 'button', text: 'Query its relationships in the Console' });
   q.addEventListener('click', () => {
-    $('explore-box').open = true;
+    bottom('console', true);
     fill(`MATCH (n:${ident(n.label)} {${ident(G.KEY[n.label])}: $key})-[r]-(m)\nRETURN type(r) AS type, r, m\nORDER BY type, id(m)`, stringify({ key: n.key }), '');
     run();
-    $('explore').scrollIntoView({ block: 'nearest' });
   });
-  const c = h('button', { class: 'btn quiet', type: 'button', text: 'Close' });
-  c.addEventListener('click', () => { const was = state.sel; select(-1); const e = G.N[was] && G.N[was].el; if (e) e.focus(); });
-  box.append(h('div', { class: 'acts' }, [q, c]));
+  box.append(q);
 }
+function closeNode() { const was = state.sel; select(-1); const e = G.N[was] && G.N[was].el; if (e) e.focus(); }
 
 // The key: the node kinds and relationship types this example holds, each in a few words. A type is a button that
 // shows or hides those relationships.
 function key() {
   const frag = h('div', { class: 'key' });
-  frag.append(h('h3', { text: 'How to read the drawing' }),
-    h('p', { class: 'hint', text: 'Press a node, or focus it and press Enter, to see what it is. Press a relationship type to show or hide it.' }));
+  frag.append(h('p', { class: 'hint', text: 'Press a node, or Tab to it and press Enter, to see it here. Press a relationship type to show or hide it.' }),
+    h('h3', { class: 'sub', text: 'Nodes' }));
   const labels = new Set(G.N.map((n) => n.label));
   frag.append(h('ul', { class: 'kinds', 'aria-label': 'Node kinds' }, Object.entries(KIND).filter(([l]) => labels.has(l)).map(([l, [cls, words]]) =>
     h('li', {}, [h('i', { class: cls }), h('span', {}, [h('b', { text: l }), ' ' + words])]))));
   const counts = {};
   G.R.forEach((r) => { counts[r.type] = (counts[r.type] || 0) + 1; });
+  frag.append(h('h3', { class: 'sub', text: 'Relationships' }));
   frag.append(h('ul', { class: 'rels', 'aria-label': 'Relationship types' }, ORDER.filter((t) => counts[t]).map((t) => {
     const on = !G.off.has(t);
     const b = h('button', { type: 'button', 'aria-pressed': String(on), title: on ? 'Hide these' : 'Show these' },
@@ -385,7 +386,7 @@ function paint(scroll = true) {
     for (const row of rows) { const o = lightRow(row, state.ctx, state.allowed); o.lit.forEach((i) => lit.add(i)); o.litR.forEach((j) => litR.add(j)); }
   }
   if (!G.reads && [...lit].some((i) => !shown(i))) {   // a lit Read call is drawn, not left out
-    G.reads = true; $('reads').checked = true; return draw();
+    G.reads = true; $('reads').setAttribute('aria-pressed', 'true'); return draw();
   }
   $('svg').classList.toggle('lit', lit.size > 0);
   G.N.forEach((n) => { if (n.el) { n.el.classList.toggle('on', lit.has(n.i)); n.el.classList.toggle('sel', n.i === state.sel); } });
@@ -421,45 +422,49 @@ function tint(q) {   // a little colour for a Cypher statement: keywords, labels
   return out;
 }
 function table(cols, rows, label) {
-  const box = h('div', { class: 'tablebox', tabindex: 0, role: 'region', 'aria-label': label });
+  const box = h('div', { class: 'grid', tabindex: 0, role: 'region', 'aria-label': label });
   const t = h('table'), hr = t.createTHead().insertRow(), tb = t.createTBody();
   for (const c of cols) hr.append(h('th', { scope: 'col', text: c }));
   for (const row of rows) { const tr = tb.insertRow(); row.forEach((v) => { const d = h('div', { class: 'v' + (v == null ? ' null' : ''), text: fmt(v) }); tr.insertCell().append(d); }); }
   t.append(tb); box.append(t);
   return box;
 }
+// The walkthrough list, and the current step's query and rows in the bottom panel.
 function tour(focus) {
-  const steps = G.data.steps, ol = $('steps');
+  const steps = G.data.steps, ol = $('steps'), on = state.mode === 'tour';
   ol.replaceChildren();
   steps.forEach((s, k) => {
-    const cur = state.mode === 'tour' && k === state.step;
+    const cur = on && k === state.step;
     const li = h('li', cur ? { 'aria-current': 'step' } : {});
-    const b = h('button', { type: 'button', 'aria-expanded': String(cur) }, [h('span', { class: 'n', text: String(k + 1), 'aria-hidden': 'true' }), h('span', { text: s.say })]);
-    b.setAttribute('aria-label', `Step ${k + 1} of ${steps.length}: ${s.say}`);
+    const b = h('button', { type: 'button', tabindex: cur || (!on && k === 0) ? 0 : -1 }, [h('span', { class: 'n', text: String(k + 1), 'aria-hidden': 'true' }), h('span', { text: s.say })]);
+    b.setAttribute('aria-label', `Step ${k + 1} of ${steps.length}${cur ? ', current' : ''}: ${s.say}`);
     b.addEventListener('click', () => go(k, true));
+    b.addEventListener('keydown', (e) => {   // up and down move between steps, as in a list
+      const to = { ArrowDown: k + 1, ArrowUp: k - 1, Home: 0, End: steps.length - 1 }[e.key];
+      if (to == null || to < 0 || to >= steps.length) return;
+      e.preventDefault(); go(to, true);
+    });
     li.append(b);
-    if (cur) {
-      const v = G.verified ? G.verified[k] : null;
-      li.append(h('div', { class: 'stepbody' }, [
-        h('p', { class: 'label', text: 'The query' }), tint(s.cypher),
-        h('p', { class: 'label', text: `What it returns: ${s.rows.length} ${s.rows.length === 1 ? 'row' : 'rows'}` }),
-        table(s.columns, s.rows, `Rows of step ${k + 1}`),
-        h('p', { class: 'verified' + (v ? (v.same ? ' ok' : ' bad') : ''), id: 'verified', text: v ? v.text : 'These rows came from the store when this page was built. Relate in this tab runs the query again once it has started.' }),
-        h('a', { class: 'jump', href: '#draw', text: 'See it on the drawing' })]));
-    }
     ol.append(li);
   });
-  $('back').disabled = state.mode === 'tour' && state.step === 0;
-  $('next').textContent = state.mode !== 'tour' ? 'Start the tour' : state.step === steps.length - 1 ? 'Done' : 'Next';
-  $('next').disabled = state.mode === 'tour' && state.step === steps.length - 1;
-  $('leave').hidden = state.mode !== 'tour';
-  $('cmd-step').textContent = `relate --read-only -d ${G.story.source} "${steps[state.mode === 'tour' ? state.step : 0].cypher.replace(/\n/g, ' ').replace(/"/g, '\\"')}"`;
+  $('walk-pos').textContent = on ? `${state.step + 1} / ${steps.length}` : `${steps.length} steps`;
+  $('back').disabled = on && state.step === 0;
+  $('next').disabled = on && state.step === steps.length - 1;
+  $('leave').setAttribute('aria-pressed', String(!on));
+  const s = steps[on ? state.step : 0], v = on && G.verified ? G.verified[state.step] : null;
+  $('step-q').replaceChildren(tint(s.cypher));
+  $('step-rows').replaceChildren(table(s.columns, s.rows, `Rows of step ${(on ? state.step : 0) + 1}`));
+  const note = $('verified');
+  note.className = 'note' + (v ? (v.same ? ' ok' : ' bad') : '');
+  note.textContent = !on ? `Step 1 of ${steps.length}. The tour is off: the drawing shows the whole graph.` :
+    `${s.rows.length} ${s.rows.length === 1 ? 'row' : 'rows'}. ` + (v ? v.text : 'These rows came from the store when this page was built; Relate in this tab runs the query again once it has started.');
+  $('cmd-step').textContent = `relate --read-only -d ${G.story.source} "${s.cypher.replace(/\n/g, ' ').replace(/"/g, '\\"')}"`;
   if (focus) { const c = ol.querySelector('[aria-current] button'); if (c) c.focus(); }
 }
 function go(k, focus) {   // focus: move focus to the step's own button (when it was pressed, and has been redrawn)
   const from = document.activeElement;
   state.mode = 'tour'; state.step = Math.max(0, Math.min(G.data.steps.length - 1, k)); state.sel = -1; state.row = -1;
-  inspect(); tour(focus); paint();
+  inspect(); tour(focus); paint(); bottom('step', false);
   $('tour-live').textContent = `Step ${state.step + 1} of ${G.data.steps.length}: ${G.data.steps[state.step].say}`;
   if (from && from.disabled) (from === $('next') ? $('back') : $('next')).focus();   // Next or Back just became disabled
 }
@@ -478,35 +483,43 @@ function diff(before, after) {   // a line diff (longest common subsequence): ro
 }
 function story() {
   const s = G.story, k = order.findIndex((e) => e.name === s.name);
-  $('kicker').textContent = `Example ${k + 1} of ${order.length}`;
-  $('story-h').textContent = s.title;
-  $('adds').textContent = (k ? 'What this one adds: ' : '') + s.adds;
-  // Cards in the order the agents first edited, read from the recorded tool calls.
+  $('crumb-src').textContent = s.source;
+  $('crumb-title').textContent = `Example ${k + 1} of ${order.length}: ${s.title}`;
+  $('adds').replaceChildren(h('strong', { text: k ? 'What this one adds: ' : 'Start here: ' }), s.adds);
+  // Agents in the order they first edited, read from the recorded tool calls. Each row opens to its change.
   const firstEdit = (a) => G.N.filter((n) => n.label === 'ToolCall' && n.p.tool !== 'Read' && n.key.startsWith(a.session + '_')).reduce((m, n) => (m == null || n.p.ts < m ? n.p.ts : m), null);
   const nth = ['first', 'second', 'third', 'fourth'];
   $('agents').replaceChildren(...s.agents.slice().sort((x, y) => cmp(firstEdit(x), firstEdit(y))).map((a, k) => {
     const d = h('div', { class: 'diff', role: 'group', tabindex: 0, 'aria-label': `${a.name}'s change to ${a.path}` }, [h('div', { class: 'f', text: `${a.path}${a.before ? '' : ', new code'}` })]);
     for (const [sg, t] of diff(a.before, a.after)) d.append(h('code', { class: 'r' + (sg === '+' ? ' add' : sg === '-' ? ' del' : ''), 'data-s': sg === ' ' ? '' : sg === '-' ? '−' : '+', text: t || ' ' }));
-    const c = h('div', { class: 'agent' }, [
-      h('h3', {}, [h('i'), a.name, h('small', { text: `branch ${a.branch}` })]),
-      h('p', { class: 'chips' }, [h('span', { text: `Edits ${nth[k] || k + 1}` }),
-        h('span', { class: a.branch === s.landed ? 'landed' : '', text: a.branch === s.landed ? 'Lands on main first' : 'Not merged into main' })]),
-      h('p', { class: 'asked' }, ['Asked: ', h('q', { text: a.asked })]),
-      h('p', { class: 'did', text: a.did }), d]);
-    c.style.setProperty('--c', BRANCH[a.branch] || '#9da0a8');
-    return c;
+    const more = h('div', { class: 'more', id: `more-${a.session}`, hidden: '' }, [h('p', { text: a.did }), d]);
+    const landed = a.branch === s.landed;
+    const b = h('button', { type: 'button', 'aria-expanded': 'false', 'aria-controls': more.id }, [
+      h('i', { class: 'c' }),
+      h('span', { class: 'who' }, [h('b', { text: a.name }), h('span', { class: 'chip br', text: a.branch }),
+        h('span', { class: 'chip', text: `edits ${nth[k] || k + 1}` }), h('span', { class: 'chip' + (landed ? ' landed' : ''), text: landed ? 'lands on main first' : 'not merged' })]),
+      chev(),
+      h('span', { class: 'asked' }, ['Asked: ', h('q', { text: a.asked })])]);
+    b.addEventListener('click', () => { const open = b.getAttribute('aria-expanded') !== 'true'; b.setAttribute('aria-expanded', String(open)); more.hidden = !open; });
+    const li = h('li', { class: 'agent' }, [b, more]);
+    li.style.setProperty('--c', BRANCH[a.branch] || '#9da0a8');
+    return li;
   }));
   $('happened').replaceChildren(...s.happened.map((t) => h('li', { text: t })));
-  $('told-h').textContent = `What Premise told ${s.told.to}, ${s.told.when}`;
+  $('told-h').textContent = `The exact text Premise handed ${s.told.to}, ${s.told.when}:`;
   $('told').textContent = s.told.text;
-  $('where').replaceChildren('Relate runs in this tab, compiled to WebAssembly, on a JSON copy of ', h('a', { href: `https://github.com/unshDee/premise/blob/main/${s.source}` }, h('code', { text: s.source })), ', a store in the repository.');
+  $('where').replaceChildren('a JSON copy of ', h('a', { href: `https://github.com/unshDee/premise/blob/main/${s.source}` }, h('code', { text: s.source })));
   $('cmd-serve').textContent = `relate serve -d ${s.source} --read-only --http 7474 --bolt 7687 --mcp 7688 --auth none`;
-  const byLabel = {};
-  G.N.forEach((n) => { byLabel[n.label] = (byLabel[n.label] || 0) + 1; });
-  $('counts').textContent = `${G.N.length} nodes, ${G.R.length} relationships`;
+  $('counts').textContent = `${G.N.length} nodes · ${G.R.length} relationships`;
   const reads = G.N.filter(isRead).length;
-  $('reads-l').textContent = `Show the ${reads} Read calls`;
-  $('reads').parentElement.hidden = !reads;
+  $('reads-l').textContent = `${reads} Read calls`;
+  $('reads').hidden = !reads;
+}
+function chev() {
+  const s = document.createElementNS(SVGNS, 'svg');
+  s.setAttribute('class', 'i chev'); s.setAttribute('viewBox', '0 0 16 16'); s.setAttribute('aria-hidden', 'true');
+  el('path', { d: 'M6 4l4 4-4 4' }, s);
+  return s;
 }
 
 // ---- free questions ---------------------------------------------------------------------------------------------
@@ -554,6 +567,7 @@ function exec(stmt, ptext) {   // the raw envelope, parsed
 }
 function run() {
   if (!db || trapped) return;
+  bottom('console', true);
   const stmt = $('q').value, ptext = $('p').value.trim();
   let params = {};
   if (ptext) {
@@ -595,24 +609,27 @@ function fill(stmt, params, about) { $('q').value = stmt; $('p').value = params;
 const body = (statement) => statement.replace(/^(\s*\/\/[^\n]*\n)+/, '');   // the statement without its comment header
 function questions() {
   const mk = (box, title, words, go) => {
-    const b = h('button', { type: 'button', 'aria-pressed': 'false' }, [h('b', { text: title }), words]);
+    const b = h('button', { type: 'button', 'aria-pressed': 'false', title: words || title }, [h('b', { text: title }), words ? h('span', { text: words }) : null]);
     b.addEventListener('click', () => { document.querySelectorAll('.qs button').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); go(); run(); });
-    $(box).append(b);
+    $(box).append(h('li', {}, b));
     return b;
   };
-  $('saved').replaceChildren(); $('start').replaceChildren();
+  $('saved').replaceChildren(h('h3', { text: 'Saved questions an agent can ask' })); $('start').replaceChildren();
   for (const q of G.data.questions) mk('saved', q.name, 'When ' + q.ask, () => fill(body(q.statement), stringify(q.parameters), 'Ask this when ' + q.ask));
+  if (G.data.start.length) $('start').append(h('h3', { text: 'Queries from the docs, for this store' }));
   for (const s of G.data.start) mk('start', s.title, '', () => fill(s.statement, '', ''));
-  $('start-box').hidden = !G.data.start.length;
   const q = G.data.questions.find((x) => x.name === 'rests_on') || G.data.questions[0];
   fill(body(q.statement), stringify(q.parameters), 'Ask this when ' + q.ask);
-  $('saved').firstChild.setAttribute('aria-pressed', 'true');
+  $('saved').querySelector('button').setAttribute('aria-pressed', 'true');
   $('meta').hidden = true; $('lit').hidden = true; $('result').replaceChildren();
 }
 
 // ---- engine -----------------------------------------------------------------------------------------------------
 const mb = (n) => (n / 1e6).toFixed(1);
-function status(text, cls) { $('engine-text').textContent = text; $('engine').className = cls || ''; }
+function status(text, cls) {
+  $('engine-text').textContent = text; $('engine').title = text;
+  $('engine-dot').className = 'dot ' + (cls || 'busy'); $('engine-dot').title = text;
+}
 async function engine() {
   if (typeof WebAssembly !== 'object' || typeof WebAssembly.instantiate !== 'function') {
     status('This browser does not run WebAssembly, so the queries cannot run here. The story, the drawing and the tour work without it.', 'bad');
@@ -623,7 +640,7 @@ async function engine() {
   if (!res.ok) throw new Error(`relate/relate_bg.wasm: HTTP ${res.status}`);
   const total = (!res.headers.get('content-encoding') && Number(res.headers.get('content-length'))) || WASM_BYTES;
   bar.hidden = false; bar.max = total;
-  const say = (got) => status(`Loading Relate 1.0.1 (WebAssembly, about 2 MB to download): ${mb(got)} of ${mb(total)} MB.`);
+  const say = (got) => status(`Loading Relate 1.0.1 in WebAssembly: ${mb(got)} of ${mb(total)} MB`);
   say(0);
   let bytes;
   if (res.body && res.body.getReader) {
@@ -677,9 +694,41 @@ function attach() {
   if (G !== g) return;
   $('run').disabled = false;
   const ok = g.verified.every((v) => v.same);
-  status(`Relate is ready: it loaded the ${N.length} nodes and ${R.length} relationships in ${Math.round(tLoad)} ms` + (ok ? ', and every step\'s query returns the same rows here.' : '. Some steps returned different rows here.'), ok ? 'ok' : 'bad');
-  const v = $('verified'), cur = g.verified[state.step];
-  if (v && state.mode === 'tour' && cur) { v.textContent = cur.text; v.className = 'verified ' + (cur.same ? 'ok' : 'bad'); }
+  const tStart = window.premiseTiming ? window.premiseTiming.engineMs : 0;
+  status(`Relate 1.0.1 in WebAssembly: started in ${tStart < 1000 ? Math.round(tStart) + " ms" : (tStart / 1000).toFixed(1) + " s"}, loaded this graph in ${Math.round(tLoad)} ms` + (ok ? ', every step checked' : ', some steps differ'), ok ? 'ok' : 'bad');
+  if (state.mode === 'tour') tour(!!(document.activeElement && document.activeElement.closest('#steps')));
+}
+
+// ---- the frame: tool windows shown and hidden from the stripes, the bottom panel's tabs, the status bar's popover -
+const BT = ['step', 'console', 'told'];
+function bottom(name, open) {   // select a bottom tab; open: also show the bottom panel if it is hidden
+  if (open) $('bottom').hidden = false;
+  $('bottom').dataset.tab = name;
+  BT.forEach((b) => { const on = b === name; $('bt-' + b).setAttribute('aria-selected', String(on)); $('bt-' + b).tabIndex = on ? 0 : -1; $('bp-' + b).hidden = !on; });
+  stripes();
+}
+function stripes() {
+  $('left').hidden = $('story').hidden && $('walk').hidden;
+  document.querySelectorAll('.stripe [data-tw]').forEach((b) => b.setAttribute('aria-pressed', String(!$(b.dataset.tw).hidden)));
+  const cur = BT.find((b) => $('bt-' + b).getAttribute('aria-selected') === 'true');
+  document.querySelectorAll('.stripe [data-bt]').forEach((b) => b.setAttribute('aria-pressed', String(!$('bottom').hidden && b.dataset.bt === cur)));
+}
+function frame() {
+  document.querySelectorAll('.stripe [data-tw]').forEach((b) => b.addEventListener('click', () => { const e = $(b.dataset.tw); e.hidden = !e.hidden; stripes(); }));
+  document.querySelectorAll('.stripe [data-bt]').forEach((b) => b.addEventListener('click', () => {
+    if (b.getAttribute('aria-pressed') === 'true') { $('bottom').hidden = true; stripes(); } else bottom(b.dataset.bt, true);
+  }));
+  $('bottom-hide').addEventListener('click', () => { $('bottom').hidden = true; stripes(); });
+  BT.forEach((b, k) => {
+    $('bt-' + b).addEventListener('click', () => bottom(b, true));
+    $('bt-' + b).addEventListener('keydown', (e) => {
+      const to = { ArrowRight: k + 1, ArrowLeft: k - 1 }[e.key];
+      if (to == null) return;
+      e.preventDefault();
+      const n = BT[(to + BT.length) % BT.length]; bottom(n, true); $('bt-' + n).focus();
+    });
+  });
+  $('how').addEventListener('click', () => { const p = $('how-pop'); p.hidden = !p.hidden; $('how').setAttribute('aria-expanded', String(!p.hidden)); });
 }
 
 // ---- examples ---------------------------------------------------------------------------------------------------
@@ -692,11 +741,19 @@ async function load(name) {
   return cache.get(name);
 }
 async function show(name, focusTab) {
-  document.querySelectorAll('.tab').forEach((t) => { const on = t.dataset.name === name; t.setAttribute('aria-selected', String(on)); t.tabIndex = on ? 0 : -1; if (on) { const box = $('tabs'); if (t.offsetLeft < box.scrollLeft || t.offsetLeft + t.offsetWidth > box.scrollLeft + box.clientWidth) box.scrollLeft = t.offsetLeft - 8; if (focusTab) t.focus({ preventScroll: true }); } });
+  document.querySelectorAll('.tab').forEach((t) => {
+    const on = t.dataset.name === name;
+    t.setAttribute('aria-selected', String(on)); t.tabIndex = on ? 0 : -1;
+    if (!on) return;
+    const box = t.closest('.tabs');   // keep the chosen tab in view in its scrolling strip
+    if (t.offsetLeft < box.scrollLeft || t.offsetLeft + t.offsetWidth > box.scrollLeft + box.clientWidth) box.scrollLeft = t.offsetLeft - 8;
+    if (focusTab) t.focus({ preventScroll: true });
+    $('canvas').setAttribute('aria-labelledby', t.id);
+  });
   const data = await load(name);
   G = index(data);
   G.off = new Set(HIDDEN);
-  $('reads').checked = false;
+  $('reads').setAttribute('aria-pressed', 'false');
   Object.assign(state, { step: 0, mode: 'tour', rows: [], row: -1, sel: -1 });
   story(); draw(); inspect(); tour(); questions(); paint(false);
   $('canvas').scrollTo(0, 0);
@@ -710,11 +767,15 @@ async function show(name, focusTab) {
     const r = await fetch('graph-data/index.json');
     if (!r.ok) throw new Error(`graph-data/index.json: HTTP ${r.status}`);
     order = await r.json();
-  } catch (e) { $('story-h').textContent = 'The examples did not load: ' + e.message; return; }
+  } catch (e) { $('crumb-title').textContent = 'The examples did not load: ' + e.message; return; }
   const tabs = $('tabs');
-  order.forEach((e, k) => {
-    const t = h('button', { class: 'tab', type: 'button', role: 'tab', id: 'tab-' + e.name, 'aria-controls': 'story', 'aria-selected': 'false', tabindex: -1 },
-      [h('i', { text: String(k + 1) }), h('b', { text: e.tab }), h('span', { text: e.title })]);
+  order.forEach((e, k) => {   // named like files: "1 · change lands first"
+    const icon = document.createElementNS(SVGNS, 'svg');
+    icon.setAttribute('class', 'i'); icon.setAttribute('viewBox', '0 0 16 16'); icon.setAttribute('aria-hidden', 'true');
+    el('path', { d: 'M4.5 4.5L11.5 8 4.5 11.5 M4.5 4.5v7' }, icon);
+    for (const [cx, cy] of [[4.5, 4.5], [11.5, 8], [4.5, 11.5]]) el('circle', { cx, cy, r: 1.8, fill: 'var(--island)' }, icon);
+    const t = h('button', { class: 'tab', type: 'button', role: 'tab', id: 'tab-' + e.name, 'aria-controls': 'canvas', 'aria-selected': 'false', tabindex: -1, title: e.title },
+      [icon, `${k + 1} · ${e.tab.toLowerCase()}`]);
     t.dataset.name = e.name;
     t.addEventListener('click', () => show(e.name));
     tabs.append(t);
@@ -728,13 +789,25 @@ async function show(name, focusTab) {
   });
   $('back').addEventListener('click', () => go(state.mode === 'tour' ? state.step - 1 : 0));
   $('next').addEventListener('click', () => go(state.mode === 'tour' ? state.step + 1 : 0));
-  $('leave').addEventListener('click', () => { state.mode = 'none'; state.sel = -1; inspect(); tour(); paint(); $('next').focus(); });
-  $('reads').addEventListener('change', (e) => { G.reads = e.target.checked; if (state.sel >= 0 && !shown(state.sel)) state.sel = -1; draw(); inspect(); });
+  $('leave').addEventListener('click', () => {   // pressed: the whole graph; pressed again: back to the current step
+    if (state.mode === 'tour') { state.mode = 'none'; state.sel = -1; inspect(); tour(); paint(); } else go(state.step);
+  });
+  $('reads').addEventListener('click', () => {
+    G.reads = !G.reads; $('reads').setAttribute('aria-pressed', String(G.reads));
+    if (state.sel >= 0 && !shown(state.sel)) state.sel = -1;
+    draw(); inspect();
+  });
   $('run').addEventListener('click', run);
-  for (const id of ['q', 'p']) $(id).addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); run(); } });
-  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && state.sel >= 0) { const was = state.sel; select(-1); const n = G.N[was].el; if (n) n.focus(); } });
+  for (const id of ['q', 'p']) $(id).addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey || id === 'p')) { e.preventDefault(); run(); } });
+  $('insp-close').addEventListener('click', closeNode);
+  frame();
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape') return;
+    if (!$('how-pop').hidden) { $('how-pop').hidden = true; $('how').setAttribute('aria-expanded', 'false'); $('how').focus(); }
+    else if (state.sel >= 0) closeNode();
+  });
   const want = location.hash.slice(1);
-  try { await show(order.some((e) => e.name === want) ? want : order[0].name); } catch (e) { $('story-h').textContent = 'The example did not load: ' + e.message; return; }
+  try { await show(order.some((e) => e.name === want) ? want : order[0].name); } catch (e) { $('crumb-title').textContent = 'The example did not load: ' + e.message; return; }
   window.addEventListener('hashchange', () => { const n = location.hash.slice(1); if (order.some((e) => e.name === n) && n !== G.story.name) show(n); });
   try { await engine(); } catch (e) { status('Relate did not start: ' + (e && e.message || e), 'bad'); }
 })();

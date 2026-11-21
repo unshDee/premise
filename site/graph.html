@@ -5,339 +5,400 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Premise: explore the graph</title>
 <meta name="description" content="Five short races between coding agents, from one function and one caller to the demo race, each with the Relate graph Premise recorded, a guided walk through it with the Cypher behind each step, and Relate running in your browser to ask your own questions.">
-<meta name="theme-color" content="#1b1c1f">
+<meta name="theme-color" content="#26282c">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23060c0e'/%3E%3Cg transform='translate(5 5) scale(.6875)' fill='%23faf8f5'%3E%3Ccircle cx='16' cy='8' r='5.5'/%3E%3Ccircle cx='6.5' cy='24' r='5.5'/%3E%3Ccircle cx='25.5' cy='24' r='4.3' fill='none' stroke='%23faf8f5' stroke-width='2.4'/%3E%3C/g%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Serif&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
 <style>
-  /* The flat dark "islands" style of explainer.html and how.css: canvas, opaque islands, raised chips, no gradients. */
+  /* An IDE-like frame in a dark "islands" style: rounded panels on a lighter frame, small gaps, compact bars, no gradients.
+     Values from the Islands Dark theme file of the IntelliJ Platform (see the commit message): frame #26282C (layer-1),
+     islands #191A1C (layer-0), radius 10 (arc 20), gap 5 (border 6 minus 1), accent #3871E1, selection #2A4371. */
   :root {
-    --canvas: #1b1c1f; --island: #2b2d30; --raised: #393b40; --hair: #43454a; --fg: #dfe1e5; --fg2: #a3a6ad; --fg3: #82868d;
-    --blue: #3574f0; --green: #6aab73; --red: #f75464; --amber: #f2c55c; --premise: #f0705a; --la: #56a8f5; --lb: #b189f5; --lc: #4fbfb0;
-    --addbg: #294436; --delbg: #45302b; --focus: #7cc4ff;
-    --serif: "Instrument Serif", "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+    --frame: #26282c; --island: #191a1c; --inline: #212326; --raised: #33353b; --raised2: #40434a; --line: #26282c; --line2: #33353b;
+    --fg: #d1d3d9; --code: #bcbec4; --muted: #9fa2a8; --dim: #73767c;
+    --accent: #3871e1; --link: #71a1fe; --sel: #2a4371; --tabsel: #233558; --tabline: #2e4d89; --hover: #ffffff17; --focus: #3871e1;
+    --ok: #6db083; --bad: #f57e84; --warn: #d59637; --addbg: #203b2a; --delbg: #3f1e21;
+    --la: #56a8f5; --lb: #b189f5; --lc: #4fbfb0;
+    --r: 10px; --gap: 5px; --bar: 38px; --head: 32px; --status: 24px; --row: 24px;
     --sans: Inter, system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
     --mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
   }
   * { box-sizing: border-box; }
   html { -webkit-text-size-adjust: 100%; }
-  body { margin: 0; background: var(--canvas); color: var(--fg); font: 15px/1.55 var(--sans); -webkit-font-smoothing: antialiased; }
-  a { color: var(--la); text-underline-offset: 3px; }
-  code, pre, textarea, kbd { font-family: var(--mono); font-feature-settings: "liga" 0, "calt" 0; }
-  code { font-size: .92em; }
-  :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: 4px; }
-  .skip { position: absolute; left: -999px; } .skip:focus { left: 12px; top: 12px; z-index: 40; background: #fff; color: #000; padding: 8px 12px; border-radius: 8px; }
-  h1, h2, h3 { margin: 0; }
-  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  body { margin: 0; background: var(--frame); color: var(--fg); font: 13px/1.45 var(--sans); -webkit-font-smoothing: antialiased; }
+  a { color: var(--link); text-decoration: none; } a:hover { text-decoration: underline; }
+  code, pre, textarea, kbd, input.mono { font-family: var(--mono); font-feature-settings: "liga" 0, "calt" 0; font-variant-ligatures: none; }
+  :focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; border-radius: 4px; }
+  h1, h2, h3 { margin: 0; font-size: 13px; font-weight: 600; }
   button { font: inherit; color: inherit; }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .skip { position: absolute; left: -999px; } .skip:focus { left: 8px; top: 8px; z-index: 40; background: #fff; color: #000; padding: 6px 10px; border-radius: 6px; }
+  svg.i { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
 
-  .top { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 16px 24px; }
-  .brand { display: inline-flex; align-items: center; gap: 10px; font: 400 28px/1 var(--serif); letter-spacing: -.01em; color: var(--fg); text-decoration: none; }
-  .brand svg { width: .8em; height: .8em; }
-  .top nav { display: flex; gap: 20px; font-size: 15px; font-weight: 500; }
-  .top nav a { color: var(--fg2); text-decoration: none; } .top nav a:hover { color: var(--fg); text-decoration: underline; }
+  /* ---- frame ---- */
+  .app { display: flex; flex-direction: column; height: 100vh; height: 100dvh; }
+  .toolbar { flex: none; height: var(--bar); display: flex; align-items: center; gap: 10px; padding: 0 10px 0 12px; }
+  .brand { display: inline-flex; align-items: center; gap: 8px; color: var(--fg); font-weight: 600; }
+  .brand svg { width: 14px; height: 14px; }
+  .widget { display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 8px; border-radius: 6px; color: var(--fg); }
+  .widget b { font-weight: 600; } .widget span { color: var(--muted); }
+  .toolbar .sp { flex: 1; }
+  .toolbar nav { display: flex; align-items: center; gap: 2px; }
+  .toolbar nav a { color: var(--muted); padding: 4px 8px; border-radius: 6px; } .toolbar nav a:hover { background: var(--hover); color: var(--fg); text-decoration: none; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--dim); flex: none; }
+  .dot.ok { background: var(--ok); } .dot.bad { background: var(--bad); } .dot.busy { background: var(--warn); }
+  .main { flex: 1; min-height: 0; display: flex; gap: var(--gap); padding: 0 0; }
+  .stripe { flex: none; width: 36px; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 2px 0; }
+  .stripe .sp { flex: 1; }
+  .stripe button { width: 28px; height: 28px; display: grid; place-items: center; border: 0; border-radius: 6px; background: none; color: var(--muted); cursor: pointer; }
+  .stripe button:hover { background: var(--hover); color: var(--fg); }
+  .stripe button[aria-pressed="true"] { background: var(--raised); color: var(--fg); }
+  .col { display: flex; flex-direction: column; gap: var(--gap); min-width: 0; min-height: 0; }
+  .col.left { flex: 0 0 330px; } .col.right { flex: 0 0 292px; } .col.center { flex: 1 1 0; }
+  [hidden] { display: none !important; }
+  .island { background: var(--island); border-radius: var(--r); min-height: 0; min-width: 0; display: flex; flex-direction: column; overflow: hidden; position: relative; }
+  .head { flex: none; height: var(--head); display: flex; align-items: center; gap: 6px; padding: 0 6px 0 12px; }
+  .head h2 { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .head .count { font-weight: 400; color: var(--dim); margin-left: 6px; }
+  .body { flex: 1 1 auto; min-height: 0; overflow: auto; padding: 0 12px 10px; overscroll-behavior: contain; }
+  .act { height: 24px; min-width: 24px; padding: 0 5px; display: inline-flex; align-items: center; justify-content: center; gap: 5px; border: 0; border-radius: 5px; background: none; color: var(--muted); cursor: pointer; font-size: 12px; white-space: nowrap; }
+  .act:hover:not(:disabled) { background: var(--hover); color: var(--fg); }
+  .act:disabled { color: var(--raised2); cursor: default; }
+  .act[aria-pressed="true"] { background: var(--raised); color: var(--fg); }
+  .statusbar { flex: none; height: var(--status); display: flex; align-items: center; gap: 14px; padding: 0 12px; color: var(--muted); font-size: 12px; white-space: nowrap; position: relative; }
+  .statusbar .sp { flex: 1; }
+  .statusbar #engine { display: inline-flex; align-items: center; gap: 6px; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .statusbar #engine-text { overflow: hidden; text-overflow: ellipsis; }
+  .statusbar progress { width: 90px; height: 4px; accent-color: var(--accent); }
+  .statusbar code { font-size: 11.5px; }
+  .pop { position: absolute; right: 8px; bottom: calc(var(--status) + 2px); width: min(680px, calc(100vw - 16px)); z-index: 30; background: var(--frame); border: 1px solid var(--line2); border-radius: var(--r); padding: 10px 12px; color: var(--fg); white-space: normal; box-shadow: 0 8px 24px #0008; }
+  .pop p { margin: 0 0 6px; color: var(--muted); }
+  .cmd { margin: 0 0 8px; padding: 6px 8px; border-radius: 6px; background: var(--island); font-size: 12px; line-height: 1.5; overflow-x: auto; white-space: pre; color: var(--code); }
+  .cmd::before { content: "$ "; color: var(--warn); }
 
-  main { padding: 0 24px 40px; }
-  .wrap { max-width: 1392px; margin: 0 auto; }
-  h1 { font: 400 clamp(32px, 3.4vw, 44px)/1.1 var(--serif); letter-spacing: -.01em; }
-  .lede { margin: 8px 0 0; max-width: 46em; color: var(--fg2); font-size: 16px; }
-  .lede strong { color: var(--fg); font-weight: 500; }
-
-  /* example switcher: one tab per example, labelled with its story */
-  .tabs { position: relative; display: flex; gap: 8px; margin: 20px 0 16px; overflow-x: auto; padding: 2px; scrollbar-width: thin; }
-  .tab { flex: 1 0 180px; text-align: left; border: 0; border-radius: 12px; background: var(--island); color: var(--fg2); padding: 10px 12px; cursor: pointer; }
-  .tab b { display: block; color: var(--fg); font: 600 14.5px/1.3 var(--sans); }
-  .tab span { display: block; font-size: 13px; line-height: 1.35; margin-top: 2px; }
-  .tab i { font: 500 12px var(--mono); font-style: normal; color: var(--fg3); }
-  .tab:hover { background: #33353a; }
-  .tab[aria-selected="true"] { background: var(--raised); box-shadow: inset 0 0 0 2px var(--la); }
-  .tab[aria-selected="true"] i { color: var(--la); }
-
-  .isl { background: var(--island); border-radius: 18px; padding: 16px 18px 18px; min-width: 0; }
-  .isl h2 { font: 600 18px/1.3 var(--sans); }
-  .isl h3 { font: 600 14px/1.4 var(--sans); color: var(--fg); margin: 16px 0 6px; }
-  .sub { color: var(--fg2); font-size: 14px; margin: 4px 0 0; }
-
-  /* the story */
-  #story .kicker { margin: 0 0 4px; color: var(--fg2); font-size: 14px; }
-  #story h2 { font: 400 clamp(26px, 2.6vw, 34px)/1.15 var(--serif); letter-spacing: -.005em; }
-  #story .adds { margin: 6px 0 0; color: var(--fg); font-size: 15.5px; }
-  .agents { display: grid; gap: 12px; margin-top: 16px; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); }
-  .agent { background: var(--canvas); border-radius: 14px; padding: 12px 14px 14px; min-width: 0; }
-  .agent h3 { margin: 0; display: flex; align-items: center; gap: 8px; font-size: 15px; }
-  .agent h3 i { width: 10px; height: 10px; border-radius: 50%; background: var(--c); flex: none; }
-  .agent h3 small { font: 400 13px var(--mono); color: var(--fg3); }
-  .agent .chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 0; }
-  .agent .chips span { font-size: 12.5px; line-height: 22px; padding: 0 8px; border-radius: 7px; background: var(--raised); color: var(--fg2); }
-  .agent .chips span.landed { color: var(--fg); box-shadow: inset 0 0 0 1.5px var(--green); }
-  .agent .asked { margin: 6px 0 0; } .agent .asked q { color: var(--fg); }
-  .agent .did { margin: 4px 0 0; color: var(--fg2); font-size: 14px; }
-  .diff { margin: 10px 0 0; border-radius: 9px; overflow-x: auto; background: #202125; font: 12.5px/1.6 var(--mono); }
-  .diff .f { padding: 4px 10px; color: var(--fg3); border-bottom: 1px solid var(--hair); }
-  .diff .r { display: block; white-space: pre; padding: 0 10px 0 0; min-width: max-content; }
-  .diff .r::before { content: attr(data-s); display: inline-block; width: 22px; text-align: center; color: var(--fg3); }
-  .diff .r.add { background: var(--addbg); } .diff .r.add::before { color: var(--green); }
-  .diff .r.del { background: var(--delbg); } .diff .r.del::before { color: var(--red); }
-  .outcome { display: grid; gap: 16px; margin-top: 4px; grid-template-columns: minmax(0, 1fr); }
-  @media (min-width: 1000px) { .outcome { grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr); } }
-  .outcome ol { margin: 0; padding-left: 1.3em; color: var(--fg2); } .outcome li { margin: 4px 0; } .outcome li::marker { color: var(--fg3); }
-  .told { margin: 0; padding: 10px 12px; border-radius: 10px; background: var(--canvas); box-shadow: inset 3px 0 0 var(--premise); font: 12.5px/1.6 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; color: var(--fg); }
-
-  .honest { margin: 14px 0; color: var(--fg2); font-size: 14px; }
-  .honest > p { margin: 0; }
-  #engine.ok { color: var(--green); } #engine.bad { color: var(--red); }
-  #engine progress { width: 120px; height: 6px; accent-color: var(--la); vertical-align: middle; margin-left: 6px; }
-  details > summary { cursor: pointer; color: var(--la); width: fit-content; }
-  .honest details { margin-top: 6px; }
-  .honest details p { margin: 8px 0 4px; }
-  .cmd { margin: 0 0 6px; padding: 7px 12px; border-radius: 9px; background: var(--island); font-size: 12.5px; line-height: 1.5; overflow-x: auto; white-space: pre; color: var(--fg); }
-  .cmd::before { content: "$ "; color: var(--amber); }
-
-  /* tour, drawing and free exploration */
-  .work { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
-  .col { display: grid; gap: 16px; align-content: start; min-width: 0; }
-  .steps { list-style: none; margin: 12px 0 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; }
-  .steps > li { min-width: 0; }
-  .steps > li > button { display: flex; gap: 10px; width: 100%; text-align: left; border: 0; border-radius: 10px; background: transparent; color: var(--fg2); padding: 7px 10px 7px 8px; cursor: pointer; }
-  .steps > li > button:hover { background: #33353a; color: var(--fg); }
-  .steps .n { flex: none; width: 22px; height: 22px; border-radius: 50%; background: var(--raised); color: var(--fg2); font: 600 12px/22px var(--sans); text-align: center; }
-  .steps > li[aria-current="step"] > button { background: var(--raised); color: var(--fg); font-weight: 500; }
-  .steps > li[aria-current="step"] .n { background: var(--la); color: #10161d; }
-  .stepbody { padding: 4px 4px 4px 40px; }
-  .stepbody .label { margin: 8px 0 4px; font: 500 12.5px var(--sans); color: var(--fg3); }
-  .q { margin: 0; padding: 9px 12px; border-radius: 10px; background: var(--canvas); font: 12.5px/1.6 var(--mono); font-variant-ligatures: none; white-space: pre; overflow-x: auto; color: var(--fg); }
-  .q .kw { color: #cf8e6d; } .q .rel { color: var(--amber); } .q .lab { color: var(--la); } .q .str { color: var(--green); }
-  .verified { margin: 6px 0 0; font-size: 13px; color: var(--fg3); } .verified.ok { color: var(--green); } .verified.bad { color: var(--red); }
-  .tourbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 14px; }
-  .tourbar .sp { flex: 1; }
-  .btn { font: 600 14.5px/1 var(--sans); height: 38px; padding: 0 16px; border-radius: 10px; border: 0; background: var(--blue); color: #fff; cursor: pointer; }
-  .btn:disabled { background: var(--raised); color: var(--fg3); cursor: not-allowed; }
-  .btn.quiet { background: var(--raised); color: var(--fg); font-weight: 500; }
-  .btn.quiet:hover:not(:disabled) { background: #45474d; }
-  .linkish { font: inherit; color: var(--la); background: none; border: 0; padding: 0; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
-  .jump { display: none; margin-top: 8px; font-size: 14px; }
-  @media (max-width: 1099px) { .jump { display: inline-block; } }
-
-  .tablebox { margin-top: 6px; overflow: auto; max-height: 50vh; border-radius: 10px; background: var(--canvas); }
-  table { border-collapse: collapse; font: 12px/1.5 var(--mono); width: max-content; min-width: 100%; }
-  th, td { text-align: left; vertical-align: top; padding: 5px 10px; border-bottom: 1px solid var(--hair); }
-  th { position: sticky; top: 0; background: var(--raised); color: var(--fg); font-weight: 500; white-space: nowrap; }
-  td .v { max-height: 9.5em; overflow: auto; white-space: pre-wrap; overflow-wrap: break-word; max-width: 46ch; }
-  td .null { color: var(--fg3); }
-  #result tbody tr { cursor: pointer; }
-  #result tbody tr:hover { background: #24262a; }
-  #result tbody tr[aria-selected="true"] { background: #283447; }
-  tbody tr:focus-visible { outline-offset: -2px; }
-
-  #explore summary { list-style: none; display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 12px; color: var(--fg); width: auto; }
-  #explore summary::-webkit-details-marker { display: none; }
-  #explore summary h2::before { content: "▸ "; color: var(--fg3); }
-  #explore details[open] summary h2::before { content: "▾ "; }
-  #explore summary span { color: var(--fg2); font-size: 14px; }
-  .qs { display: grid; gap: 8px; margin-top: 8px; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
-  .qs button { text-align: left; border: 0; border-radius: 10px; background: var(--raised); color: var(--fg2); padding: 8px 10px; cursor: pointer; font-size: 13px; line-height: 1.4; }
-  .qs button b { display: block; font: 500 13px var(--mono); color: var(--fg); margin-bottom: 2px; }
-  .qs button:hover { background: #45474d; }
-  .qs button[aria-pressed="true"] { box-shadow: inset 0 0 0 2px var(--la); }
-  #about { margin: 12px 0 0; color: var(--fg2); font-size: 14px; }
-  label { display: block; font: 500 13px/1.4 var(--sans); color: var(--fg2); margin: 12px 0 6px; }
-  textarea { width: 100%; display: block; resize: vertical; border-radius: 12px; border: 2px solid var(--hair); background: var(--canvas); color: var(--fg); padding: 10px 12px; font-size: 13px; line-height: 1.55; tab-size: 2; }
-  textarea:focus-visible { outline: none; border-color: var(--focus); }
-  #q { min-height: 150px; }
-  .run { display: flex; align-items: center; gap: 12px; margin-top: 12px; flex-wrap: wrap; }
-  .hint { color: var(--fg3); font-size: 13px; }
-  kbd { font-size: 12px; padding: 1px 5px; border-radius: 5px; background: var(--raised); color: var(--fg2); }
-  #meta { margin: 12px 0 0; color: var(--fg2); font-size: 14px; } #meta b { color: var(--fg); font-weight: 500; }
-  #lit { margin: 4px 0 0; color: var(--fg2); font-size: 14px; }
-  .err { margin: 10px 0 0; padding: 10px 12px; border-radius: 10px; background: #45302b; color: #ffb4a8; font: 13px/1.55 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
-  .note { margin: 10px 0 0; padding: 8px 12px; border-radius: 10px; background: #3d3a2b; color: var(--amber); font-size: 14px; }
-
-  /* the drawing */
-  .drawhead { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; }
-  .drawhead .sp { flex: 1; }
-  .toggle { display: inline-flex; align-items: center; gap: 6px; font-size: 13.5px; color: var(--fg2); cursor: pointer; }
-  .toggle input { accent-color: var(--la); width: 15px; height: 15px; margin: 0; }
-  .canvas { margin-top: 10px; border-radius: 12px; background: var(--canvas); overflow: auto; overscroll-behavior: contain; position: relative; }
+  /* ---- editor: example tabs, caption, drawing ---- */
+  .tabs { flex: none; height: var(--head); display: flex; align-items: stretch; gap: 2px; padding: 0 6px; overflow-x: auto; scrollbar-width: none; border-bottom: 1px solid var(--line); }
+  .tabs::-webkit-scrollbar { display: none; }
+  .tablist { display: flex; align-items: stretch; gap: 2px; }
+  .tab { position: relative; flex: none; display: inline-flex; align-items: center; gap: 6px; padding: 0 10px; border: 0; background: none; color: var(--muted); cursor: pointer; font-size: 13px; white-space: nowrap; }
+  .tab svg { color: var(--dim); }
+  .tab:hover { background: var(--hover); color: var(--fg); }
+  .tab[aria-selected="true"] { color: var(--fg); background: var(--tabsel); }
+  .tab[aria-selected="true"]::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 3px; border-radius: 3px 3px 0 0; background: var(--accent); }
+  .tab[aria-selected="true"] svg { color: var(--la); }
+  .caption { flex: none; display: flex; align-items: flex-start; gap: 8px; padding: 5px 6px 6px 12px; border-bottom: 1px solid var(--line); line-height: 1.4; }
+  .cap { flex: 1; min-width: 0; }
+  .caption .actions { flex: none; display: flex; align-items: center; gap: 2px; }
+  .crumb { min-width: 0; color: var(--muted); font-size: 12px; }
+  .crumb code { white-space: nowrap; }
+  .crumb code { color: var(--muted); } .crumb .sep { color: var(--dim); }
+  .crumb b { color: var(--fg); font-weight: 600; font-size: 13px; }
+  .caption p { margin: 1px 0 0; color: var(--muted); }
+  .caption p strong { color: var(--fg); font-weight: 500; }
+  .canvas { flex: 1 1 auto; min-height: 0; overflow: auto; overscroll-behavior: contain; position: relative; }
   #svg { display: block; margin: 0 auto; font-family: var(--mono); }
-  #svg .colh { font: 500 12px var(--sans); fill: var(--fg3); }
-  #svg .file { font-size: 11.5px; fill: var(--fg3); }
-  #svg .e { fill: none; stroke-width: 1.5; opacity: .75; }
+  #svg .colh { font: 500 11.5px var(--sans); fill: var(--dim); }
+  #svg .file { font-size: 11.5px; fill: var(--dim); }
+  #svg .e { fill: none; stroke-width: 1.4; opacity: .7; }
   #svg .e.off { display: none; }
   #svg .n { cursor: pointer; }
   #svg .n rect { fill: var(--raised); stroke: transparent; stroke-width: 2; }
   #svg .n.k-Symbol rect { fill: transparent; }
   #svg .n.k-Symbol text { font-weight: 500; }
-  #svg .n.k-Ref rect { fill: transparent; stroke: #5c5f66; stroke-dasharray: 3 3; stroke-width: 1.2; }
+  #svg .n.k-Ref rect { fill: transparent; stroke: #5f6269; stroke-dasharray: 3 3; stroke-width: 1.2; }
   #svg .n.k-Prompt rect { fill: transparent; }
-  #svg .n.k-Prompt text { fill: var(--fg2); font-family: var(--sans); font-style: italic; }
+  #svg .n.k-Prompt text { fill: var(--muted); font-family: var(--sans); font-style: italic; }
   #svg .n.k-Session text { font-family: var(--sans); font-weight: 600; }
   #svg .n text { font-size: 12px; fill: var(--fg); }
-  #svg .n .tool { fill: var(--fg3); }
-  #svg .n.read text { fill: var(--fg2); }
+  #svg .n .tool { fill: var(--dim); }
   #svg .n:focus { outline: none; }
   #svg .n:focus-visible rect { stroke: var(--focus); stroke-dasharray: none; stroke-width: 2.5; }
-  #svg .n:hover rect { fill: #4a4d53; }
-  #svg.lit .n:not(.on) { opacity: .22; }
-  #svg.lit .e:not(.on) { opacity: .05; }
-  #svg .e.on { display: inline; opacity: 1; stroke-width: 2.6; }
-  #svg.lit .n.on rect { stroke: #f2f3f5; stroke-width: 1.5; stroke-dasharray: none; }
-  #svg .n.sel rect { stroke: var(--amber); stroke-width: 2.5; stroke-dasharray: none; }
-  #insp { margin-top: 12px; border-top: 2px solid var(--hair); padding-top: 12px; min-height: 64px; }
-  #insp .say { margin: 0; font-size: 15px; color: var(--fg); }
-  #insp .say b { font-weight: 600; }
-  #insp pre { margin: 8px 0 0; padding: 8px 10px; border-radius: 9px; background: var(--canvas); font: 12.5px/1.55 var(--mono); white-space: pre; overflow-x: auto; max-height: 14em; }
-  #insp ul.links { list-style: none; margin: 8px 0 0; padding: 0; font: 12.5px/1.65 var(--mono); color: var(--fg2); }
-  #insp li b { font-weight: 500; color: var(--c, var(--fg)); }
-  #insp details { margin-top: 8px; font-size: 13.5px; }
-  #insp dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 3px 12px; margin: 8px 0 0; font: 12px/1.5 var(--mono); }
-  #insp dt { color: var(--fg2); } #insp dd { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 9em; overflow: auto; }
-  #insp .acts { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
-  .key h3 { margin: 0 0 6px; font-size: 14px; }
+  #svg .n:hover rect { fill: var(--raised2); }
+  /* unlit stays readable, only quieter */
+  #svg.lit .n:not(.on) { opacity: .42; }
+  #svg.lit .e:not(.on) { opacity: .1; }
+  #svg .e.on { display: inline; opacity: 1; stroke-width: 2.4; }
+  #svg.lit .n.on rect { stroke: #e9eaee; stroke-width: 1.5; stroke-dasharray: none; }
+  #svg .n.sel rect { stroke: var(--warn); stroke-width: 2.5; stroke-dasharray: none; }
+
+  /* ---- story ---- */
+  .agents { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+  .agent > button { width: 100%; display: grid; grid-template-columns: 12px 1fr auto; gap: 2px 8px; align-items: center; text-align: left; border: 0; border-radius: 6px; background: none; padding: 5px 6px; cursor: pointer; }
+  .agent > button:hover { background: var(--hover); }
+  .agent .c { width: 8px; height: 8px; border-radius: 50%; background: var(--c); }
+  .agent .who { display: flex; align-items: center; gap: 6px; min-width: 0; flex-wrap: wrap; }
+  .agent .who b { font-weight: 600; }
+  .chip { font-size: 11.5px; line-height: 18px; padding: 0 6px; border-radius: 5px; background: var(--raised); color: var(--muted); white-space: nowrap; }
+  .chip.br { font-family: var(--mono); font-size: 11px; }
+  .chip.landed { color: var(--fg); box-shadow: inset 0 0 0 1px var(--ok); background: none; }
+  .agent .chev { color: var(--dim); transition: none; }
+  .agent > button[aria-expanded="true"] .chev { transform: rotate(90deg); }
+  .agent .asked { grid-column: 2 / 4; color: var(--muted); }
+  .agent .asked q { color: var(--fg); }
+  .agent .more { padding: 2px 6px 8px 26px; }
+  .agent .more p { margin: 0 0 6px; color: var(--muted); }
+  .diff { border-radius: 6px; overflow-x: auto; background: var(--inline); font: 12px/1.55 var(--mono); color: var(--code); }
+  .diff .f { padding: 2px 8px; color: var(--dim); border-bottom: 1px solid var(--line2); font-size: 11.5px; }
+  .diff .r { display: block; white-space: pre; padding-right: 8px; min-width: max-content; }
+  .diff .r::before { content: attr(data-s); display: inline-block; width: 18px; text-align: center; color: var(--dim); }
+  .diff .r.add { background: var(--addbg); } .diff .r.add::before { color: var(--ok); }
+  .diff .r.del { background: var(--delbg); } .diff .r.del::before { color: var(--bad); }
+  .sub { margin: 10px 0 4px; font-size: 12px; font-weight: 600; color: var(--muted); }
+  .happened { margin: 0; padding-left: 18px; color: var(--fg); } .happened li { margin: 0 0 4px; } .happened li::marker { color: var(--dim); }
+
+  /* ---- walkthrough ---- */
+  .steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 1px; }
+  .steps button { width: 100%; display: flex; gap: 8px; text-align: left; border: 0; border-radius: 6px; background: none; color: var(--fg); padding: 4px 6px; cursor: pointer; line-height: 1.4; }
+  .steps button:hover { background: var(--hover); }
+  .steps .n { flex: none; width: 18px; height: 18px; margin-top: 1px; border-radius: 50%; background: var(--raised); color: var(--muted); font: 600 11px/18px var(--sans); text-align: center; }
+  .steps li[aria-current="step"] button { background: var(--sel); }
+  .steps li[aria-current="step"] .n { background: var(--accent); color: #fff; }
+  .pos { color: var(--dim); font-size: 12px; font-weight: 400; }
+
+  /* ---- bottom panel ---- */
+  .btabs { flex: none; height: var(--head); display: flex; align-items: center; gap: 2px; padding: 0 6px; }
+  .btabs .tablist { align-items: center; }
+  .btab { height: 26px; display: inline-flex; align-items: center; gap: 6px; padding: 0 9px; border: 0; border-radius: 6px; background: none; color: var(--muted); cursor: pointer; white-space: nowrap; }
+  .btab:hover { background: var(--hover); color: var(--fg); }
+  .btab[aria-selected="true"] { background: var(--tabsel); color: var(--fg); box-shadow: inset 0 0 0 1px var(--tabline); }
+  .btabs .sp { flex: 1; }
+  .bpanel { flex: 1 1 auto; min-height: 0; overflow: auto; padding: 0 10px 8px; overscroll-behavior: contain; }
+  .split { display: grid; gap: 8px; grid-template-columns: minmax(0, 1fr); align-items: start; }
+  #bottom { container-type: inline-size; }
+  @container (min-width: 560px) { .split { grid-template-columns: minmax(0, .85fr) minmax(0, 1.15fr); } }
+  .q { margin: 0; padding: 6px 8px; border-radius: 6px; background: var(--inline); font: 12px/1.55 var(--mono); white-space: pre; overflow-x: auto; color: var(--code); }
+  .q .kw { color: #cf8e6d; } .q .rel { color: #d5b778; } .q .lab { color: var(--la); } .q .str { color: #6aab73; }
+  .note { margin: 6px 0 0; font-size: 12px; color: var(--dim); display: flex; gap: 6px; align-items: center; }
+  .note.ok { color: var(--ok); } .note.bad { color: var(--bad); }
+  .grid { overflow: auto; max-height: 100%; border-radius: 6px; border: 1px solid var(--line2); background: var(--island); }
+  table { border-collapse: collapse; font: 12px/1.45 var(--mono); width: max-content; min-width: 100%; color: var(--code); }
+  th, td { text-align: left; vertical-align: top; padding: 2px 8px; height: 22px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  th { position: sticky; top: 0; background: var(--inline); color: var(--muted); font: 500 12px var(--sans); }
+  td .v { max-width: 52ch; overflow: hidden; text-overflow: ellipsis; }
+  td .null { color: var(--dim); }
+  td + td, th + th { border-left: 1px solid var(--line); }
+  #result tbody tr { cursor: pointer; }
+  #result tbody tr:hover { background: var(--hover); }
+  #result tbody tr[aria-selected="true"] { background: var(--sel); }
+  tbody tr:focus-visible { outline-offset: -2px; }
+  .console { display: grid; gap: 8px; grid-template-columns: minmax(0, 1fr); align-items: start; }
+  .console > div { min-width: 0; }
+  @container (min-width: 640px) { .console { grid-template-columns: 220px minmax(0, 1fr); } }
+  .qs { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 1px; }
+  .qs li { min-width: 0; }
+  .qs button { width: 100%; text-align: left; border: 0; border-radius: 6px; background: none; color: var(--muted); padding: 3px 6px; cursor: pointer; line-height: 1.35; }
+  .qs button b { display: block; font: 500 12px var(--mono); color: var(--fg); }
+  .qs button span { display: block; font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .qs button:hover { background: var(--hover); }
+  .qs button[aria-pressed="true"] { background: var(--sel); color: var(--fg); }
+  .qs h3 { margin: 6px 6px 2px; font-size: 12px; color: var(--dim); font-weight: 500; }
+  #about { margin: 0 0 4px; color: var(--muted); font-size: 12px; }
+  label { display: block; font-size: 12px; color: var(--muted); margin: 0 0 2px; }
+  textarea, input.mono { width: 100%; display: block; border-radius: 6px; border: 1px solid var(--raised2); background: var(--inline); color: var(--code); padding: 5px 8px; font-size: 12px; line-height: 1.5; }
+  textarea { resize: vertical; tab-size: 2; min-height: 84px; }
+  textarea:focus-visible, input.mono:focus-visible { outline: none; border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+  .run { display: flex; align-items: center; gap: 8px; margin: 6px 0; flex-wrap: wrap; }
+  .run .params { flex: 1 1 200px; }
+  .btn { height: 26px; padding: 0 12px; border-radius: 6px; border: 0; background: var(--accent); color: #fff; cursor: pointer; font-weight: 500; }
+  .btn:disabled { background: var(--raised); color: var(--dim); cursor: not-allowed; }
+  .btn.quiet { background: var(--raised); color: var(--fg); }
+  .btn.quiet:hover { background: var(--raised2); }
+  .hint { color: var(--dim); font-size: 12px; }
+  kbd { font-size: 11px; padding: 0 4px; border-radius: 4px; background: var(--raised); color: var(--muted); }
+  #meta { margin: 4px 0; color: var(--muted); font-size: 12px; } #meta b { color: var(--fg); font-weight: 500; }
+  #lit { margin: 0 0 4px; color: var(--muted); font-size: 12px; }
+  .linkish { font: inherit; color: var(--link); background: none; border: 0; padding: 0; cursor: pointer; }
+  .err { margin: 4px 0 0; padding: 6px 8px; border-radius: 6px; background: var(--delbg); color: #ffb0b2; font: 12px/1.5 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+  .warnbox { margin: 4px 0; padding: 5px 8px; border-radius: 6px; background: #44321d; color: #ecbc7b; font-size: 12px; }
+  .told { margin: 0; padding: 6px 10px; border-radius: 6px; background: var(--inline); box-shadow: inset 2px 0 0 #f0705a; font: 12px/1.55 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; color: var(--code); }
+  .toldh { margin: 0 0 6px; color: var(--muted); }
+
+  /* ---- inspector ---- */
+  #insp .say { margin: 0 0 8px; } #insp .say b { font-weight: 600; }
+  #insp pre { margin: 0 0 8px; padding: 6px 8px; border-radius: 6px; background: var(--inline); font: 12px/1.5 var(--mono); white-space: pre; overflow-x: auto; color: var(--code); }
+  .props { display: grid; grid-template-columns: max-content minmax(0, 1fr); margin: 0 0 8px; font: 12px/1.45 var(--mono); border: 1px solid var(--line2); border-radius: 6px; overflow: hidden; }
+  .props dt, .props dd { padding: 2px 8px; border-bottom: 1px solid var(--line); min-height: 22px; }
+  .props dt { color: var(--muted); font-family: var(--sans); background: var(--inline); }
+  .props dd { margin: 0; color: var(--code); white-space: pre-wrap; overflow-wrap: anywhere; max-height: 7.5em; overflow: auto; }
+  .links { list-style: none; margin: 0 0 8px; padding: 0; font: 12px/1.5 var(--mono); color: var(--muted); }
+  .links li { padding: 1px 0; } .links b { font-weight: 500; color: var(--c, var(--fg)); }
+  .key .kinds, .key .rels { list-style: none; margin: 0 0 8px; padding: 0; display: grid; gap: 1px; }
+  .key li { display: flex; gap: 8px; align-items: baseline; color: var(--muted); padding: 2px 0; line-height: 1.35; }
+  .key li b, .key button b { font: 500 12px var(--mono); color: var(--fg); white-space: nowrap; }
+  .key li i { flex: none; width: 14px; height: 10px; border-radius: 3px; background: var(--raised); transform: translateY(1px); }
+  .key li i.sym { background: none; box-shadow: inset 0 -2px 0 var(--muted); }
+  .key li i.ref { background: none; outline: 1px dashed #73767c; outline-offset: -1px; }
+  .key li i.prm { background: none; box-shadow: inset 0 0 0 1px var(--raised2); }
+  .key li i.ses { border-radius: 50%; width: 10px; background: var(--la); }
+  .key .rels li { padding: 0; }
+  .key .rels button { width: 100%; display: flex; gap: 8px; align-items: baseline; text-align: left; border: 0; background: none; color: var(--muted); padding: 2px 4px; margin: 0 -4px; border-radius: 5px; cursor: pointer; line-height: 1.35; }
+  .key .rels button:hover { background: var(--hover); }
+  .key .rels button i { flex: none; width: 16px; height: 0; border-top: 3px solid var(--c); transform: translateY(-3px); }
+  .key .rels button i.dash { border-top-style: dashed; }
+  .key .rels button[aria-pressed="false"] { opacity: .5; }
+  .key .rels button[aria-pressed="false"] b { text-decoration: line-through; }
+  .key small { color: var(--dim); font-size: 11.5px; }
   .key .hint { margin: 0 0 8px; }
-  .kinds, .rels { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px 16px; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); font-size: 13px; color: var(--fg2); }
-  .rels { margin-top: 10px; }
-  .kinds li, .rels li { display: flex; gap: 8px; align-items: baseline; }
-  .kinds li b, .rels button b { font: 500 12px var(--mono); color: var(--fg); white-space: nowrap; }
-  .kinds li i { flex: none; width: 14px; height: 10px; border-radius: 3px; background: var(--raised); transform: translateY(1px); }
-  .kinds li i.sym { background: none; box-shadow: inset 0 -2px 0 var(--fg2); }
-  .kinds li i.ref { background: none; outline: 1px dashed #7a7e85; outline-offset: -1px; }
-  .kinds li i.prm { background: none; box-shadow: inset 0 0 0 1px var(--hair); }
-  .kinds li i.ses { border-radius: 50%; width: 10px; background: var(--la); }
-  .rels button { display: flex; gap: 8px; align-items: baseline; text-align: left; border: 0; background: none; color: var(--fg2); padding: 1px 4px; margin: 0 -4px; border-radius: 6px; cursor: pointer; font-size: 13px; line-height: 1.45; }
-  .rels button:hover { background: #33353a; }
-  .rels button i { flex: none; width: 16px; height: 0; border-top: 3px solid var(--c); transform: translateY(-3px); }
-  .rels button i.dash { border-top-style: dashed; }
-  .rels small { color: var(--fg3); font-size: 12px; }
-  .rels button[aria-pressed="false"] { opacity: .5; }
-  .rels button[aria-pressed="false"] b { text-decoration: line-through; }
 
-  footer { border-top: 1px solid var(--hair); color: var(--fg2); font-size: 14px; }
-  footer div { max-width: 1440px; margin: 0 auto; padding: 24px; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px 28px; }
-  footer p { margin: 0; } footer ul { list-style: none; display: flex; flex-wrap: wrap; gap: 6px 20px; margin: 0; padding: 0; }
+  /* the font shorthand resets ligatures: code shows -> and != as typed */
+  .q, .diff, table, .told, .cmd, #insp pre, .props, .links, .qs b, #svg { font-variant-ligatures: none; font-feature-settings: "liga" 0, "calt" 0; }
 
-  @media (min-width: 1100px) {
-    .work { grid-template-columns: 400px minmax(0, 1fr); }
-    /* the drawing stays in view while the tour and the results scroll */
-    #draw { position: sticky; top: 12px; max-height: calc(100vh - 24px); display: flex; flex-direction: column; }
-    #draw .canvas { flex: 0 1 auto; min-height: 240px; }
-    #insp { flex: 0 1 auto; max-height: 40vh; min-height: 120px; overflow: auto; }
+  /* ---- narrow screens: the same panels, stacked in reading order ---- */
+  @media (max-width: 899px) {
+    .app { height: auto; }
+    .toolbar { height: auto; min-height: var(--bar); flex-wrap: wrap; padding: 6px 10px; gap: 6px 10px; }
+    .widget { display: none; }
+    .main { flex-direction: column; padding: 0 var(--gap); }
+    .stripe { display: none; }
+    .col, #editor { display: contents; }
+    .tabs { order: 1; background: var(--island); border-radius: var(--r); border: 0; }
+    #story { order: 2; } #walk { order: 3; } .caption { order: 4; border-radius: var(--r) var(--r) 0 0; background: var(--island); }
+    .caption { flex-wrap: wrap; } .cap { flex-basis: 100%; }
+    .canvas { order: 5; max-height: 62vh; min-height: 220px; background: var(--island); border-radius: 0 0 var(--r) var(--r); }
+    #bottom { order: 6; height: auto; max-height: none; } #inspector { order: 7; }
+    .island, .body, .bpanel { overflow: visible; }
+    .bpanel, .body { max-height: none; }
+    .grid { max-height: 50vh; }
+    .statusbar { height: auto; flex-wrap: wrap; padding: 6px 12px; white-space: normal; gap: 4px 12px; }
   }
-  @media (max-width: 1099px) { .canvas { max-height: 64vh; } }
-  @media (max-width: 600px) {
-    .top { padding: 14px 16px; } main { padding: 0 16px 32px; } footer div { padding: 22px 16px; }
-    .brand { font-size: 24px; } .top nav { gap: 14px; }
-    .isl { padding: 14px 12px 16px; border-radius: 16px; }
-    .tab { flex-basis: 150px; }
-    .agents { grid-template-columns: minmax(0, 1fr); }
-    .stepbody { padding-left: 4px; }
+  @media (min-width: 900px) {
+    #bottom { flex: 0 0 34%; } #bottom[data-tab="console"] { flex-basis: 48%; }
+    #story { flex: 0 1 auto; max-height: 52%; } #walk { flex: 1 1 0; } #editor { flex: 1 1 0; } #inspector { flex: 1 1 0; }
   }
-  @media (prefers-reduced-motion: no-preference) {
-    #svg .n, #svg .e { transition: opacity .15s; }
-  }
+  @media (min-width: 900px) and (max-width: 1279px) { .col.left { flex-basis: 290px; } .col.right { flex-basis: 260px; } }
 </style>
 </head>
 <body>
-<a class="skip" href="#tour">Skip to the guided steps</a>
-<header class="top">
-  <a class="brand" href="./"><svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="8" r="5.5" fill="currentColor"/><circle cx="6.5" cy="24" r="5.5" fill="currentColor"/><circle cx="25.5" cy="24" r="4.3" fill="none" stroke="currentColor" stroke-width="2.4"/></svg>premise</a>
-  <nav aria-label="Site"><a href="./">Home</a><a href="docs.html">Docs</a><a href="https://github.com/unshDee/premise">GitHub</a></nav>
-</header>
+<a class="skip" href="#walk">Skip to the walkthrough</a>
+<div class="app">
+  <header class="toolbar">
+    <a class="brand" href="./" aria-label="Premise home"><svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="8" r="5.5" fill="currentColor"/><circle cx="6.5" cy="24" r="5.5" fill="currentColor"/><circle cx="25.5" cy="24" r="4.3" fill="none" stroke="currentColor" stroke-width="2.4"/></svg>premise</a>
+    <span class="widget"><h1><b>Graph explorer</b></h1><span>five races between agents, recorded in Relate</span></span>
+    <span class="sp"></span>
+    <nav aria-label="Site"><a href="./">Home</a><a href="docs.html">Docs</a><a href="https://github.com/unshDee/premise">GitHub</a></nav>
+    <span class="dot" id="engine-dot" title="Relate engine"></span>
+  </header>
 
-<main>
-  <div class="wrap">
-    <h1>The graph, one example at a time</h1>
-    <p class="lede">Premise records what coding agents read and edit as a graph in Relate, Neo4j's embedded graph database.
-      Each example below is a short race between agents. Read what they did, then step through the graph Premise recorded, with the Cypher query behind each step.</p>
+  <div class="main">
+    <nav class="stripe left" aria-label="Left and bottom tool windows">
+      <button type="button" data-tw="story" aria-pressed="true" title="Story" aria-label="Story"><svg class="i" viewBox="0 0 16 16"><path d="M3 2.5h7l3 3v8H3z M10 2.5v3h3 M5.5 8h5 M5.5 10.5h5"/></svg></button>
+      <button type="button" data-tw="walk" aria-pressed="true" title="Walkthrough" aria-label="Walkthrough"><svg class="i" viewBox="0 0 16 16"><path d="M2.5 3.5h1 M6 3.5h7.5 M2.5 8h1 M6 8h7.5 M2.5 12.5h1 M6 12.5h7.5"/></svg></button>
+      <span class="sp"></span>
+      <button type="button" data-bt="step" title="Step query" aria-label="Step query"><svg class="i" viewBox="0 0 16 16"><path d="M5 3.5l7 4.5-7 4.5z"/></svg></button>
+      <button type="button" data-bt="console" title="Console" aria-label="Console"><svg class="i" viewBox="0 0 16 16"><path d="M2.5 3h11v10h-11z M5 6.5l2 1.5-2 1.5 M8.5 10h2.5"/></svg></button>
+      <button type="button" data-bt="told" title="Told the agent" aria-label="Told the agent"><svg class="i" viewBox="0 0 16 16"><path d="M2.5 3h11v7.5H7l-3 2.5v-2.5H2.5z"/></svg></button>
+    </nav>
 
-    <div class="tabs" role="tablist" aria-label="Examples, from simple to complicated" id="tabs"></div>
-
-    <section class="isl" id="story" role="tabpanel" aria-labelledby="story-h" tabindex="-1">
-      <p class="kicker" id="kicker"></p>
-      <h2 id="story-h">Loading the example.</h2>
-      <p class="adds" id="adds"></p>
-      <div class="agents" id="agents"></div>
-      <div class="outcome">
-        <div><h3>What happened</h3><ol id="happened"></ol></div>
-        <div><h3 id="told-h">What Premise told the agent</h3><pre class="told" id="told"></pre></div>
-      </div>
-    </section>
-
-    <div class="honest">
-      <p><span id="where">Relate runs in this tab, compiled to WebAssembly, on a JSON copy of a store in the repository.</span> <span id="engine" role="status"><span id="engine-text"></span><progress id="engine-bar" max="1" value="0" hidden></progress></span></p>
-      <details><summary>How to query the real store</summary>
-        <p>From the repository root, with the <a href="https://relatedb.ai/docs/get-started/install/">Relate CLI</a>, run this step's query on the store file:</p>
-        <pre class="cmd" id="cmd-step" tabindex="0"></pre>
-        <p>Or serve the store read-only to Neo4j Browser (<code>bolt://127.0.0.1:7687</code>), an MCP client or HTTP:</p>
-        <pre class="cmd" id="cmd-serve" tabindex="0"></pre>
-        <p>The stores are built by <a href="https://github.com/unshDee/premise/blob/main/examples/build.py"><code>examples/build.py</code></a>, which replays each race through the real recorder and hooks.</p>
-      </details>
-    </div>
-
-    <div class="work">
-      <div class="col">
-        <section class="isl" id="tour" aria-labelledby="tour-h" tabindex="-1">
-          <h2 id="tour-h">Walk through the graph</h2>
-          <p class="sub">Each step lights what it talks about on the drawing, with the query that finds it and the rows it returns.</p>
-          <ol class="steps" id="steps"></ol>
-          <p class="sr" id="tour-live" aria-live="polite"></p>
-          <div class="tourbar">
-            <button class="btn quiet" type="button" id="back">Back</button>
-            <button class="btn" type="button" id="next">Next</button>
-            <span class="sp"></span>
-            <button class="linkish" type="button" id="leave">Show the whole graph</button>
-          </div>
-        </section>
-
-        <section class="isl" id="explore" aria-labelledby="explore-h">
-          <details id="explore-box">
-            <summary><h2 id="explore-h">Ask your own questions</h2><span>Saved questions and a Cypher box, run by Relate in this tab</span></summary>
-            <h3 id="saved-h">Saved questions an agent can ask, from <a href="https://github.com/unshDee/premise/blob/main/premise/questions.cypher"><code>premise/questions.cypher</code></a></h3>
-            <div class="qs" id="saved" role="group" aria-labelledby="saved-h"></div>
-            <div id="start-box" hidden>
-              <h3 id="start-h">Queries from the docs, for this store</h3>
-              <div class="qs" id="start" role="group" aria-labelledby="start-h"></div>
-            </div>
-            <p id="about"></p>
-            <label for="q">Cypher statement</label>
-            <textarea id="q" spellcheck="false" autocapitalize="off" autocomplete="off"></textarea>
-            <label for="p">Parameters, as a JSON object</label>
-            <textarea id="p" rows="2" spellcheck="false" autocapitalize="off" autocomplete="off" placeholder='{"name": "total"}'></textarea>
-            <div class="run"><button class="btn" id="run" type="button" disabled>Run</button><span class="hint"><kbd>Ctrl</kbd> + <kbd>Enter</kbd> in a box also runs it</span></div>
-            <div id="out" aria-live="polite">
-              <p id="meta" hidden></p>
-              <p id="lit" hidden></p>
-              <div id="result"></div>
-            </div>
-          </details>
-        </section>
-      </div>
-
-      <section class="isl" id="draw" aria-labelledby="draw-h">
-        <div class="drawhead">
-          <h2 id="draw-h">The graph Premise recorded</h2>
-          <p class="sub" id="counts"></p>
-          <span class="sp"></span>
-          <label class="toggle"><input type="checkbox" id="reads"> <span id="reads-l">Show Read calls</span></label>
+    <div class="col left" id="left">
+      <section class="island" id="story" aria-labelledby="story-h">
+        <div class="head"><h2 id="story-h">Story</h2></div>
+        <div class="body">
+          <ul class="agents" id="agents" aria-label="The agents, in the order they edited"></ul>
+          <h3 class="sub">What happened</h3>
+          <ol class="happened" id="happened"></ol>
         </div>
-        <a class="skip" href="#insp">Skip the drawing</a>
-        <div class="canvas" id="canvas"><svg id="svg" role="group" aria-label="The graph drawing. Each node is a button: press it to see what it is and light its neighbours."></svg></div>
-        <div id="insp" tabindex="-1" aria-live="polite"></div>
+      </section>
+      <section class="island" id="walk" aria-labelledby="walk-h" tabindex="-1">
+        <div class="head"><h2 id="walk-h">Walkthrough <span class="pos" id="walk-pos"></span></h2>
+          <button class="act" type="button" id="back" title="Previous step" aria-label="Previous step"><svg class="i" viewBox="0 0 16 16"><path d="M10 3.5L5.5 8l4.5 4.5"/></svg></button>
+          <button class="act" type="button" id="next" title="Next step" aria-label="Next step"><svg class="i" viewBox="0 0 16 16"><path d="M6 3.5L10.5 8 6 12.5"/></svg></button>
+        </div>
+        <div class="body">
+          <ol class="steps" id="steps" aria-label="Steps: each lights part of the drawing. Up and down arrows move between steps."></ol>
+          <p class="sr" id="tour-live" aria-live="polite"></p>
+        </div>
       </section>
     </div>
-  </div>
-</main>
 
-<footer>
-  <div>
-    <p>Engine: <a href="https://www.npmjs.com/package/@relate/relate-wasm/v/1.0.1"><code>@relate/relate-wasm</code> 1.0.1</a>, <a href="relate/LICENSE.txt">Apache-2.0</a>. Built for the <a href="https://relate.devpost.com/">Relate by Neo4j Hackathon</a>; not endorsed by Neo4j.</p>
-    <ul>
-      <li><a href="./">Home</a></li>
-      <li><a href="docs.html#how-relate-is-used">How Relate is used</a></li>
-      <li><a href="https://github.com/unshDee/premise">GitHub</a></li>
-    </ul>
+    <div class="col center">
+      <section class="island" id="editor" aria-labelledby="ed-h">
+        <h2 class="sr" id="ed-h">The graph Premise recorded</h2>
+        <div class="tabs">
+          <div class="tablist" role="tablist" aria-label="Examples, from simple to complicated" id="tabs"></div>
+        </div>
+        <div class="caption" id="caption">
+          <div class="cap">
+            <div class="crumb"><code id="crumb-src">examples/</code><span class="sep"> › </span><b id="crumb-title">Loading the example.</b></div>
+            <p id="adds"></p>
+          </div>
+          <span class="actions">
+            <button class="act" type="button" id="reads" aria-pressed="false" title="Show or hide the Read tool calls"><svg class="i" viewBox="0 0 16 16"><path d="M1.5 8s2.5-4.5 6.5-4.5S14.5 8 14.5 8 12 12.5 8 12.5 1.5 8 1.5 8z M8 6a2 2 0 100 4 2 2 0 000-4z"/></svg><span id="reads-l">Read calls</span></button>
+            <button class="act" type="button" id="leave" aria-pressed="false" title="Stop lighting the current step: show the whole graph"><svg class="i" viewBox="0 0 16 16"><path d="M2.5 6V2.5H6 M10 2.5h3.5V6 M13.5 10v3.5H10 M6 13.5H2.5V10"/></svg>Whole graph</button>
+          </span>
+        </div>
+        <div class="canvas" id="canvas" role="tabpanel" aria-labelledby="ed-h"><svg id="svg" role="group" aria-label="The graph drawing. Each node is a button: press it to see what it is in the Inspector."></svg></div>
+      </section>
+
+      <section class="island" id="bottom" aria-label="Queries">
+        <div class="btabs">
+          <div class="tablist" role="tablist" aria-label="Bottom panel" id="btabs">
+          <button class="btab" role="tab" type="button" id="bt-step" aria-controls="bp-step" aria-selected="true"><svg class="i" viewBox="0 0 16 16"><path d="M5 3.5l7 4.5-7 4.5z"/></svg>Step query</button>
+          <button class="btab" role="tab" type="button" id="bt-console" aria-controls="bp-console" aria-selected="false" tabindex="-1"><svg class="i" viewBox="0 0 16 16"><path d="M2.5 3h11v10h-11z M5 6.5l2 1.5-2 1.5 M8.5 10h2.5"/></svg>Console</button>
+          <button class="btab" role="tab" type="button" id="bt-told" aria-controls="bp-told" aria-selected="false" tabindex="-1"><svg class="i" viewBox="0 0 16 16"><path d="M2.5 3h11v7.5H7l-3 2.5v-2.5H2.5z"/></svg>Told the agent</button>
+          </div>
+          <span class="sp"></span>
+          <button class="act" type="button" id="bottom-hide" title="Hide the bottom panel" aria-label="Hide the bottom panel"><svg class="i" viewBox="0 0 16 16"><path d="M3.5 8h9"/></svg></button>
+        </div>
+        <div class="bpanel" role="tabpanel" id="bp-step" aria-labelledby="bt-step">
+          <div class="split">
+            <div><h3 class="sr">The query</h3><div id="step-q"></div><p class="note" id="verified"></p></div>
+            <div><h3 class="sr">Its rows</h3><div id="step-rows"></div></div>
+          </div>
+        </div>
+        <div class="bpanel" role="tabpanel" id="bp-console" aria-labelledby="bt-console" hidden>
+          <div class="console">
+            <div>
+              <ul class="qs" id="saved" aria-label="Saved questions an agent can ask, from premise/questions.cypher"></ul>
+              <ul class="qs" id="start" aria-label="Queries from the docs, for this store"></ul>
+            </div>
+            <div>
+              <p id="about"></p>
+              <label for="q">Cypher statement (saved questions from <a href="https://github.com/unshDee/premise/blob/main/premise/questions.cypher"><code>premise/questions.cypher</code></a>)</label>
+              <textarea id="q" spellcheck="false" autocapitalize="off" autocomplete="off" rows="4"></textarea>
+              <div class="run">
+                <label class="params"><span class="sr">Parameters, as a JSON object</span><input class="mono" id="p" spellcheck="false" autocapitalize="off" autocomplete="off" placeholder='Parameters: {"name": "total"}'></label>
+                <button class="btn" id="run" type="button" disabled>Run</button><span class="hint"><kbd>Ctrl</kbd>+<kbd>Enter</kbd></span>
+              </div>
+              <div id="out" aria-live="polite"><p id="meta" hidden></p><p id="lit" hidden></p><div id="result"></div></div>
+            </div>
+          </div>
+        </div>
+        <div class="bpanel" role="tabpanel" id="bp-told" aria-labelledby="bt-told" hidden>
+          <p class="toldh" id="told-h"></p>
+          <pre class="told" id="told" tabindex="0"></pre>
+        </div>
+      </section>
+    </div>
+
+    <div class="col right" id="right">
+      <section class="island" id="inspector" aria-labelledby="insp-h">
+        <div class="head"><h2 id="insp-h">Inspector</h2><button class="act" type="button" id="insp-close" hidden title="Back to the key" aria-label="Close the node and show the key"><svg class="i" viewBox="0 0 16 16"><path d="M4 4l8 8 M12 4l-8 8"/></svg></button></div>
+        <div class="body" id="insp" tabindex="-1" aria-live="polite"></div>
+      </section>
+    </div>
+
+    <nav class="stripe right" aria-label="Right tool windows">
+      <button type="button" data-tw="right" aria-pressed="true" title="Inspector" aria-label="Inspector"><svg class="i" viewBox="0 0 16 16"><path d="M8 2.5a5.5 5.5 0 100 11 5.5 5.5 0 000-11z M8 7.2v3.8 M8 5v.3"/></svg></button>
+    </nav>
   </div>
-</footer>
+
+  <footer class="statusbar">
+    <span id="engine" role="status"><span id="engine-text">Loading.</span><progress id="engine-bar" max="1" value="0" hidden></progress></span>
+    <span id="counts"></span>
+    <span class="sp"></span>
+    <span id="where">a JSON copy of <code>examples/</code></span>
+    <button class="act" type="button" id="how" aria-expanded="false" aria-controls="how-pop">How to query the real store</button>
+    <span><a href="relate/LICENSE.txt">Relate 1.0.1, Apache-2.0</a></span>
+    <div class="pop" id="how-pop" hidden>
+      <p>From the repository root, with the <a href="https://relatedb.ai/docs/get-started/install/">Relate CLI</a>, run this step's query on the store file:</p>
+      <pre class="cmd" id="cmd-step" tabindex="0"></pre>
+      <p>Or serve the store read-only to Neo4j Browser (<code>bolt://127.0.0.1:7687</code>), an MCP client or HTTP:</p>
+      <pre class="cmd" id="cmd-serve" tabindex="0"></pre>
+      <p>Each store is built by <a href="https://github.com/unshDee/premise/blob/main/examples/build.py"><code>examples/build.py</code></a>, which replays the race through the real recorder and hooks. Built for the <a href="https://relate.devpost.com/">Relate by Neo4j Hackathon</a>; not endorsed by Neo4j.</p>
+    </div>
+  </footer>
+</div>
 
 <script type="module" src="graph.js"></script>
 </body>
