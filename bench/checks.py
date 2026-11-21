@@ -402,6 +402,40 @@ assert "no longer raises LowConfidence" in said and "Re-check" in said and "inge
 assert "log.py" not in said, said
 assert cli()[0] == 0, cli()
 
+# Before either side lands: B on b records a caller of total(); A on a then
+# changes total() so that call no longer fits, and is told right after that
+# edit, through PostToolUse additionalContext. Told once: a revert and the same
+# edit again stay silent. A body-only edit and an edit to fmt(), which nobody
+# else calls, are silent. At the end of A's turn, after B's caller has landed
+# on main, the Stop hook does not say the same caller again; `premise check` still does.
+def warned(res):
+    out = res[1].stdout
+    return json.loads(out)["hookSpecificOutput"]["additionalContext"] if out.strip() else ""
+
+
+repo, store = scenario("early", base)
+b, a = (demo.Session(demo.worktree(repo, x), f"s-{x}", store) for x in "ba")
+b.prompt("Add refunds.")
+b.write("refunds.py", CALLER)
+a.prompt("Prices need a currency.")
+NEW = ("def total(items, tax_rate):", "def total(items, tax_rate, currency):")
+assert warned(a.edit("pricing.py", "return sum(items)", "return 0 + sum(items)")) == ""
+assert warned(a.edit("pricing.py", "def fmt(x):", "def fmt(x, width):")) == ""
+said = warned(a.edit("pricing.py", *NEW))
+assert all(s in said for s in ("pricing.py#total", "on branch b", "refunds.py (refund)", "def total(items, tax_rate):",
+                               "def total(items, tax_rate, currency):", "now requires `currency`")), said
+assert warned(a.edit("pricing.py", *NEW[::-1])) == "" and warned(a.edit("pricing.py", *NEW)) == ""
+demo.commit(b.cwd, "b")
+assert demo.git("merge", "--no-edit", "b", cwd=repo).returncode == 0
+assert a.stop()[1].stdout == ""
+assert [f["caller_file"] for f in check.check(a.cwd)["breaks"]] == ["refunds.py"]
+# B rewrote its caller so it no longer calls total(): nothing to warn about.
+repo, store = scenario("early-rewritten", base)
+b, a = (demo.Session(demo.worktree(repo, x), f"s-{x}", store) for x in "ba")
+b.write("refunds.py", CALLER)
+b.edit("refunds.py", "return -total(items, 0.2)", "return 0")
+assert warned(a.edit("pricing.py", *NEW)) == ""
+
 # `premise blame`: the recorded edit that wrote a line, its prompt and its callee;
 # a line outside any function is the file's top-level code; after a change no
 # hook saw, no recorded edit wrote the code on disk (exit 1), and the last one that did is named.
