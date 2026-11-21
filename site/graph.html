@@ -30,6 +30,7 @@
   a { color: var(--link); text-decoration: none; } a:hover { text-decoration: underline; }
   code, pre, textarea, kbd, input.mono { font-family: var(--mono); font-feature-settings: "liga" 0, "calt" 0; font-variant-ligatures: none; }
   :focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; border-radius: 4px; }
+  .island :focus-visible { outline-offset: -2px; }   /* inside an island, so its rounded corners never clip the ring */
   h1, h2, h3 { margin: 0; font-size: 13px; font-weight: 600; }
   button { font: inherit; color: inherit; }
   .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
@@ -55,7 +56,7 @@
   .stripe button:hover { background: var(--hover); color: var(--fg); }
   .stripe button[aria-pressed="true"] { background: var(--raised); color: var(--fg); }
   .col { display: flex; flex-direction: column; gap: var(--gap); min-width: 0; min-height: 0; }
-  .col.left { flex: 0 0 330px; } .col.right { flex: 0 0 292px; } .col.center { flex: 1 1 0; }
+  .col.left { flex: 0 0 300px; } .col.right { flex: 0 0 270px; } .col.center { flex: 1 1 0; }
   [hidden] { display: none !important; }
   .island { background: var(--island); border-radius: var(--r); min-height: 0; min-width: 0; display: flex; flex-direction: column; overflow: hidden; position: relative; }
   .head { flex: none; height: var(--head); display: flex; align-items: center; gap: 6px; padding: 0 6px 0 12px; }
@@ -81,23 +82,30 @@
   .tabs { flex: none; height: var(--head); display: flex; align-items: stretch; gap: 2px; padding: 0 6px; overflow-x: auto; scrollbar-width: none; border-bottom: 1px solid var(--line); }
   .tabs::-webkit-scrollbar { display: none; }
   .tablist { display: flex; align-items: stretch; gap: 2px; }
-  .tab { position: relative; flex: none; display: inline-flex; align-items: center; gap: 6px; padding: 0 10px; border: 0; background: none; color: var(--muted); cursor: pointer; font-size: 13px; white-space: nowrap; }
+  .tab { position: relative; flex: none; display: inline-flex; align-items: center; gap: 5px; padding: 0 8px; border: 0; background: none; color: var(--muted); cursor: pointer; font-size: 13px; white-space: nowrap; }
+  #editor { container-type: inline-size; }
+  @container (max-width: 700px) { .tab svg { display: none; } }
+  @container (max-width: 760px) { .caption .actions .lbl { display: none; } }
   .tab svg { color: var(--dim); }
   .tab:hover { background: var(--hover); color: var(--fg); }
   .tab[aria-selected="true"] { color: var(--fg); background: var(--tabsel); }
   .tab[aria-selected="true"]::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 3px; border-radius: 3px 3px 0 0; background: var(--accent); }
   .tab[aria-selected="true"] svg { color: var(--la); }
-  .caption { flex: none; display: flex; align-items: flex-start; gap: 8px; padding: 5px 6px 6px 12px; border-bottom: 1px solid var(--line); line-height: 1.4; }
-  .cap { flex: 1; min-width: 0; }
-  .caption .actions { flex: none; display: flex; align-items: center; gap: 2px; }
+  .caption { flex: none; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 2px 8px; padding: 5px 6px 6px 12px; border-bottom: 1px solid var(--line); line-height: 1.4; }
+  .cap { display: contents; } .crumb { grid-column: 1; grid-row: 1; padding-top: 2px; } #adds { grid-column: 1 / -1; grid-row: 2; }
+  .caption .actions { grid-column: 2; grid-row: 1; display: flex; align-items: center; gap: 2px; }
+  .zoom { display: inline-flex; align-items: center; gap: 1px; margin-left: 4px; padding-left: 6px; border-left: 1px solid var(--line2); }
+  .zoom output { min-width: 38px; text-align: center; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
   .crumb { min-width: 0; color: var(--muted); font-size: 12px; }
   .crumb code { white-space: nowrap; }
   .crumb code { color: var(--muted); } .crumb .sep { color: var(--dim); }
   .crumb b { color: var(--fg); font-weight: 600; font-size: 13px; }
   .caption p { margin: 1px 0 0; color: var(--muted); }
   .caption p strong { color: var(--fg); font-weight: 500; }
-  .canvas { flex: 1 1 auto; min-height: 0; overflow: auto; overscroll-behavior: contain; position: relative; }
-  #svg { display: block; margin: 0 auto; font-family: var(--mono); }
+  /* flex and margin auto centre the drawing without cutting off what overflows */
+  .canvas { flex: 1 1 auto; min-height: 0; overflow: auto; overscroll-behavior: contain; position: relative; display: flex; cursor: grab; }
+  .canvas.panning { cursor: grabbing; user-select: none; }
+  #svg { display: block; flex: none; margin: auto; font-family: var(--mono); }
   #svg .colh { font: 500 11.5px var(--sans); fill: var(--dim); }
   #svg .file { font-size: 11.5px; fill: var(--dim); }
   #svg .e { fill: none; stroke-width: 1.4; opacity: .7; }
@@ -116,10 +124,11 @@
   #svg .n:focus-visible rect { stroke: var(--focus); stroke-dasharray: none; stroke-width: 2.5; }
   #svg .n:hover rect { fill: var(--raised2); }
   /* unlit stays readable, only quieter */
-  #svg.lit .n:not(.on) { opacity: .42; }
-  #svg.lit .e:not(.on) { opacity: .1; }
+  #svg.lit .n:not(.on) { opacity: .6; }
+  #svg.lit .e:not(.on) { opacity: .22; }
   #svg .e.on { display: inline; opacity: 1; stroke-width: 2.4; }
-  #svg.lit .n.on rect { stroke: #e9eaee; stroke-width: 1.5; stroke-dasharray: none; }
+  #svg.lit .n.on rect { stroke: #e9eaee; stroke-width: 1.6; stroke-dasharray: none; fill: #3d4049; }
+  #svg.lit .n.on text { font-weight: 500; fill: #f0f1f4; }
   #svg .n.sel rect { stroke: var(--warn); stroke-width: 2.5; stroke-dasharray: none; }
 
   /* ---- story ---- */
@@ -127,10 +136,13 @@
   .agent > button { width: 100%; display: grid; grid-template-columns: 12px 1fr auto; gap: 2px 8px; align-items: start; text-align: left; border: 0; border-radius: 6px; background: none; padding: 5px 6px; cursor: pointer; }
   .agent > button:hover { background: var(--hover); }
   .agent .c { width: 8px; height: 8px; margin-top: 6px; border-radius: 50%; background: var(--c); }
-  .agent .who { display: flex; align-items: center; gap: 6px; min-width: 0; flex-wrap: wrap; }
+  .agent .who { display: flex; align-items: center; gap: 6px; min-width: 0; white-space: nowrap; }
+  .agent .who b { overflow: hidden; text-overflow: ellipsis; }
+  .agent .br { display: inline-flex; align-items: center; gap: 2px; font: 11.5px var(--mono); color: var(--muted); }
+  .agent .br svg { width: 12px; height: 12px; }
+  .agent .who .chip { margin-left: auto; }
   .agent .who b { font-weight: 600; }
   .chip { font-size: 11.5px; line-height: 18px; padding: 0 6px; border-radius: 5px; background: var(--raised); color: var(--muted); white-space: nowrap; }
-  .chip.br { font-family: var(--mono); font-size: 11px; }
   .chip.landed { color: var(--fg); box-shadow: inset 0 0 0 1px var(--ok); background: none; }
   .agent .chev { color: var(--dim); transition: none; }
   .agent > button[aria-expanded="true"] .chev { transform: rotate(90deg); }
@@ -254,7 +266,7 @@
     .col, #editor { display: contents; }
     .tabs { order: 1; background: var(--island); border-radius: var(--r); border: 0; }
     #story { order: 2; } #walk { order: 3; } .caption { order: 4; border-radius: var(--r) var(--r) 0 0; background: var(--island); }
-    .caption { flex-wrap: wrap; } .cap { flex-basis: 100%; }
+    .caption { grid-template-columns: minmax(0, 1fr); } .caption .actions { grid-column: 1; grid-row: 3; flex-wrap: wrap; margin-top: 4px; }
     .canvas { order: 5; max-height: 62vh; min-height: 220px; background: var(--island); border-radius: 0 0 var(--r) var(--r); }
     #bottom { order: 6; height: auto; max-height: none; } #inspector { order: 7; }
     .island, .body, .bpanel { overflow: visible; }
@@ -263,13 +275,11 @@
     .statusbar { height: auto; flex-wrap: wrap; padding: 6px 12px; white-space: normal; gap: 4px 12px; }
   }
   @media (min-width: 900px) {
-    #bottom { flex: 0 0 34%; } #bottom[data-tab="console"] { flex-basis: 48%; }
+    #bottom { flex: 0 0 34%; }   /* graph.js sets the height from what the panel shows */
     #story { flex: 0 1 auto; max-height: 52%; } #walk { flex: 1 1 0; } #editor { flex: 1 1 0; } #inspector { flex: 1 1 0; }
   }
-  @media (min-width: 900px) and (max-height: 800px) {
-    #bottom { flex-basis: 30%; } #bottom[data-tab="console"] { flex-basis: 44%; }
-  }
-  @media (min-width: 900px) and (max-width: 1279px) { .col.left { flex-basis: 290px; } .col.right { flex-basis: 260px; } }
+  @media (min-width: 900px) and (max-width: 1439px) { .col.left { flex-basis: 276px; } .col.right { flex-basis: 246px; } }
+  @media (min-width: 1700px) { .col.left { flex-basis: 340px; } .col.right { flex-basis: 310px; } }
 </style>
 </head>
 <body>
@@ -326,8 +336,15 @@
             <p id="adds"></p>
           </div>
           <span class="actions">
-            <button class="act" type="button" id="reads" aria-pressed="false" title="Show or hide the Read tool calls"><svg class="i" viewBox="0 0 16 16"><path d="M1.5 8s2.5-4.5 6.5-4.5S14.5 8 14.5 8 12 12.5 8 12.5 1.5 8 1.5 8z M8 6a2 2 0 100 4 2 2 0 000-4z"/></svg><span id="reads-l">Read calls</span></button>
-            <button class="act" type="button" id="leave" aria-pressed="false" title="Stop lighting the current step: show the whole graph"><svg class="i" viewBox="0 0 16 16"><path d="M2.5 6V2.5H6 M10 2.5h3.5V6 M13.5 10v3.5H10 M6 13.5H2.5V10"/></svg>Whole graph</button>
+            <button class="act" type="button" id="reads" aria-pressed="false" title="Show or hide the Read tool calls"><svg class="i" viewBox="0 0 16 16"><path d="M1.5 8s2.5-4.5 6.5-4.5S14.5 8 14.5 8 12 12.5 8 12.5 1.5 8 1.5 8z M8 6a2 2 0 100 4 2 2 0 000-4z"/></svg><span class="lbl" id="reads-l">Read calls</span></button>
+            <button class="act" type="button" id="leave" aria-pressed="false" aria-label="Whole graph" title="Stop lighting the current step: show the whole graph"><svg class="i" viewBox="0 0 16 16"><path d="M2.5 6V2.5H6 M10 2.5h3.5V6 M13.5 10v3.5H10 M6 13.5H2.5V10"/></svg><span class="lbl">Whole graph</span></button>
+            <span class="zoom" role="group" aria-label="Zoom">
+              <button class="act" type="button" id="zoom-out" title="Zoom out (or Ctrl and the wheel)" aria-label="Zoom out"><svg class="i" viewBox="0 0 16 16"><path d="M4 8h8"/></svg></button>
+              <output id="zoom-l" aria-live="off">100%</output>
+              <button class="act" type="button" id="zoom-in" title="Zoom in (or Ctrl and the wheel)" aria-label="Zoom in"><svg class="i" viewBox="0 0 16 16"><path d="M4 8h8 M8 4v8"/></svg></button>
+              <button class="act" type="button" id="zoom-fit" aria-pressed="true" title="Fit the drawing to the editor">Fit</button>
+              <button class="act" type="button" id="zoom-100" title="Actual size">100%</button>
+            </span>
           </span>
         </div>
         <div class="canvas" id="canvas" role="tabpanel" aria-labelledby="ed-h"><svg id="svg" role="group" aria-label="The graph drawing. Each node is a button: press it to see what it is in the Inspector."></svg></div>
@@ -403,6 +420,6 @@
   </footer>
 </div>
 
-<script type="module" src="graph.js"></script>
+<script type="module" src="graph.js?v=5eace3d49114"></script>
 </body>
 </html>

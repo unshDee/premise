@@ -4,6 +4,10 @@ examples/build.py calls export() for every example after recording it; run that,
 The output is deterministic (store order, sorted keys), so a re-export of the same store gives the same bytes.
 bench/checks.py re-exports in memory and fails if a committed file differs.
 
+Run this file after editing site/graph.js: it stamps graph.html with version(), a hash of the script and the data,
+as graph.js?v=<hash>. The script reads that version from its own URL and asks for the data with it, so a new page
+never runs with a script or data a browser cached for an older one. bench/checks.py fails if the stamp is stale.
+
 What it holds: every node (labels, properties) and relationship (type, start and end as node indexes, properties),
 the store's uniqueness constraints, the example's story (from examples/build.py, with each agent's prompt and code
 read from the store, and what the hook told the agent), the tour's steps with the rows Relate returns for each,
@@ -83,3 +87,41 @@ def export(ex, store, told):
     body = ",\n".join(f'"{k}":' + (v if isinstance(v, str) else "[\n" + ",\n".join(map(line, v)) + ("\n]" if v else "]"))
                       for k, v in parts.items())
     return "{\n" + body + "\n}\n"
+
+
+BUILD = re.compile(r"^const BUILD = '[0-9a-f]*';", re.M)   # graph.js's own copy of the version
+SCRIPT = re.compile(r'src="graph\.js(\?v=[0-9a-f]*)?"')
+
+
+def version():
+    """A hash of everything graph.html loads that can change between deploys: graph.js (its BUILD line aside, which
+    holds this very hash) and site/graph-data/."""
+    import hashlib
+    h = hashlib.sha256()
+    for f in [ROOT / "site" / "graph.js", *sorted((ROOT / "site" / "graph-data").glob("*.json"))]:
+        body = f.read_bytes()
+        if f.suffix == ".js":
+            body = BUILD.sub("const BUILD = '';", body.decode()).encode()
+        h.update(f.name.encode() + b"\0" + body)
+    return h.hexdigest()[:12]
+
+
+def stamped():
+    """(the version graph.html asks for, the version graph.js says it is)."""
+    html = SCRIPT.search((ROOT / "site" / "graph.html").read_text())
+    js = BUILD.search((ROOT / "site" / "graph.js").read_text())
+    return (html[1] or "")[3:] if html else None, js[0].split("'")[1] if js else None
+
+
+def stamp():
+    """Write version() into graph.html's script URL and into graph.js's BUILD constant. Returns the version."""
+    page, script, v = ROOT / "site" / "graph.html", ROOT / "site" / "graph.js", version()
+    html, js = page.read_text(), script.read_text()
+    assert len(SCRIPT.findall(html)) == 1 and len(BUILD.findall(js)) == 1, "graph.html loads graph.js once; graph.js has one BUILD"
+    page.write_text(SCRIPT.sub(f'src="graph.js?v={v}"', html))
+    script.write_text(BUILD.sub(f"const BUILD = '{v}';", js))
+    return v
+
+
+if __name__ == "__main__":
+    print("site/graph.html now loads graph.js?v=" + stamp())

@@ -130,7 +130,7 @@ SESSIONS = ("MATCH (s:Session)-[:ASKED]->(p:Prompt)\n"
 # the drawing lights the nodes whose key a row returns and the relationships of the types the step
 # names that join them.
 EXAMPLES = [
-    {"name": "lands-first", "build": lands_first, "tab": "Change lands first", "landed": "a",
+    {"name": "lands-first", "build": lands_first, "tab": "Lands first", "landed": "a",
      "title": "A changes total(). B still calls the old one.",
      "adds": "The smallest case: one function, one caller, one finding.",
      "agents": SMALL_AGENTS,
@@ -161,7 +161,7 @@ EXAMPLES = [
                     "RETURN e.id AS edit, e.path AS file, g.severity AS change, v.key AS now_on_main, "
                     "g.told IS NOT NULL AS told"},
      ]},
-    {"name": "warned", "build": warned, "tab": "Warned right away", "landed": None,
+    {"name": "warned", "build": warned, "tab": "Warned early", "landed": None,
      "title": "B calls total() first. A changes it and is warned at once.",
      "adds": "The warning comes right after the edit, while neither branch has merged.",
      "agents": SMALL_AGENTS,
@@ -192,7 +192,7 @@ EXAMPLES = [
           "cypher": "MATCH (e:ToolCall)-[w:WARNED]->(c:SymbolVersion)\n"
                     "RETURN e.id AS edit, w.callee AS about, c.key AS caller"},
      ]},
-    {"name": "caller-first", "build": caller_first, "tab": "Caller lands first", "landed": "b",
+    {"name": "caller-first", "build": caller_first, "tab": "Caller first", "landed": "b",
      "title": "B's call lands on main first. A, who changed total(), is told.",
      "adds": "The other direction. The agent that changed the function is told which callers on main it breaks.",
      "agents": SMALL_AGENTS,
@@ -215,7 +215,7 @@ EXAMPLES = [
           "cypher": "MATCH (e:ToolCall)-[k:BREAKS]->(c:SymbolVersion)\n"
                     "RETURN e.id AS edit, k.callee AS changed, c.key AS caller, k.told IS NOT NULL AS told"},
      ]},
-    {"name": "demo", "build": race, "tab": "The demo race", "landed": "a",
+    {"name": "demo", "build": race, "tab": "Demo race", "landed": "a",
      "title": "Three agents, three callers, and a chain of calls",
      "adds": "More callers, code that reaches the function through another function, and an agent who is "
              "never flagged. This is examples/demo.rl, the race premise demo records.",
@@ -331,7 +331,8 @@ if __name__ == "__main__":
     cli = shutil.which("relate") or shutil.which("relate", path=Path.home() / ".local" / "bin")
     if not cli and not keep:
         sys.exit("examples/build.py needs the Relate CLI for `relate clone`: curl -sSfL https://relatedb.ai/install.sh | bash")
-    export = runpy.run_path(str(ROOT / "site" / "graph_export.py"))["export"]
+    exporter = runpy.run_path(str(ROOT / "site" / "graph_export.py"))
+    export = exporter["export"]
     json_path("x").parent.mkdir(exist_ok=True)
     json_path("index").write_text(index())
     for ex in EXAMPLES:
@@ -345,3 +346,4 @@ if __name__ == "__main__":
         data = json.loads(json_path(ex["name"]).read_text())
         print(f"{dest.relative_to(ROOT)}, {json_path(ex['name']).relative_to(ROOT)}: {len(data['nodes'])} nodes, "
               f"{len(data['relationships'])} relationships", file=sys.stderr)
+    print("site/graph.html now loads graph.js?v=" + exporter["stamp"](), file=sys.stderr)

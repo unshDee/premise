@@ -5,11 +5,19 @@ const $ = (id) => document.getElementById(id);
 const SVGNS = 'http://www.w3.org/2000/svg';
 const WASM_BYTES = 6932319;   // relate/relate_bg.wasm, unpacked; the progress total when the response is compressed
 const REDUCED = matchMedia('(prefers-reduced-motion: reduce)');
+// The page loads graph.js?v=<hash of this script and the data> (site/graph_export.py stamps it). Ask for the data with
+// the same version, so a browser never pairs this script with data it cached for another one.
+const BUILD = '5eace3d49114';   // stamped by site/graph_export.py with the same version the page asks for
+const V = new URL(import.meta.url).searchParams.get('v');
+// A page from one deploy and this script from another: say so instead of failing halfway.
+const MISMATCH = Boolean(V && BUILD && V !== BUILD);
+const versioned = (path) => (V ? `${path}?v=${V}` : path);
 
 // Timestamps are nanoseconds, past 2^53. Parse integers of 16+ digits as BigInt, and write them back as plain digits.
 const BIG = '__premise_big__';
 const parse = (text) => JSON.parse(
-  text.replace(/("(?:[^"\\]|\\.)*")|(?<![\w.])(-?\d{16,})(?![\d.eE])/g, (m, s, n) => s || `{"${BIG}":"${n}"}`),
+  // No lookbehind here: Safari before 16.4 cannot parse one, and the whole module would fail to load.
+  text.replace(/("(?:[^"\\]|\\.)*")|(^|[^\w.])(-?\d{16,})(?![\d.eE])/g, (m, s, pre, n) => s || `${pre}{"${BIG}":"${n}"}`),
   (k, v) => (v && typeof v === 'object' && typeof v[BIG] === 'string' && Object.keys(v).length === 1 ? BigInt(v[BIG]) : v));
 const stringify = (v) => JSON.stringify(v, (k, x) => (typeof x === 'bigint' ? BIG + x : x)).replace(new RegExp(`"${BIG}(-?\\d+)"`, 'g'), '$1');
 const cmp = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
@@ -90,22 +98,44 @@ const isRead = (n) => n.label === 'ToolCall' && n.p.tool === 'Read';
 const shown = (i) => !isRead(G.N[i]) || G.reads;
 
 // ---- layout -----------------------------------------------------------------------------------------------------
-// Fixed and deterministic. Left: each agent's session, its prompt, and its tool calls in time order. Middle: one row per
-// function, grouped by file, its versions left to right in the order they were first recorded, then its name. Right: the
-// snapshots of main. Monospace text is measured as 7.25px a character, so the layout does not wait for fonts.
-const CH = 7.25, NH = 22, PITCH = 30, TOP = 46;
+const CH = 7.25, NH = 22, PITCH = 28, TOP = 46, VMAX = 21;
 const tw = (s) => Math.ceil(s.length * CH) + 18;
 const clip = (s, n) => (s.length > n ? s.slice(0, n - 1) + '…' : s);
-function vlabel(n, k) {
-  const p = n.p, v = 'v' + (k + 1) + ' ';
-  if (p.kind === 'file') return v + 'whole file';
-  if (p.name === '<module>') return v + 'top-level code';
-  const m = (p.text || '').split('\n')[0].match(/^\s*(?:async\s+)?(def|class)\s+\w+\s*(\([^)]*\))?/);
-  const short = (p.name || '').split('.').pop();
-  const sig = m && m[1] === 'def' ? m[2] || '()' : m ? '' : '()';
-  const s = short + sig;
-  return v + (s.length <= 22 ? s : short.length <= 17 ? short + '(…)' : clip(short, 21));
+// Labels for the versions of one function, oldest first. Short signatures are shown whole: v1 total(price),
+// v2 total(price, tax). When they do not fit, each version says what differs from its neighbour: v1 with input_dtype,
+// v2 −input_dtype, v3 new body. A label never hides the change between two versions behind an ellipsis.
+function vlabels(vs) {
+  const N = G.N;
+  const params = (i) => {
+    const m = (N[i].p.text || '').split('\n')[0].match(/^\s*(?:async\s+)?def\s+\w+\s*\(([^)]*)\)/);
+    return m ? m[1].split(',').map((s) => s.trim().split(/[=:]/)[0].trim()).filter(Boolean) : null;
+  };
+  const whole = (i) => {
+    const p = N[i].p, short = (p.name || '').split('.').pop();
+    if (p.kind === 'file') return 'whole file';
+    if (p.name === '<module>') return 'top-level code';
+    const ps = params(i);
+    return ps ? `${short}(${ps.join(', ')})` : /^\s*class\b/.test(p.text || '') ? `class ${short}` : `${short}()`;
+  };
+  const full = vs.map(whole);
+  const minus = (a, b) => a.filter((x) => !b.includes(x));
+  return vs.map((i, k) => {
+    const v = `v${k + 1} `, ps = params(i), prev = k ? params(vs[k - 1]) : null, next = k + 1 < vs.length ? params(vs[k + 1]) : null;
+    if (k && full[k] === full[k - 1]) return v + (ps ? 'new body' : 'changed');
+    if (full.every((f) => f.length + 3 <= VMAX)) return v + full[k];
+    if (ps && prev) {
+      const d = [...minus(prev, ps).map((x) => '−' + x), ...minus(ps, prev).map((x) => '+' + x)].join(' ');
+      if (d) return v + clip(d, VMAX - 3);
+    }
+    if (ps && next && minus(ps, next).length) return v + clip('with ' + minus(ps, next).join(', '), VMAX - 3);
+    const sh = (N[i].p.name || '').split('.').pop() + '(…)';   // nothing differs in the signature: name it, and keep it short
+    return v + (full[k].length + 3 <= VMAX ? full[k] : sh.length + 3 <= VMAX ? sh : clip(full[k], VMAX - 3));
+  });
 }
+// Fixed and deterministic. Left: each agent's session, its prompt, and its tool calls in time order, then the snapshots
+// of main. Middle: one row per function, grouped by file, its versions left to right in the order they were first
+// recorded. Right: the function's name. Monospace text is measured as 7.25px a character, so the layout does not wait
+// for fonts.
 function layout() {
   const { N } = G, pos = [], labels = [];
   const tsOf = (i) => N[i].p.ts;
@@ -116,62 +146,63 @@ function layout() {
   const after = (a, b) => (a == null ? (b == null ? 0 : 1) : b == null ? -1 : cmp(a, b));
   const sessions = N.filter((n) => n.label === 'Session').sort((a, b) => cmp(a.key, b.key));
   const calls = new Map(sessions.map((s) => [s.i, nbrs(s.i, 'MADE').filter(shown).sort((a, b) => cmp(tsOf(a), tsOf(b)))]));
-  const tlabel = (n) => [n.key.replace(/^sess-/, ''), `${n.p.tool} ${clip(n.p.path || '', 18)}`];
-  const TCW = Math.max(150, ...[...calls.values()].flat().map((i) => tw(tlabel(N[i]).join(' ')) + 14));
+  const tlabel = (n) => [n.key.replace(/^sess-/, ''), clip(n.p.path || '', 16)];   // the tool is in the tooltip and the Inspector
+  const refs = N.filter((n) => n.label === 'Ref').sort((a, b) => cmp(a.key.split(':').pop(), b.key.split(':').pop()) || cmp(b.key, a.key));
+  const TCW = Math.max(130, ...[...calls.values()].flat().map((i) => tw(tlabel(N[i]).join(' ')) + 14), ...refs.map((r) => tw(r.key)));
   const LW = 28 + TCW;
   let y = TOP;
   for (const s of sessions) {
     const name = (G.agent[s.key] || {}).name || s.key;
     pos[s.i] = { x: 12, y, w: tw(name) + 16, t: [name] };
-    const px = 12 + pos[s.i].w + 6;
-    nbrs(s.i, 'ASKED').forEach((p, k) => { pos[p] = { x: px, y: y + k * PITCH, w: LW - px, t: ['“' + clip(N[p].p.text || '', Math.floor((LW - px - 22) / 7.0)) + '”'] }; });
-    y += PITCH * Math.max(1, nbrs(s.i, 'ASKED').length);
+    y += PITCH;   // the prompt on its own row, under the agent, as wide as the tool calls
+    for (const p of nbrs(s.i, 'ASKED')) { pos[p] = { x: 28, y, w: TCW, t: ['“' + clip(N[p].p.text || '', Math.floor((TCW - 24) / 7.0)) + '”'] }; y += PITCH; }
     for (const t of calls.get(s.i)) { pos[t] = { x: 28, y, w: TCW, t: tlabel(N[t]) }; y += PITCH; }
-    y += 14;
+    y += 12;
+  }
+  if (refs.length) {
+    labels.push({ x: 12, y: y + 14, t: 'Snapshots of main', cls: 'colh' });
+    y += 24;
+    for (const r of refs) { pos[r.i] = { x: 28, y, w: TCW, t: [r.key] }; y += PITCH; }
   }
   const leftEnd = y;
   const syms = N.filter((n) => n.label === 'Symbol');
   const versions = new Map(syms.map((s) => [s.i, nbrs(s.i, 'HAS_VERSION').sort((a, b) => after(first(a), first(b)) || a - b)]));
   const vl = new Map();
-  versions.forEach((vs) => vs.forEach((v, k) => vl.set(v, vlabel(N[v], k))));
+  versions.forEach((vs) => vlabels(vs).forEach((l, k) => vl.set(vs[k], l)));
   const slots = Math.max(1, ...[...versions.values()].map((v) => v.length));
-  const VW = Math.max(90, ...[...vl.values()].map(tw)), VX = LW + 60, NX = VX + slots * (VW + 10) + 16;
-  const slabel = (s) => clip(s.p.name === '<module>' ? 'top-level code' : s.p.name || s.key, 22);
+  const SW = [...Array(slots)].map((_, k) => Math.max(80, ...[...versions.values()].filter((v) => v[k] != null).map((v) => tw(vl.get(v[k])))));
+  const VX = LW + 40, SX = SW.map((w, k) => VX + SW.slice(0, k).reduce((a, b) => a + b + 8, 0)), NX = SX[slots - 1] + SW[slots - 1] + 14;
+  const slabel = (s) => clip(s.p.name === '<module>' ? 'top-level code' : s.p.name || s.key, 18);
   const NW = Math.max(60, ...syms.map((s) => tw(slabel(s))));
-  const RX = NX + NW + 40;
   const fileT = new Map();
   N.forEach((n) => { if (n.label === 'ToolCall' && n.p.path) fileT.set(n.p.path, after(fileT.get(n.p.path), n.p.ts) < 0 ? fileT.get(n.p.path) : n.p.ts); });
   const files = [...new Set(syms.map((s) => s.p.path))].sort((a, b) => after(fileT.get(a), fileT.get(b)) || cmp(a, b));
   const symT = (s) => versions.get(s.i).map(first).reduce((a, t) => (after(a, t) <= 0 ? a : t), null);
   y = TOP;
   for (const f of files) {
-    labels.push({ x: VX, y: y + 13, t: f, cls: 'file' });
-    y += 20;
+    labels.push({ x: VX, y: y + 12, t: f, cls: 'file' });
+    y += 18;
     for (const s of syms.filter((n) => n.p.path === f).sort((a, b) => (a.p.name === '<module>') - (b.p.name === '<module>') || after(symT(a), symT(b)) || cmp(a.key, b.key))) {
       pos[s.i] = { x: NX, y, w: tw(slabel(s)), t: [slabel(s)] };
-      versions.get(s.i).forEach((v, k) => { pos[v] = { x: VX + k * (VW + 10), y, w: VW, t: [vl.get(v)] }; });
+      versions.get(s.i).forEach((v, k) => { pos[v] = { x: SX[k], y, w: SW[k], t: [vl.get(v)] }; });
       y += PITCH;
     }
-    y += 10;
+    y += 8;
   }
   const midEnd = y;
-  const refs = N.filter((n) => n.label === 'Ref').sort((a, b) => cmp(a.key.split(':').pop(), b.key.split(':').pop()) || cmp(b.key, a.key));
-  let ry = Math.max(TOP, TOP + (midEnd - TOP - refs.length * 36) / 2);
-  for (const r of refs) { pos[r.i] = { x: RX, y: ry, w: tw(r.key), t: [r.key] }; ry += 36; }
-  let ox = 12; y = Math.max(leftEnd, midEnd, ry) + 10;   // anything the schema above does not place, so nothing is dropped
+  let ox = 12; y = Math.max(leftEnd, midEnd) + 10;   // anything the schema above does not place, so nothing is dropped
   N.forEach((n) => { if (!pos[n.i] && shown(n.i)) { const t = clip(String(n.key), 24); pos[n.i] = { x: ox, y, w: tw(t), t: [t] }; ox += pos[n.i].w + 8; } });
-  const W = Math.max(RX + Math.max(0, ...refs.map((r) => pos[r.i].w)) + 14, ox, refs.length ? 0 : NX + NW + 14);
-  const H = (ox > 12 ? y + PITCH : Math.max(leftEnd, midEnd, ry)) + 6;
+  const W = Math.max(NX + NW + 12, ox);
+  const H = (ox > 12 ? y + PITCH : Math.max(leftEnd, midEnd)) + 4;
   labels.push({ x: 12, y: 24, t: 'Agents, prompts and tool calls', cls: 'colh' }, { x: VX, y: 24, t: 'Versions of the code', cls: 'colh' },
     { x: NX, y: 24, t: 'Functions', cls: 'colh' });
-  if (refs.length) labels.push({ x: RX, y: 24, t: 'Snapshots of main', cls: 'colh' });
   Object.assign(G, { pos, W, H, vl });
   return labels;
 }
 
 function edgePath(r, k, n) {
   const { pos, N } = G, a = pos[r.s], b = pos[r.e], off = (k - (n - 1) / 2) * 5, ay = a.y + NH / 2 + off, by = b.y + NH / 2 + off;
-  if (r.type === 'MADE' && N[r.s].label === 'Session') return `M${a.x + 11},${a.y + NH} V${by} H${b.x}`;
+  if ((r.type === 'MADE' || r.type === 'ASKED') && N[r.s].label === 'Session') return `M${a.x + 11},${a.y + NH} V${by} H${b.x}`;
   if (r.type === 'ASKED' && Math.abs(a.y - b.y) < 2) return `M${a.x + a.w},${ay} H${b.x}`;
   const sameCol = N[r.s].label === 'SymbolVersion' && N[r.e].label === 'SymbolVersion' && Math.abs(a.x - b.x) < 2;
   if (!sameCol && b.x >= a.x + a.w) { const m = (a.x + a.w + b.x) / 2; return `M${a.x + a.w},${ay} C${m},${ay} ${m},${by} ${b.x},${by}`; }
@@ -184,7 +215,7 @@ function draw() {
   const labels = layout(), svg = $('svg'), { N, R, pos } = G;
   svg.replaceChildren();
   svg.setAttribute('viewBox', `0 0 ${G.W} ${G.H}`);
-  svg.setAttribute('width', G.W); svg.setAttribute('height', G.H);
+  applyZoom();
   const defs = el('defs', {}, svg);
   for (const [t, [c]] of Object.entries(REL)) {
     const m = el('marker', { id: 'm-' + t, viewBox: '0 0 8 8', refX: 7, refY: 4, markerWidth: 6, markerHeight: 6, orient: 'auto' }, defs);
@@ -205,7 +236,7 @@ function draw() {
     if (G.off.has(r.type)) r.el.classList.add('off');
   });
   // Nodes go into the DOM in reading order (column, row, slot), which is also the Tab order.
-  const col = (n) => ({ Session: 0, Prompt: 0, ToolCall: 0, SymbolVersion: 1, Symbol: 1, Ref: 2 }[n.label] ?? 3);
+  const col = (n) => ({ Session: 0, Prompt: 0, ToolCall: 0, SymbolVersion: 1, Symbol: 1, Ref: 0 }[n.label] ?? 3);
   N.forEach((n) => { n.el = null; });
   N.filter((n) => pos[n.i]).sort((a, b) => col(a) - col(b) || pos[a.i].y - pos[b.i].y || pos[a.i].x - pos[b.i].x).forEach((n) => {
     const p = pos[n.i];
@@ -290,7 +321,7 @@ function inspect() {
     ul.append(li);
   }
   box.append(ul);
-  const q = h('button', { class: 'btn quiet', type: 'button', text: 'Query its relationships in the Console' });
+  const q = h('button', { class: 'btn quiet', type: 'button', text: 'Query its relationships', title: 'Run a query for this node and its relationships in the Console' });
   q.addEventListener('click', () => {
     bottom('console', true);
     fill(`MATCH (n:${ident(n.label)} {${ident(G.KEY[n.label])}: $key})-[r]-(m)\nRETURN type(r) AS type, r, m\nORDER BY type, id(m)`, stringify({ key: n.key }), '');
@@ -395,15 +426,68 @@ function paint(scroll = true) {
   if (scroll && lit.size && state.sel < 0) reveal(lit);
 }
 function reveal(lit) {   // scroll the drawing so the lit nodes are in view
-  const box = $('canvas'), ps = [...lit].map((i) => G.pos[i]).filter(Boolean);
+  const box = $('canvas'), ps = [...lit].map((i) => G.pos[i]).filter(Boolean), s = G.s || 1;
   if (!ps.length) return;
-  const x0 = Math.min(...ps.map((p) => p.x)), x1 = Math.max(...ps.map((p) => p.x + p.w)), y0 = Math.min(...ps.map((p) => p.y)), y1 = Math.max(...ps.map((p) => p.y + NH));
-  const svg = $('svg'), ox = svg.getBoundingClientRect().left - box.getBoundingClientRect().left + box.scrollLeft;
-  const inX = x0 + ox >= box.scrollLeft && x1 + ox <= box.scrollLeft + box.clientWidth, inY = y0 >= box.scrollTop && y1 <= box.scrollTop + box.clientHeight;
+  const x0 = s * Math.min(...ps.map((p) => p.x)), x1 = s * Math.max(...ps.map((p) => p.x + p.w)), y0 = s * Math.min(...ps.map((p) => p.y)), y1 = s * Math.max(...ps.map((p) => p.y + NH));
+  const br = box.getBoundingClientRect(), sr = $('svg').getBoundingClientRect();
+  const ox = sr.left - br.left + box.scrollLeft, oy = sr.top - br.top + box.scrollTop;   // where the drawing sits in the scroll area
+  const inX = x0 + ox >= box.scrollLeft && x1 + ox <= box.scrollLeft + box.clientWidth, inY = y0 + oy >= box.scrollTop && y1 + oy <= box.scrollTop + box.clientHeight;
   if (inX && inY) return;
   // Centre what is lit; when it does not fit, start from its top left corner.
   const at = (a, b, size, o) => Math.max(0, b - a + 40 > size ? a + o - 24 : (a + b) / 2 + o - size / 2);
-  box.scrollTo({ left: inX ? box.scrollLeft : at(x0, x1, box.clientWidth, ox), top: inY ? box.scrollTop : at(y0, y1, box.clientHeight, 0), behavior: REDUCED.matches ? 'auto' : 'smooth' });
+  box.scrollTo({ left: inX ? box.scrollLeft : at(x0, x1, box.clientWidth, ox), top: inY ? box.scrollTop : at(y0, y1, box.clientHeight, oy), behavior: REDUCED.matches ? 'auto' : 'smooth' });
+}
+
+// ---- zoom: fit the editor by default, text between 11 and 15px; buttons, Ctrl or pinch with the wheel, drag to pan --
+const FONT = 12, FIT_MIN = 11 / FONT, FIT_MAX = 15 / FONT;
+function fitScale() {
+  const c = $('canvas'), w = c.clientWidth - 16, h = c.clientHeight - 8;
+  if (w <= 0) return 1;
+  // Fit the width; fit the height too, but never below 100% for the height's sake: a tall graph scrolls down instead.
+  const s = innerWidth < 900 ? w / G.W : Math.min(w / G.W, Math.max(h / G.H, 1));
+  return Math.max(FIT_MIN, Math.min(FIT_MAX, s));
+}
+function applyZoom() {
+  if (!G || !G.W) return;
+  const s = G.s = G.zoom === 'fit' ? fitScale() : G.zoom, svg = $('svg');
+  svg.setAttribute('width', Math.round(G.W * s)); svg.setAttribute('height', Math.round(G.H * s));
+  $('zoom-l').textContent = Math.round(s * 100) + '%';
+  $('zoom-fit').setAttribute('aria-pressed', String(G.zoom === 'fit'));
+}
+function zoomTo(s, cx, cy) {   // keep the point (cx, cy) of the window where it is
+  const c = $('canvas'), r = c.getBoundingClientRect();
+  if (cx == null) { cx = r.left + c.clientWidth / 2; cy = r.top + c.clientHeight / 2; }
+  const before = $('svg').getBoundingClientRect(), old = G.s, gx = (cx - before.left) / old, gy = (cy - before.top) / old;
+  G.zoom = Math.max(0.4, Math.min(2.5, s));
+  applyZoom();
+  const now = $('svg').getBoundingClientRect();
+  c.scrollLeft += now.left + gx * G.s - cx; c.scrollTop += now.top + gy * G.s - cy;
+}
+function zoomable() {
+  const c = $('canvas');
+  $('zoom-fit').addEventListener('click', () => { G.zoom = 'fit'; applyZoom(); });
+  $('zoom-100').addEventListener('click', () => zoomTo(1));
+  $('zoom-in').addEventListener('click', () => zoomTo(G.s * 1.2));
+  $('zoom-out').addEventListener('click', () => zoomTo(G.s / 1.2));
+  c.addEventListener('wheel', (e) => {   // a trackpad pinch arrives as a wheel event with ctrlKey set
+    if (!(e.ctrlKey || e.metaKey)) return;
+    e.preventDefault();
+    zoomTo(G.s * Math.exp(-e.deltaY * 0.01), e.clientX, e.clientY);
+  }, { passive: false });
+  let g0 = 1;   // Safari sends a trackpad pinch as gesture events instead
+  c.addEventListener('gesturestart', (e) => { e.preventDefault(); g0 = G.s; });
+  c.addEventListener('gesturechange', (e) => { e.preventDefault(); zoomTo(g0 * e.scale, e.clientX, e.clientY); });
+  let drag = null;   // drag the background to pan; nodes keep their clicks
+  c.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0 || e.target.closest('.n') || e.pointerType === 'touch') return;
+    drag = { x: e.clientX, y: e.clientY, l: c.scrollLeft, t: c.scrollTop };
+    c.setPointerCapture(e.pointerId); c.classList.add('panning');
+  });
+  c.addEventListener('pointermove', (e) => { if (drag) { c.scrollLeft = drag.l - (e.clientX - drag.x); c.scrollTop = drag.t - (e.clientY - drag.y); } });
+  const end = () => { drag = null; c.classList.remove('panning'); };
+  c.addEventListener('pointerup', end); c.addEventListener('pointercancel', end);
+  if (window.ResizeObserver) new ResizeObserver(() => { if (G && G.zoom === 'fit') applyZoom(); }).observe(c);
+  else window.addEventListener('resize', () => { if (G && G.zoom === 'fit') applyZoom(); });
 }
 function select(i) { state.sel = i; paint(false); inspect(); }   // paint first: it may draw the Read calls the panel names
 
@@ -451,15 +535,36 @@ function tour(focus) {
   $('back').disabled = on && state.step === 0;
   $('next').disabled = on && state.step === steps.length - 1;
   $('leave').setAttribute('aria-pressed', String(!on));
-  const s = steps[on ? state.step : 0], v = on && G.verified ? G.verified[state.step] : null;
+  stepPanel(on ? state.step : 0, on);
+  if (focus) { const c = ol.querySelector('[aria-current] button'); if (c) c.focus(); }
+}
+function stepPanel(k, on) {   // step k's query, rows and check in the bottom panel
+  const steps = G.data.steps, s = steps[k], v = on && G.verified ? G.verified[k] : null;
   $('step-q').replaceChildren(tint(s.cypher));
-  $('step-rows').replaceChildren(table(s.columns, s.rows, `Rows of step ${(on ? state.step : 0) + 1}`));
+  $('step-rows').replaceChildren(table(s.columns, s.rows, `Rows of step ${k + 1}`));
   const note = $('verified');
   note.className = 'note' + (v ? (v.same ? ' ok' : ' bad') : '');
   note.textContent = !on ? `Step 1 of ${steps.length}. The tour is off: the drawing shows the whole graph.` :
     `${s.rows.length} ${s.rows.length === 1 ? 'row' : 'rows'}. ` + (v ? v.text : 'These rows came from the store when this page was built; Relate in this tab runs the query again once it has started.');
   $('cmd-step').textContent = `relate --read-only -d ${G.story.source} "${s.cypher.replace(/\n/g, ' ').replace(/"/g, '\\"')}"`;
-  if (focus) { const c = ol.querySelector('[aria-current] button'); if (c) c.focus(); }
+}
+// The bottom panel is as tall as what it shows, within limits, and the drawing gets the rest. For the steps it is as
+// tall as this example's tallest step, so the drawing does not change size from step to step. The Console gets more.
+function fitBottom() {
+  const b = $('bottom');
+  if (!G || innerWidth < 900 || b.hidden) { b.style.flexBasis = ''; return; }
+  const col = b.parentElement.clientHeight, tab = b.dataset.tab || 'step', panel = $('bp-' + tab);
+  const content = () => { const last = panel.lastElementChild; return last.offsetTop + last.offsetHeight - panel.offsetTop + 10; };
+  let want;
+  if (tab === 'console') want = col * 0.55;
+  else if (tab === 'step') {
+    const on = state.mode === 'tour', cur = on ? state.step : 0;
+    want = 0;
+    G.data.steps.forEach((_, k) => { stepPanel(k, on); want = Math.max(want, content()); });
+    stepPanel(cur, on);
+  } else want = content();
+  want += $('bottom').querySelector('.btabs').offsetHeight;
+  b.style.flexBasis = Math.round(Math.max(120, Math.min(col * (tab === 'console' ? 0.6 : 0.45), want))) + 'px';
 }
 function go(k, focus) {   // focus: move focus to the step's own button (when it was pressed, and has been redrawn)
   const from = document.activeElement;
@@ -496,8 +601,9 @@ function story() {
     const landed = a.branch === s.landed;
     const b = h('button', { type: 'button', 'aria-expanded': 'false', 'aria-controls': more.id }, [
       h('i', { class: 'c' }),
-      h('span', { class: 'who' }, [h('b', { text: a.name }), h('span', { class: 'chip br', text: 'branch ' + a.branch }),
-        h('span', { class: 'chip' + (landed ? ' landed' : ''), text: `edits ${['1st', '2nd', '3rd'][k] || k + 1 + 'th'} · ${landed ? 'lands first' : 'not merged'}` })]),
+      h('span', { class: 'who' }, [h('b', { text: a.name }), branchTag(a.branch),
+        h('span', { class: 'chip' + (landed ? ' landed' : ''), title: `${a.name} edits ${nth[k]}; ${landed ? 'its branch lands on main first' : 'its branch is not merged into main'}`,
+          text: `${['1st', '2nd', '3rd'][k] || k + 1 + 'th'} · ${landed ? 'lands first' : 'not merged'}` })]),
       chev(),
       h('span', { class: 'asked' }, ['Asked: ', h('q', { text: a.asked })])]);
     b.addEventListener('click', () => { const open = b.getAttribute('aria-expanded') !== 'true'; b.setAttribute('aria-expanded', String(open)); more.hidden = !open; });
@@ -512,8 +618,15 @@ function story() {
   $('cmd-serve').textContent = `relate serve -d ${s.source} --read-only --http 7474 --bolt 7687 --mcp 7688 --auth none`;
   $('counts').textContent = `${G.N.length} nodes · ${G.R.length} relationships`;
   const reads = G.N.filter(isRead).length;
-  $('reads-l').textContent = `${reads} Read calls`;
+  $('reads-l').textContent = `${reads} Read calls`; $('reads').setAttribute('aria-label', `Show the ${reads} Read calls`);
   $('reads').hidden = !reads;
+}
+const nth = ['first', 'second', 'third', 'fourth'];
+function branchTag(b) {   // a small branch icon and the branch name, read as "branch b"
+  const s = document.createElementNS(SVGNS, 'svg');
+  s.setAttribute('class', 'i'); s.setAttribute('viewBox', '0 0 16 16'); s.setAttribute('aria-hidden', 'true');
+  el('path', { d: 'M5 3v10 M5 9c0-3 6-2 6-5 M5 3.2a1.4 1.4 0 110 .1 M11 3.2a1.4 1.4 0 110 .1 M5 12.6a1.4 1.4 0 110 .1' }, s);
+  return h('span', { class: 'br', title: 'branch ' + b }, [s, h('span', { class: 'sr', text: 'branch ' }), b]);
 }
 function chev() {
   const s = document.createElementNS(SVGNS, 'svg');
@@ -697,6 +810,7 @@ function attach() {
   const tStart = window.premiseTiming ? window.premiseTiming.engineMs : 0;
   status(`Relate 1.0.1 in WebAssembly: started in ${tStart < 1000 ? Math.round(tStart) + " ms" : (tStart / 1000).toFixed(1) + " s"}, loaded this graph in ${Math.round(tLoad)} ms` + (ok ? ', every step checked' : ', some steps differ'), ok ? 'ok' : 'bad');
   if (state.mode === 'tour') tour(!!(document.activeElement && document.activeElement.closest('#steps')));
+  fitBottom();
 }
 
 // ---- the frame: tool windows shown and hidden from the stripes, the bottom panel's tabs, the status bar's popover -
@@ -712,6 +826,7 @@ function stripes() {
   document.querySelectorAll('.stripe [data-tw]').forEach((b) => b.setAttribute('aria-pressed', String(!$(b.dataset.tw).hidden)));
   const cur = BT.find((b) => $('bt-' + b).getAttribute('aria-selected') === 'true');
   document.querySelectorAll('.stripe [data-bt]').forEach((b) => b.setAttribute('aria-pressed', String(!$('bottom').hidden && b.dataset.bt === cur)));
+  fitBottom();
 }
 function frame() {
   document.querySelectorAll('.stripe [data-tw]').forEach((b) => b.addEventListener('click', () => { const e = $(b.dataset.tw); e.hidden = !e.hidden; stripes(); }));
@@ -734,7 +849,7 @@ function frame() {
 // ---- examples ---------------------------------------------------------------------------------------------------
 async function load(name) {
   if (!cache.has(name)) {
-    const r = await fetch(`graph-data/${name}.json`);
+    const r = await fetch(versioned(`graph-data/${name}.json`));
     if (!r.ok) throw new Error(`graph-data/${name}.json: HTTP ${r.status}`);
     cache.set(name, parse(await r.text()));
   }
@@ -755,7 +870,8 @@ async function show(name, focusTab) {
   G.off = new Set(HIDDEN);
   $('reads').setAttribute('aria-pressed', 'false');
   Object.assign(state, { step: 0, mode: 'tour', rows: [], row: -1, sel: -1 });
-  story(); draw(); inspect(); tour(); questions(); paint(false);
+  G.zoom = 'fit';
+  story(); tour(); questions(); fitBottom(); draw(); inspect(); paint(false);
   $('canvas').scrollTo(0, 0);
   if (location.hash.slice(1) !== name) history.replaceState(null, '', '#' + name);
   if (mod) { $('run').disabled = true; try { attach(); } catch (e) { status('Relate did not load this example: ' + (e && e.message || e), 'bad'); } }
@@ -763,8 +879,15 @@ async function show(name, focusTab) {
 
 // ---- start ------------------------------------------------------------------------------------------------------
 (async () => {
+  if (MISMATCH) {   // reload once, from the server; if that does not help, say what to do
+    let tried = false;
+    try { tried = sessionStorage.getItem('premise-reload') === BUILD; sessionStorage.setItem('premise-reload', BUILD); } catch (e) { tried = true; }
+    if (!tried) { location.reload(); return; }
+    $('crumb-title').textContent = 'This page and its script come from different versions of the site. Reload the page to get both from the same one.';
+    return;
+  }
   try {
-    const r = await fetch('graph-data/index.json');
+    const r = await fetch(versioned('graph-data/index.json'));
     if (!r.ok) throw new Error(`graph-data/index.json: HTTP ${r.status}`);
     order = await r.json();
   } catch (e) { $('crumb-title').textContent = 'The examples did not load: ' + e.message; return; }
@@ -800,7 +923,9 @@ async function show(name, focusTab) {
   $('run').addEventListener('click', run);
   for (const id of ['q', 'p']) $(id).addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey || id === 'p')) { e.preventDefault(); run(); } });
   $('insp-close').addEventListener('click', closeNode);
-  frame();
+  frame(); zoomable();
+  let pending = 0;
+  window.addEventListener('resize', () => { cancelAnimationFrame(pending); pending = requestAnimationFrame(fitBottom); });
   document.addEventListener('keydown', (e) => {
     if (e.key !== 'Escape') return;
     if (!$('how-pop').hidden) { $('how-pop').hidden = true; $('how').setAttribute('aria-expanded', 'false'); $('how').focus(); }

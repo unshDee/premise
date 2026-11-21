@@ -477,7 +477,12 @@ assert ["log_width", "convert_weights"] in [r["through"] for r in got["reaches"]
 # times and commit ids aside, and its JSON copy for the graph page (site/graph-data/) matches a re-export of the store,
 # with what the fresh run told the agent.
 EX = runpy.run_path(str(ROOT / "examples" / "build.py"))
-export = runpy.run_path(str(ROOT / "site" / "graph_export.py"))["export"]
+exporter = runpy.run_path(str(ROOT / "site" / "graph_export.py"))
+export = exporter["export"]
+# The page loads graph.js?v=<hash of the script and the data>, so a browser never pairs new HTML with an old cached
+# script or old data. Run after any change to them.
+assert exporter["stamped"]() == (exporter["version"](),) * 2, \
+    f"graph.html and graph.js carry version {exporter['stamped']()}, the files are {exporter['version']()}: run .venv/bin/python site/graph_export.py"
 regen = "run PYTHONPATH=$PWD .venv/bin/python examples/build.py"
 assert EX["json_path"]("index").read_text() == EX["index"](), f"site/graph-data/index.json is out of date: {regen}"
 assert sorted(p.name for p in (ROOT / "examples").glob("*.rl")) == sorted(EX["store_path"](e["name"]).name for e in EX["EXAMPLES"])
