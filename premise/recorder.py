@@ -3,7 +3,9 @@
 Run as `python -m premise.recorder`. Handles PostToolUse for Read, Edit and
 Write, PreToolUse and PostToolUse for Bash (the files a shell command changed,
 found by snapshotting the worktree around it), UserPromptSubmit (records the
-prompt) and Stop (checkpoints the store).
+prompt) and Stop (checkpoints the store, then tells the agent what `premise
+check` found). Right after an edit it also tells the agent about callers on
+other branches the change could break (warn()).
 Everything written is derived deterministically from the payload, files on
 disk and git. Never exits 2, so it can never block a tool call or a prompt.
 """
@@ -424,7 +426,7 @@ def warn(conn, root, edits):
 
     The edit has already happened and is recorded and committed. A PostToolUse
     hook's hookSpecificOutput.additionalContext reaches the model next to the
-    tool result without blocking anything; Codex reads the same shape. Best
+    tool result without blocking anything; Codex documents the same shape. Best
     effort: any failure is logged and the hook stays silent.
     Returns what to log: the number of callers told, or the error.
     """
