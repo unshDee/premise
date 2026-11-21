@@ -315,8 +315,9 @@ def agent_message(result, findings, breaks=()):
 def warn_message(rows):
     """Plain text for the agent right after an edit that changed a function
     which recorded edits on other branches still call the old way (check.warn).
-    Unlike the end-of-turn message it quotes the other session's prompt, cut
-    short, so the agent can judge what those callers are for."""
+    Like the end-of-turn message it leaves out the other session's prompt:
+    text typed in one session should not be handed to another session's agent
+    as if Premise said it. `premise blame` shows prompts to a person."""
     lines = []
     for symbol, group in by_symbol(rows).items():
         f, branches = group[0], dict.fromkeys(g["branch"] for g in group)
@@ -330,7 +331,7 @@ def warn_message(rows):
             lines.append(f"  {short(symbol)} {'; '.join(changes)}")
         for b in branches:
             mine = [g for g in group if g["branch"] == b]
-            lines.append(f"  on branch {b}" + (f" (asked: {quote(mine[0]['prompt'], 100)})" if mine[0]["prompt"] else "") + ":")
+            lines.append(f"  on branch {b}:")
             lines += [f"    {g['file']}" + ("" if g["name"].startswith("<") else f" ({g['name']})")
                       for g in {(g["file"], g["name"]): g for g in mine}.values()]
         lines.append("")
