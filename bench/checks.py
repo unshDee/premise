@@ -473,9 +473,20 @@ assert len(got) == 6 and all(got.values()), {name: len(rows) for name, rows in g
 assert sorted((r["edit"], r["severity"]) for r in got["stale"]) == [(f"sess-b_0{i}", "signature") for i in (3, 4, 5)]
 assert ["log_width", "convert_weights"] in [r["through"] for r in got["reaches"] if r["caller"] == "warm_up"], got["reaches"]
 
-# The graph explorer's data (site/graph.json) is the demo store, its saved questions and the docs' queries.
-assert (ROOT / "site" / "graph.json").read_text() == runpy.run_path(str(ROOT / "site" / "graph_export.py"))["build"](), \
-    "site/graph.json differs from examples/demo.rl: run .venv/bin/python site/graph_export.py"
+# Every example store (examples/*.rl, demo.rl included) matches its scenario replayed through the recorder again,
+# times and commit ids aside, and its JSON copy for the graph page (site/graph-data/) matches a re-export of the store,
+# with what the fresh run told the agent.
+EX = runpy.run_path(str(ROOT / "examples" / "build.py"))
+export = runpy.run_path(str(ROOT / "site" / "graph_export.py"))["export"]
+regen = "run PYTHONPATH=$PWD .venv/bin/python examples/build.py"
+assert EX["json_path"]("index").read_text() == EX["index"](), f"site/graph-data/index.json is out of date: {regen}"
+assert sorted(p.name for p in (ROOT / "examples").glob("*.rl")) == sorted(EX["store_path"](e["name"]).name for e in EX["EXAMPLES"])
+for ex in EX["EXAMPLES"]:
+    fresh, told = EX["record"](ex, W / f"example-{ex['name']}")
+    store = EX["store_path"](ex["name"])
+    assert EX["canon"](fresh) == EX["canon"](store), f"{store.relative_to(ROOT)} differs from a fresh build: {regen}"
+    assert EX["json_path"](ex["name"]).read_text() == export(ex, store, told), \
+        f"site/graph-data/{ex['name']}.json differs from {store.relative_to(ROOT)}: {regen}"
 
 # `premise mcp` from a linked worktree serves the store in the main checkout,
 # and an agent's read_cypher call with a saved question gets its rows.

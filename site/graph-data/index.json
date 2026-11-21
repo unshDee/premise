@@ -1,0 +1,27 @@
+[
+ {
+  "name": "lands-first",
+  "tab": "Change lands first",
+  "title": "A changes total(). B still calls the old one."
+ },
+ {
+  "name": "warned",
+  "tab": "Warned right away",
+  "title": "B calls total() first. A changes it and is warned at once."
+ },
+ {
+  "name": "caller-first",
+  "tab": "Caller lands first",
+  "title": "B's call lands on main first. A, who changed total(), is told."
+ },
+ {
+  "name": "demo",
+  "tab": "The demo race",
+  "title": "Three agents, three callers, and a chain of calls"
+ },
+ {
+  "name": "demo-fixed",
+  "tab": "Fixed",
+  "title": "B is told, merges main and fixes its three callers"
+ }
+]
