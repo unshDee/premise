@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Premise: explore the graph</title>
+<meta name="description" content="The demo race's Relate graph, drawn, with Relate running in your browser: run Cypher on it, including the saved questions an agent asks, and see the result on the drawing.">
+<meta name="theme-color" content="#1b1c1f">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23060c0e'/%3E%3Cg transform='translate(5 5) scale(.6875)' fill='%23faf8f5'%3E%3Ccircle cx='16' cy='8' r='5.5'/%3E%3Ccircle cx='6.5' cy='24' r='5.5'/%3E%3Ccircle cx='25.5' cy='24' r='4.3' fill='none' stroke='%23faf8f5' stroke-width='2.4'/%3E%3C/g%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Serif&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+  /* The flat dark "islands" style of explainer.html and how.css: canvas, opaque islands, raised chips, no gradients. */
+  :root {
+    --canvas: #1b1c1f; --island: #2b2d30; --raised: #393b40; --hair: #43454a; --fg: #dfe1e5; --fg2: #9da0a8; --fg3: #7a7e85;
+    --blue: #3574f0; --green: #6aab73; --red: #f75464; --amber: #f2c55c; --premise: #f0705a; --la: #56a8f5; --lb: #b189f5; --focus: #7cc4ff;
+    --serif: "Instrument Serif", "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+    --sans: Inter, system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    --mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body { margin: 0; background: var(--canvas); color: var(--fg); font: 15px/1.5 var(--sans); -webkit-font-smoothing: antialiased; }
+  a { color: var(--la); text-underline-offset: 3px; }
+  code, pre, textarea, kbd { font-family: var(--mono); font-feature-settings: "liga" 0, "calt" 0; }
+  :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: 4px; }
+  .skip { position: absolute; left: -999px; } .skip:focus { left: 12px; top: 12px; z-index: 40; background: #fff; color: #000; padding: 8px 12px; border-radius: 8px; }
+  h1, h2, h3 { margin: 0; }
+
+  .top { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 16px 24px; }
+  .brand { display: inline-flex; align-items: center; gap: 10px; font: 400 28px/1 var(--serif); letter-spacing: -.01em; color: var(--fg); text-decoration: none; }
+  .brand svg { width: .8em; height: .8em; }
+  .top nav { display: flex; gap: 20px; font-size: 15px; font-weight: 500; }
+  .top nav a { color: var(--fg2); text-decoration: none; } .top nav a:hover { color: var(--fg); text-decoration: underline; }
+
+  main { padding: 0 24px 40px; }
+  .intro { max-width: 1392px; margin: 0 auto 16px; }
+  h1 { font: 400 clamp(32px, 3.4vw, 44px)/1.1 var(--serif); letter-spacing: -.01em; }
+  .honest { margin: 8px 0 0; max-width: 86em; color: var(--fg2); }
+  .honest strong { color: var(--fg); font-weight: 500; }
+  .cmds { margin: 10px 0 0; display: grid; gap: 6px; max-width: 100%; }
+  .cmds pre { margin: 0; padding: 7px 12px; border-radius: 9px; background: var(--island); font-size: 12.5px; line-height: 1.5; overflow-x: auto; white-space: pre; color: var(--fg); }
+  .cmds pre::before { content: "$ "; color: var(--amber); }
+  #engine { margin: 12px 0 0; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; color: var(--fg2); min-height: 24px; }
+  #engine progress { width: 180px; height: 6px; accent-color: var(--la); }
+  #engine.ok { color: var(--green); } #engine.bad { color: var(--red); }
+
+  .grid { max-width: 1392px; margin: 0 auto; display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  .col { display: grid; gap: 16px; align-content: start; min-width: 0; }
+  .isl { background: var(--island); border-radius: 18px; padding: 14px 16px 16px; min-width: 0; }
+  .isl h2 { font: 600 17px/1.3 var(--sans); }
+  .isl h3 { font: 500 13px/1.4 var(--sans); color: var(--fg2); margin: 14px 0 8px; }
+  .sub { color: var(--fg2); font-size: 14px; margin: 4px 0 0; }
+
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+  .chip { font: 13px/1.4 var(--mono); padding: 6px 11px; min-height: 30px; border-radius: 9px; border: 0; background: var(--raised); color: var(--fg); cursor: pointer; text-align: left; }
+  .chip.words { font: 500 13.5px/1.4 var(--sans); }
+  .chip:hover { background: #45474d; }
+  .chip[aria-current] { box-shadow: inset 0 0 0 2px var(--la); }
+  #about { margin: 10px 0 0; color: var(--fg2); font-size: 14px; min-height: 1.5em; }
+  label { display: block; font: 500 13px/1.4 var(--sans); color: var(--fg2); margin: 14px 0 6px; }
+  textarea { width: 100%; display: block; resize: vertical; border-radius: 12px; border: 2px solid var(--hair); background: var(--canvas); color: var(--fg); padding: 10px 12px; font-size: 13px; line-height: 1.55; tab-size: 2; }
+  textarea:focus-visible { outline: none; border-color: var(--focus); }
+  #q { min-height: 190px; }
+  @media (min-width: 1100px) { #q { min-height: 250px; } }
+  .run { display: flex; align-items: center; gap: 12px; margin-top: 12px; flex-wrap: wrap; }
+  .btn { font: 600 15px/1 var(--sans); height: 40px; padding: 0 20px; border-radius: 10px; border: 0; background: var(--blue); color: #fff; cursor: pointer; }
+  .btn:disabled { background: var(--raised); color: var(--fg3); cursor: not-allowed; }
+  .btn.quiet { background: var(--raised); color: var(--fg); font-weight: 500; height: 32px; padding: 0 12px; font-size: 13.5px; }
+  .hint { color: var(--fg3); font-size: 13px; }
+  kbd { font-size: 12px; padding: 1px 5px; border-radius: 5px; background: var(--raised); color: var(--fg2); }
+
+  #meta { margin: 6px 0 0; color: var(--fg2); font-size: 14px; }
+  #meta b { color: var(--fg); font-weight: 500; }
+  #lit { margin: 4px 0 0; color: var(--fg2); font-size: 14px; }
+  .linkish { font: inherit; color: var(--la); background: none; border: 0; padding: 0; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+  .err { margin: 10px 0 0; padding: 10px 12px; border-radius: 10px; background: #45302b; color: #ffb4a8; font: 13px/1.55 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+  .note { margin: 10px 0 0; padding: 8px 12px; border-radius: 10px; background: #3d3a2b; color: var(--amber); font-size: 14px; }
+  .tablebox { margin-top: 10px; overflow: auto; max-height: 70vh; border-radius: 10px; background: var(--canvas); }
+  table { border-collapse: collapse; font: 12.5px/1.5 var(--mono); width: max-content; min-width: 100%; }
+  th, td { text-align: left; vertical-align: top; padding: 6px 10px; border-bottom: 1px solid var(--hair); }
+  th { position: sticky; top: 0; background: var(--raised); color: var(--fg); font-weight: 500; white-space: nowrap; }
+  td .v { max-height: 9.5em; overflow: auto; white-space: pre-wrap; overflow-wrap: break-word; max-width: 52ch; }
+  td .null { color: var(--fg3); }
+  tbody tr { cursor: pointer; }
+  tbody tr:hover { background: #24262a; }
+  tbody tr[aria-selected="true"] { background: #283447; }
+  tbody tr:focus-visible { outline-offset: -2px; }
+
+  /* the drawing */
+  .legend { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+  .legend button { display: inline-flex; align-items: center; gap: 7px; font: 12px/26px var(--mono); padding: 0 9px 0 8px; border-radius: 8px; border: 0; background: var(--raised); color: var(--fg); cursor: pointer; }
+  .legend button i { width: 14px; height: 3px; border-radius: 2px; background: var(--c); }
+  .legend button span { color: var(--fg3); }
+  .legend button[aria-pressed="false"] { background: transparent; box-shadow: inset 0 0 0 1px var(--hair); color: var(--fg3); }
+  .legend button[aria-pressed="false"] i { opacity: .35; }
+  .canvas { margin-top: 10px; border-radius: 12px; background: var(--canvas); overflow: auto; overscroll-behavior: contain; }
+  #svg { display: block; width: 100%; height: auto; font-family: var(--mono); }
+  #svg .colh { font: 500 11px var(--sans); fill: var(--fg3); letter-spacing: .02em; }
+  #svg .file { font-size: 11px; fill: var(--fg3); }
+  #svg .e { fill: none; stroke-width: 1.4; opacity: .7; }
+  #svg .e.off { display: none; }
+  #svg .n { cursor: pointer; }
+  #svg .n rect { fill: var(--raised); stroke: transparent; stroke-width: 2; }
+  #svg .n text { font-size: 12px; fill: var(--fg); }
+  #svg .n .dim { fill: var(--fg2); }
+  #svg .n:focus { outline: none; }
+  #svg .n:focus-visible rect { stroke: var(--focus); }
+  #svg .n:hover rect { fill: #4a4d53; }
+  #svg.lit .n:not(.on) { opacity: .28; }
+  #svg.lit .e:not(.on) { opacity: .05; }
+  #svg .e.on { display: inline; opacity: 1; stroke-width: 2.4; }
+  #svg.lit .n.on rect { stroke: #f2f3f5; stroke-width: 1.5; }
+  #svg .n.sel rect { stroke: var(--amber); stroke-width: 2.5; }
+  #story { margin: 8px 0 0; color: var(--fg2); font-size: 14px; }
+  #insp { margin-top: 12px; border-top: 2px solid var(--hair); padding-top: 10px; min-height: 64px; }
+  #insp h3 { margin: 0 0 6px; color: var(--fg); font: 500 14px/1.4 var(--mono); overflow-wrap: anywhere; }
+  #insp dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 3px 12px; margin: 0; font: 12.5px/1.5 var(--mono); }
+  #insp dt { color: var(--fg2); }
+  #insp dd { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 12em; overflow: auto; }
+  #insp ul { list-style: none; margin: 8px 0 0; padding: 0; font: 12px/1.6 var(--mono); color: var(--fg2); }
+  #insp li b { font-weight: 500; color: var(--c, var(--fg)); }
+  #insp .acts { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+
+  footer { border-top: 1px solid var(--hair); color: var(--fg2); font-size: 14px; }
+  footer div { max-width: 1440px; margin: 0 auto; padding: 24px; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px 28px; }
+  footer p { margin: 0; } footer ul { list-style: none; display: flex; flex-wrap: wrap; gap: 6px 20px; margin: 0; padding: 0; }
+
+  @media (min-width: 1100px) {
+    .grid { grid-template-columns: minmax(420px, 1fr) minmax(0, 1.3fr); }
+    /* the drawing stays in view while the results scroll */
+    #draw { position: sticky; top: 12px; max-height: calc(100vh - 24px); display: flex; flex-direction: column; }
+    #draw .canvas { flex: 1 1 0; min-height: 260px; }
+    #insp { flex: none; max-height: 34vh; overflow: auto; }
+  }
+  @media (max-width: 1099px) {
+    .canvas { max-height: 72vh; }
+    #svg { width: 820px; max-width: none; }
+  }
+  @media (max-width: 600px) {
+    .top { padding: 14px 16px; } main { padding: 0 16px 32px; } footer div { padding: 22px 16px; }
+    .brand { font-size: 24px; } .top nav { gap: 14px; }
+    .isl { padding: 12px 12px 14px; border-radius: 16px; }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    #svg .n, #svg .e { transition: opacity .18s; }
+  }
+</style>
+</head>
+<body>
+<a class="skip" href="#ask">Skip to the query box</a>
+<header class="top">
+  <a class="brand" href="./"><svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="8" r="5.5" fill="currentColor"/><circle cx="6.5" cy="24" r="5.5" fill="currentColor"/><circle cx="25.5" cy="24" r="4.3" fill="none" stroke="currentColor" stroke-width="2.4"/></svg>premise</a>
+  <nav aria-label="Site"><a href="./">Home</a><a href="docs.html">Docs</a><a href="https://github.com/unshDee/premise">GitHub</a></nav>
+</header>
+
+<main>
+  <div class="intro">
+    <h1>The demo graph, live</h1>
+    <p class="honest"><strong>This page runs Relate in your browser, on a copy of the demo store exported to JSON.</strong>
+      The store itself is <a href="https://github.com/unshDee/premise/blob/main/examples/demo.rl"><code>examples/demo.rl</code></a> in the repository.
+      Nothing you run here leaves this tab, and changes last until you reload. To query the store with the Relate CLI, or serve it, from the repository root:</p>
+    <div class="cmds">
+      <pre tabindex="0">relate --read-only -d examples/demo.rl "MATCH (e:ToolCall {branch: 'b'})-[d:RESTS_ON]->(v:SymbolVersion {name: 'convert_weights'}) RETURN e.id, e.path, d.via, d.callers"</pre>
+      <pre tabindex="0">relate serve -d examples/demo.rl --read-only --http 7474 --bolt 7687 --mcp 7688 --auth none</pre>
+    </div>
+    <p id="engine" role="status"><span id="engine-text">Loading the graph.</span><progress id="engine-bar" max="1" value="0" hidden></progress></p>
+  </div>
+
+  <div class="grid">
+    <div class="col">
+      <section class="isl" id="ask" aria-labelledby="ask-h">
+        <h2 id="ask-h">Cypher</h2>
+        <h3 id="saved-h">Saved questions an agent asks, from <a href="https://github.com/unshDee/premise/blob/main/premise/questions.cypher"><code>premise/questions.cypher</code></a></h3>
+        <div class="chips" id="saved" role="group" aria-labelledby="saved-h"></div>
+        <h3 id="start-h">Start here, from the docs</h3>
+        <div class="chips" id="start" role="group" aria-labelledby="start-h"></div>
+        <p id="about"></p>
+        <label for="q">Statement</label>
+        <textarea id="q" spellcheck="false" autocapitalize="off" autocomplete="off"></textarea>
+        <label for="p">Parameters, as a JSON object</label>
+        <textarea id="p" rows="2" spellcheck="false" autocapitalize="off" autocomplete="off" placeholder='{"name": "convert_weights"}'></textarea>
+        <div class="run"><button class="btn" id="run" type="button" disabled>Run</button><span class="hint"><kbd>Ctrl</kbd> + <kbd>Enter</kbd> in the box also runs it</span></div>
+      </section>
+
+      <section class="isl" id="out" aria-labelledby="out-h">
+        <h2 id="out-h">Result</h2>
+        <p id="meta" aria-live="polite">Nothing run yet.</p>
+        <p id="lit" hidden></p>
+        <div id="result"></div>
+      </section>
+    </div>
+
+    <section class="isl" id="draw" aria-labelledby="draw-h">
+      <h2 id="draw-h">The graph</h2>
+      <p class="sub" id="counts"></p>
+      <p id="story">Each edit RESTS_ON the version of each function it calls. An edit REPLACED one version and WROTE the next. Versions of a function sit in one row, in the order they were first recorded. READ and HAS start hidden.</p>
+      <div class="legend" id="legend" role="group" aria-label="Relationship types: press one to show or hide it. READ and HAS start hidden."></div>
+      <a class="skip" href="#insp">Skip the drawing</a>
+      <div class="canvas" id="canvas"><svg id="svg" role="group" aria-label="The graph drawing. Each node is a button that shows its properties."></svg></div>
+      <div id="insp" tabindex="-1" aria-live="polite"><p class="hint">Hover over a node to see its properties. Click it, or focus it and press Enter, to light its neighbours. Esc clears.</p></div>
+    </section>
+  </div>
+</main>
+
+<footer>
+  <div>
+    <p>Engine: <a href="https://www.npmjs.com/package/@relate/relate-wasm/v/1.0.1"><code>@relate/relate-wasm</code> 1.0.1</a>, <a href="relate/LICENSE">Apache-2.0</a>. Built for the <a href="https://relate.devpost.com/">Relate by Neo4j Hackathon</a>; not endorsed by Neo4j.</p>
+    <ul>
+      <li><a href="./">Home</a></li>
+      <li><a href="docs.html#how-relate-is-used">How Relate is used</a></li>
+      <li><a href="https://github.com/unshDee/premise">GitHub</a></li>
+    </ul>
+  </div>
+</footer>
+
+<script type="module" src="graph.js"></script>
+</body>
+</html>
