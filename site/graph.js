@@ -481,11 +481,16 @@ function story() {
   $('kicker').textContent = `Example ${k + 1} of ${order.length}`;
   $('story-h').textContent = s.title;
   $('adds').textContent = (k ? 'What this one adds: ' : '') + s.adds;
-  $('agents').replaceChildren(...s.agents.map((a) => {
+  // Cards in the order the agents first edited, read from the recorded tool calls.
+  const firstEdit = (a) => G.N.filter((n) => n.label === 'ToolCall' && n.p.tool !== 'Read' && n.key.startsWith(a.session + '_')).reduce((m, n) => (m == null || n.p.ts < m ? n.p.ts : m), null);
+  const nth = ['first', 'second', 'third', 'fourth'];
+  $('agents').replaceChildren(...s.agents.slice().sort((x, y) => cmp(firstEdit(x), firstEdit(y))).map((a, k) => {
     const d = h('div', { class: 'diff', role: 'group', tabindex: 0, 'aria-label': `${a.name}'s change to ${a.path}` }, [h('div', { class: 'f', text: `${a.path}${a.before ? '' : ', new code'}` })]);
     for (const [sg, t] of diff(a.before, a.after)) d.append(h('code', { class: 'r' + (sg === '+' ? ' add' : sg === '-' ? ' del' : ''), 'data-s': sg === ' ' ? '' : sg === '-' ? '−' : '+', text: t || ' ' }));
     const c = h('div', { class: 'agent' }, [
       h('h3', {}, [h('i'), a.name, h('small', { text: `branch ${a.branch}` })]),
+      h('p', { class: 'chips' }, [h('span', { text: `Edits ${nth[k] || k + 1}` }),
+        h('span', { class: a.branch === s.landed ? 'landed' : '', text: a.branch === s.landed ? 'Lands on main first' : 'Not merged into main' })]),
       h('p', { class: 'asked' }, ['Asked: ', h('q', { text: a.asked })]),
       h('p', { class: 'did', text: a.did }), d]);
     c.style.setProperty('--c', BRANCH[a.branch] || '#9da0a8');
@@ -687,7 +692,7 @@ async function load(name) {
   return cache.get(name);
 }
 async function show(name, focusTab) {
-  document.querySelectorAll('.tab').forEach((t) => { const on = t.dataset.name === name; t.setAttribute('aria-selected', String(on)); t.tabIndex = on ? 0 : -1; if (on && focusTab) t.focus(); });
+  document.querySelectorAll('.tab').forEach((t) => { const on = t.dataset.name === name; t.setAttribute('aria-selected', String(on)); t.tabIndex = on ? 0 : -1; if (on) { const box = $('tabs'); if (t.offsetLeft < box.scrollLeft || t.offsetLeft + t.offsetWidth > box.scrollLeft + box.clientWidth) box.scrollLeft = t.offsetLeft - 8; if (focusTab) t.focus({ preventScroll: true }); } });
   const data = await load(name);
   G = index(data);
   G.off = new Set(HIDDEN);

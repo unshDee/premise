@@ -76,7 +76,7 @@ def export(ex, store, told):
         steps.append({"say": s["say"], "cypher": s["cypher"], "columns": cols, "rows": [[r[c] for c in cols] for r in res]})
     conn.close()
     line = lambda x: json.dumps(x, sort_keys=True, ensure_ascii=False, separators=(",", ":"))
-    story = {k: ex[k] for k in ("name", "tab", "title", "adds", "happened")} | {
+    story = {k: ex[k] for k in ("name", "tab", "title", "adds", "happened", "landed")} | {
         "source": str(Path(store).resolve().relative_to(ROOT)), "agents": agents, "told": ex["told"] | {"text": told}}
     parts = {"story": line(story), "constraints": cons, "nodes": nodes, "relationships": rels, "steps": steps,
              "questions": questions(ex["params"]), "start": start() if ex["name"] == "demo" else []}

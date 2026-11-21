@@ -9,7 +9,8 @@ the tour's queries sit in one place and cannot drift apart.
 Regenerate every store and its JSON copy for the graph page (needs the Relate
 CLI, for `relate clone`), from the repository root:
 
-    PYTHONPATH=$PWD .venv/bin/python examples/build.py
+    PYTHONPATH=$PWD .venv/bin/python examples/build.py          # stores and JSON
+    PYTHONPATH=$PWD .venv/bin/python examples/build.py --json   # JSON only, after changing words or steps
 
 bench/checks.py builds each scenario again and fails if a committed store or
 its JSON copy differs from that fresh build. Times and commit ids differ on
@@ -129,7 +130,7 @@ SESSIONS = ("MATCH (s:Session)-[:ASKED]->(p:Prompt)\n"
 # the drawing lights the nodes whose key a row returns and the relationships of the types the step
 # names that join them.
 EXAMPLES = [
-    {"name": "lands-first", "build": lands_first, "tab": "Change lands first",
+    {"name": "lands-first", "build": lands_first, "tab": "Change lands first", "landed": "a",
      "title": "A changes total(). B still calls the old one.",
      "adds": "The smallest case: one function, one caller, one finding.",
      "agents": SMALL_AGENTS,
@@ -160,7 +161,7 @@ EXAMPLES = [
                     "RETURN e.id AS edit, e.path AS file, g.severity AS change, v.key AS now_on_main, "
                     "g.told IS NOT NULL AS told"},
      ]},
-    {"name": "warned", "build": warned, "tab": "Warned right away",
+    {"name": "warned", "build": warned, "tab": "Warned right away", "landed": None,
      "title": "B calls total() first. A changes it and is warned at once.",
      "adds": "The warning comes right after the edit, while neither branch has merged.",
      "agents": SMALL_AGENTS,
@@ -191,9 +192,9 @@ EXAMPLES = [
           "cypher": "MATCH (e:ToolCall)-[w:WARNED]->(c:SymbolVersion)\n"
                     "RETURN e.id AS edit, w.callee AS about, c.key AS caller"},
      ]},
-    {"name": "caller-first", "build": caller_first, "tab": "Caller lands first",
+    {"name": "caller-first", "build": caller_first, "tab": "Caller lands first", "landed": "b",
      "title": "B's call lands on main first. A, who changed total(), is told.",
-     "adds": "The other direction: the agent that changed the function is told which callers on main it breaks.",
+     "adds": "The other direction. The agent that changed the function is told which callers on main it breaks.",
      "agents": SMALL_AGENTS,
      "happened": [
          "A changes total() on branch a. After that, B writes a call to the old total() on branch b.",
@@ -214,7 +215,7 @@ EXAMPLES = [
           "cypher": "MATCH (e:ToolCall)-[k:BREAKS]->(c:SymbolVersion)\n"
                     "RETURN e.id AS edit, k.callee AS changed, c.key AS caller, k.told IS NOT NULL AS told"},
      ]},
-    {"name": "demo", "build": race, "tab": "The demo race",
+    {"name": "demo", "build": race, "tab": "The demo race", "landed": "a",
      "title": "Three agents, three callers, and a chain of calls",
      "adds": "More callers, code that reaches the function through another function, and an agent who is "
              "never flagged. This is examples/demo.rl, the race premise demo records.",
@@ -254,7 +255,7 @@ EXAMPLES = [
                     "OPTIONAL MATCH (e)-[g:FLAGGED]->()\n"
                     "RETURN e.id AS edit, v.key AS rests_on, r.name AS main_has_it, count(g) AS flagged"},
      ]},
-    {"name": "demo-fixed", "build": fixed, "tab": "Fixed",
+    {"name": "demo-fixed", "build": fixed, "tab": "Fixed", "landed": "a",
      "title": "B is told, merges main and fixes its three callers",
      "adds": "How a finding closes: a later edit to the same file rests on the new version.",
      "agents": RACE_AGENTS,
@@ -324,8 +325,11 @@ def canon(store):
 
 
 if __name__ == "__main__":
+    # --json: keep the committed stores (their times and commit ids) and only re-export the JSON, after a change to
+    # the words or the steps. A store that no longer matches its scenario is an error then: rebuild without --json.
+    keep = "--json" in sys.argv[1:]
     cli = shutil.which("relate") or shutil.which("relate", path=Path.home() / ".local" / "bin")
-    if not cli:
+    if not cli and not keep:
         sys.exit("examples/build.py needs the Relate CLI for `relate clone`: curl -sSfL https://relatedb.ai/install.sh | bash")
     export = runpy.run_path(str(ROOT / "site" / "graph_export.py"))["export"]
     json_path("x").parent.mkdir(exist_ok=True)
@@ -333,9 +337,10 @@ if __name__ == "__main__":
     for ex in EXAMPLES:
         store, told = record(ex)
         dest = store_path(ex["name"])
-        dest.unlink(missing_ok=True)
-        subprocess.run([cli, "clone", str(store), str(dest)], check=True, capture_output=True)
-        assert canon(dest) == canon(store), dest
+        if not keep:
+            dest.unlink(missing_ok=True)
+            subprocess.run([cli, "clone", str(store), str(dest)], check=True, capture_output=True)
+        assert canon(dest) == canon(store), f"{dest} differs from a fresh build: run without --json"
         json_path(ex["name"]).write_text(export(ex, dest, told))
         data = json.loads(json_path(ex["name"]).read_text())
         print(f"{dest.relative_to(ROOT)}, {json_path(ex['name']).relative_to(ROOT)}: {len(data['nodes'])} nodes, "
