@@ -142,7 +142,9 @@ function draw() {
     if (r.type === 'FLAGGED' || r.type === 'BREAKS') r.el.setAttribute('stroke-dasharray', '5 3');
     if (HIDDEN.has(r.type)) r.el.classList.add('off');
   });
-  N.forEach((n) => {
+  // Nodes go into the DOM in reading order (column, row, slot), which is also the Tab order.
+  const col = (n) => ({ Session: 0, Prompt: 0, ToolCall: 0, SymbolVersion: 1, Symbol: 1, Ref: 2 }[n.label] ?? 3);
+  N.slice().sort((a, b) => col(a) - col(b) || pos[a.i].y - pos[b.i].y || pos[a.i].x - pos[b.i].x).forEach((n) => {
     const p = pos[n.i];
     const g = n.el = el('g', { class: 'n', transform: `translate(${p.x},${p.y})`, tabindex: 0, role: 'button',
       'aria-label': `${n.label} ${n.key}` + (n.label === 'ToolCall' ? `, ${n.p.tool} ${n.p.path}` : '') }, ng);
