@@ -23,6 +23,7 @@ Things to know before citing it:
 ## Try it
 
 - [Interactive demo](demo.html): a browser simulation of the race that `premise demo` builds; nothing runs on the visitor's machine
+- [Graph explorer](graph.html): the demo race's Relate graph drawn, with Relate compiled to WebAssembly running Cypher on a JSON copy of examples/demo.rl in the browser, including the saved questions an agent asks
 - [Source](https://github.com/unshDee/premise): `git clone`, then `premise demo --watch` replays the race on a local page
 
 ## Optional
