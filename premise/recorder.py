@@ -429,11 +429,12 @@ def warn(conn, root, edits):
     Returns what to log: the number of callers told, or the error.
     """
     try:
-        from . import check, report
+        from . import check
         rows = check.warn(conn, root, edits, os.environ.get("PREMISE_BASE", "main"))
         if not rows:
             return 0
         conn.commit()
+        from . import report  # rich costs ~17 ms to import: only when there is something to say
         print(json.dumps({"hookSpecificOutput": {"hookEventName": "PostToolUse",
                                                  "additionalContext": report.warn_message(rows)}}))
         return len(rows)

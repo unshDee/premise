@@ -131,7 +131,8 @@ ORDER BY ts
 OTHERS = """
 MATCH (me:ToolCall)-[:REPLACED]->(:SymbolVersion)<-[:HAS_VERSION]-(sym:Symbol)
 WHERE me.id IN $edits
-MATCH (:ToolCall {branch: me.branch})-[:REPLACED]->(was:SymbolVersion)<-[:HAS_VERSION]-(sym)
+MATCH (sym)-[:HAS_VERSION]->(was:SymbolVersion)
+WHERE EXISTS { MATCH (:ToolCall {branch: me.branch})-[:REPLACED]->(was) }
 MATCH (was)<-[d:RESTS_ON]-(e:ToolCall)
 WHERE e.branch <> me.branch AND d.via <> 'edit'
 MATCH (e)-[:WROTE]->(c:SymbolVersion)
