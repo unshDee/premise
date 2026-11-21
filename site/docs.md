@@ -272,6 +272,63 @@ those, `!` the moment the agent
 was told, `✓` the edit that fixed it. The line that rises to the base is the
 branch landing there.
 
+## Warned before either side lands
+
+The end-of-turn check needs one side to have landed on the base. The graph
+knows sooner: every worktree records into one store, so while agent A edits
+`total()`, the store already holds agent B's edits on branch `b` that call the
+version A is replacing, even though `b` has not merged.
+
+Right after an Edit, Write or Bash edit that changes a function, the
+`PostToolUse` hook asks the graph which recorded edits on other branches rest
+on a version of that function this branch has replaced (`OTHERS` in
+[`premise/check.py`](../premise/check.py)). Each caller they wrote is graded
+with the same contract code as the check, between the version the caller was
+written against and what the edit wrote. A `broken` or `changed` caller is
+reported to the agent next to the edit's result, through
+`hookSpecificOutput.additionalContext`. The edit is never blocked: Claude Code
+places a `PreToolUse` hook's context next to the tool result too, so the only
+way to speak before the edit is applied would be to refuse it.
+
+```
+Premise: this edit changed pricing.py#total. Recorded edits on 1 other branch, not merged yet, call the version it replaced.
+  when those edits were written: def total(items, tax_rate):
+  after this edit:               def total(items, tax_rate, currency):
+  total() now requires `currency`
+  on branch b:
+    refunds.py (refund)
+
+These callers will not work with the new version once their branches and this one meet. Keep the old way of calling it working, or go ahead knowing they will need updating.
+```
+
+The message names the other branch, file and caller. It leaves out the other
+session's prompt, so text typed in one session is not handed to another
+session's agent. `premise blame` shows prompts to a person.
+
+It stays silent when:
+
+- the change is body-only, or the contract changed in a part no caller visibly uses
+- nobody on another branch rests on the function
+- the other branch has since rewritten its caller, or has been deleted
+- the base already holds that caller: it has landed, and `premise check` reports it from the base side
+- the agent was already told about that caller for that version of the function (a `WARNED` edge records it)
+- `PREMISE_TELL=0` is set, which also turns off the end-of-turn message
+
+If the same caller then lands on the base during the same turn, the `Stop`
+hook does not repeat it, and `premise check` still reports it. On any error the
+hook logs to `.premise/hook.log`, says nothing and lets the edit stand. A silent
+check adds about 0.5 ms to the 41 ms hook. A warning costs about 30 ms more.
+
+Supported in Claude Code (checked live on 2.1.322) and wired for Codex CLI,
+whose hooks document the same `additionalContext` output for `apply_patch`
+(not checked live). agy's `PostToolUse` hook cannot return context, so agy
+agents are not warned.
+
+What it cannot see: callers recorded after the edit (those are reported by the
+end-of-turn check once one side lands), edits made outside a recorded session,
+edits on a detached HEAD, and the agent on the other branch, which is not told
+that the function it calls has been changed elsewhere.
+
 ## Blame for agents
 
 `premise blame` is git blame for coding agents. For a line of code it shows
@@ -460,6 +517,7 @@ main checkout (git-ignored). The reasons:
 (:Ref {name, commit})-[:HAS]->(:SymbolVersion)        snapshots written by `premise check`
 (:ToolCall)-[:FLAGGED {severity, ts, told}]->(:SymbolVersion)   stale against this version
 (:ToolCall)-[:BREAKS {callee, ts, told}]->(:SymbolVersion)      this edit's change to `callee` breaks this caller on the base
+(:ToolCall)-[:WARNED {callee, told}]->(:SymbolVersion)          this edit's agent was told about this caller on another branch
 (:SymbolVersion)-[:CALLS]->(:SymbolVersion)           which version of the code calls which
 ```
 

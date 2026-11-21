@@ -54,6 +54,7 @@ the fork point and now.
 (:Ref {name, commit})-[:HAS]->(:SymbolVersion)
 (:ToolCall)-[:FLAGGED {severity, told}]->(:SymbolVersion)
 (:ToolCall)-[:BREAKS {callee, told}]->(:SymbolVersion)
+(:ToolCall)-[:WARNED {callee, told}]->(:SymbolVersion)
 ```
 
 The check is graph traversal. This is the core of
@@ -146,6 +147,7 @@ At [premise.anshdawda.me/docs](https://premise.anshdawda.me/docs), and as [`site
 
 - [How it works](https://premise.anshdawda.me/docs#how-it-works): record, link, check, grade, follow the chain, tell and track, the other direction
 - [Using it on your own repo](https://premise.anshdawda.me/docs#using-it-on-your-own-repo): hooks, commands, settings
+- [Warned before either side lands](https://premise.anshdawda.me/docs#warned-before-either-side-lands): right after an edit changes a function, the agent is told which unmerged branches call the old version
 - [Blame for agents](https://premise.anshdawda.me/docs#blame-for-agents): `premise blame path:line` shows the edit that wrote a line, the prompt behind it and what it rested on
 - [Graph queries for agents](https://premise.anshdawda.me/docs#graph-queries-for-agents): `premise mcp` serves the graph to an agent over MCP, with six saved questions
 - [Explore the graph](https://premise.anshdawda.me/graph): the demo graph drawn, with Relate in your browser (WebAssembly) running Cypher on a copy of `examples/demo.rl`, nothing to install
