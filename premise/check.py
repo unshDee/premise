@@ -120,6 +120,45 @@ RETURN t.id AS id, t.ts AS ts, t.branch AS branch, t.tool AS tool, t.path AS fil
 ORDER BY ts
 """
 
+# Before either side lands: the `rests_on` question, asked by the recorder right
+# after an edit (`me`), for each function that edit changed. `was` is any
+# version of that function this branch has replaced, so a body edit followed by
+# a signature edit still compares with the version the other side saw. `e` is
+# an edit on another branch that rests on `was`, and `c` the calling code it
+# wrote; `c` is left out once a later edit on its own branch has replaced it,
+# or once this branch was WARNED about it for that version. `now` is what `me`
+# wrote in its place (null: removed).
+OTHERS = """
+MATCH (me:ToolCall)-[:REPLACED]->(:SymbolVersion)<-[:HAS_VERSION]-(sym:Symbol)
+WHERE me.id IN $edits
+MATCH (:ToolCall {branch: me.branch})-[:REPLACED]->(was:SymbolVersion)<-[:HAS_VERSION]-(sym)
+MATCH (was)<-[d:RESTS_ON]-(e:ToolCall)
+WHERE e.branch <> me.branch AND d.via <> 'edit'
+MATCH (e)-[:WROTE]->(c:SymbolVersion)
+WHERE c.name IN d.callers
+  AND NOT EXISTS { MATCH (:ToolCall {branch: e.branch})-[:REPLACED]->(c) }
+  AND NOT EXISTS { MATCH (:ToolCall {branch: me.branch})-[:WARNED {callee: was.key}]->(c) }
+OPTIONAL MATCH (me)-[:WROTE]->(now:SymbolVersion)<-[:HAS_VERSION]-(sym)
+OPTIONAL MATCH (q:Prompt {id: e.prompt})
+RETURN DISTINCT me.id AS edit, was.key AS callee, sym.key AS symbol, was.text AS was, was.sig AS sig,
+       now.text AS now, now.sig AS now_sig, e.branch AS branch, c.key AS caller, c.path AS file,
+       c.name AS name, c.text AS text, q.text AS prompt
+ORDER BY symbol, branch, file, name
+"""
+# What the recorder remembers: this branch's edit was WARNED that it changes the
+# version `callee` that caller version `c`, on another branch, calls.
+WARN = """
+UNWIND $rows AS r
+MATCH (me:ToolCall {id: r.edit}), (c:SymbolVersion {key: r.caller})
+MERGE (me)-[w:WARNED {callee: r.callee}]->(c) ON CREATE SET w.told = $ts
+"""
+# Callers this session's edits were WARNED about since `$since`, the end of its
+# previous turn: the Stop hook leaves those out of its own message.
+WARNED_THIS_TURN = """
+MATCH (:Session {id: $sid})-[:MADE]->(:ToolCall)-[w:WARNED]->(c:SymbolVersion) WHERE w.told > $since
+RETURN DISTINCT split(w.callee, '@')[0] AS symbol, c.key AS caller
+"""
+
 BRANCHES = "MATCH (t:ToolCall) RETURN t.branch AS branch, count(t) AS calls ORDER BY branch"
 
 # `premise blame`: who wrote this exact version of a symbol, and on what premise.
@@ -300,6 +339,40 @@ def breaks(conn, root, show, branch, now, fork, base_commit, fork_commit, ts):
     # A class and its method are both spans: keep the innermost one.
     return [[f for f in fs if not any(g["symbol"] == f["symbol"] and g["caller_file"] == f["caller_file"]
                                       and g["caller"].startswith(f["caller"] + ".") for g in fs)] for fs in found]
+
+
+def warn(conn, root, edits, base):
+    """Callers on other branches that the change `edits` just made could break,
+    before either side lands: OTHERS rows graded broken or changed, each
+    recorded as a WARNED edge so it is returned once. Runs in the recorder on
+    `conn`, its open writer; the caller commits.
+
+    Left out: a branch that no longer exists, and a caller version `base`
+    already holds (it has landed; `premise check` reports that from the base).
+    ponytail: only what was recorded. A caller rewritten or reverted by hand,
+    or by a Bash command the hook missed, still counts; an edit on a detached
+    HEAD (its branch is a commit id) never does; there is no age limit.
+    Grading comes first: git runs only for a row that would warn (one
+    `for-each-ref`, and one `git show` per caller file).
+    """
+    rows = []
+    for r in map(dict, conn.execute(OTHERS, {"edits": edits})):
+        severity = "removed" if r["now"] is None else "signature" if r["now_sig"] != r["sig"] else "body"
+        r["verdict"], r["changes"] = grade(severity, r["symbol"], r["was"], r["now"], [r["text"]])
+        if r["verdict"] in BRIEFED:
+            rows.append(r)
+    if not rows:
+        return []
+    live = set((git(root, "for-each-ref", "--format=%(refname:short)", "refs/heads/") or b"").decode().split())
+    landed, out = {}, []
+    for r in rows:
+        if r["file"] not in landed:
+            landed[r["file"]] = {s["vkey"] for s in recorder.parse(
+                git(root, "show", f"{base}:{r['file']}"), Path(r["file"]).suffix, r["file"])[0]}
+        if r["branch"] in live and r["caller"] not in landed[r["file"]]:
+            out.append(r)
+    conn.execute(WARN, {"rows": [{k: r[k] for k in ("edit", "caller", "callee")} for r in out], "ts": time.time_ns()})
+    return out
 
 
 def check(cwd, branch=None, base="main", tell=False):

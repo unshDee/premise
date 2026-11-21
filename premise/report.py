@@ -312,6 +312,36 @@ def agent_message(result, findings, breaks=()):
                                       breaks and breaks_message(result, breaks)]))
 
 
+def warn_message(rows):
+    """Plain text for the agent right after an edit that changed a function
+    which recorded edits on other branches still call the old way (check.warn).
+    Unlike the end-of-turn message it quotes the other session's prompt, cut
+    short, so the agent can judge what those callers are for."""
+    lines = []
+    for symbol, group in by_symbol(rows).items():
+        f, branches = group[0], dict.fromkeys(g["branch"] for g in group)
+        lines += [f"Premise: this edit changed {symbol}. Recorded edits on {len(branches)} other "
+                  f"branch{'es' * (len(branches) != 1)}, not merged yet, call the version it replaced.",
+                  f"  when those edits were written: {contract.header(f['was'] or '')}",
+                  f"  after this edit:               "
+                  + (contract.header(f["now"]) if f["now"] is not None else "(removed)")]
+        changes = dict.fromkeys(c for g in group for c in g["changes"])
+        if changes:
+            lines.append(f"  {short(symbol)} {'; '.join(changes)}")
+        for b in branches:
+            mine = [g for g in group if g["branch"] == b]
+            lines.append(f"  on branch {b}" + (f" (asked: {quote(mine[0]['prompt'], 100)})" if mine[0]["prompt"] else "") + ":")
+            lines += [f"    {g['file']}" + ("" if g["name"].startswith("<") else f" ({g['name']})")
+                      for g in {(g["file"], g["name"]): g for g in mine}.values()]
+        lines.append("")
+    sure = all(g["verdict"] == "broken" for g in rows)
+    lines.append(("These callers will not work with the new version" if sure else
+                  "These callers may need re-checking against the new version")
+                 + " once their branches and this one meet. Keep the old way of calling it working, "
+                 "or go ahead knowing they will need updating.")
+    return "\n".join(lines)
+
+
 def breaks_message(result, breaks):
     base, branch = result["base"], result["branch"]
     groups = by_symbol(breaks)
