@@ -69,6 +69,9 @@ MERGE (s:Session {id: $sid})
 MERGE (q:Prompt {id: $pid}) ON CREATE SET q.text = $text, q.ts = $ts
 MERGE (s)-[:ASKED]->(q)
 """
+# When the session's turn ended, returning when its previous one did: a turn is
+# everything between two Stops.
+STOPPED = "MERGE (s:Session {id: $sid}) WITH s, s.stopped AS prev SET s.stopped = $ts RETURN prev"
 
 
 def git_context(cwd):
@@ -385,14 +388,16 @@ def statements(p, root, branch):
             *([(CALLS, {"pairs": pairs})] if pairs else [])]
 
 
-def tell(root, branch, p, decision="block"):
+def tell(root, branch, p, decision="block", since=0):
     """At the end of a turn, hand the agent any breaking stale edit, and any
     function it changed that new code on the base still calls the old way,
     that it has not been told about.
 
     A Stop hook that prints {"decision": "block", "reason": ...} keeps a Claude
     Code agent working with `reason` as feedback; agy spells it "continue".
-    Each finding is reported once. Returns True if it printed.
+    Each finding is reported once. A caller warn() already told this session
+    about since `since` (the end of its previous turn) is not repeated.
+    Returns True if it printed.
     """
     base = os.environ.get("PREMISE_BASE", "main")
     if branch == base or p.get("stop_hook_active") or os.environ.get("PREMISE_TELL") == "0":
@@ -400,13 +405,41 @@ def tell(root, branch, p, decision="block"):
     try:
         from . import check, report
         result = check.check(root, branch, base, tell=True)
-        if result["untold"] or result["untold_breaks"]:
+        # A caller this turn already heard about from warn(), right after the edit, is not said twice.
+        said = {(r["symbol"], r["caller"]) for r in check.read(root, check.WARNED_THIS_TURN, {
+            "sid": p.get("session_id"), "since": since})} if result["untold_breaks"] else set()
+        breaks = [f for f in result["untold_breaks"] if (f["symbol"], f["ckey"]) not in said]
+        if result["untold"] or breaks:
             print(json.dumps({"decision": decision, "reason": report.agent_message(
-                result, result["untold"], result["untold_breaks"])}))
+                result, result["untold"], breaks)}))
             return True
     except Exception as e:  # the warning is best effort; the turn was already recorded
         print(f"premise tell: {type(e).__name__}: {e}", file=sys.stderr)
     return False
+
+
+def warn(conn, root, edits):
+    """Right after an edit, tell the agent about callers on other branches that
+    rest on what it just replaced and that the change could break (check.warn).
+
+    The edit has already happened and is recorded and committed. A PostToolUse
+    hook's hookSpecificOutput.additionalContext reaches the model next to the
+    tool result without blocking anything; Codex reads the same shape. Best
+    effort: any failure is logged and the hook stays silent.
+    Returns what to log: the number of callers told, or the error.
+    """
+    try:
+        from . import check, report
+        rows = check.warn(conn, root, edits, os.environ.get("PREMISE_BASE", "main"))
+        if not rows:
+            return 0
+        conn.commit()
+        print(json.dumps({"hookSpecificOutput": {"hookEventName": "PostToolUse",
+                                                 "additionalContext": report.warn_message(rows)}}))
+        return len(rows)
+    except Exception as e:
+        print(f"premise warn: {type(e).__name__}: {e}", file=sys.stderr)
+        return f"{type(e).__name__}: {e}"
 
 
 def head(path):
@@ -592,16 +625,18 @@ def main():
     store = store_path(main_root)
     retries = 0
 
-    def log():
+    def log(warned=None):
         with open(store.parent / "hook.log", "a") as f:
             f.write(json.dumps({"event": event, "tool": tool, "retries": retries,
-                                "ms": round((time.perf_counter() - T0) * 1000, 2)}) + "\n")
+                                "ms": round((time.perf_counter() - T0) * 1000, 2),
+                                **({"warned": warned} if warned is not None else {})}) + "\n")
 
     try:
         if event == "Stop":  # close() checkpoints, which the per-call path skips
             conn, retries = connect(store)
+            since = next(iter(conn.execute(STOPPED, {"sid": p.get("session_id"), "ts": time.time_ns()})))["prev"]
             conn.close()
-            said = tell(root, branch, p, "continue" if agy else "block")
+            said = tell(root, branch, p, "continue" if agy else "block", since or 0)
         else:
             if bash:
                 calls = from_bash(p, root)
@@ -613,9 +648,12 @@ def main():
             for text, params in todo:
                 conn.execute(text, params)
             conn.commit()  # durable here: the WAL is fsync'd on commit
+            warned = None
+            if event == "PostToolUse" and not agy and tool != "Read" and os.environ.get("PREMISE_TELL") != "0":
+                warned = warn(conn, root, [c["tool_use_id"] for c in calls])
             # Skip close(): its checkpoint costs ~45 ms and holds the writer lock.
             # The Stop hook and `premise check` checkpoint instead.
-            log()
+            log(warned)
             if agy:
                 print("{}")
             sys.stdout.flush()
