@@ -24,3 +24,12 @@ To swap the hero clip, replace these three files and keep the names.
 ## watch-page.png
 
 A screenshot of Premise's own watch page (`premise demo --watch`), also used by the documentation (`docs.md`).
+
+## relate/ (the graph explorer's engine)
+
+- What: Relate compiled to WebAssembly, the npm package `@relate/relate-wasm` 1.0.1, used by `graph.html`.
+- Source: https://registry.npmjs.org/@relate/relate-wasm/-/relate-wasm-1.0.1.tgz (repository https://github.com/relatedb/relate). Tarball sha1 5aa60971245626ccc6340013e7804f320d55091a, as `npm view @relate/relate-wasm@1.0.1 dist.shasum` gives. `relate_bg.wasm` sha256 c1fc8f46906129c7981ec8a2d1a181c0bf6dca4174fdf38d5ac89f3c04b95a46, 6,932,319 bytes.
+- Licence: Apache-2.0. The tarball has no licence file, so `relate/LICENSE.txt` is the one in the `relate-db` 1.0.1 Python wheel from the same project.
+- Date fetched: 2026-11-21. Unpacked by hand, no install scripts run.
+- Files kept, unchanged and unrenamed: `relate.js`, `relate_bg.wasm`, `trap.js`, `package.json`, `snippets/relate-wasm-1db7a39dcbf9937d/js/opfs.js`. Left out: the TypeScript declarations, the README and a duplicate `opfs.js`.
+- Why 1.0.1: the CLI and Python package the docs name are 1.0.1, so the page runs the same Cypher engine. The page loads exported JSON, not the store file, so store-format compatibility does not decide it.

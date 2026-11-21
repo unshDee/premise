@@ -554,6 +554,15 @@ The staleness query itself, against the same file:
 relate --read-only -d examples/demo.rl --param 'branch="b"' --param 'now="now:main:b"' --param 'fork="fork:main:b"' "$(grep -v '^//' premise/stale.cypher)"
 ```
 
+**In the browser, nothing to install:** [explore the graph](https://premise.anshdawda.me/graph)
+draws this store and runs Cypher on it with Relate compiled to WebAssembly
+(`@relate/relate-wasm` 1.0.1), in the page. The browser build cannot open a
+store file, so the page loads a copy of `examples/demo.rl` exported to JSON by
+[`site/graph_export.py`](graph_export.py); `bench/checks.py` fails if the copy
+drifts from the store. The [saved questions](#graph-queries-for-agents) and
+the queries above are one click each, and a result lights the nodes and
+relationships it names on the drawing.
+
 **Serving a store:** with stock Relate 1.0.1 and no code from this repo, any
 store can be served read-only on loopback to an MCP client, over HTTP, or over
 Bolt:
