@@ -117,6 +117,7 @@ repository, see [Using it on your own repo](https://premise.anshdawda.me/docs#us
 | Path | What it is |
 | --- | --- |
 | [`examples/demo.rl`](examples/demo.rl) | The demo race's graph as a single file, in the repo. No setup needed to inspect it |
+| `examples/*.rl` | The graph page's other examples, built by [`examples/build.py`](examples/build.py) |
 | `.premise/store` | The live directory store, in the main checkout of a repository you use Premise on. Git-ignored, created on the first hook call. `PREMISE_STORE` overrides the path |
 
 Everything that reaches `convert_weights` through a chain of calls:
@@ -150,7 +151,7 @@ At [premise.anshdawda.me/docs](https://premise.anshdawda.me/docs), and as [`site
 - [Warned before either side lands](https://premise.anshdawda.me/docs#warned-before-either-side-lands): right after an edit changes a function, the agent is told which unmerged branches call the old version
 - [Blame for agents](https://premise.anshdawda.me/docs#blame-for-agents): `premise blame path:line` shows the edit that wrote a line, the prompt behind it and what it rested on
 - [Graph queries for agents](https://premise.anshdawda.me/docs#graph-queries-for-agents): `premise mcp` serves the graph to an agent over MCP, with six saved questions
-- [Explore the graph](https://premise.anshdawda.me/graph): the demo graph drawn, with Relate in your browser (WebAssembly) running Cypher on a copy of `examples/demo.rl`, nothing to install
+- [Explore the graph](https://premise.anshdawda.me/graph): five example races, from one function and one caller to the demo race, each drawn and walked through step by step with the Cypher behind each step, run by Relate in your browser (WebAssembly), nothing to install
 - [Which agents](https://premise.anshdawda.me/docs#which-agents): Claude Code, agy, Codex CLI
 - [Measurements](https://premise.anshdawda.me/docs#measurements): hook latency, lock conflicts, the scripted race
 - [Known limits](https://premise.anshdawda.me/docs#known-limits)

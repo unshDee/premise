@@ -414,7 +414,7 @@ sends a block unchanged as `statement`, with its parameters.
 one row per edit, such as:
 
 ```json
-{"branch": "b", "edit": "sess-b_03", "file": "cpu.py", "callers": ["serve_on_cpu"], "via": "import", "defined_in": "kernels.py", "version": "0ab0e847497032f9", "prompt": "Serve 8-bit weights on the CPU path and log the width each layer is served at.", "tool": "Edit", "ts": 1795036770424717000}
+{"branch": "b", "edit": "sess-b_03", "file": "cpu.py", "callers": ["serve_on_cpu"], "via": "import", "defined_in": "kernels.py", "version": "0ab0e847497032f9", "prompt": "Serve 8-bit weights on the CPU path and log the width each layer is served at.", "tool": "Edit", "ts": 1795300106134863000}
 ```
 
 What to know:
@@ -582,6 +582,7 @@ relate --read-only -d .premise/store "MATCH (t:ToolCall)-[:RESTS_ON]->(v) RETURN
 | Path | What it is |
 | --- | --- |
 | [`examples/demo.rl`](../examples/demo.rl) | The demo race's graph as a single file, in the repo. No setup needed to inspect it |
+| `examples/*.rl` | The graph page's other examples, built by [`examples/build.py`](../examples/build.py) |
 | `.premise/store` | The live directory store, in the main checkout of a repository you use Premise on. Git-ignored, created on the first hook call. `PREMISE_STORE` overrides the path |
 
 **A store you can inspect without running anything:**
@@ -613,13 +614,19 @@ relate --read-only -d examples/demo.rl --param 'branch="b"' --param 'now="now:ma
 ```
 
 **In the browser, nothing to install:** [explore the graph](https://premise.anshdawda.me/graph)
-draws this store and runs Cypher on it with Relate compiled to WebAssembly
-(`@relate/relate-wasm` 1.0.1), in the page. The browser build cannot open a
-store file, so the page loads a copy of `examples/demo.rl` exported to JSON by
-[`site/graph_export.py`](graph_export.py); `bench/checks.py` fails if the copy
-drifts from the store. The [saved questions](#graph-queries-for-agents) and
-the queries above are one click each, and a result lights the nodes and
-relationships it names on the drawing.
+has five examples, from one function and one caller to this demo race and its
+fix. Each is told as a story and drawn, then walked through in steps; each step
+lights part of the drawing and shows the Cypher query that finds it, with its
+rows. The other four stores sit next to this one (`examples/*.rl`), recorded
+the same way, by replaying hook payloads through the real recorder and hooks
+([`examples/build.py`](../examples/build.py)). Relate compiled to WebAssembly
+(`@relate/relate-wasm` 1.0.1) runs in the page. The browser build cannot open a
+store file, so the page loads a JSON copy of each store, exported by
+[`site/graph_export.py`](graph_export.py), and runs every step's query again on
+it. `bench/checks.py` records each example again and fails if a store or its
+copy drifts. The [saved questions](#graph-queries-for-agents) and the queries
+above are one click each, and a result lights the nodes and relationships it
+names on the drawing.
 
 **Serving a store:** with stock Relate 1.0.1 and no code from this repo, any
 store can be served read-only on loopback to an MCP client, over HTTP, or over
