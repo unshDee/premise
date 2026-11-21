@@ -484,11 +484,11 @@ function diff(before, after) {   // a line diff (longest common subsequence): ro
 function story() {
   const s = G.story, k = order.findIndex((e) => e.name === s.name);
   $('crumb-src').textContent = s.source;
-  $('crumb-title').textContent = `Example ${k + 1} of ${order.length}: ${s.title}`;
+  $('crumb-title').textContent = s.title;
+  $('crumb-src').title = `Example ${k + 1} of ${order.length}, stored in ${s.source}`;
   $('adds').replaceChildren(h('strong', { text: k ? 'What this one adds: ' : 'Start here: ' }), s.adds);
   // Agents in the order they first edited, read from the recorded tool calls. Each row opens to its change.
   const firstEdit = (a) => G.N.filter((n) => n.label === 'ToolCall' && n.p.tool !== 'Read' && n.key.startsWith(a.session + '_')).reduce((m, n) => (m == null || n.p.ts < m ? n.p.ts : m), null);
-  const nth = ['first', 'second', 'third', 'fourth'];
   $('agents').replaceChildren(...s.agents.slice().sort((x, y) => cmp(firstEdit(x), firstEdit(y))).map((a, k) => {
     const d = h('div', { class: 'diff', role: 'group', tabindex: 0, 'aria-label': `${a.name}'s change to ${a.path}` }, [h('div', { class: 'f', text: `${a.path}${a.before ? '' : ', new code'}` })]);
     for (const [sg, t] of diff(a.before, a.after)) d.append(h('code', { class: 'r' + (sg === '+' ? ' add' : sg === '-' ? ' del' : ''), 'data-s': sg === ' ' ? '' : sg === '-' ? '−' : '+', text: t || ' ' }));
@@ -496,8 +496,8 @@ function story() {
     const landed = a.branch === s.landed;
     const b = h('button', { type: 'button', 'aria-expanded': 'false', 'aria-controls': more.id }, [
       h('i', { class: 'c' }),
-      h('span', { class: 'who' }, [h('b', { text: a.name }), h('span', { class: 'chip br', text: a.branch }),
-        h('span', { class: 'chip', text: `edits ${nth[k] || k + 1}` }), h('span', { class: 'chip' + (landed ? ' landed' : ''), text: landed ? 'lands on main first' : 'not merged' })]),
+      h('span', { class: 'who' }, [h('b', { text: a.name }), h('span', { class: 'chip br', text: 'branch ' + a.branch }),
+        h('span', { class: 'chip' + (landed ? ' landed' : ''), text: `edits ${['1st', '2nd', '3rd'][k] || k + 1 + 'th'} · ${landed ? 'lands first' : 'not merged'}` })]),
       chev(),
       h('span', { class: 'asked' }, ['Asked: ', h('q', { text: a.asked })])]);
     b.addEventListener('click', () => { const open = b.getAttribute('aria-expanded') !== 'true'; b.setAttribute('aria-expanded', String(open)); more.hidden = !open; });
