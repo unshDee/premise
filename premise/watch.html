@@ -198,7 +198,7 @@
 const LANES = ['var(--l0)', 'var(--l1)', 'var(--l2)', 'var(--l3)', 'var(--l4)'];
 const NS = 'http://www.w3.org/2000/svg';
 const MARK = {change: '◆', stale: '✕', warn: '!', built: '▲', fix: '✓', fixed: '✓'};
-const ROLE = {change: 'The change that broke other edits', stale: 'Written against the old version', warn: 'Rests on code that changed', built: 'Built on a stale edit',
+const ROLE = {change: 'The change that broke other code', stale: 'Written against the old version', warn: 'Rests on code that changed', built: 'Built on a stale edit',
               fix: 'The fix', fixed: 'Was stale, now fixed'};
 let M = null, k = 0, live = true, timer = null, raw = '', selected = null, branch = null, started = false, G = null, jump = false, shown = null, V = {};
 const $ = id => document.getElementById(id);
@@ -245,6 +245,8 @@ function at(k) {
     else if (!role[l.to]) role[l.to] = fixed ? 'was-built' : 'built';
     for (const id of l.fixed_by) if (vis.has(id)) role[id] = 'fix';
   });
+  // The other direction: an edit whose change breaks callers already on the base is a change too (◆, as premise check says).
+  for (const id of cutters()) if (vis.has(id)) role[id] = role[id] || 'change';
   // One word per edit for marks and colours: only the `broken` verdict claims the merge breaks, the others say re-check.
   const kind = id => { const r = role[id] || ''; return r.startsWith('was') ? 'fixed' : r === 'stale' && V[id] !== 'broken' ? 'warn' : r; };
   return {vis, landed, told, seq, role, links, lane, kind};
@@ -254,6 +256,7 @@ function at(k) {
 // one fixed since shows as to re-check before its fix, since the check grades it against the fixed text only.
 const breaksAt = (p, S) => p.breaks.map(s => ({...s, callers: s.callers.filter(c => S.vis.has(c.edit))
   .map(c => ({...c, fixed: !c.open && (!c.fixed_by.length || c.fixed_by.some(id => S.vis.has(id)))}))})).filter(s => s.callers.length);
+const cutters = () => new Set(M.panels.flatMap(p => p.breaks.flatMap(s => s.callers.map(c => c.edit))));  // edits that BREAKS a caller
 
 // Selection. Replay follows the step just taken; live opens on the first edit that is still stale.
 function pick(id, toLine) { const e = ev(id); if (!e) return; selected = id; branch = e.lane; jump = !!toLine; }
@@ -262,11 +265,13 @@ function follow(S) {
   if (!e) { selected = null; return; }
   if (e.type === 'edit') return pick(e.id);
   const l = S.links.find(l => l.kind === 'stale' && !l.fixed && S.lane(e.type === 'land' ? l.from : l.to) === e.lane);
-  if (l) pick(l.to, true); else if (!S.vis.has(selected)) selected = null;
+  const cut = [...cutters()].find(id => S.vis.has(id) && S.lane(id) === e.lane);
+  if (l) pick(l.to, true); else if (cut) pick(cut); else if (!S.vis.has(selected)) selected = null;
 }
 function home(S) {
   const l = S.links.find(l => l.kind === 'stale' && !l.fixed), last = M.events.filter(e => e.type === 'edit').pop();
-  if (l) pick(l.to, true); else if (last) pick(last.id);
+  const cut = [...cutters()].find(id => S.vis.has(id));
+  if (l) pick(l.to, true); else if (cut) pick(cut); else if (last) pick(last.id);
 }
 // The selected branch's events so far. The base shows what has landed on it.
 function rows(S) {
@@ -340,7 +345,7 @@ function build() {
     return el('path', {d, class: `arc ${l.kind}`}, svg);
   });
 
-  const linked = new Set(M.links.flatMap(l => [l.from, l.to, ...l.fixed_by]));
+  const linked = new Set([...M.links.flatMap(l => [l.from, l.to, ...l.fixed_by]), ...cutters()]);
   const nodes = M.events.map((e, i) => {
     const cx = x(i), cy = e.type === 'land' ? y(0) : y(laneAt[e.lane]), g = el('g', {class: 'node'}, svg);
     el('circle', {cx, cy, r: 13, class: 'cur'}, g);
@@ -466,8 +471,13 @@ function code(S) {
     const mineL = S.links.filter(l => l.from === e.id && l.kind === 'stale'), open = mineL.filter(l => !l.fixed);
     const on = [...new Set(mineL.map(l => S.lane(l.to)))].map(esc).join(', ');
     const syms = M.panels.flatMap(p => p.symbols).filter((s, i, a) => mineL.some(l => l.symbol === s.name) && a.findIndex(x => x.name === s.name && x.file === s.file) === i);
-    html += `<div class="banner is-change"><b>◆ ${open.length ? `This change broke ${plural(open.length, 'edit')} on ${on}` : `This change broke ${plural(mineL.length, 'edit')} on ${on}, fixed since`}</b>
+    if (mineL.length) html += `<div class="banner is-change"><b>◆ ${open.length ? `This change broke ${plural(open.length, 'edit')} on ${on}` : `This change broke ${plural(mineL.length, 'edit')} on ${on}, fixed since`}</b>
       ${syms.map(s => `${sigs(s)}<p><b>${esc(s.name)}</b> ${esc(s.what)}</p>`).join('')}</div>`;
+    // The other direction: callers on the base that this edit's change breaks.
+    const cut = M.panels.flatMap(p => breaksAt(p, S)).map(s => ({...s, callers: s.callers.filter(c => c.edit === e.id)})).filter(s => s.callers.length);
+    const cs = cut.flatMap(s => s.callers), left = cs.filter(c => !c.fixed).length;
+    if (cs.length) html += `<div class="banner is-change"><b>◆ ${left ? `This change breaks ${plural(left, 'caller')} on ${esc(M.base)}` : `This change broke ${plural(cs.length, 'caller')} on ${esc(M.base)}, fixed since`}</b>
+      ${cut.map(s => `${sigs(s, `on ${M.base}, as its callers were written`, `on ${e.lane} now`)}<p><b>${esc(s.name)}</b> ${esc(s.what)}</p>`).join('')}</div>`;
   }
   // Mark the lines that name what changed, inside the functions the check says call it when it names any.
   const inside = (b, n) => n.callers.some(c => c === b.name || c.startsWith(b.name + '.'));
@@ -574,6 +584,8 @@ function narrate(S) {
   const built = M.links.find(l => l.to === e.id && l.kind === 'built'), breaks = M.links.find(l => l.from === e.id && l.kind === 'stale');
   if (fixes) return `${did}, updating it for the new ${esc(fixes.kind === 'stale' ? fixes.symbol : M.links.find(l => l.to === fixes.from)?.symbol || 'version')}.` + (open.length ? '' : ` Nothing stale is left.`);
   if (breaks) return `${did}, changing ${esc(breaks.symbol)}. It is only on ${who}'s branch so far.`;
+  const cut = M.panels.flatMap(p => p.breaks).filter(s => s.callers.some(c => c.edit === e.id)), n = cut.flatMap(s => s.callers.filter(c => c.edit === e.id)).length;
+  if (n) return `${did}, changing ${cut.map(s => esc(s.name)).join(', ')}. ${plural(n, 'caller')} on ${esc(M.base)} still call${n === 1 ? 's' : ''} the old version.`;
   if (uses) return `${did}. It ${uses.symbol.endsWith('()') ? 'calls' : 'rests on'} ${esc(uses.symbol)}` + (S.role[e.id] !== 'stale' ? ' as it is today.' : uses.from == null ? `, which has since changed on ${esc(M.base)}.` : ', which has already changed.');
   if (built) return `${did}. It is built on ${esc(built.through[0])}, which ${who} wrote earlier.`;
   return did + '.';

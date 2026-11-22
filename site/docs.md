@@ -139,7 +139,7 @@ opens a local page laid out like a desktop git client and replays the race.
 Pick a branch in the bar at the top. The list on the left is that branch's
 recorded edits in order, each marked if it is stale (✕, or ! when it is only to
 re-check), built on a stale edit (▲), a fix (✓) or the change that broke others
-(◆). The middle shows the selected edit's code as a diff, from the text the
+(◆): edits on another branch, or callers already on the base. The middle shows the selected edit's code as a diff, from the text the
 recorder stored for each function it wrote and replaced: in a stale edit the
 line that calls the changed function is marked with what changed, and the
 change that broke others shows its old and new signature. The panel on the
