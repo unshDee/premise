@@ -9,7 +9,7 @@
 
 <p align="center">
   Tells a coding agent when code its edits rely on has changed.<br>
-  <a href="https://premise.anshdawda.me">Website</a> · <a href="https://premise.anshdawda.me/docs">Docs</a> · <a href="https://youtu.be/ViRytzQ2sSs">64-second video</a> · built for the <a href="https://relate.devpost.com/">Relate by Neo4j Hackathon</a>
+  <a href="https://premise.anshdawda.me">Website</a> · <a href="https://premise.anshdawda.me/docs">Docs</a> · <a href="https://youtu.be/ViRytzQ2sSs">Video</a> · built for the <a href="https://relate.devpost.com/">Relate by Neo4j Hackathon</a>
 </p>
 
 ## Use case
