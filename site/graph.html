@@ -49,12 +49,7 @@
   .toolbar nav a { color: var(--muted); padding: 4px 8px; border-radius: 6px; } .toolbar nav a:hover { background: var(--hover); color: var(--fg); text-decoration: none; }
   .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--dim); flex: none; }
   .dot.ok { background: var(--ok); } .dot.bad { background: var(--bad); } .dot.busy { background: var(--warn); }
-  .main { flex: 1; min-height: 0; display: flex; gap: var(--gap); padding: 0 0; }
-  .stripe { flex: none; width: 36px; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 2px 0; }
-  .stripe .sp { flex: 1; }
-  .stripe button { width: 28px; height: 28px; display: grid; place-items: center; border: 0; border-radius: 6px; background: none; color: var(--muted); cursor: pointer; }
-  .stripe button:hover { background: var(--hover); color: var(--fg); }
-  .stripe button[aria-pressed="true"] { background: var(--raised); color: var(--fg); }
+  .main { flex: 1; min-height: 0; display: flex; gap: var(--gap); padding: 0 var(--gap); }
   .col { display: flex; flex-direction: column; gap: var(--gap); min-width: 0; min-height: 0; }
   .col.left { flex: 0 0 300px; } .col.right { flex: 0 0 270px; } .col.center { flex: 1 1 0; }
   [hidden] { display: none !important; }
@@ -262,7 +257,6 @@
     .toolbar { height: auto; min-height: var(--bar); flex-wrap: wrap; padding: 6px 10px; gap: 6px 10px; }
     .widget { display: none; }
     .main { flex-direction: column; padding: 0 var(--gap); }
-    .stripe { display: none; }
     .col, #editor { display: contents; }
     .tabs { order: 1; background: var(--island); border-radius: var(--r); border: 0; }
     #story { order: 2; } #walk { order: 3; } .caption { order: 4; border-radius: var(--r) var(--r) 0 0; background: var(--island); }
@@ -295,14 +289,6 @@
   </header>
 
   <div class="main">
-    <nav class="stripe left" aria-label="Left and bottom tool windows">
-      <button type="button" data-tw="story" aria-pressed="true" title="Story" aria-label="Story"><svg class="i" viewBox="0 0 16 16"><path d="M3 2.5h7l3 3v8H3z M10 2.5v3h3 M5.5 8h5 M5.5 10.5h5"/></svg></button>
-      <button type="button" data-tw="walk" aria-pressed="true" title="Walkthrough" aria-label="Walkthrough"><svg class="i" viewBox="0 0 16 16"><path d="M2.5 3.5h1 M6 3.5h7.5 M2.5 8h1 M6 8h7.5 M2.5 12.5h1 M6 12.5h7.5"/></svg></button>
-      <span class="sp"></span>
-      <button type="button" data-bt="step" title="Step query" aria-label="Step query"><svg class="i" viewBox="0 0 16 16"><path d="M5 3.5l7 4.5-7 4.5z"/></svg></button>
-      <button type="button" data-bt="console" title="Console" aria-label="Console"><svg class="i" viewBox="0 0 16 16"><path d="M2.5 3h11v10h-11z M5 6.5l2 1.5-2 1.5 M8.5 10h2.5"/></svg></button>
-      <button type="button" data-bt="told" title="Told the agent" aria-label="Told the agent"><svg class="i" viewBox="0 0 16 16"><path d="M2.5 3h11v7.5H7l-3 2.5v-2.5H2.5z"/></svg></button>
-    </nav>
 
     <div class="col left" id="left">
       <section class="island" id="story" aria-labelledby="story-h">
@@ -359,7 +345,6 @@
           <button class="btab" role="tab" type="button" id="bt-told" aria-controls="bp-told" aria-selected="false" tabindex="-1"><svg class="i" viewBox="0 0 16 16"><path d="M2.5 3h11v7.5H7l-3 2.5v-2.5H2.5z"/></svg>Told the agent</button>
           </div>
           <span class="sp"></span>
-          <button class="act" type="button" id="bottom-hide" title="Hide the bottom panel" aria-label="Hide the bottom panel"><svg class="i" viewBox="0 0 16 16"><path d="M3.5 8h9"/></svg></button>
         </div>
         <div class="bpanel" role="tabpanel" id="bp-step" aria-labelledby="bt-step">
           <div class="split">
@@ -399,9 +384,6 @@
       </section>
     </div>
 
-    <nav class="stripe right" aria-label="Right tool windows">
-      <button type="button" data-tw="right" aria-pressed="true" title="Inspector" aria-label="Inspector"><svg class="i" viewBox="0 0 16 16"><path d="M8 2.5a5.5 5.5 0 100 11 5.5 5.5 0 000-11z M8 7.2v3.8 M8 5v.3"/></svg></button>
-    </nav>
   </div>
 
   <footer class="statusbar">
@@ -421,6 +403,6 @@
   </footer>
 </div>
 
-<script type="module" src="graph.js?v=5eace3d49114"></script>
+<script type="module" src="graph.js?v=724c35db311c"></script>
 </body>
 </html>

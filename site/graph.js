@@ -7,7 +7,7 @@ const WASM_BYTES = 6932319;   // relate/relate_bg.wasm, unpacked; the progress t
 const REDUCED = matchMedia('(prefers-reduced-motion: reduce)');
 // The page loads graph.js?v=<hash of this script and the data> (site/graph_export.py stamps it). Ask for the data with
 // the same version, so a browser never pairs this script with data it cached for another one.
-const BUILD = '5eace3d49114';   // stamped by site/graph_export.py with the same version the page asks for
+const BUILD = '724c35db311c';   // stamped by site/graph_export.py with the same version the page asks for
 const V = new URL(import.meta.url).searchParams.get('v');
 // A page from one deploy and this script from another: say so instead of failing halfway.
 const MISMATCH = Boolean(V && BUILD && V !== BUILD);
@@ -813,27 +813,15 @@ function attach() {
   fitBottom();
 }
 
-// ---- the frame: tool windows shown and hidden from the stripes, the bottom panel's tabs, the status bar's popover -
+// ---- the frame: the bottom panel's tabs, the status bar's popover -
 const BT = ['step', 'console', 'told'];
 function bottom(name, open) {   // select a bottom tab; open: also show the bottom panel if it is hidden
   if (open) $('bottom').hidden = false;
   $('bottom').dataset.tab = name;
   BT.forEach((b) => { const on = b === name; $('bt-' + b).setAttribute('aria-selected', String(on)); $('bt-' + b).tabIndex = on ? 0 : -1; $('bp-' + b).hidden = !on; });
-  stripes();
-}
-function stripes() {
-  $('left').hidden = $('story').hidden && $('walk').hidden;
-  document.querySelectorAll('.stripe [data-tw]').forEach((b) => b.setAttribute('aria-pressed', String(!$(b.dataset.tw).hidden)));
-  const cur = BT.find((b) => $('bt-' + b).getAttribute('aria-selected') === 'true');
-  document.querySelectorAll('.stripe [data-bt]').forEach((b) => b.setAttribute('aria-pressed', String(!$('bottom').hidden && b.dataset.bt === cur)));
   fitBottom();
 }
 function frame() {
-  document.querySelectorAll('.stripe [data-tw]').forEach((b) => b.addEventListener('click', () => { const e = $(b.dataset.tw); e.hidden = !e.hidden; stripes(); }));
-  document.querySelectorAll('.stripe [data-bt]').forEach((b) => b.addEventListener('click', () => {
-    if (b.getAttribute('aria-pressed') === 'true') { $('bottom').hidden = true; stripes(); } else bottom(b.dataset.bt, true);
-  }));
-  $('bottom-hide').addEventListener('click', () => { $('bottom').hidden = true; stripes(); });
   BT.forEach((b, k) => {
     $('bt-' + b).addEventListener('click', () => bottom(b, true));
     $('bt-' + b).addEventListener('keydown', (e) => {
