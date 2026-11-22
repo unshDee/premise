@@ -410,7 +410,7 @@ sends a block unchanged as `statement`, with its parameters.
 | `stale` | What a branch rests on that the base has changed since the fork | `branch`, `now`, `fork` |
 | `who_wrote` | Which edit, session and prompt wrote each version of a function | `symbol` |
 | `branch_edits` | What a branch has changed so far, edit by edit | `branch` |
-| `findings` | What `premise check` has recorded against a branch, `FLAGGED` and `BREAKS` | `branch` |
+| `findings` | What Premise has recorded against a branch: `FLAGGED` and `BREAKS` from `premise check`, `WARNED` from the warning right after an edit | `branch` |
 
 `rests_on` with `{"name": "convert_weights"}`, on the demo's store, returns
 one row per edit, such as:

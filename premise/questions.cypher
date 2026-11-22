@@ -94,14 +94,19 @@ RETURN t.id AS edit, t.ts AS ts, t.tool AS tool, t.path AS file, s.id AS session
 ORDER BY ts
 
 // ## findings
-// Ask this when: you want what `premise check` has recorded against a branch.
+// Ask this when: you want what Premise has recorded against a branch: the
+//   findings of `premise check` and the warnings given right after an edit.
 // Parameters: {"branch": "b"}
 // Returns: kind, edit, file, target, detail, ts, told
 //   kind FLAGGED: the edit rests on code the base changed; target is that
 //   code's version on the base, detail the severity.
 //   kind BREAKS: the branch's change breaks a caller on the base; target is
 //   that caller, detail the function the branch changed.
-//   told is when the agent was told (null if not yet). Findings stay recorded
+//   kind WARNED: right after the edit, the agent was warned that its change
+//   could break a caller on another branch, not merged yet; target is that
+//   caller, detail the function the branch changed.
+//   ts is when it was recorded, told when the agent was told (null if not
+//   yet; a warning is told when it is recorded). Findings stay recorded
 //   after a fix: `premise check` says which are still open.
 MATCH (e:ToolCall {branch: $branch})-[g:FLAGGED]->(t:SymbolVersion)
 RETURN 'FLAGGED' AS kind, e.id AS edit, e.path AS file, t.path + '#' + t.name AS target, g.severity AS detail,
@@ -110,3 +115,7 @@ UNION ALL
 MATCH (e:ToolCall {branch: $branch})-[g:BREAKS]->(c:SymbolVersion)
 RETURN 'BREAKS' AS kind, e.id AS edit, e.path AS file, c.path + '#' + c.name AS target,
        split(g.callee, '@')[0] AS detail, g.ts AS ts, g.told AS told
+UNION ALL
+MATCH (e:ToolCall {branch: $branch})-[w:WARNED]->(c:SymbolVersion)
+RETURN 'WARNED' AS kind, e.id AS edit, e.path AS file, c.path + '#' + c.name AS target,
+       split(w.callee, '@')[0] AS detail, w.told AS ts, w.told AS told

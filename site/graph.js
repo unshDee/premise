@@ -7,7 +7,7 @@ const WASM_BYTES = 6932319;   // relate/relate_bg.wasm, unpacked; the progress t
 const REDUCED = matchMedia('(prefers-reduced-motion: reduce)');
 // The page loads graph.js?v=<hash of this script and the data> (site/graph_export.py stamps it). Ask for the data with
 // the same version, so a browser never pairs this script with data it cached for another one.
-const BUILD = '724c35db311c';   // stamped by site/graph_export.py with the same version the page asks for
+const BUILD = '4c870d294a06';   // stamped by site/graph_export.py with the same version the page asks for
 const V = new URL(import.meta.url).searchParams.get('v');
 // A page from one deploy and this script from another: say so instead of failing halfway.
 const MISMATCH = Boolean(V && BUILD && V !== BUILD);

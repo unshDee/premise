@@ -470,7 +470,12 @@ for block in re.split(r"(?m)^// ## ", (ROOT / "premise" / "questions.cypher").re
     QUESTIONS[block.split("\n", 1)[0]] = ("// ## " + block, json.loads(re.search(r"(?m)^// Parameters: (\{.*?\})", block)[1]))
 conn = relate.connect(str(ROOT / "examples" / "demo.rl"), read_only=True)
 got = {name: [dict(r) for r in conn.execute(q, p)] for name, (q, p) in QUESTIONS.items()}
+# A was warned at its edit about B's three callers: on branch a, `findings` lists them as WARNED.
+warned = [dict(r) for r in conn.execute(QUESTIONS["findings"][0], {"branch": "a"})]
 conn.close()
+assert all(r["ts"] and r["told"] for r in warned) and sorted((r["kind"], r["edit"], r["target"], r["detail"]) for r in warned) == [
+    ("WARNED", "sess-a_02", t, "kernels.py#convert_weights")
+    for t in ("cpu.py#serve_on_cpu", "test_cpu.py#test_cpu_conversion_keeps_every_weight", "width_log.py#log_width")], warned
 assert len(got) == 6 and all(got.values()), {name: len(rows) for name, rows in got.items()}
 assert sorted((r["edit"], r["severity"]) for r in got["stale"]) == [(f"sess-b_0{i}", "signature") for i in (3, 4, 5)]
 assert ["log_width", "convert_weights"] in [r["through"] for r in got["reaches"] if r["caller"] == "warm_up"], got["reaches"]
