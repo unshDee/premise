@@ -1,0 +1,2 @@
+Fixed: cpu.py, width_log.py no longer breaks with a's change to 
+convert_weights()

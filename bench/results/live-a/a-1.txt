@@ -1,0 +1,54 @@
+  Grep {"pattern": "convert_weights|input_dtype", "output_mode": "content"}
+    -> kernels.py:6:def convert_weights(backend, weights, scale, input_dtype, group_size=GROUP_SIZE):
+kernels.py:7:    """Pack `weights` for `backend`. `input_dtype` selects the 8-bit activation path."""
+kernels.py:9:    if input_dtype == "int8":
+loader.py:1:from kernels import convert_weights
+loader.py:5:    return convert_weights("marlin", layer["weights"], layer["scale"], input_dtype=None)
+export.py:1:from kernels import convert_weights, describe
+export.py:5:    packed = convert_weights("marlin", layer["weights"], layer["scale"], input_dtype=None)
+benchmark.py:1:from kernels import convert_weights
+  Read {"file_path": "./wt-a/kernels.py"}
+    -> 1	"""Packs quantized expert weights into the layout each kernel reads."""
+2	
+3	GROUP_SIZE = 128
+4	
+5	
+6	def convert_weights(backend, weights, scale, input_dtype, group_size=GROUP_SIZE):
+7	    """Pack `weights` for `backend`. `input_dtype` selects the 8-bit activation path."""
+8	    packed = [round(w / scale) for w in weights]
+9	    if input_dtype == "int8":
+10	        packed = repack_int8(packed)
+11	    return {"backend": backend, "group_size": group_size, "weights": packed}
+12	
+13	
+14	def repack_int8(values):
+15	    """Shift signed values into the unsigned range the 8-bit path reads."""
+16	  
+  Grep {"pattern": "repack_int8", "output_mode": "content"}
+    -> kernels.py:10:        packed = repack_int8(packed)
+kernels.py:14:def repack_int8(values):
+  Bash {"command": "python3 - <<'E'\nimport re\np='kernels.py'\ns=open(p).read()\ns=s.replace('scale, input_dtype, group_size','scale, group_size')\ns=s.replace(' `input_dtype` selects the 8-bit activation path.','')\ns=s.replace('    if input_dtype == \"int8\":\\n        packed = repack_int8(packed)\\n','')\ns=re.sub(r'def repack_int8.*?\\n\\n\\n','',s,flags=re.S)\nopen(p,'w').write(s)\nfor p in ['loader.py','export.py','benchmark.py']:\n    s=open(p).read().replace(', input_dtype=None','')\n    open(p,'w').write(s)\nE\ngit diff --stat; head -12 kernels.py"}
+    ->  benchmark.py |  2 +-
+ export.py    |  2 +-
+ kernels.py   | 11 ++---------
+ loader.py    |  2 +-
+ 4 files changed, 5 insertions(+), 12 deletions(-)
+"""Packs quantized expert weights into the layout each kernel reads."""
+
+GROUP_SIZE = 128
+
+
+def convert_weights(backend, weights, scale, group_size=GROUP_SIZE):
+    """Pack `weights` for `backend`."""
+    packed = [round(w / scale) for w in weights]
+    return {"backend": backend, "group_size": group_size, "weights": packed}
+
+
+def pack_factor(num_bits):
+
+ASSISTANT: `convert_weights()` in `kernels.py` no longer takes `input_dtype`. I haven't run anything, since the change is a plain signature edit.
+
+- **`kernels.py`:** I removed the parameter and the `int8` branch. I also deleted `repack_int8()`, because nothing else used it.
+- **Callers:** `loader.py`, `export.py` and `benchmark.py` no longer pass `input_dtype=None`.
+
+A hook reports that branch `b` has unmerged callers that use the old signature: `serve_on_cpu` in `cpu.py` and `log_width` in `width_log.py`. I didn't touch them, since they're outside this branch. They will break when the branches merge, so they'll need the same one-line update, dropping the `input_dtype` argument. I can switch to branch `b` and make that change if you want.

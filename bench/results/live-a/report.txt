@@ -1,0 +1,13 @@
+✓ b is safe to merge into main: 2 stale edits fixed
+
+main  ●━━━━━━━━━━━━━━━━━━━━━━━━━━●━━━━━━━━━━━━━━                     
+      ┃                          ┃ a lands on main · git: no conflict
+a     ┣━━━━━━━━━━●━━━●━━━◆━━━●━━━┛                                   
+      ┃                  └ changes convert_weights()                 
+b     ┗━━✗━━━✗━━━━━━━━━━━━━━━━━━━━━━━!━━━✓━━━✓━━                     
+         └ uses the old convert_weights()                            
+
+◆ breaking change   ✗ written against the old version   ▲ built on one of those 
+! agent told   ✓ fixed   ● other edit
+
+Fixed: cpu.py, width_log.py updated for the new convert_weights()

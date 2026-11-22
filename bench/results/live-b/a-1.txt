@@ -1,0 +1,59 @@
+  Grep {"pattern": "convert_weights|input_dtype", "output_mode": "content"}
+    -> kernels.py:6:def convert_weights(backend, weights, scale, input_dtype, group_size=GROUP_SIZE):
+kernels.py:7:    """Pack `weights` for `backend`. `input_dtype` selects the 8-bit activation path."""
+kernels.py:9:    if input_dtype == "int8":
+loader.py:1:from kernels import convert_weights
+loader.py:5:    return convert_weights("marlin", layer["weights"], layer["scale"], input_dtype=None)
+export.py:1:from kernels import convert_weights, describe
+export.py:5:    packed = convert_weights("marlin", layer["weights"], layer["scale"], input_dtype=None)
+benchmark.py:1:from kernels import convert_weights
+  Read {"file_path": "./wt-a/kernels.py"}
+    -> 1	"""Packs quantized expert weights into the layout each kernel reads."""
+2	
+3	GROUP_SIZE = 128
+4	
+5	
+6	def convert_weights(backend, weights, scale, input_dtype, group_size=GROUP_SIZE):
+7	    """Pack `weights` for `backend`. `input_dtype` selects the 8-bit activation path."""
+8	    packed = [round(w / scale) for w in weights]
+9	    if input_dtype == "int8":
+10	        packed = repack_int8(packed)
+11	    return {"backend": backend, "group_size": group_size, "weights": packed}
+12	
+13	
+14	def repack_int8(values):
+15	    """Shift signed values into the unsigned range the 8-bit path reads."""
+16	  
+
+ASSISTANT: repack_int8 is only used by that branch; I'll remove it too.
+  Bash {"command": "python3 - <<'E'\nimport re\np='kernels.py';s=open(p).read()\ns=s.replace('scale, input_dtype, group_size','scale, group_size').replace(' `input_dtype` selects the 8-bit activation path.','')\ns=s.replace('    if input_dtype == \"int8\":\\n        packed = repack_int8(packed)\\n','')\ns=re.sub(r'def repack_int8.*?\\n\\n\\n','',s,flags=re.S)\nopen(p,'w').write(s)\nfor p in ['loader.py','export.py','benchmark.py']:\n    s=open(p).read().replace(', input_dtype=None','');open(p,'w').write(s)\nE\ngrep -rn \"input_dtype\\|repack_int8\" . --include=*.py; git diff --stat"}
+    -> (eval):11: no matches found: --include=*.py
+ benchmark.py |  2 +-
+ export.py    |  2 +-
+ kernels.py   | 11 ++---------
+ loader.py    |  2 +-
+ 4 files changed, 5 insertions(+), 12 deletions(-)
+  Bash {"command": "grep -rn \"input_dtype\\|repack_int8\" . ; git diff kernels.py | head -40"}
+    -> diff --git a/kernels.py b/kernels.py
+index d8b8deb..41b0e12 100644
+--- a/kernels.py
++++ b/kernels.py
+@@ -3,19 +3,12 @@
+ GROUP_SIZE = 128
+ 
+ 
+-def convert_weights(backend, weights, scale, input_dtype, group_size=GROUP_SIZE):
+-    """Pack `weights` for `backend`. `input_dtype` selects the 8-bit activation path."""
++def convert_weights(backend, weights, scale, group_size=GROUP_SIZE):
++    """Pack `weights` for `backend`."""
+     packed = [round(w / scale) for w in weights]
+-    if input_dtype == "int8":
+-        packed = repack_int8(packed)
+     return {"backend": backend, "group_size": group_siz
+
+ASSISTANT: I removed 8-bit activation support from `convert_weights()`. I didn't run any tests; a grep shows no remaining references to `input_dtype` or `repack_int8` in this checkout.
+
+- **`kernels.py`:** `convert_weights()` no longer takes `input_dtype`, and its int8 branch is gone. I also deleted `repack_int8()`, since nothing else used it.
+- **Callers:** `loader.py`, `export.py` and `benchmark.py` no longer pass `input_dtype=None`.
+
+A hook reported that branch `b` has unmerged edits that still call `convert_weights()` with `input_dtype`, in `cpu.py` (`serve_on_cpu`) and `width_log.py` (`log_width`). Those files aren't in this worktree, so I didn't change them. They will break once the branches merge unless they drop the argument. If you'd rather keep the old call working until then, I can leave `input_dtype` as an ignored optional parameter.

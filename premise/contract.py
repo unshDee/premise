@@ -147,6 +147,16 @@ def fits(call, c):
     return all(p in given for p in need)
 
 
+def shifted(call, old, new):
+    """Does a positional argument of this call now land on a different parameter?
+    True when a parameter was removed, inserted or reordered under it; a plain
+    rename in place is not a shift."""
+    if any(isinstance(a, ast.Starred) for a in call.args):
+        return False  # cannot tell which positions it fills
+    o, w = old["params"], new["params"]
+    return any(a != b and (a in w or b in o) for a, b in list(zip(o, w))[:len(call.args)])
+
+
 def uses(tree, leaf, ch):
     """Does the caller visibly deal with the part of the contract that changed?"""
     calls = _calls(tree, leaf)
@@ -193,7 +203,8 @@ def verdict(old_text, new_text, callers, leaf):
     """(verdict, changes) for a callee that went from old_text to new_text
     (None = removed) under code in `callers` (source texts) that calls `leaf`.
 
-    broken             removed, or a recorded call no longer fits its parameters
+    broken             removed, or a recorded call no longer fits its parameters,
+                       or still fits but a positional argument lands on another one
     changed            contract changed and a caller visibly deals with that part
     changed elsewhere  contract changed; no caller visibly touches that part
     touched            body changed, no contract change Premise can name
@@ -208,7 +219,7 @@ def verdict(old_text, new_text, callers, leaf):
     if old["shape"] == new["shape"]:
         return None, []
     trees = [t for t in map(_tree, callers) if t]
-    if any(not fits(c, new) for t in trees for c in _calls(t, leaf) if fits(c, old)):
+    if any(not fits(c, new) or shifted(c, old, new) for t in trees for c in _calls(t, leaf) if fits(c, old)):
         was, now = set(old["params"] + old["kwonly"]), set(new["params"] + new["kwonly"])
         text = "; ".join([f"no longer takes `{p}`" for p in sorted(was - now)]
                          + [f"now requires `{p}`" for p in sorted(now - was) if p not in new["defaults"]])
@@ -246,6 +257,12 @@ def demo():
     # removed parameter that a call still passes (vllm #65542 against #63711)
     v, ch = verdict(old, old.replace("doc, floor=0.6", "doc"), ["def f(d):\n    classify(d, floor=0.5)\n"], "classify")
     assert (v, ch[0]["text"]) == ("broken", "no longer takes `floor`")
+    # found by a live run: the call still binds, but its 4th argument now lands on group_size
+    was, now = "def cw(b, w, s, dtype, group=128):\n    return b\n", "def cw(b, w, s, group=128):\n    return b\n"
+    v, ch = verdict(was, now, ["def f(l):\n    cw('cpu', l, 1, 'bf16')\n"], "cw")
+    assert (v, ch[0]["text"]) == ("broken", "no longer takes `dtype`")
+    assert verdict(was, now, ["def f(l):\n    cw('cpu', l, 1, dtype='bf16')\n"], "cw")[0] == "broken"
+    assert verdict(was, was.replace("dtype", "kind"), ["def f(l):\n    cw('cpu', l, 1, 'bf16')\n"], "cw")[0] != "broken"  # renamed in place
     # new optional parameter: still binds
     assert verdict(old, old.replace("floor=0.6", "floor=0.6, queue=None"), [ignores], "classify")[0] == "touched"
     # found on a real PR: None moved out of a conditional expression; nothing changed

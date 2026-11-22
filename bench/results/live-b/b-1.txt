@@ -1,0 +1,63 @@
+  Grep {"pattern": "convert_weights|def describe", "output_mode": "content"}
+    -> kernels.py:6:def convert_weights(backend, weights, scale, input_dtype, group_size=GROUP_SIZE):
+kernels.py:24:def describe(backend, num_bits):
+loader.py:1:from kernels import convert_weights
+loader.py:5:    return convert_weights("marlin", layer["weights"], layer["scale"], input_dtype=None)
+export.py:1:from kernels import convert_weights, describe
+export.py:5:    packed = convert_weights("marlin", layer["weights"], layer["scale"], input_dtype=None)
+benchmark.py:1:from kernels import convert_weights
+benchmark.py:5:    return [convert_weights("marlin", x["weights"], x["scale"], input_dtype=None) 
+  Glob {"pattern": "**/*.py"}
+    -> benchmark.py
+cpu.py
+export.py
+kernels.py
+loader.py
+  Read {"file_path": "./wt-b/kernels.py"}
+    -> 1	"""Packs quantized expert weights into the layout each kernel reads."""
+2	
+3	GROUP_SIZE = 128
+4	
+5	
+6	def convert_weights(backend, weights, scale, input_dtype, group_size=GROUP_SIZE):
+7	    """Pack `weights` for `backend`. `input_dtype` selects the 8-bit activation path."""
+8	    packed = [round(w / scale) for w in weights]
+9	    if input_dtype == "int8":
+10	        packed = repack_int8(packed)
+11	    return {"backend": backend, "group_size": group_size, "weights": packed}
+12	
+13	
+14	def repack_int8(values):
+15	    """Shift signed values into the unsigned range the 8-bit path reads."""
+16	  
+  Read {"file_path": "./wt-b/cpu.py"}
+    -> 1	CPU_THREADS = 8
+2	
+3	
+4	def cpu_supported(num_bits):
+5	    return num_bits in (4, 8)
+6	
+7	
+8	def cpu_label(name):
+9	    return f"CPU path: {name}"
+10	
+  Read {"file_path": "./wt-b/export.py"}
+    -> 1	from kernels import convert_weights, describe
+2	
+3	
+4	def export_layer(layer):
+5	    packed = convert_weights("marlin", layer["weights"], layer["scale"], input_dtype=None)
+6	    return describe("marlin", layer["bits"]), packed
+7	
+  Bash {"command": "python3 - <<'E'\np='cpu.py'\ns=open(p).read()\ns=\"from kernels import convert_weights\\n\\n\\n\"+s+'''\n\ndef serve_on_cpu(layer):\n    return convert_weights(\"cpu\", layer[\"weights\"], layer[\"scale\"], input_dtype=\"bf16\")\n'''\nopen(p,'w').write(s)\nE\ncat > width_log.py <<'E'\nfrom kernels import convert_weights, describe\n\n\ndef log_width(layer):\n    packed = convert_weights(\"cpu\", layer[\"weights\"], layer[\"scale\"], input_dtype=\"bf16\")\n    print(describe(\"cpu\", 8), len(packed[\"weights\"]))\n    return packed\nE\npython3 -c \"\nfrom cpu import serve_on_cpu; fr
+    -> {'backend': 'cpu', 'group_size': 128, 'weights': [2, 4]}
+cpu: W8A16 2
+
+ASSISTANT: I added `serve_on_cpu(layer)` to `cpu.py` and created `width_log.py` with `log_width(layer)`. I ran both on a small test layer and they worked.
+
+- **`serve_on_cpu`**: packs `layer["weights"]` with `convert_weights("cpu", ..., layer["scale"], input_dtype="bf16")` and returns the packed dict.
+- **`log_width`**: packs the layer the same way and prints `describe("cpu", 8)` followed by the number of packed weights. For the test layer it printed `cpu: W8A16 2`. It also returns the packed dict.
+
+`convert_weights` needs a scale, so both functions take it from `layer["scale"]`, as the other callers in the repo do. I also added `from kernels import convert_weights` at the top of `cpu.py`.
+
+Since `"bf16"` isn't `"int8"`, `convert_weights` skips the int8 repack for these layers.
