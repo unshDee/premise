@@ -57,13 +57,16 @@ def main():
         paths = demo.build(Path(tempfile.mkdtemp(prefix="premise-demo-")) / "run")
         os.environ["PREMISE_STORE"] = str(paths["store"])
         cwd = paths["b"]
-        con.print(Rule("1. Two agents, two branches. Agent a's change has landed on main", style="dim"), "")
+        con.print(Rule("1. Two agents, two branches. Agent b calls convert_weights(); agent a changes it and is warned "
+                       "right after the edit", style="dim"), "")
+        con.print(Panel(paths["warned"], border_style="yellow", padding=(0, 2)), "")
+        con.print(Rule("2. Agent a goes ahead, and its change lands on main", style="dim"), "")
         con.print(report.render(check.check(cwd)), "")
-        con.print(Rule("2. What Premise tells agent b when its turn ends", style="dim"), "")
+        con.print(Rule("3. What Premise tells agent b when its turn ends", style="dim"), "")
         con.print(Panel(demo.resolve(paths), border_style="yellow", padding=(0, 2)), "")
-        con.print(Rule("3. Agent b merged main and fixed its callers", style="dim"), "")
+        con.print(Rule("4. Agent b merged main and fixed its callers", style="dim"), "")
         con.print(report.render(check.check(cwd)), "")
-        con.print(Rule("4. The other order: b's callers land first, and agent a, who changed the function, is told",
+        con.print(Rule("5. The other order: b's callers land first, and agent a, who changed the function, is told",
                        style="dim"), "")
         other = demo.build(Path(tempfile.mkdtemp(prefix="premise-demo-")) / "run", first="b")
         os.environ["PREMISE_STORE"] = str(other["store"])

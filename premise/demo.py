@@ -119,7 +119,8 @@ def build(run, first="a"):
     the same base, adds callers that still pass it, in files A never touches;
     C (control) edits a different function in the same file. `first` (A by
     default) lands on main; the others are left unmerged.
-    Returns {"repo", "store", "a", "b", "c"} paths.
+    Returns {"repo", "store", "a", "b", "c"} paths, and in "warned" the text
+    the hook handed A right after its first edit.
     ponytail: in the real case B also edited the function A changed; here it does not."""
     shutil.rmtree(run, ignore_errors=True)
     repo, store = new_repo(run)
@@ -147,8 +148,9 @@ def build(run, first="a"):
     a = Session(worktree(repo, "a"), "sess-a", store)
     a.prompt("Remove 8-bit activation support from convert_weights(); nothing uses it.")
     a.read("kernels.py")
-    a.edit("kernels.py", "def convert_weights(backend, weights, scale, input_dtype, group_size=GROUP_SIZE):",
-           "def convert_weights(backend, weights, scale, group_size=GROUP_SIZE):")
+    warned = a.edit("kernels.py", "def convert_weights(backend, weights, scale, input_dtype, group_size=GROUP_SIZE):",
+                    "def convert_weights(backend, weights, scale, group_size=GROUP_SIZE):")[1].stdout  # B's callers exist
+    warned = json.loads(warned)["hookSpecificOutput"]["additionalContext"] if warned.strip() else ""
     a.edit("kernels.py", '    if input_dtype == "int8":\n        packed = repack_int8(packed)\n', "")
     for f in ("loader.py", "export.py", "benchmark.py"):
         a.read(f)
@@ -165,7 +167,7 @@ def build(run, first="a"):
                    (b, "CPU path: serve 8-bit weights, log the width"), (c, "describe: no colon")):
         commit(s.cwd, msg)
     assert git("merge", "--no-edit", first, cwd=repo).returncode == 0
-    return {"repo": repo, "store": store, "a": a.cwd, "b": b.cwd, "c": c.cwd}
+    return {"repo": repo, "store": store, "a": a.cwd, "b": b.cwd, "c": c.cwd, "warned": warned}
 
 
 def resolve(paths):

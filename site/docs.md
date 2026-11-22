@@ -191,18 +191,20 @@ uv venv --python 3.12 .venv && uv pip install --python .venv/bin/python -e .
 ```
 
 `premise demo` builds a throwaway git repo with three agent sessions in three
-worktrees and prints the story in four steps:
+worktrees and prints the story in five steps:
 
-1. **The race.** Agent A removes the `input_dtype` parameter from
-   `convert_weights()` and lands on `main`. Agent B, forked from the same base,
-   has added three callers that still pass `input_dtype`, in files A never
-   touched, plus one function that calls one of those callers. Git merges B
-   without a conflict; the merged code raises `TypeError`. The report draws each
-   branch as a line with one node per edit.
-2. **The warning.** The exact text Premise hands agent B when its turn ends:
-   `convert_weights` on main no longer takes `input_dtype`.
-3. **The fix.** B merges `main` and updates its callers; the report turns green.
-4. **The other order.** The same race in a second repo, where B's callers land
+1. **The early warning.** Agent B, on its own branch, adds three callers of
+   `convert_weights()` that pass `input_dtype`, in files A never touches, plus
+   one function that calls one of those callers. Then agent A removes the
+   `input_dtype` parameter. The exact text Premise hands A right after that
+   edit: which files on branch `b`, not merged yet, call the old version.
+2. **The race.** A goes ahead and lands on `main`. Git merges B without a
+   conflict; the merged code raises `TypeError`. The report draws each branch
+   as a line with one node per edit.
+3. **The end-of-turn message.** The exact text Premise hands agent B when its
+   turn ends: `convert_weights` on main no longer takes `input_dtype`.
+4. **The fix.** B merges `main` and updates its callers; the report turns green.
+5. **The other order.** The same race in a second repo, where B's callers land
    on `main` first. Now A, the agent that changed `convert_weights()`, is told
    which callers on `main` its change breaks.
 

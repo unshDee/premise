@@ -272,6 +272,8 @@ assert r["findings"][0]["prompt"] == "add refunds"
 # its callers, the three edits stay open. Rewriting the callers resolves them.
 paths = demo.build(W / "tell")
 os.environ["PREMISE_STORE"] = str(paths["store"])
+# The demo's first scene: A was warned at its edit, before anything landed, about B's three callers.
+assert all(f"{f} (" in paths["warned"] for f in ("cpu.py", "width_log.py", "test_cpu.py")), paths["warned"]
 b = demo.Session(paths["b"], "sess-b", paths["store"])
 reason = json.loads(b.stop()[1].stdout)["reason"]
 assert "kernels.py#convert_weights on main no longer takes `input_dtype`" in reason, reason
