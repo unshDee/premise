@@ -1,27 +1,32 @@
 [
  {
   "name": "lands-first",
-  "tab": "Lands first",
-  "title": "A changes total(). B still calls the old one."
+  "tab": "The basic race",
+  "sub": "one function, one caller",
+  "title": "A changes total(). B's new code still calls the old one."
  },
  {
   "name": "warned",
   "tab": "Warned early",
-  "title": "B calls total() first. A changes it and is warned at once."
+  "sub": "told right after the edit",
+  "title": "B calls total() first. Then A changes it and is told at once."
  },
  {
   "name": "caller-first",
-  "tab": "Caller first",
+  "tab": "The other order",
+  "sub": "the caller lands first",
   "title": "B's call lands on main first. A, who changed total(), is told."
  },
  {
   "name": "demo",
-  "tab": "Demo race",
-  "title": "Three agents, three callers, and a chain of calls"
+  "tab": "A bigger race",
+  "sub": "three agents, chains of calls",
+  "title": "A removes a parameter. B's new code still passes it, in three files."
  },
  {
   "name": "demo-fixed",
-  "tab": "Fixed",
-  "title": "B is told, merges main and fixes its three callers"
+  "tab": "After the fix",
+  "sub": "the finding closes",
+  "title": "B is told, merges main and fixes its three callers."
  }
 ]

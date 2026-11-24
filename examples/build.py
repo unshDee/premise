@@ -104,181 +104,238 @@ def fixed(run):
 
 
 SMALL_AGENTS = [
-    {"session": "sess-a", "name": "Agent A", "branch": "a", "did": "Edited pricing.py: total() now takes a tax.",
+    {"session": "sess-a", "name": "Agent A", "branch": "a", "did": "Changed pricing.py: total() now takes a tax.",
      "code": {"edit": "sess-a_02", "name": "total"}},
-    {"session": "sess-b", "name": "Agent B", "branch": "b", "did": "Edited receipt.py: print_receipt() now calls total(price).",
+    {"session": "sess-b", "name": "Agent B", "branch": "b", "did": "Changed receipt.py: print_receipt() now prints total(price).",
      "code": {"edit": "sess-b_02", "name": "print_receipt"}},
 ]
+AGENT_A = {"session": "sess-a", "name": "Agent A", "branch": "a",
+           "did": "Removed the input_dtype parameter from convert_weights() in kernels.py, in two edits, and from its "
+                  "three existing callers in loader.py, export.py and benchmark.py.",
+           "code": {"edit": "sess-a_02", "last": "sess-a_03", "name": "convert_weights"}}
+AGENT_C = {"session": "sess-c", "name": "Agent C", "branch": "c", "aside": True,
+           "did": "Changed what describe(), another function in kernels.py, returns. Its parameters stay the same.",
+           "code": {"edit": "sess-c_02", "name": "describe"}}
 RACE_AGENTS = [
-    {"session": "sess-a", "name": "Agent A", "branch": "a",
-     "did": "Removed the input_dtype parameter from convert_weights() in kernels.py, in two edits, and from its "
-            "three existing callers in loader.py, export.py and benchmark.py.",
-     "code": {"edit": "sess-a_02", "last": "sess-a_03", "name": "convert_weights"}},
+    AGENT_A,
     {"session": "sess-b", "name": "Agent B", "branch": "b",
      "did": "Wrote three new callers of convert_weights() that still pass input_dtype, in cpu.py, width_log.py and "
-            "test_cpu.py, and warm_up(), which calls one of them.",
+            "test_cpu.py, and warm_up(), which calls one of them. One of the three:",
      "code": {"edit": "sess-b_04", "name": "log_width"}},
-    {"session": "sess-c", "name": "Agent C", "branch": "c",
-     "did": "Changed what describe(), another function in kernels.py, returns. Its parameters stay the same.",
-     "code": {"edit": "sess-c_02", "name": "describe"}},
+    AGENT_C,
+]
+FIXED_AGENTS = [
+    AGENT_A,
+    {"session": "sess-b", "name": "Agent B", "branch": "b",
+     "did": "Was told at the end of its turn, merged main, and removed input_dtype from its three calls. One of them:",
+     "code": {"edit": "sess-b_09", "name": "log_width"}},
+    AGENT_C,
 ]
 SESSIONS = ("MATCH (s:Session)-[:ASKED]->(p:Prompt)\n"
             "RETURN s.id AS session, p.text AS asked\nORDER BY session")
+CHANGE_TOTAL = ("MATCH (e:ToolCall {branch: 'a'})-[r:REPLACED|WROTE]->(v:SymbolVersion {name: 'total'})\n"
+                "RETURN e.id AS edit, type(r) AS how, v.key AS version\nORDER BY how")
+ASKED = {"ASKED": "the session was given this prompt"}
+EDITED = {"REPLACED": "the edit removed this version", "WROTE": "the edit wrote this version"}
+CALLED = {"WROTE": "the edit wrote this code", "CALLS": "this code calls that version"}
+TYPE_ERROR = ("print_receipt() calls total(price) with one argument, but total() now needs two. "
+              "Python raises a TypeError.")
 
-# Every example: the scenario that records it, the words the page shows, and the tour.
-# A step's `cypher` runs on the example's store when it is exported, and again in the browser;
-# the drawing lights the nodes whose key a row returns and the relationships of the types the step
-# names that join them.
+# Every example: the scenario that records it, the words the page shows, and the steps.
+# The page opens each example on the code the agents changed (from the store: what each agent's
+# code["edit"] replaced and what code["last"], by default the same edit, wrote), then draws the graph
+# one step at a time, and ends on what the agent was told. A step's `cypher` runs on the example's store
+# when it is exported, and again in the browser; the drawing adds the nodes whose key a row returns and
+# the relationships of the types the step names that join them. `terms` explains, in plain words, the
+# relationship types the step adds. `outcome` says what Git does and what happens after the merge.
 EXAMPLES = [
-    {"name": "lands-first", "build": lands_first, "tab": "Lands first", "landed": "a",
-     "title": "A changes total(). B still calls the old one.",
-     "adds": "The smallest case: one function, one caller, one finding.",
+    {"name": "lands-first", "build": lands_first, "tab": "The basic race", "sub": "one function, one caller",
+     "title": "A changes total(). B's new code still calls the old one.", "callee": "total",
      "agents": SMALL_AGENTS,
-     "happened": [
-         "Both agents start from the same commit of main, each in its own branch and worktree.",
-         "A's change lands on main first. Git would merge B's branch too, with no conflict, because the two "
-         "agents changed different files.",
-         "The merged code would fail: print_receipt() calls total() with one argument, and total() now needs two.",
+     "outcome": [
+         ["Git", "A's branch merges into main first. B's branch would merge too, with no conflict: "
+                 "the agents changed different files."],
+         ["After both merge", TYPE_ERROR],
      ],
      "told": {"to": "Agent B", "when": "at the end of B's turn"},
      "params": {"name": "total", "symbol": "pricing.py#total", "branch": "b", "now": "now:main:b", "fork": "fork:main:b"},
      "steps": [
-         {"say": "Two agents, two sessions. Each session ASKED one prompt.", "cypher": SESSIONS},
-         {"say": "Every tool call is a node. A's edit REPLACED the old total(price) and WROTE the new total(price, tax).",
-          "cypher": "MATCH (e:ToolCall {branch: 'a'})-[r:REPLACED|WROTE]->(v:SymbolVersion {name: 'total'})\n"
-                    "RETURN e.id AS edit, type(r) AS how, v.key AS version\nORDER BY how"},
-         {"say": "B's edit calls total(). The recorder linked it to the version it calls, total(price), with RESTS_ON. "
-                 "B never read pricing.py: the import is enough.",
+         {"title": "Who was asked what", "say": "Premise records each agent session as a node, linked to the prompt "
+                                                 "the agent was given.", "terms": ASKED, "cypher": SESSIONS},
+         {"title": "A changes total()", "say": "Each edit is a node too. A's edit replaced total(price), version 1, "
+                                               "with total(price, tax), version 2.", "terms": EDITED, "cypher": CHANGE_TOTAL},
+         {"title": "B calls the old total()", "say": "B's edit wrote print_receipt(), which calls total(price), version 1. "
+                                                     "B never opened pricing.py: the recorder found the call in B's code.",
+          "terms": CALLED,
+          "cypher": "MATCH (e:ToolCall {branch: 'b'})-[:WROTE]->(c:SymbolVersion)-[:CALLS]->(v:SymbolVersion {name: 'total'})\n"
+                    "RETURN e.id AS edit, c.key AS wrote, v.key AS calls"},
+         {"title": "B's edit rests on version 1", "say": "From that call, Premise links B's edit to the exact version "
+                                                         "it relies on. The check looks at this link later.",
+          "terms": {"RESTS_ON": "B's edit relies on this version of total()"},
           "cypher": "MATCH (e:ToolCall {branch: 'b'})-[d:RESTS_ON]->(v:SymbolVersion {name: 'total'})\n"
                     "RETURN e.id AS edit, e.path AS file, d.callers AS callers, v.key AS rests_on"},
-         {"say": "When B's turn ended, premise check took two snapshots of main: where b forked, and now. "
-                 "Each snapshot HAS a version of total(), and they differ.",
+         {"title": "A's change lands on main", "say": "A's branch merges into main. When B's turn ends, the check takes "
+                                                      "two snapshots of main: where B's branch started, and main now. "
+                                                      "They hold different versions of total().",
+          "terms": {"HAS": "this snapshot of main holds this version"},
           "cypher": "MATCH (r:Ref)-[:HAS]->(v:SymbolVersion {name: 'total'})\n"
                     "RETURN r.name AS snapshot, v.key AS version\nORDER BY snapshot"},
-         {"say": "So B's edit rests on a version main has replaced. The check recorded it as FLAGGED, "
-                 "and B was told once.",
+         {"title": "The check flags B's edit", "say": "B's edit relies on version 1, but main now has version 2, which "
+                                                      "needs a tax. The check records that as FLAGGED and tells B.",
+          "terms": {"FLAGGED": "B's edit relies on code main has changed; it points at main's version"},
           "cypher": "MATCH (e:ToolCall)-[g:FLAGGED]->(v:SymbolVersion)\n"
                     "RETURN e.id AS edit, e.path AS file, g.severity AS change, v.key AS now_on_main, "
                     "g.told IS NOT NULL AS told"},
      ]},
-    {"name": "warned", "build": warned, "tab": "Warned early", "landed": None,
-     "title": "B calls total() first. A changes it and is warned at once.",
-     "adds": "The warning comes right after the edit, while neither branch has merged.",
+    {"name": "warned", "build": warned, "tab": "Warned early", "sub": "told right after the edit",
+     "title": "B calls total() first. Then A changes it and is told at once.", "callee": "total",
      "agents": SMALL_AGENTS,
-     "happened": [
-         "B's edit is recorded first, on branch b. Then A changes total() on branch a. Nothing is merged.",
-         "Every worktree records into the same graph, so when A edits, the graph already holds B's call to the "
-         "old total().",
-         "The hook that runs after A's edit finds B's edit and tells A next to the edit's result. "
-         "The edit is not blocked.",
+     "outcome": [
+         ["Git", "Nothing is merged yet. Both branches are still open."],
+         ["If both merge", TYPE_ERROR],
      ],
      "told": {"to": "Agent A", "when": "right after A's edit"},
      "params": {"name": "total", "symbol": "pricing.py#total", "branch": "a", "now": "now:main:a", "fork": "fork:main:a"},
      "steps": [
-         {"say": "B's edit, on branch b, RESTS_ON total(price), the version it calls.",
-          "cypher": "MATCH (e:ToolCall {branch: 'b'})-[d:RESTS_ON]->(v:SymbolVersion {name: 'total'})\n"
-                    "RETURN e.id AS edit, e.path AS file, d.callers AS callers, v.key AS rests_on"},
-         {"say": "Later, A's edit on branch a REPLACED that same version and WROTE total(price, tax).",
-          "cypher": "MATCH (e:ToolCall {branch: 'a'})-[r:REPLACED|WROTE]->(v:SymbolVersion {name: 'total'})\n"
-                    "RETURN e.id AS edit, type(r) AS how, v.key AS version\nORDER BY how"},
-         {"say": "Right after the edit, the hook asks: which edits on other branches rest on a version this edit "
-                 "replaced? This is the question, cut down from OTHERS in premise/check.py.",
+         {"title": "Who was asked what", "say": "This time B works first. Each session is a node, linked to its prompt.",
+          "terms": ASKED, "cypher": SESSIONS},
+         {"title": "B calls total()", "say": "B's edit wrote print_receipt(), which calls total(price), version 1. "
+                                             "So B's edit rests on that version.",
+          "terms": CALLED | {"RESTS_ON": "B's edit relies on this version of total()"},
+          "cypher": "MATCH (e:ToolCall {branch: 'b'})-[:RESTS_ON]->(v:SymbolVersion {name: 'total'})\n"
+                    "MATCH (e)-[:WROTE]->(c:SymbolVersion)-[:CALLS]->(v)\n"
+                    "RETURN e.id AS edit, c.key AS wrote, v.key AS rests_on"},
+         {"title": "A changes total()", "say": "Then A, on its own branch, replaces total(price), version 1, with "
+                                               "total(price, tax), version 2. Nothing is merged.",
+          "terms": EDITED, "cypher": CHANGE_TOTAL},
+         {"title": "A hook asks the graph", "say": "Right after A's edit, a hook asks: does an edit on another branch "
+                                                   "rest on the version A just replaced? It finds B's edit and the "
+                                                   "caller it wrote.", "terms": {},
           "cypher": "MATCH (me:ToolCall {branch: 'a'})-[:REPLACED]->(was:SymbolVersion)<-[d:RESTS_ON]-(e:ToolCall)\n"
                     "WHERE e.branch <> me.branch\n"
                     "MATCH (e)-[:WROTE]->(c:SymbolVersion) WHERE c.name IN d.callers\n"
                     "RETURN me.id AS changed_by, was.key AS replaced, e.id AS other_edit, e.branch AS branch, "
                     "c.key AS caller"},
-         {"say": "A was told, and a WARNED edge from A's edit to B's caller records it, so A is not told twice.",
+         {"title": "A is told", "say": "Premise tells A at once and records a WARNED link from A's edit to B's "
+                                       "caller, so A is told only once.",
+          "terms": {"WARNED": "A was told about this caller on another branch"},
           "cypher": "MATCH (e:ToolCall)-[w:WARNED]->(c:SymbolVersion)\n"
                     "RETURN e.id AS edit, w.callee AS about, c.key AS caller"},
      ]},
-    {"name": "caller-first", "build": caller_first, "tab": "Caller first", "landed": "b",
-     "title": "B's call lands on main first. A, who changed total(), is told.",
-     "adds": "The other direction. The agent that changed the function is told which callers on main it breaks.",
+    {"name": "caller-first", "build": caller_first, "tab": "The other order", "sub": "the caller lands first",
+     "title": "B's call lands on main first. A, who changed total(), is told.", "callee": "total",
      "agents": SMALL_AGENTS,
-     "happened": [
-         "A changes total() on branch a. After that, B writes a call to the old total() on branch b.",
-         "A was not warned at its edit: B's call did not exist yet.",
-         "B's branch lands on main first. When A's turn ends, premise check reads main, finds B's caller there "
-         "and grades it against A's total(price, tax): broken.",
+     "outcome": [
+         ["Git", "B's branch merges into main first. A's branch would merge too, with no conflict."],
+         ["After both merge", TYPE_ERROR],
      ],
      "told": {"to": "Agent A", "when": "at the end of A's turn"},
      "params": {"name": "total", "symbol": "pricing.py#total", "branch": "a", "now": "now:main:a", "fork": "fork:main:a"},
      "steps": [
-         {"say": "A's edit REPLACED total(price) and WROTE total(price, tax).",
-          "cypher": "MATCH (e:ToolCall {branch: 'a'})-[r:REPLACED|WROTE]->(v:SymbolVersion {name: 'total'})\n"
-                    "RETURN e.id AS edit, type(r) AS how, v.key AS version\nORDER BY how"},
-         {"say": "B's caller is on main now: the snapshot of main HAS it, and it CALLS total(price).",
+         {"title": "Who was asked what", "say": "Each agent session is a node, linked to the prompt it was given.",
+          "terms": ASKED, "cypher": SESSIONS},
+         {"title": "A changes total()", "say": "A's edit replaced total(price), version 1, with total(price, tax), "
+                                               "version 2. No code calls total() yet, so there is nothing to warn A about.",
+          "terms": EDITED, "cypher": CHANGE_TOTAL},
+         {"title": "B's caller lands on main", "say": "Then B wrote print_receipt(), which calls total(price), version 1, "
+                                                      "and B's branch merged into main. The snapshot of main taken at "
+                                                      "the end of A's turn holds that caller.",
+          "terms": CALLED | {"HAS": "this snapshot of main holds this version"},
           "cypher": "MATCH (:Ref {name: 'now:main:a'})-[:HAS]->(c:SymbolVersion)-[:CALLS]->(v:SymbolVersion)\n"
-                    "RETURN c.key AS caller_on_main, v.key AS calls"},
-         {"say": "That is the version A's branch replaced. A's edit BREAKS that caller, and A was told once.",
+                    "MATCH (e:ToolCall)-[:WROTE]->(c)\n"
+                    "RETURN e.id AS written_by, c.key AS caller_on_main, v.key AS calls"},
+         {"title": "A's edit breaks it", "say": "That caller calls the version A replaced. The check grades the call "
+                                                "against total(price, tax), finds it broken, and tells A.",
+          "terms": {"BREAKS": "A's change breaks this caller on main"},
           "cypher": "MATCH (e:ToolCall)-[k:BREAKS]->(c:SymbolVersion)\n"
                     "RETURN e.id AS edit, k.callee AS changed, c.key AS caller, k.told IS NOT NULL AS told"},
      ]},
-    {"name": "demo", "build": race, "tab": "Demo race", "landed": "a",
-     "title": "Three agents, three callers, and a chain of calls",
-     "adds": "More callers, code that reaches the function through another function, and an agent who is "
-             "never flagged. This is examples/demo.rl, the race premise demo records.",
+    {"name": "demo", "build": race, "tab": "A bigger race", "sub": "three agents, chains of calls",
+     "title": "A removes a parameter. B's new code still passes it, in three files.", "callee": "convert_weights",
      "agents": RACE_AGENTS,
-     "happened": [
-         "The race is modelled on two vllm pull requests that merged cleanly and broke main.",
-         "B records its edits first. Then A changes convert_weights(), and is warned right away about B's three "
-         "callers, as in example 2. Then C edits describe().",
-         "A's change lands on main. When B's turn ends, premise check finds B's three callers, and warm_up(), "
-         "which calls one of them.",
+     "outcome": [
+         ["Git", "A's branch merges into main first. B's branch would merge too, with no conflict: "
+                 "the agents changed different files."],
+         ["After both merge", "B's three callers pass input_dtype, which convert_weights() no longer takes. Python "
+                              "raises a TypeError in each, and in warm_up(), which calls one of them."],
      ],
      "told": {"to": "Agent B", "when": "at the end of B's turn"},
      "params": {"name": "convert_weights", "symbol": "kernels.py#convert_weights", "branch": "b",
                 "now": "now:main:b", "fork": "fork:main:b"},
      "steps": [
-         {"say": "Three agents, three sessions, one prompt each.", "cypher": SESSIONS},
-         {"say": "A edited convert_weights() twice. Each edit REPLACED one version and WROTE the next: the first "
-                 "version takes input_dtype, the last does not.",
+         {"title": "Who was asked what", "say": "Three agents this time, each on its own branch with its own prompt.",
+          "terms": ASKED, "cypher": SESSIONS},
+         {"title": "B writes three callers", "say": "B works first. Three of its edits write code that calls "
+                                                    "convert_weights(), version 1, which takes input_dtype. Each edit "
+                                                    "rests on that version.",
+          "terms": CALLED | {"RESTS_ON": "B's edit relies on this version of convert_weights()"},
+          "cypher": "MATCH (e:ToolCall {branch: 'b'})-[:RESTS_ON]->(v:SymbolVersion {name: 'convert_weights'})\n"
+                    "MATCH (e)-[:WROTE]->(c:SymbolVersion)-[:CALLS]->(v)\n"
+                    "RETURN e.id AS edit, e.path AS file, c.key AS wrote, v.key AS rests_on\nORDER BY edit"},
+         {"title": "A chain of calls", "say": "B also wrote warm_up(), which calls log_width(). Relate follows CALLS "
+                                              "links for up to six steps, so warm_up() reaches convert_weights() too.",
+          "terms": {"CALLS": "this code calls that version"},
+          "cypher": "MATCH (w:SymbolVersion) (()-[:CALLS]->(m:SymbolVersion)){2,6} "
+                    "(:SymbolVersion {name: 'convert_weights'})\n"
+                    "MATCH (e:ToolCall)-[:WROTE]->(w)\n"
+                    "RETURN e.id AS written_by, w.key AS caller, [x IN m | x.key] AS through\nORDER BY caller"},
+         {"title": "A changes convert_weights()", "say": "Then A edits convert_weights() twice. The first edit removes "
+                                                         "input_dtype from its parameters (version 2), the second "
+                                                         "removes the code that used it (version 3).",
+          "terms": EDITED,
           "cypher": "MATCH (e:ToolCall {branch: 'a'})-[r:REPLACED|WROTE]->(v:SymbolVersion {name: 'convert_weights'})\n"
                     "RETURN e.id AS edit, type(r) AS how, v.key AS version\nORDER BY how"},
-         {"say": "Three of B's edits RESTS_ON the old convert_weights(), through an import.",
-          "cypher": "MATCH (e:ToolCall {branch: 'b'})-[d:RESTS_ON]->(v:SymbolVersion {name: 'convert_weights'})\n"
-                    "RETURN e.id AS edit, e.path AS file, d.via AS via, d.callers AS callers, v.key AS rests_on\n"
-                    "ORDER BY edit"},
-         {"say": "Code CALLS code, version to version. A quantified path pattern follows CALLS for up to six steps: "
-                 "warm_up() reaches convert_weights() through log_width().",
-          "cypher": "MATCH (w:SymbolVersion) (()-[:CALLS]->(m:SymbolVersion)){1,6} (:SymbolVersion {name: 'convert_weights'})\n"
-                    "RETURN w.key AS caller, [x IN m | x.key] AS through\nORDER BY caller"},
-         {"say": "A's change landed on main, so the check FLAGGED B's three edits, and B was told once.",
-          "cypher": "MATCH (e:ToolCall)-[g:FLAGGED]->(v:SymbolVersion)\n"
-                    "RETURN e.id AS edit, e.path AS file, g.severity AS change, v.key AS now_on_main, "
-                    "g.told IS NOT NULL AS told\nORDER BY edit"},
-         {"say": "C edited describe(), in the same file. C's edit RESTS_ON only the describe() it changed, and main "
-                 "still HAS that version, so C is never flagged.",
+         {"title": "A is warned at once", "say": "Right after A's first edit, a hook finds B's three callers on "
+                                                 "branch b and tells A, as in example 2. A goes ahead.",
+          "terms": {"WARNED": "A was told about this caller on another branch"},
+          "cypher": "MATCH (e:ToolCall)-[w:WARNED]->(c:SymbolVersion)\n"
+                    "RETURN e.id AS edit, w.callee AS about, c.key AS caller\nORDER BY caller"},
+         {"title": "C is never flagged", "say": "C also edited kernels.py, but only describe(), and kept its "
+                                                "parameters. Main still has the describe() that C's edit relies on, "
+                                                "so C is never flagged.",
+          "terms": {"RESTS_ON": "C's edit relies on this version of describe()",
+                    "HAS": "this snapshot of main holds this version"},
           "cypher": "MATCH (e:ToolCall {branch: 'c'})-[:RESTS_ON]->(v:SymbolVersion)\n"
                     "OPTIONAL MATCH (r:Ref {name: 'now:main:c'})-[:HAS]->(v)\n"
                     "OPTIONAL MATCH (e)-[g:FLAGGED]->()\n"
                     "RETURN e.id AS edit, v.key AS rests_on, r.name AS main_has_it, count(g) AS flagged"},
+         {"title": "The check flags B's edits", "say": "A's branch merges into main. At the end of B's turn, the check "
+                                                       "finds that B's three edits rely on version 1 while main has "
+                                                       "version 3, and flags all three.",
+          "terms": {"FLAGGED": "B's edit relies on code main has changed; it points at main's version"},
+          "cypher": "MATCH (e:ToolCall)-[g:FLAGGED]->(v:SymbolVersion)\n"
+                    "RETURN e.id AS edit, e.path AS file, g.severity AS change, v.key AS now_on_main, "
+                    "g.told IS NOT NULL AS told\nORDER BY edit"},
      ]},
-    {"name": "demo-fixed", "build": fixed, "tab": "Fixed", "landed": "a",
-     "title": "B is told, merges main and fixes its three callers",
-     "adds": "How a finding closes: a later edit to the same file rests on the new version.",
-     "agents": RACE_AGENTS,
-     "happened": [
-         "The same race as example 4. B is told at the end of its turn.",
-         "B merges main and removes input_dtype from its three calls.",
-         "The findings stay in the graph as a record. premise check counts each as fixed, because a later edit "
-         "to the same file rests on the version main has now.",
+    {"name": "demo-fixed", "build": fixed, "tab": "After the fix", "sub": "the finding closes",
+     "title": "B is told, merges main and fixes its three callers.", "callee": "convert_weights",
+     "agents": FIXED_AGENTS,
+     "outcome": [
+         ["Before the fix", "B's three callers passed input_dtype, which convert_weights() on main no longer takes."],
+         ["After the fix", "Each call matches the convert_weights() on main."],
      ],
-     "told": {"to": "Agent B", "when": "at the end of B's turn"},
+     "told": {"to": "Agent B", "when": "at the end of B's turn, before the fix",
+              "note": "B did what it suggests: it merged main and updated the three calls."},
      "params": {"name": "convert_weights", "symbol": "kernels.py#convert_weights", "branch": "b",
                 "now": "now:main:b", "fork": "fork:main:b"},
      "steps": [
-         {"say": "B's three edits were FLAGGED and B was told.",
+         {"title": "B's edits were flagged", "say": "The same race as example 4. At the end of B's turn, B's three "
+                                                    "edits were flagged against convert_weights(), version 3, the "
+                                                    "version on main.",
+          "terms": {"FLAGGED": "B's edit relies on code main has changed; it points at main's version"},
           "cypher": "MATCH (e:ToolCall)-[g:FLAGGED]->(v:SymbolVersion)\n"
                     "RETURN e.id AS edit, e.path AS file, v.key AS now_on_main, g.told IS NOT NULL AS told\n"
                     "ORDER BY edit"},
-         {"say": "B's fixes are new edits. Each RESTS_ON the convert_weights() that main has now.",
+         {"title": "B fixes its callers", "say": "B merged main and edited the three files again. Each fix rests on "
+                                                 "version 3, the version main has now.",
+          "terms": {"RESTS_ON": "the fix relies on this version of convert_weights()",
+                    "HAS": "this snapshot of main holds this version"},
           "cypher": "MATCH (fix:ToolCall {branch: 'b'})-[d:RESTS_ON]->(v:SymbolVersion {name: 'convert_weights'})"
                     "<-[:HAS]-(:Ref {name: 'now:main:b'})\n"
                     "RETURN fix.id AS fix, fix.path AS file, d.callers AS callers, v.key AS rests_on\nORDER BY fix"},
-         {"say": "Each flagged edit has a later edit to the same file that rests on the new version. "
-                 "That is what closes a finding.",
+         {"title": "The findings close", "say": "Each flagged edit now has a later edit to the same file that rests "
+                                                "on the new version. The check counts the finding as fixed; the "
+                                                "record stays in the graph.", "terms": {},
           "cypher": "MATCH (e:ToolCall)-[:FLAGGED]->(v:SymbolVersion)<-[:RESTS_ON]-(fix:ToolCall)\n"
                     "WHERE fix.path = e.path AND fix.ts > e.ts\n"
                     "RETURN e.id AS flagged, fix.id AS fixed_by, fix.path AS file, v.key AS rests_on\nORDER BY flagged"},
@@ -298,7 +355,7 @@ def json_path(name):
 
 def index():
     """graph-data/index.json: the examples in order, for the page's tabs."""
-    return json.dumps([{k: ex[k] for k in ("name", "tab", "title")} for ex in EXAMPLES], indent=1) + "\n"
+    return json.dumps([{k: ex[k] for k in ("name", "tab", "sub", "title")} for ex in EXAMPLES], indent=1) + "\n"
 
 
 def record(example, where=None):

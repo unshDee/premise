@@ -10,7 +10,8 @@ never runs with a script or data a browser cached for an older one. bench/checks
 
 What it holds: every node (labels, properties) and relationship (type, start and end as node indexes, properties),
 the store's uniqueness constraints, the example's story (from examples/build.py, with each agent's prompt and code
-read from the store, and what the hook told the agent), the tour's steps with the rows Relate returns for each,
+read from the store, what Git and the merge do, and what the hook told the agent), the steps (title, caption, the
+relationship types each adds in plain words, and the query) with the rows Relate returns for each,
 the saved questions from premise/questions.cypher with this example's parameters, and, for the demo race, the
 read-only queries the docs give for examples/demo.rl.
 """
@@ -68,7 +69,7 @@ def export(ex, store, told):
         code = {r["how"]: r for r in q(CODE, {"edit": c["edit"], "name": c["name"]}) if r["how"] == "REPLACED"} | {
             r["how"]: r for r in q(CODE, {"edit": c.get("last", c["edit"]), "name": c["name"]}) if r["how"] == "WROTE"}
         assert "WROTE" in code, (ex["name"], a)
-        agents.append({k: a[k] for k in ("session", "name", "branch", "did")} | {
+        agents.append({k: a[k] for k in ("session", "name", "branch", "did", "aside") if k in a} | {
             "asked": asked[a["session"]], "path": code["WROTE"]["path"], "edit": a["code"]["edit"],
             "before": code["REPLACED"]["text"] if "REPLACED" in code else None, "after": code["WROTE"]["text"]})
     steps = []
@@ -77,10 +78,11 @@ def export(ex, store, told):
         res = [dict(r) for r in got]
         cols = list(res[0]) if res else []
         assert res, (ex["name"], s["cypher"])
-        steps.append({"say": s["say"], "cypher": s["cypher"], "columns": cols, "rows": [[r[c] for c in cols] for r in res]})
+        steps.append({k: s[k] for k in ("title", "say", "terms", "cypher")} | {
+            "columns": cols, "rows": [[r[c] for c in cols] for r in res]})
     conn.close()
     line = lambda x: json.dumps(x, sort_keys=True, ensure_ascii=False, separators=(",", ":"))
-    story = {k: ex[k] for k in ("name", "tab", "title", "adds", "happened", "landed")} | {
+    story = {k: ex[k] for k in ("name", "tab", "sub", "title", "callee", "outcome")} | {
         "source": str(Path(store).resolve().relative_to(ROOT)), "agents": agents, "told": ex["told"] | {"text": told}}
     parts = {"story": line(story), "constraints": cons, "nodes": nodes, "relationships": rels, "steps": steps,
              "questions": questions(ex["params"]), "start": start() if ex["name"] == "demo" else []}
