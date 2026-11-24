@@ -23,7 +23,7 @@ Things to know before citing it:
 ## Try it
 
 - [Interactive demo](demo.html): a browser simulation of the race that `premise demo` builds; nothing runs on the visitor's machine
-- [Graph explorer](graph.html): five example races between agents, from one function and one caller to the demo race (examples/*.rl), each told as a story, drawn, and walked through in steps with the Cypher query behind each; Relate compiled to WebAssembly runs them on a JSON copy of each store in the browser, along with the saved questions an agent asks
+- [Graph explorer](graph.html): five example races between agents, from one function and one caller to the demo race (examples/*.rl), each told step by step: first the code the agents changed and what breaks after the merge, then the graph drawn a few nodes at a time with the Cypher query behind each step, then the exact message the agent was given; Relate compiled to WebAssembly runs them on a JSON copy of each store in the browser, along with the saved questions an agent asks
 - [Source](https://github.com/unshDee/premise): `git clone`, then `premise demo --watch` replays the race on a local page
 
 ## Optional

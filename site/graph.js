@@ -1,13 +1,14 @@
-// The graph page. Each example (graph-data/<name>.json, written by examples/build.py from examples/<name>.rl) is told as a
-// story, drawn as an SVG, walked through with real queries whose rows came from the store, and loaded into Relate
-// compiled to WebAssembly (relate/, @relate/relate-wasm 1.0.1), which runs each step's query again and any Cypher typed here.
+// The graph page. Each example (graph-data/<name>.json, written by examples/build.py from examples/<name>.rl) is told as
+// a guided story: first the code the agents changed, then the graph Premise recorded, drawn one step at a time with the
+// query behind each step, then what the agent was told. Relate compiled to WebAssembly (relate/, @relate/relate-wasm
+// 1.0.1) loads the same graph, runs each step's query again and any Cypher typed here.
 const $ = (id) => document.getElementById(id);
 const SVGNS = 'http://www.w3.org/2000/svg';
 const WASM_BYTES = 6932319;   // relate/relate_bg.wasm, unpacked; the progress total when the response is compressed
 const REDUCED = matchMedia('(prefers-reduced-motion: reduce)');
 // The page loads graph.js?v=<hash of this script and the data> (site/graph_export.py stamps it). Ask for the data with
 // the same version, so a browser never pairs this script with data it cached for another one.
-const BUILD = '4c870d294a06';   // stamped by site/graph_export.py with the same version the page asks for
+const BUILD = 'fe95d0b861c9';   // stamped by site/graph_export.py with the same version the page asks for
 const V = new URL(import.meta.url).searchParams.get('v');
 // A page from one deploy and this script from another: say so instead of failing halfway.
 const MISMATCH = Boolean(V && BUILD && V !== BUILD);
@@ -35,43 +36,46 @@ function el(tag, attrs, parent) {
   return e;
 }
 
-// ---- what each kind of node and relationship is, in words (the schema in docs.md, "How Relate is used") ------
-const KIND = {
-  Session: ['ses', 'one agent session'], Prompt: ['prm', 'what the agent was asked'],
-  ToolCall: ['', 'one tool call: a Read, or an edit (Edit, Write, Bash)'],
-  SymbolVersion: ['', 'one version of a function, class or top-level code'],
-  Symbol: ['sym', 'a function or class in a file, across its versions'],
-  Ref: ['ref', 'a snapshot of main, taken by premise check: where a branch forked, or now'],
+// ---- what each kind of node and relationship is, in plain words (the schema in docs.md, "How Relate is used") ----
+const KIND = {   // [what the key calls it, what it is, swatch class]
+  Session: ['Agent', 'one agent session', 'ses'], Prompt: ['Prompt', 'what the agent was asked', 'prm'],
+  ToolCall: ['Edit or read', 'one tool call an agent made', 'call'],
+  SymbolVersion: ['Code version', 'one version of a function, or of the code outside functions', 'ver'],
+  Symbol: ['Function', 'a function across all its versions', 'sym'],
+  Ref: ['Snapshot of main', 'what main held when the check ran', 'ref'],
 };
 const REL = {
   ASKED: ['#7a7e85', 'the session was given this prompt'],
-  MADE: ['#7a7e85', 'the session made this tool call'],
-  READ: ['#6b6f76', 'the tool call read this version'],
+  MADE: ['#7a7e85', 'the agent made this edit or read'],
+  READ: ['#6b6f76', 'the read saw this version'],
   WROTE: ['#6aab73', 'the edit wrote this version'],
-  REPLACED: ['#f75464', 'the edit replaced this version'],
-  RESTS_ON: ['#f2c55c', 'the edit calls this version of a function'],
-  CALLS: ['#56a8f5', 'this version of the code calls that one'],
-  HAS_VERSION: ['#9da0a8', 'the function and each version of it'],
+  REPLACED: ['#f75464', 'the edit removed this version'],
+  RESTS_ON: ['#f2c55c', 'the edit relies on this version'],
+  CALLS: ['#56a8f5', 'this code calls that version'],
+  HAS_VERSION: ['#9da0a8', 'the function and each of its versions'],
   HAS: ['#8a8e96', 'this snapshot of main holds this version'],
-  FLAGGED: ['#f0705a', 'the edit rests on code main has changed since; it points at main\'s version'],
-  BREAKS: ['#e0559b', 'the change in this edit breaks this caller on main'],
-  WARNED: ['#c792ea', 'the edit\'s agent was told about this caller on another branch'],
+  FLAGGED: ['#f0705a', 'the edit relies on code main has changed; it points at main\'s version'],
+  BREAKS: ['#e0559b', 'this edit\'s change breaks this caller on main'],
+  WARNED: ['#c792ea', 'the agent was told about this caller on another branch'],
 };
 const TOLD = new Set(['FLAGGED', 'BREAKS', 'WARNED']);   // drawn dashed: Premise told an agent
-const HIDDEN = new Set(['READ', 'HAS']);                 // start hidden; shown when lit
+const CONTEXT = new Set(['MADE', 'ASKED']);              // drawn whenever both ends are: who made what
 const ORDER = Object.keys(REL);
 const BRANCH = { a: '#56a8f5', b: '#b189f5', c: '#4fbfb0' };
+const VERB = { Read: 'reads', Edit: 'edits', Write: 'writes', Bash: 'runs a command on', apply_patch: 'patches' };
+const AGAIN = ['', ' again', ' a third time', ' a fourth time'];
 
 // ---- state ------------------------------------------------------------------------------------------------------
-let G = null;                // the current example: data, index, layout
+let G = null;                // the current example: data, index, steps, layout
 let mod = null, db = null, trapped = false, isTrap = (e) => e instanceof WebAssembly.RuntimeError;
 const cache = new Map();     // example name -> parsed data
 let order = [];              // examples, in the order of graph-data/index.json
+// mode: 'tour' (a step of the story) or 'result' (the rows of a question asked in the console, on the whole graph)
 const state = { step: 0, mode: 'tour', rows: [], ctx: [], allowed: null, row: -1, sel: -1 };
 
 // ---- data -------------------------------------------------------------------------------------------------------
 function index(data) {
-  const g = { data, story: data.story, reads: false, byWasm: new Map() };
+  const g = { data, story: data.story, byWasm: new Map() };
   g.KEY = Object.fromEntries(data.constraints.map((c) => [c.label, c.property]));
   g.N = data.nodes.map((n, i) => ({ i, labels: n.labels, label: n.labels[0], p: n.properties, key: n.properties[g.KEY[n.labels[0]]] }));
   g.R = data.relationships.map((r, j) => ({ j, type: r.type, s: r.start, e: r.end, p: r.properties }));
@@ -86,143 +90,199 @@ function index(data) {
   g.idx = new Map(g.named);
   g.N.forEach((n) => { if (n.label === 'SymbolVersion') for (const s of [n.p.hash, n.p.text]) if (typeof s === 'string' && s.length > 2) (g.idx.get(s) || g.idx.set(s, []).get(s)).push(n.i); });
   g.agent = Object.fromEntries(data.story.agents.map((a) => [a.session, a]));
+  G = g;
+  // The story: the code first, then one step per query, then what the agent was told.
+  g.steps = [{ kind: 'situation', title: 'What the agents did' },
+    ...data.steps.map((s, j) => ({ kind: 'graph', j, title: s.title })),
+    { kind: 'told', title: `What ${short(data.story.told.to)} was told` }];
+  // What each query step lights, and the step at which each node and relationship first appears.
+  g.lit = data.steps.map(lightStep);
+  g.firstN = new Map(); g.firstR = new Map();
+  g.lit.forEach(({ lit, litR }, j) => {
+    lit.forEach((i) => { if (!g.firstN.has(i)) g.firstN.set(i, j); });
+    litR.forEach((r) => { if (!g.firstR.has(r)) g.firstR.set(r, j); });
+  });
+  names();
   return g;
 }
 const other = (j, i) => (G.R[j].s === i ? G.R[j].e : G.R[j].s);
 const nbrs = (i, type) => G.adj[i].filter((j) => G.R[j].type === type).map((j) => other(j, i));
-const agentOf = (n) => {   // the agent a node belongs to: its session, or the session that made the tool call
-  const sid = n.label === 'Session' ? n.key : n.label === 'ToolCall' ? nbrs(n.i, 'MADE').map((i) => G.N[i].key)[0] : n.label === 'Prompt' ? nbrs(n.i, 'ASKED').map((i) => G.N[i].key)[0] : null;
-  return G.agent[sid] || (sid ? { name: sid, branch: '' } : null);
-};
+const short = (name) => String(name || '').replace(/^Agent /, '');
+const sessionOf = (n) => (n.label === 'Session' ? n.key : n.label === 'ToolCall' ? nbrs(n.i, 'MADE').map((i) => G.N[i].key)[0] : n.label === 'Prompt' ? nbrs(n.i, 'ASKED').map((i) => G.N[i].key)[0] : null);
+const agentOf = (n) => { const sid = sessionOf(n); return G.agent[sid] || (sid ? { name: sid, branch: '' } : null); };
+const byBranch = (b) => Object.values(G.agent).find((a) => a.branch === b);
 const isRead = (n) => n.label === 'ToolCall' && n.p.tool === 'Read';
-const shown = (i) => !isRead(G.N[i]) || G.reads;
 
-// ---- layout -----------------------------------------------------------------------------------------------------
-const CH = 7.25, NH = 22, PITCH = 28, TOP = 46, VMAX = 21;
-const tw = (s) => Math.ceil(s.length * CH) + 18;
+// ---- names on the drawing: plain words, the same in every step --------------------------------------------------
 const clip = (s, n) => (s.length > n ? s.slice(0, n - 1) + '…' : s);
-// Labels for the versions of one function, oldest first. Short signatures are shown whole: v1 total(price),
-// v2 total(price, tax). When they do not fit, each version says what differs from its neighbour: v1 with input_dtype,
-// v2 −input_dtype, v3 new body. A label never hides the change between two versions behind an ellipsis.
+function params(text) {
+  const m = (text || '').split('\n')[0].match(/^\s*(?:async\s+)?def\s+\w+\s*\(([^)]*)\)/);
+  return m ? m[1].split(',').map((s) => s.trim().split(/[=:]/)[0].trim()).filter(Boolean) : null;
+}
+// When each version was first recorded: the edit that wrote it, or the first call that touched it.
+function first(i) {
+  const tsOf = (k) => G.N[k].p.ts, w = G.adj[i].find((j) => G.R[j].type === 'WROTE' && G.R[j].e === i);
+  return w != null ? tsOf(G.R[w].s) : G.adj[i].map((j) => tsOf(other(j, i))).filter((t) => t != null).reduce((a, t) => (a == null || t < a ? t : a), null);
+}
+const after = (a, b) => (a == null ? (b == null ? 0 : 1) : b == null ? -1 : cmp(a, b));
+// Versions of one function, oldest first: total(price), version 1 and total(price, tax), version 2. When the signature
+// is long, the name and what changed: convert_weights(), version 2: no input_dtype.
 function vlabels(vs) {
-  const N = G.N;
-  const params = (i) => {
-    const m = (N[i].p.text || '').split('\n')[0].match(/^\s*(?:async\s+)?def\s+\w+\s*\(([^)]*)\)/);
-    return m ? m[1].split(',').map((s) => s.trim().split(/[=:]/)[0].trim()).filter(Boolean) : null;
-  };
-  const whole = (i) => {
-    const p = N[i].p, short = (p.name || '').split('.').pop();
-    if (p.kind === 'file') return 'whole file';
-    if (p.name === '<module>') return 'top-level code';
-    const ps = params(i);
-    return ps ? `${short}(${ps.join(', ')})` : /^\s*class\b/.test(p.text || '') ? `class ${short}` : `${short}()`;
-  };
-  const full = vs.map(whole);
-  const minus = (a, b) => a.filter((x) => !b.includes(x));
+  const N = G.N, minus = (a, b) => a.filter((x) => !b.includes(x));
   return vs.map((i, k) => {
-    const v = `v${k + 1} `, ps = params(i), prev = k ? params(vs[k - 1]) : null, next = k + 1 < vs.length ? params(vs[k + 1]) : null;
-    if (k && full[k] === full[k - 1]) return v + (ps ? 'new body' : 'changed');
-    if (full.every((f) => f.length + 3 <= VMAX)) return v + full[k];
-    if (ps && prev) {
-      const d = [...minus(prev, ps).map((x) => '−' + x), ...minus(ps, prev).map((x) => '+' + x)].join(' ');
-      if (d) return v + clip(d, VMAX - 3);
-    }
-    if (ps && next && minus(ps, next).length) return v + clip('with ' + minus(ps, next).join(', '), VMAX - 3);
-    const sh = (N[i].p.name || '').split('.').pop() + '(…)';   // nothing differs in the signature: name it, and keep it short
-    return v + (full[k].length + 3 <= VMAX ? full[k] : sh.length + 3 <= VMAX ? sh : clip(full[k], VMAX - 3));
+    const p = N[i].p, name = clip((p.name || '').split('.').pop(), 40), ps = params(p.text);
+    const ver = vs.length > 1 ? `, version ${k + 1}` : '';
+    if (p.name === '<module>') return 'top-level code' + ver;
+    if (p.kind === 'file') return 'whole file' + ver;
+    if (!ps) return (/^\s*class\b/.test(p.text || '') ? `class ${name}` : `${name}()`) + ver;
+    const sig = `${name}(${ps.join(', ')})`;
+    if (sig.length <= 28) return sig + ver;
+    if (!ver) return `${name}()`;
+    const prev = k ? params(N[vs[k - 1]].p.text) : null, next = k + 1 < vs.length ? params(N[vs[k + 1]].p.text) : null;
+    const note = prev && minus(prev, ps).length ? 'no ' + minus(prev, ps).join(', ') : prev && minus(ps, prev).length ? 'adds ' + minus(ps, prev).join(', ') :
+      next && minus(ps, next).length ? 'has ' + minus(ps, next).join(', ') : prev ? 'new body' : '';
+    return `${name}()${ver}` + (note ? `: ${note}` : '');
   });
 }
-// Fixed and deterministic. Left: each agent's session, its prompt, and its tool calls in time order, then the snapshots
-// of main. Middle: one row per function, grouped by file, its versions left to right in the order they were first
-// recorded. Right: the function's name. Monospace text is measured as 7.25px a character, so the layout does not wait
-// for fonts.
-function layout() {
-  const { N } = G, pos = [], labels = [];
-  const tsOf = (i) => N[i].p.ts;
-  const first = (i) => {   // when a version was first recorded: the edit that wrote it, or the first call that touched it
-    const w = G.adj[i].find((j) => G.R[j].type === 'WROTE' && G.R[j].e === i);
-    return w != null ? tsOf(G.R[w].s) : G.adj[i].map((j) => tsOf(other(j, i))).filter((t) => t != null).reduce((a, t) => (a == null || t < a ? t : a), null);
-  };
-  const after = (a, b) => (a == null ? (b == null ? 0 : 1) : b == null ? -1 : cmp(a, b));
-  const sessions = N.filter((n) => n.label === 'Session').sort((a, b) => cmp(a.key, b.key));
-  const calls = new Map(sessions.map((s) => [s.i, nbrs(s.i, 'MADE').filter(shown).sort((a, b) => cmp(tsOf(a), tsOf(b)))]));
-  const tlabel = (n) => [n.key.replace(/^sess-/, ''), clip(n.p.path || '', 16)];   // the tool is in the tooltip and the Inspector
-  const refs = N.filter((n) => n.label === 'Ref').sort((a, b) => cmp(a.key.split(':').pop(), b.key.split(':').pop()) || cmp(b.key, a.key));
-  const TCW = Math.max(130, ...[...calls.values()].flat().map((i) => tw(tlabel(N[i]).join(' ')) + 14), ...refs.map((r) => tw(r.key)));
-  const LW = 28 + TCW;
+function names() {
+  const { N } = G;
+  G.name = new Map(); G.versions = new Map();
+  for (const s of N.filter((n) => n.label === 'Symbol')) {
+    const vs = nbrs(s.i, 'HAS_VERSION').sort((a, b) => after(first(a), first(b)) || a - b);
+    G.versions.set(s.i, vs);
+    vlabels(vs).forEach((l, k) => G.name.set(vs[k], l));
+  }
+  const seen = new Map();   // agent, file and read or not -> how many tool calls so far
+  N.filter((n) => n.label === 'ToolCall').sort((a, b) => cmp(a.p.ts, b.p.ts)).forEach((n) => {
+    const a = agentOf(n), who = a ? short(a.name) : n.p.branch, k = [who, n.p.path, isRead(n)].join('\0'), c = seen.get(k) || 0;
+    seen.set(k, c + 1);
+    G.name.set(n.i, `${who} ${VERB[n.p.tool] || n.p.tool} ${n.p.path}${c < AGAIN.length ? AGAIN[c] : ` (${c + 1})`}`);
+  });
+  const nows = N.filter((n) => n.label === 'Ref' && String(n.key).startsWith('now:')).length;
+  N.forEach((n) => {
+    if (n.label === 'Session') G.name.set(n.i, (G.agent[n.key] || {}).name || n.key);
+    else if (n.label === 'Prompt') G.name.set(n.i, '“' + (n.p.text || '') + '”');
+    else if (n.label === 'Symbol') G.name.set(n.i, n.p.name === '<module>' ? 'top-level code' : clip((n.p.name || n.key).split('.').pop(), 40) + '()');
+    else if (n.label === 'Ref') {
+      const [kind, , branch] = String(n.key).split(':'), who = byBranch(branch) ? short(byBranch(branch).name) : branch;
+      G.name.set(n.i, kind === 'fork' ? `main when ${who} branched` : kind === 'now' ? (nows > 1 ? `main at ${who}'s check` : 'main now') : String(n.key));
+    } else if (!G.name.has(n.i)) G.name.set(n.i, String(n.key));
+  });
+}
+const nm = (i) => G.name.get(i) || String(G.N[i].key);
+
+// ---- layout -----------------------------------------------------------------------------------------------------
+// Fixed and deterministic for a set of nodes, so a step only shows or hides nodes and nothing moves. Left: each agent,
+// its prompt and its tool calls in time order, then the snapshots of main. Middle: the versions of the code, grouped by
+// file, each function's versions one under the other. Right, on the whole graph only: the functions.
+const NH = 24, PITCH = 30, TOP = 40, GAP = 150;
+let measure = null;
+function tw(s, mono) {
+  if (!measure) measure = document.createElement('canvas').getContext('2d');
+  measure.font = mono ? '12px "JetBrains Mono", ui-monospace, Menlo, monospace' : '500 12px Inter, system-ui, -apple-system, sans-serif';
+  return Math.ceil(measure.measureText(s).width) + 20;
+}
+const mono = (n) => n.label === 'SymbolVersion' || n.label === 'Symbol';
+const dotted = (n) => n.label === 'ToolCall' || n.label === 'Session';
+function layout(S) {
+  const { N } = G, pos = [], labels = [], has = (i) => S.has(i);
+  const col1 = [];
+  for (const s of N.filter((n) => n.label === 'Session').sort((a, b) => cmp(a.key, b.key))) {
+    const rows = [s.i, ...nbrs(s.i, 'ASKED'), ...nbrs(s.i, 'MADE').sort((a, b) => cmp(N[a].p.ts, N[b].p.ts))].filter(has);
+    if (rows.length) col1.push(rows);
+  }
+  const refs = N.filter((n) => n.label === 'Ref' && has(n.i)).sort((a, b) => cmp(a.key.split(':').pop(), b.key.split(':').pop()) || cmp(b.key, a.key));
+  const width = (i) => tw(nm(i), mono(N[i])) + (dotted(N[i]) ? 14 : 0);
+  // the prompt sits on the agent's row, right of it
+  const lead = (rows) => (N[rows[0]].label === 'Session' ? width(rows[0]) + 10 : 0);
+  const prompts = col1.flatMap((rows) => rows.filter((i) => N[i].label === 'Prompt').map((i) => lead(rows) + Math.min(280, width(i))));
+  const CW = Math.max(200, ...prompts, ...col1.flat().filter((i) => N[i].label === 'ToolCall').map((i) => width(i) + 16), ...refs.map((r) => width(r.i) + 16));
   let y = TOP;
-  for (const s of sessions) {
-    const name = (G.agent[s.key] || {}).name || s.key;
-    pos[s.i] = { x: 12, y, w: tw(name) + 16, t: [name] };
-    y += PITCH;   // the prompt on its own row, under the agent, as wide as the tool calls
-    for (const p of nbrs(s.i, 'ASKED')) { pos[p] = { x: 28, y, w: TCW, t: ['“' + clip(N[p].p.text || '', Math.floor((TCW - 24) / 7.0)) + '”'] }; y += PITCH; }
-    for (const t of calls.get(s.i)) { pos[t] = { x: 28, y, w: TCW, t: tlabel(N[t]) }; y += PITCH; }
-    y += 12;
+  for (const rows of col1) {
+    const x0 = 12 + lead(rows);
+    let used = false;   // something already sits on row y
+    for (const i of rows) {
+      const n = N[i];
+      let t = nm(i);
+      if (n.label === 'Session') pos[i] = { x: 12, y, w: width(i), t };
+      else if (n.label === 'Prompt') {
+        while (t.length > 8 && tw(t) > CW + 12 - x0) t = clip(t.slice(0, -2) + '”', t.length - 1);
+        pos[i] = { x: x0, y, w: CW + 12 - x0, t };
+      } else {
+        if (used) y += PITCH;
+        pos[i] = { x: 28, y, w: CW - 16, t };
+      }
+      used = true;
+    }
+    y += PITCH + 10;
   }
   if (refs.length) {
-    labels.push({ x: 12, y: y + 14, t: 'Snapshots of main', cls: 'colh' });
-    y += 24;
-    for (const r of refs) { pos[r.i] = { x: 28, y, w: TCW, t: [r.key] }; y += PITCH; }
+    if (S.size > 40) { labels.push({ x: 12, y: y + 12, t: 'Snapshots of main', cls: 'colh' }); y += 20; }
+    for (const r of refs) { pos[r.i] = { x: 28, y, w: CW - 16, t: nm(r.i) }; y += PITCH; }
   }
   const leftEnd = y;
-  const syms = N.filter((n) => n.label === 'Symbol');
-  const versions = new Map(syms.map((s) => [s.i, nbrs(s.i, 'HAS_VERSION').sort((a, b) => after(first(a), first(b)) || a - b)]));
-  const vl = new Map();
-  versions.forEach((vs) => vlabels(vs).forEach((l, k) => vl.set(vs[k], l)));
-  const slots = Math.max(1, ...[...versions.values()].map((v) => v.length));
-  const SW = [...Array(slots)].map((_, k) => Math.max(80, ...[...versions.values()].filter((v) => v[k] != null).map((v) => tw(vl.get(v[k])))));
-  const VX = LW + 40, SX = SW.map((w, k) => VX + SW.slice(0, k).reduce((a, b) => a + b + 8, 0)), NX = SX[slots - 1] + SW[slots - 1] + 14;
-  const slabel = (s) => clip(s.p.name === '<module>' ? 'top-level code' : s.p.name || s.key, 18);
-  const NW = Math.max(60, ...syms.map((s) => tw(slabel(s))));
+  // the code: files in the order they were first touched, functions in the order their first version was recorded
+  const syms = N.filter((n) => n.label === 'Symbol' && (has(n.i) || G.versions.get(n.i).some(has)));
   const fileT = new Map();
   N.forEach((n) => { if (n.label === 'ToolCall' && n.p.path) fileT.set(n.p.path, after(fileT.get(n.p.path), n.p.ts) < 0 ? fileT.get(n.p.path) : n.p.ts); });
   const files = [...new Set(syms.map((s) => s.p.path))].sort((a, b) => after(fileT.get(a), fileT.get(b)) || cmp(a, b));
-  const symT = (s) => versions.get(s.i).map(first).reduce((a, t) => (after(a, t) <= 0 ? a : t), null);
+  const symT = (s) => G.versions.get(s.i).map(first).reduce((a, t) => (after(a, t) <= 0 ? a : t), null);
+  const VX = 12 + CW + GAP, vs = syms.flatMap((s) => G.versions.get(s.i).filter(has));
+  const VW = Math.max(120, ...vs.map(width));
+  const SX = VX + VW + 110;
   y = TOP;
   for (const f of files) {
-    labels.push({ x: VX, y: y + 12, t: f, cls: 'file' });
-    y += 18;
+    labels.push({ x: VX, y: y + 12, t: f, cls: 'file', vs: vs.filter((v) => N[v].p.path === f) });
+    y += 20;
     for (const s of syms.filter((n) => n.p.path === f).sort((a, b) => (a.p.name === '<module>') - (b.p.name === '<module>') || after(symT(a), symT(b)) || cmp(a.key, b.key))) {
-      pos[s.i] = { x: NX, y, w: tw(slabel(s)), t: [slabel(s)] };
-      versions.get(s.i).forEach((v, k) => { pos[v] = { x: SX[k], y, w: SW[k], t: [vl.get(v)] }; });
-      y += PITCH;
+      const y0 = y;
+      for (const v of G.versions.get(s.i).filter(has)) { pos[v] = { x: VX, y, w: width(v), t: nm(v) }; y += PITCH; }
+      if (has(s.i)) { pos[s.i] = { x: SX, y: y0, w: width(s.i), t: nm(s.i) }; if (y === y0) y += PITCH; }
     }
     y += 8;
   }
   const midEnd = y;
   let ox = 12; y = Math.max(leftEnd, midEnd) + 10;   // anything the schema above does not place, so nothing is dropped
-  N.forEach((n) => { if (!pos[n.i] && shown(n.i)) { const t = clip(String(n.key), 24); pos[n.i] = { x: ox, y, w: tw(t), t: [t] }; ox += pos[n.i].w + 8; } });
-  const W = Math.max(NX + NW + 12, ox);
+  N.forEach((n) => { if (!pos[n.i] && has(n.i)) { const t = clip(nm(n.i), 24); pos[n.i] = { x: ox, y, w: tw(t, true), t }; ox += pos[n.i].w + 8; } });
+  const right = Math.max(...pos.filter(Boolean).map((p) => p.x + p.w));
+  const W = Math.max(right + 100, ox);   // room on the right for the loops between versions and their names
   const H = (ox > 12 ? y + PITCH : Math.max(leftEnd, midEnd)) + 4;
-  labels.push({ x: 12, y: 24, t: 'Agents, prompts and tool calls', cls: 'colh' }, { x: VX, y: 24, t: 'Versions of the code', cls: 'colh' },
-    { x: NX, y: 24, t: 'Functions', cls: 'colh' });
-  Object.assign(G, { pos, W, H, vl });
+  labels.push({ x: 12, y: 22, t: 'Agents and what they did', cls: 'colh' }, { x: VX, y: 22, t: 'The code, version by version', cls: 'colh', vs });
+  if (syms.some((s) => has(s.i))) labels.push({ x: SX, y: 22, t: 'Functions', cls: 'colh' });
+  Object.assign(G, { pos, W, H });
   return labels;
 }
 
 function edgePath(r, k, n) {
   const { pos, N } = G, a = pos[r.s], b = pos[r.e], off = (k - (n - 1) / 2) * 5, ay = a.y + NH / 2 + off, by = b.y + NH / 2 + off;
-  if ((r.type === 'MADE' || r.type === 'ASKED') && N[r.s].label === 'Session') return `M${a.x + 11},${a.y + NH} V${by} H${b.x}`;
-  if (r.type === 'ASKED' && Math.abs(a.y - b.y) < 2) return `M${a.x + a.w},${ay} H${b.x}`;
-  const sameCol = N[r.s].label === 'SymbolVersion' && N[r.e].label === 'SymbolVersion' && Math.abs(a.x - b.x) < 2;
+  if (Math.abs(a.y - b.y) < 2 && b.x >= a.x + a.w) return `M${a.x + a.w},${ay} H${b.x}`;
+  if (CONTEXT.has(r.type) && N[r.s].label === 'Session') return `M${a.x + 11},${a.y + NH} V${by} H${b.x}`;
+  const sameCol = Math.abs(a.x - b.x) < 2;
   if (!sameCol && b.x >= a.x + a.w) { const m = (a.x + a.w + b.x) / 2; return `M${a.x + a.w},${ay} C${m},${ay} ${m},${by} ${b.x},${by}`; }
   if (!sameCol && b.x + b.w <= a.x) { const m = (a.x + b.x + b.w) / 2; return `M${a.x},${ay} C${m},${ay} ${m},${by} ${b.x + b.w},${by}`; }
-  const d = 22 + Math.abs(by - ay) * 0.1;
-  return `M${a.x},${ay} C${a.x - d},${ay} ${b.x - d},${by} ${b.x},${by}`;
+  // two versions in the same column: a loop on the right, away from the edges that come in from the left
+  const d = 46 + Math.abs(by - ay) * 0.15, ax = a.x + a.w, bx = b.x + b.w;
+  return `M${ax},${ay} C${ax + d},${ay} ${bx + d},${by} ${bx},${by}`;
 }
 
+// The drawing holds every node that can appear: those the steps name, or all of them for the whole graph. paint()
+// shows, hides and lights them per step.
 function draw() {
-  const labels = layout(), svg = $('svg'), { N, R, pos } = G;
+  const S = G.whole ? new Set(G.N.map((n) => n.i)) : new Set(G.firstN.keys());
+  const labels = layout(S), svg = $('svg'), { N, R, pos } = G;
   svg.replaceChildren();
   svg.setAttribute('viewBox', `0 0 ${G.W} ${G.H}`);
+  svg.classList.toggle('whole', G.whole);
   applyZoom();
   const defs = el('defs', {}, svg);
   for (const [t, [c]] of Object.entries(REL)) {
     const m = el('marker', { id: 'm-' + t, viewBox: '0 0 8 8', refX: 7, refY: 4, markerWidth: 6, markerHeight: 6, orient: 'auto' }, defs);
     el('path', { d: 'M0,0 L8,4 L0,8 z', fill: c }, m);
   }
-  for (const l of labels) el('text', { x: l.x, y: l.y, class: l.cls }, svg).textContent = l.t;
+  G.heads = labels.filter((l) => l.vs);   // a heading over versions shows once one of them does
+  for (const l of labels) (l.el = el('text', { x: l.x, y: l.y, class: l.cls }, svg)).textContent = l.t;
   const eg = el('g', {}, svg), ng = el('g', {}, svg);
+  G.lg = el('g', { class: 'elabs', 'aria-hidden': 'true' }, svg);
   const par = new Map();
   R.forEach((r) => {
     r.el = null;
@@ -233,69 +293,57 @@ function draw() {
     const r = R[j], c = (REL[r.type] || ['#9da0a8'])[0];
     r.el = el('path', { d: edgePath(r, k, group.length), class: 'e', stroke: c, 'marker-end': REL[r.type] ? `url(#m-${r.type})` : '' }, eg);
     if (TOLD.has(r.type)) r.el.setAttribute('stroke-dasharray', r.type === 'WARNED' ? '2 3' : '6 3');
-    if (G.off.has(r.type)) r.el.classList.add('off');
   });
-  // Nodes go into the DOM in reading order (column, row, slot), which is also the Tab order.
-  const col = (n) => ({ Session: 0, Prompt: 0, ToolCall: 0, SymbolVersion: 1, Symbol: 1, Ref: 0 }[n.label] ?? 3);
+  // Nodes go into the DOM in reading order (column, row), which is also the Tab order.
   N.forEach((n) => { n.el = null; });
-  N.filter((n) => pos[n.i]).sort((a, b) => col(a) - col(b) || pos[a.i].y - pos[b.i].y || pos[a.i].x - pos[b.i].x).forEach((n) => {
+  N.filter((n) => pos[n.i]).sort((a, b) => pos[a.i].x - pos[b.i].x || pos[a.i].y - pos[b.i].y).forEach((n) => {
     const p = pos[n.i];
-    const g = n.el = el('g', { class: `n k-${n.label}` + (isRead(n) ? ' read' : ''), transform: `translate(${p.x},${p.y})`, tabindex: 0, role: 'button',
-      'aria-label': plain(n) }, ng);
+    const g = n.el = el('g', { class: `n k-${n.label}`, transform: `translate(${p.x},${p.y})`, tabindex: 0, role: 'button', 'aria-label': plain(n) }, ng);
     el('title', {}, g).textContent = plain(n);
-    el('rect', { width: p.w, height: NH, rx: n.label === 'Session' ? 11 : 6 }, g);
-    let tx = 9;
-    if (n.label === 'ToolCall' || n.label === 'Session') {
+    el('rect', { width: p.w, height: NH, rx: n.label === 'Session' ? 12 : 6 }, g);
+    let tx = 10;
+    if (dotted(n)) {
       const b = n.label === 'Session' ? (G.agent[n.key] || {}).branch : n.p.branch;
-      el('circle', { cx: 11, cy: NH / 2, r: n.label === 'Session' ? 5 : 3.5, fill: BRANCH[b] || '#9da0a8' }, g);
-      tx = 22;
+      el('circle', { cx: 12, cy: NH / 2, r: n.label === 'Session' ? 5 : 3.5, fill: BRANCH[b] || '#9da0a8' }, g);
+      tx = 24;
     }
-    const t = el('text', { x: tx, y: 15 }, g);
-    if (p.t.length > 1) { el('tspan', { class: 'tool' }, t).textContent = p.t[0] + ' '; el('tspan', {}, t).textContent = p.t[1]; } else t.textContent = p.t[0];
+    el('text', { x: tx, y: 16 }, g).textContent = p.t;
     g.addEventListener('click', () => select(n.i === state.sel ? -1 : n.i));
     g.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); select(n.i === state.sel ? -1 : n.i); } });
   });
-  paint(false);
 }
 
 // ---- words ------------------------------------------------------------------------------------------------------
-function vname(i) { return G.vl.get(i) || G.N[i].key; }
 function plain(n) {   // one line, for the node's accessible name and tooltip
   const a = agentOf(n);
   switch (n.label) {
-    case 'Session': return `${a ? a.name : n.key}'s session (${n.key})`;
+    case 'Session': return `${nm(n.i)}, on branch ${a ? a.branch : '?'}`;
     case 'Prompt': return `What ${a ? a.name : 'the agent'} was asked: “${n.p.text}”`;
-    case 'ToolCall': return `${n.p.tool} by ${a ? a.name : n.p.branch} on branch ${n.p.branch}: ${n.p.path} (${n.key})`;
-    case 'SymbolVersion': return `${vname(n.i)}, a version of ${n.p.name === '<module>' ? 'the top-level code' : n.p.name} in ${n.p.path}`;
-    case 'Symbol': return n.p.name === '<module>' ? `The top-level code of ${n.p.path}` : `${n.p.name}, in ${n.p.path}`;
-    case 'Ref': return refWords(n);
+    case 'ToolCall': return `${nm(n.i)}, on branch ${n.p.branch}`;
+    case 'SymbolVersion': return `${nm(n.i)}, in ${n.p.path}`;
+    case 'Symbol': return `${nm(n.i)}, in ${n.p.path}, across its versions`;
+    case 'Ref': return nm(n.i) + ': a snapshot the check took';
     default: return `${n.label} ${n.key}`;
   }
 }
-function refWords(n) {
-  const [kind, base, branch] = String(n.key).split(':');
-  return kind === 'now' ? `Main as it is now, snapshotted by premise check for branch ${branch}` :
-    kind === 'fork' ? `Main at the commit where branch ${branch} forked, snapshotted by premise check` : `Snapshot ${n.key} of ${base}`;
-}
 function sentence(n) {   // what the node is, in words, for the details panel
   const a = agentOf(n), who = a ? a.name : 'an agent';
-  const verb = { Read: 'read', Edit: 'edited', Write: 'wrote', Bash: 'changed through a shell command', apply_patch: 'patched' };
   switch (n.label) {
-    case 'Session': return [`${who}'s session. `, `It was asked one thing and made ${nbrs(n.i, 'MADE').length} tool calls on branch ${a ? a.branch : '?'}.`];
-    case 'Prompt': return [`What ${who} was asked: `, `“${n.p.text}”`];
+    case 'Session': return `${who}'s session, on branch ${a ? a.branch : '?'}. It was asked one thing and made ${nbrs(n.i, 'MADE').length} tool calls, reads included.`;
+    case 'Prompt': return `What ${who} was asked: “${n.p.text}”`;
     case 'ToolCall': {
-      const wrote = nbrs(n.i, 'WROTE').map(vname), rests = G.adj[n.i].filter((j) => G.R[j].type === 'RESTS_ON' && G.R[j].s === n.i).map((j) => vname(G.R[j].e));
-      return [`${n.p.tool === 'Read' ? 'A Read' : 'An edit'} by ${who} on branch ${n.p.branch}: `, `${verb[n.p.tool] || n.p.tool} ${n.p.path}.` +
-        (wrote.length ? ` It wrote ${wrote.join(', ')}.` : '') + (rests.length ? ` It rests on ${rests.join(', ')}.` : '')];
+      const wrote = nbrs(n.i, 'WROTE').map(nm), rests = G.adj[n.i].filter((j) => G.R[j].type === 'RESTS_ON' && G.R[j].s === n.i).map((j) => nm(G.R[j].e));
+      return `${isRead(n) ? 'A read' : 'An edit'} by ${who} on branch ${n.p.branch}, in ${n.p.path}.` +
+        (wrote.length ? ` It wrote ${wrote.join('; ')}.` : '') + (rests.length ? ` It relies on ${rests.join('; ')}.` : '');
     }
     case 'SymbolVersion': {
-      const by = G.adj[n.i].filter((j) => G.R[j].type === 'WROTE').map((j) => G.N[G.R[j].s].key);
-      const what = n.p.name === '<module>' ? `the top-level code of ${n.p.path} (imports and statements outside any function)` : `${n.p.name}() in ${n.p.path}`;
-      return [`${vname(n.i).split(' ')[0]}: `, `a version of ${what}, lines ${n.p.start} to ${n.p.end}. ` + (by.length ? `Written by ${by.join(', ')}.` : 'Recorded from a read or a snapshot, not written by a recorded edit.')];
+      const by = G.adj[n.i].filter((j) => G.R[j].type === 'WROTE').map((j) => nm(G.R[j].s));
+      const what = n.p.name === '<module>' ? `the code outside any function in ${n.p.path}` : `${n.p.name}() in ${n.p.path}`;
+      return `${nm(n.i)}: a version of ${what}, lines ${n.p.start} to ${n.p.end}. ` + (by.length ? `Written when ${by.join(', ')}.` : 'Recorded from a read or a snapshot, not written by a recorded edit.');
     }
-    case 'Symbol': return [n.p.name === '<module>' ? 'Top-level code ' : `Function ${n.p.name}() `, `in ${n.p.path}, with ${nbrs(n.i, 'HAS_VERSION').length} recorded versions.`];
-    case 'Ref': return [refWords(n) + '. ', `It holds ${nbrs(n.i, 'HAS').length} versions of the code in the files the check looked at.`];
-    default: return [n.label + ' ', String(n.key)];
+    case 'Symbol': return `${nm(n.i)} in ${n.p.path}, with ${nbrs(n.i, 'HAS_VERSION').length} recorded versions.`;
+    case 'Ref': return `${nm(n.i)}: a snapshot of main the check took. It holds ${nbrs(n.i, 'HAS').length} versions of the code in the files the check looked at.`;
+    default: return `${n.label} ${n.key}`;
   }
 }
 
@@ -303,25 +351,25 @@ function inspect() {
   const box = $('insp'), i = state.sel;
   box.replaceChildren();
   $('insp-close').hidden = i < 0;
-  $('insp-h').textContent = i < 0 ? 'Inspector: how to read the drawing' : `Inspector: ${G.N[i].label}`;
+  $('insp-h').textContent = i < 0 ? 'Key' : 'Details';
   if (i < 0) return box.append(key());
   const n = G.N[i];
-  const [lead, rest] = sentence(n);
-  box.append(h('p', { class: 'say' }, [h('b', { text: lead }), rest]));
+  box.append(h('p', { class: 'say' }, sentence(n)));
   if (n.label === 'SymbolVersion' && n.p.text) box.append(h('pre', { tabindex: 0, 'aria-label': 'The code of this version', text: n.p.text }));
-  const dl = h('dl', { class: 'props', 'aria-label': 'Properties' });
+  box.append(h('h3', { class: 'sub', text: 'In the graph' }));
+  const dl = h('dl', { class: 'props', 'aria-label': 'Type, id and properties' });
+  dl.append(h('dt', { text: 'type' }), h('dd', { text: n.label }));
   for (const k of Object.keys(n.p).sort()) if (!(k === 'text' && n.label === 'SymbolVersion')) dl.append(h('dt', { text: k }), h('dd', { text: fmt(n.p[k]) }));
-  box.append(h('h3', { class: 'sub', text: 'Properties' }), dl, h('h3', { class: 'sub', text: 'Relationships' }));
+  box.append(dl, h('h3', { class: 'sub', text: 'Relationships' }));
   const ul = h('ul', { class: 'links', 'aria-label': 'Relationships' });
   for (const j of G.adj[i].slice().sort((a, b) => ORDER.indexOf(G.R[a].type) - ORDER.indexOf(G.R[b].type) || a - b)) {
     const r = G.R[j], m = G.N[other(j, i)], li = h('li');
     li.style.setProperty('--c', (REL[r.type] || [''])[0]);
-    const props = Object.entries(r.p).filter(([k]) => k !== 'ts' && k !== 'told').map(([k, v]) => `${k}: ${fmt(v, false)}`);
-    li.append(r.s === i ? '→ ' : '← ', h('b', { text: r.type }), ` ${G.pos[m.i] ? plain(m) : m.label + ' ' + m.key}` + (props.length ? `  {${props.join(', ')}}` : '') + (r.p.told ? '  (told)' : ''));
+    li.append(r.s === i ? '→ ' : '← ', h('b', { text: r.type }), ' ' + nm(m.i));
     ul.append(li);
   }
   box.append(ul);
-  const q = h('button', { class: 'btn quiet', type: 'button', text: 'Query its relationships', title: 'Run a query for this node and its relationships in the Console' });
+  const q = h('button', { class: 'btn quiet', type: 'button', text: 'Query its relationships', title: 'Run a query for this node and its relationships' });
   q.addEventListener('click', () => {
     bottom('console', true);
     fill(`MATCH (n:${ident(n.label)} {${ident(G.KEY[n.label])}: $key})-[r]-(m)\nRETURN type(r) AS type, r, m\nORDER BY type, id(m)`, stringify({ key: n.key }), '');
@@ -331,36 +379,32 @@ function inspect() {
 }
 function closeNode() { const was = state.sel; select(-1); const e = G.N[was] && G.N[was].el; if (e) e.focus(); }
 
-// The key: the node kinds and relationship types this example holds, each in a few words. A type is a button that
-// shows or hides those relationships.
+// The key: only the kinds of node and relationship drawn right now, in plain words.
 function key() {
   const frag = h('div', { class: 'key' });
-  frag.append(h('p', { class: 'hint', text: 'Press a node, or Tab to it and press Enter, to see it here. Press a relationship type to show or hide it.' }),
-    h('h3', { class: 'sub', text: 'Nodes' }));
-  const labels = new Set(G.N.map((n) => n.label));
-  frag.append(h('ul', { class: 'kinds', 'aria-label': 'Node kinds' }, Object.entries(KIND).filter(([l]) => labels.has(l)).map(([l, [cls, words]]) =>
-    h('li', {}, [h('i', { class: cls }), h('span', {}, [h('b', { text: l }), ' ' + words])]))));
-  const counts = {};
-  G.R.forEach((r) => { counts[r.type] = (counts[r.type] || 0) + 1; });
-  frag.append(h('h3', { class: 'sub', text: 'Relationships' }));
-  frag.append(h('ul', { class: 'rels', 'aria-label': 'Relationship types' }, ORDER.filter((t) => counts[t]).map((t) => {
-    const on = !G.off.has(t);
-    const b = h('button', { type: 'button', 'aria-pressed': String(on), title: on ? 'Hide these' : 'Show these' },
-      [h('i', { class: TOLD.has(t) ? 'dash' : '' }), h('span', {}, [h('b', { text: t }), ` ${REL[t][1]} `, h('small', { text: `(${counts[t]})` })])]);
-    b.style.setProperty('--c', REL[t][0]);
-    b.addEventListener('click', () => {
-      G.off.has(t) ? G.off.delete(t) : G.off.add(t);
-      b.setAttribute('aria-pressed', String(!G.off.has(t))); b.title = G.off.has(t) ? 'Show these' : 'Hide these';
-      G.R.forEach((r) => { if (r.type === t && r.el) r.el.classList.toggle('off', G.off.has(t)); });
-    });
-    return h('li', {}, b);
-  })));
+  if (!graphShown()) {
+    frag.append(h('p', { class: 'hint', text: 'Use Next, or the right arrow key, to go through the example one step at a time. When the graph is drawn, press any box to see what it is here.' }));
+    return frag;
+  }
+  const kinds = new Set(G.N.filter((n) => n.el && !n.el.classList.contains('hide')).map((n) => n.label));
+  const types = new Set(G.R.filter((r) => r.el && !r.el.classList.contains('hide')).map((r) => r.type));
+  frag.append(h('p', { class: 'hint', text: 'Press a box, or Tab to it and press Enter, to see what it is.' }), h('h3', { class: 'sub', text: 'Boxes' }));
+  frag.append(h('ul', { class: 'kinds', 'aria-label': 'Kinds of node drawn' }, Object.entries(KIND).filter(([l]) => kinds.has(l)).map(([l, [what, words, cls]]) =>
+    h('li', {}, [h('i', { class: cls }), h('span', {}, [h('b', { text: what }), ' ' + words + ' ', h('small', { text: l })])]))));
+  if (types.size) {
+    frag.append(h('h3', { class: 'sub', text: 'Arrows' }));
+    frag.append(h('ul', { class: 'rels', 'aria-label': 'Kinds of relationship drawn' }, ORDER.filter((t) => types.has(t)).map((t) => {
+      const li = h('li', {}, [h('i', { class: TOLD.has(t) ? 'dash' : '' }), h('span', {}, [h('b', { text: t }), ' ' + REL[t][1]])]);
+      li.style.setProperty('--c', REL[t][0]);
+      return li;
+    })));
+  }
   return frag;
 }
 
 // ---- lighting ---------------------------------------------------------------------------------------------------
-// A tour step lights exactly the nodes whose key (or a prompt's text) a row returns, and the relationships of the types
-// its query names that join two lit nodes.
+// A step lights exactly the nodes whose key (or a prompt's text) a row returns, and the relationships of the types its
+// query names that join two lit nodes.
 const typesIn = (stmt) => new Set(G.R.map((r) => r.type).filter((t) => new RegExp(`[:|]\\s*\`?${t}\\b`).test(stripComments(stmt))));
 function lightStep(s) {
   const lit = new Set(), litR = new Set(), allowed = typesIn(s.cypher);
@@ -406,28 +450,64 @@ function lightRow(row, ctx, allowed) {
   return { lit, litR };
 }
 
+const cur = () => G.steps[state.step];
+const graphShown = () => state.mode === 'result' || cur().kind === 'graph';
+// Show the nodes and relationships up to this step, light what this step adds or names, and name its relationships.
 function paint(scroll = true) {
+  if (!graphShown()) return;
   let lit = new Set(), litR = new Set();
-  if (state.sel >= 0) {
-    lit.add(state.sel);
-    for (const j of G.adj[state.sel]) { litR.add(j); lit.add(other(j, state.sel)); }
-  } else if (state.mode === 'tour') ({ lit, litR } = lightStep(G.data.steps[state.step]));
-  else if (state.mode === 'result') {
+  const j = cur().kind === 'graph' ? cur().j : G.lit.length - 1;
+  if (state.mode === 'result') {
     const rows = state.row >= 0 ? [state.rows[state.row]] : state.rows;
-    for (const row of rows) { const o = lightRow(row, state.ctx, state.allowed); o.lit.forEach((i) => lit.add(i)); o.litR.forEach((j) => litR.add(j)); }
-  }
-  if (!G.reads && [...lit].some((i) => !shown(i))) {   // a lit Read call is drawn, not left out
-    G.reads = true; $('reads').setAttribute('aria-pressed', 'true'); return draw();
-  }
+    for (const row of rows) { const o = lightRow(row, state.ctx, state.allowed); o.lit.forEach((i) => lit.add(i)); o.litR.forEach((r) => litR.add(r)); }
+    if (!G.whole && [...lit].some((i) => !G.firstN.has(i))) { setWhole(true); return; }   // what the rows name is drawn
+  } else ({ lit, litR } = G.lit[j]);
+  const all = G.whole || state.mode === 'result';
+  const on = (i) => all || G.firstN.get(i) <= j;
+  G.N.forEach((n) => {
+    if (!n.el) return;
+    const c = n.el.classList;
+    c.toggle('hide', !on(n.i)); c.toggle('now', lit.has(n.i)); c.toggle('sel', n.i === state.sel);
+    c.toggle('fresh', !all && state.mode === 'tour' && G.firstN.get(n.i) === j && !REDUCED.matches);
+  });
+  G.R.forEach((r) => {
+    if (!r.el) return;
+    const shown = on(r.s) && on(r.e) && (all || CONTEXT.has(r.type) || G.firstR.get(r.j) <= j);
+    r.el.classList.toggle('hide', !shown); r.el.classList.toggle('now', litR.has(r.j));
+  });
+  for (const l of G.heads) l.el.classList.toggle('hide', !l.vs.some(on));
   $('svg').classList.toggle('lit', lit.size > 0);
-  G.N.forEach((n) => { if (n.el) { n.el.classList.toggle('on', lit.has(n.i)); n.el.classList.toggle('sel', n.i === state.sel); } });
-  G.R.forEach((r) => { if (r.el) r.el.classList.toggle('on', litR.has(r.j)); });
+  edgeLabels(litR);
   if (state.mode === 'result') resultNote(lit, litR);
-  if (scroll && lit.size && state.sel < 0) reveal(lit);
+  if (state.sel < 0) inspect();
+  if (scroll && lit.size) reveal(lit);
+}
+// The type of each lit relationship, written at its middle; a name that would cover another one moves along its path,
+// or is left out.
+function edgeLabels(litR) {
+  const g = G.lg, boxes = [];
+  g.replaceChildren();
+  const hit = (b) => boxes.some((o) => b.x < o.x + o.w && o.x < b.x + b.w && b.y < o.y + o.h && o.y < b.y + b.h);
+  for (const j of [...litR].sort((a, b) => a - b)) {
+    const r = G.R[j];
+    if (!r.el || r.el.classList.contains('hide') || CONTEXT.has(r.type)) continue;
+    let len = 0;
+    try { len = r.el.getTotalLength(); } catch (e) { continue; }
+    const w = tw(r.type, true) - 8, hh = 16;
+    for (const t of [0.5, 0.36, 0.64, 0.25, 0.75]) {
+      const p = r.el.getPointAtLength(len * t), b = { x: p.x - w / 2, y: p.y - hh / 2, w, h: hh };
+      if (hit(b)) continue;
+      boxes.push(b);
+      const lg = el('g', { class: 'elab', transform: `translate(${b.x},${b.y})` }, g);
+      el('rect', { width: w, height: hh, rx: 4, stroke: REL[r.type] ? REL[r.type][0] : '#9da0a8' }, lg);
+      el('text', { x: w / 2, y: 11.5, 'text-anchor': 'middle', fill: REL[r.type] ? REL[r.type][0] : '#9da0a8' }, lg).textContent = r.type;
+      break;
+    }
+  }
 }
 function reveal(lit) {   // scroll the drawing so the lit nodes are in view
   const box = $('canvas'), ps = [...lit].map((i) => G.pos[i]).filter(Boolean), s = G.s || 1;
-  if (!ps.length) return;
+  if (!ps.length || !box.clientWidth) return;
   const x0 = s * Math.min(...ps.map((p) => p.x)), x1 = s * Math.max(...ps.map((p) => p.x + p.w)), y0 = s * Math.min(...ps.map((p) => p.y)), y1 = s * Math.max(...ps.map((p) => p.y + NH));
   const br = box.getBoundingClientRect(), sr = $('svg').getBoundingClientRect();
   const ox = sr.left - br.left + box.scrollLeft, oy = sr.top - br.top + box.scrollTop;   // where the drawing sits in the scroll area
@@ -437,14 +517,18 @@ function reveal(lit) {   // scroll the drawing so the lit nodes are in view
   const at = (a, b, size, o) => Math.max(0, b - a + 40 > size ? a + o - 24 : (a + b) / 2 + o - size / 2);
   box.scrollTo({ left: inX ? box.scrollLeft : at(x0, x1, box.clientWidth, ox), top: inY ? box.scrollTop : at(y0, y1, box.clientHeight, oy), behavior: REDUCED.matches ? 'auto' : 'smooth' });
 }
+function setWhole(on) {
+  G.whole = on; $('whole').setAttribute('aria-pressed', String(on));
+  G.zoom = 'fit'; draw(); paint(false);
+}
 
-// ---- zoom: fit the editor by default, text between 11 and 15px; buttons, Ctrl or pinch with the wheel, drag to pan --
+// ---- zoom: fit the drawing by default, text between 11 and 15px; buttons, Ctrl or pinch with the wheel, drag to pan --
 const FONT = 12, FIT_MIN = 11 / FONT, FIT_MAX = 15 / FONT;
 function fitScale() {
-  const c = $('canvas'), w = c.clientWidth - 16, h = c.clientHeight - 8;
+  const c = $('canvas'), w = c.clientWidth - 16, hh = c.clientHeight - 8;
   if (w <= 0) return 1;
-  // Fit the width; fit the height too, but never below 100% for the height's sake: a tall graph scrolls down instead.
-  const s = innerWidth < 900 ? w / G.W : Math.min(w / G.W, Math.max(h / G.H, 1));
+  // Fit the width and the height; a graph too big for that at the smallest text size scrolls.
+  const s = innerWidth < 900 ? w / G.W : Math.min(w / G.W, hh / G.H);
   return Math.max(FIT_MIN, Math.min(FIT_MAX, s));
 }
 function applyZoom() {
@@ -466,7 +550,6 @@ function zoomTo(s, cx, cy) {   // keep the point (cx, cy) of the window where it
 function zoomable() {
   const c = $('canvas');
   $('zoom-fit').addEventListener('click', () => { G.zoom = 'fit'; applyZoom(); });
-  $('zoom-100').addEventListener('click', () => zoomTo(1));
   $('zoom-in').addEventListener('click', () => zoomTo(G.s * 1.2));
   $('zoom-out').addEventListener('click', () => zoomTo(G.s / 1.2));
   c.addEventListener('wheel', (e) => {   // a trackpad pinch arrives as a wheel event with ctrlKey set
@@ -489,9 +572,70 @@ function zoomable() {
   if (window.ResizeObserver) new ResizeObserver(() => { if (G && G.zoom === 'fit') applyZoom(); }).observe(c);
   else window.addEventListener('resize', () => { if (G && G.zoom === 'fit') applyZoom(); });
 }
-function select(i) { state.sel = i; paint(false); inspect(); }   // paint first: it may draw the Read calls the panel names
+function select(i) { state.sel = i; paint(false); inspect(); }
 
-// ---- the tour ---------------------------------------------------------------------------------------------------
+// ---- the story: the code first, then the graph, then what the agent was told -----------------------------------
+function diff(before, after) {   // a line diff (longest common subsequence): rows of [sign, text]
+  const a = before ? before.split('\n') : [], b = after.split('\n'), L = a.map(() => b.map(() => 0));
+  const at = (i, j) => (i < a.length && j < b.length ? L[i][j] : 0);
+  for (let i = a.length - 1; i >= 0; i--) for (let j = b.length - 1; j >= 0; j--) L[i][j] = a[i] === b[j] ? at(i + 1, j + 1) + 1 : Math.max(at(i + 1, j), at(i, j + 1));
+  const out = [];
+  let i = 0, j = 0;
+  while (i < a.length || j < b.length) {
+    if (i < a.length && j < b.length && a[i] === b[j]) { out.push([' ', a[i]]); i++; j++; } else if (i < a.length && (j >= b.length || at(i + 1, j) >= at(i, j + 1))) out.push(['-', a[i++]]); else out.push(['+', b[j++]]);
+  }
+  return out;
+}
+function marked(line, callee) {   // a line of code with each call to `callee` marked (its definition is not a call)
+  const out = [], re = new RegExp(`\\b${callee}\\(`, 'g');
+  let at = 0;
+  for (const m of line.matchAll(re)) {
+    if (line.slice(Math.max(0, m.index - 4), m.index) === 'def ') continue;
+    out.push(line.slice(at, m.index), h('mark', { text: callee }));
+    at = m.index + callee.length;
+  }
+  out.push(line.slice(at) || (out.length ? '' : ' '));
+  return out;
+}
+function code(a, callee) {
+  const d = h('div', { class: 'diff', role: 'group', tabindex: 0, 'aria-label': `${a.name}'s change to ${a.path}` }, [h('div', { class: 'f', text: `${a.path}${a.before ? '' : ', new code'}` })]);
+  for (const [sg, t] of diff(a.before, a.after)) {
+    const r = h('code', { class: 'r' + (sg === '+' ? ' add' : sg === '-' ? ' del' : ''), 'data-s': sg === ' ' ? '' : sg === '-' ? '−' : '+' }, marked(t, callee));
+    if (sg !== ' ') r.prepend(h('span', { class: 'sr', text: sg === '-' ? 'removed: ' : 'added: ' }));
+    d.append(r);
+  }
+  return d;
+}
+function situation() {
+  const s = G.story, box = $('situation');
+  // Agents in the order of the edits shown, read from the recorded tool calls.
+  const when = (a) => { const i = G.byKey.get('ToolCall\0' + a.edit); return i == null ? null : G.N[i].p.ts; };
+  const agents = s.agents.slice().sort((x, y) => after(when(x), when(y)));
+  const main = agents.filter((a) => !a.aside), aside = agents.filter((a) => a.aside);
+  const card = (a, k) => {
+    const c = h('article', { class: 'card', 'aria-label': `${a.name}, branch ${a.branch}` }, [
+      h('header', {}, [h('i', { class: 'c' }), h('b', { text: a.name }), h('span', { class: 'br', text: 'branch ' + a.branch }),
+        h('span', { class: 'chip', text: ['edits first', 'edits second', 'edits third'][k] || '' })]),
+      h('p', { class: 'asked' }, ['Asked: ', h('q', { text: a.asked })]),
+      h('p', { class: 'did', text: a.did }), code(a, s.callee)]);
+    c.style.setProperty('--c', BRANCH[a.branch] || '#9da0a8');
+    return c;
+  };
+  const out = h('dl', { class: 'outcome', 'aria-label': 'What happens' });
+  s.outcome.forEach(([t, d], k) => out.append(h('div', { class: k === s.outcome.length - 1 ? 'last' : '' }, [h('dt', { text: t }), h('dd', { text: d })])));
+  box.replaceChildren(h('div', { class: 'cards' }, main.map(card)), ...aside.map((a) => {
+    const d = h('details', { class: 'aside' }, [h('summary', {}, [h('b', { text: `Also, ${a.name}` }), ` on branch ${a.branch} was asked `, h('q', { text: a.asked }), ' ' + a.did]), code(a, s.callee)]);
+    d.style.setProperty('--c', BRANCH[a.branch] || '#9da0a8');
+    return d;
+  }), out);
+}
+function told() {
+  const t = G.story.told;
+  $('payoff').replaceChildren(h('p', { class: 'toldh' }, ['Message to ', h('b', { text: t.to }), ', ' + t.when + ':']),
+    h('pre', { class: 'told', tabindex: 0, 'aria-label': `The text Premise handed ${t.to}`, text: t.text }));
+}
+
+// ---- the steps --------------------------------------------------------------------------------------------------
 function tint(q) {   // a little colour for a Cypher statement: keywords, labels, relationship types, strings
   const out = h('pre', { class: 'q', tabindex: 0 });
   const re = /('(?:[^'\\]|\\.)*')|(\[[a-z]*:[A-Z_|]+)|(\(\s*\w*:\w+)|\b(MATCH|OPTIONAL|WHERE|RETURN|ORDER BY|WITH|AS|IN|IS NOT NULL|IS NULL|NOT|AND|OR|DISTINCT|EXISTS|count|collect|type)\b/g;
@@ -513,126 +657,102 @@ function table(cols, rows, label) {
   t.append(tb); box.append(t);
   return box;
 }
-// The walkthrough list, and the current step's query and rows in the bottom panel.
-function tour(focus) {
-  const steps = G.data.steps, ol = $('steps'), on = state.mode === 'tour';
-  ol.replaceChildren();
-  steps.forEach((s, k) => {
-    const cur = on && k === state.step;
-    const li = h('li', cur ? { 'aria-current': 'step' } : {});
-    const b = h('button', { type: 'button', tabindex: cur || (!on && k === 0) ? 0 : -1 }, [h('span', { class: 'n', text: String(k + 1), 'aria-hidden': 'true' }), h('span', { text: s.say })]);
-    b.setAttribute('aria-label', `Step ${k + 1} of ${steps.length}${cur ? ', current' : ''}: ${s.say}`);
+// The caption, the view (the code, the drawing or the message), the steps list and the step's query.
+// Every caption of an example takes the height of its tallest one, so the drawing below keeps its size and place.
+function captionHeight() {
+  const cap = $('cap');
+  cap.style.minHeight = '';
+  G.capH = 0;
+  if (innerWidth < 900) return;
+  G.capH = 0;   // only the steps that draw the graph: the code and the message have no drawing to keep still
+  G.steps.forEach((s, k) => { if (s.kind === 'graph') { caption(k, false); G.capH = Math.max(G.capH, cap.offsetHeight); } });
+}
+function caption(k, res) {
+  const st = G.steps[k], n = G.steps.length;
+  $('count').textContent = res ? 'Your own question' : `Step ${k + 1} of ${n}`;
+  const terms = $('terms');
+  terms.replaceChildren();
+  let title, say;
+  if (res) { title = 'Your question, on the whole graph'; say = 'The drawing lights what its rows name. Press Back or Next to return to the steps.'; }
+  else if (st.kind === 'situation') { title = G.story.title; say = 'What each agent was asked and the code it changed, each on its own branch. The graph comes next.'; }
+  else if (st.kind === 'told') { const t = G.story.told; title = st.title; say = `The result: the exact text Premise handed ${t.to}, ${t.when}.` + (t.note ? ' ' + t.note : ''); }
+  else {
+    const s = G.data.steps[st.j];
+    title = s.title; say = s.say;
+    for (const [t, words] of Object.entries(s.terms || {})) {
+      const d = h('div', {}, [h('dt', { text: t }), h('dd', { text: words })]);
+      d.style.setProperty('--c', (REL[t] || ['#9da0a8'])[0]);
+      terms.append(d);
+    }
+  }
+  terms.hidden = !terms.childElementCount;
+  $('step-title').textContent = title; $('say').textContent = say;
+  $('next-l').textContent = k === 0 && !res ? 'Next: the graph' : 'Next';
+}
+function render(focus) {
+  const st = cur(), n = G.steps.length, res = state.mode === 'result';
+  caption(state.step, res);
+  const view = res ? 'graph' : st.kind;
+  $('cap').style.minHeight = view === 'graph' && G.capH ? G.capH + 'px' : '';
+  $('situation').hidden = view !== 'situation'; $('payoff').hidden = view !== 'told'; $('graphview').hidden = view !== 'graph';
+  $('back').disabled = !res && state.step === 0;
+  $('next').disabled = !res && state.step === n - 1;
+  const ol = $('steps');
+  ol.replaceChildren(...G.steps.map((s, k) => {
+    const on = !res && k === state.step;
+    const b = h('button', { type: 'button', tabindex: k === state.step ? 0 : -1 }, [h('span', { class: 'n', text: String(k + 1), 'aria-hidden': 'true' }), h('span', { text: s.title })]);
+    b.setAttribute('aria-label', `Step ${k + 1} of ${n}${on ? ', current' : ''}: ${s.title}`);
     b.addEventListener('click', () => go(k, true));
     b.addEventListener('keydown', (e) => {   // up and down move between steps, as in a list
-      const to = { ArrowDown: k + 1, ArrowUp: k - 1, Home: 0, End: steps.length - 1 }[e.key];
-      if (to == null || to < 0 || to >= steps.length) return;
+      const to = { ArrowDown: k + 1, ArrowUp: k - 1, Home: 0, End: n - 1 }[e.key];
+      if (to == null || to < 0 || to >= n) return;
       e.preventDefault(); go(to, true);
     });
-    li.append(b);
-    ol.append(li);
-  });
-  $('walk-pos').textContent = on ? `${state.step + 1} / ${steps.length}` : `${steps.length} steps`;
-  $('back').disabled = on && state.step === 0;
-  $('next').disabled = on && state.step === steps.length - 1;
-  $('leave').setAttribute('aria-pressed', String(!on));
-  stepPanel(on ? state.step : 0, on);
+    return h('li', on ? { 'aria-current': 'step', class: 'k-' + s.kind } : { class: 'k-' + s.kind }, b);
+  }));
+  $('walk-pos').textContent = `${n} steps`;
+  stepPanel(st.kind === 'graph' ? st.j : -1);
   if (focus) { const c = ol.querySelector('[aria-current] button'); if (c) c.focus(); }
 }
-function stepPanel(k, on) {   // step k's query, rows and check in the bottom panel
-  const steps = G.data.steps, s = steps[k], v = on && G.verified ? G.verified[k] : null;
+function stepPanel(j) {   // query step j's statement, rows and check in the bottom panel; j < 0: this step has no query
+  const b = $('bottom');
+  b.classList.toggle('none', j < 0);
+  $('bt-step-n').textContent = j < 0 ? 'none at this step' : '';
+  const k = j < 0 ? 0 : j, s = G.data.steps[k], v = j >= 0 && G.verified ? G.verified[k] : null;
+  if (j >= 0 && G.tallest == null && innerWidth >= 900 && $('bottom').dataset.tab === 'step') {   // each query's height, once
+    const panel = $('bp-step');
+    G.tallest = 0;
+    for (const t of G.data.steps) {
+      $('step-q').replaceChildren(tint(t.cypher)); $('step-rows').replaceChildren(table(t.columns, t.rows, ''));
+      G.tallest = Math.max(G.tallest, panel.lastElementChild.offsetHeight + 14);   // the query, its rows and the note under them
+    }
+  }
   $('step-q').replaceChildren(tint(s.cypher));
-  $('step-rows').replaceChildren(table(s.columns, s.rows, `Rows of step ${k + 1}`));
+  $('step-rows').replaceChildren(table(s.columns, s.rows, `Rows of this step's query`));
   const note = $('verified');
   note.className = 'note' + (v ? (v.same ? ' ok' : ' bad') : '');
-  note.textContent = !on ? `Step 1 of ${steps.length}. The tour is off: the drawing shows the whole graph.` :
-    `${s.rows.length} ${s.rows.length === 1 ? 'row' : 'rows'}. ` + (v ? v.text : 'These rows came from the store when this page was built; Relate in this tab runs the query again once it has started.');
+  note.textContent = `${s.rows.length} ${s.rows.length === 1 ? 'row' : 'rows'}. ` + (v ? v.text : 'These rows came from the store when this page was built; Relate in this tab runs the query again once it has started.');
   $('cmd-step').textContent = `relate --read-only -d ${G.story.source} "${s.cypher.replace(/\n/g, ' ').replace(/"/g, '\\"')}"`;
+  fitBottom();
 }
-// The bottom panel is as tall as what it shows, within limits, and the drawing gets the rest. For the steps it is as
-// tall as this example's tallest step, so the drawing does not change size from step to step. The Console gets more.
+// The bottom panel is as tall as this example's tallest query, within limits, so the drawing does not change size from
+// step to step. On a step with no query only its tabs show. The console gets more.
 function fitBottom() {
   const b = $('bottom');
-  if (!G || innerWidth < 900 || b.hidden) { b.style.flexBasis = ''; return; }
-  const col = b.parentElement.clientHeight, tab = b.dataset.tab || 'step', panel = $('bp-' + tab);
-  const content = () => { const last = panel.lastElementChild; return last.offsetTop + last.offsetHeight - panel.offsetTop + 10; };
-  let want;
-  if (tab === 'console') want = col * 0.55;
-  else if (tab === 'step') {
-    const on = state.mode === 'tour', cur = on ? state.step : 0;
-    want = 0;
-    G.data.steps.forEach((_, k) => { stepPanel(k, on); want = Math.max(want, content()); });
-    stepPanel(cur, on);
-  } else want = content();
-  want += $('bottom').querySelector('.btabs').offsetHeight;
-  b.style.flexBasis = Math.round(Math.max(120, Math.min(col * (tab === 'console' ? 0.6 : 0.45), want))) + 'px';
+  if (!G || innerWidth < 900) { b.style.flexBasis = ''; return; }
+  const tab = b.dataset.tab || 'step';
+  if (tab === 'step' && b.classList.contains('none')) { b.style.flexBasis = ''; return; }
+  const col = b.parentElement.clientHeight;
+  const want = (tab === 'console' ? col * 0.55 : G.tallest || 0) + b.querySelector('.btabs').offsetHeight;
+  b.style.flexBasis = Math.round(Math.max(120, Math.min(col * (tab === 'console' ? 0.6 : 0.32), want))) + 'px';
 }
 function go(k, focus) {   // focus: move focus to the step's own button (when it was pressed, and has been redrawn)
   const from = document.activeElement;
-  state.mode = 'tour'; state.step = Math.max(0, Math.min(G.data.steps.length - 1, k)); state.sel = -1; state.row = -1;
-  inspect(); tour(focus); paint(); bottom('step', false);
-  $('tour-live').textContent = `Step ${state.step + 1} of ${G.data.steps.length}: ${G.data.steps[state.step].say}`;
+  state.mode = 'tour'; state.step = Math.max(0, Math.min(G.steps.length - 1, k)); state.sel = -1; state.row = -1;
+  render(focus); paint(); inspect();
+  if ($('bottom').dataset.tab !== 'console') bottom('step', false);
+  $('live').textContent = `Step ${state.step + 1} of ${G.steps.length}: ${$('step-title').textContent}. ${$('say').textContent}`;
   if (from && from.disabled) (from === $('next') ? $('back') : $('next')).focus();   // Next or Back just became disabled
-}
-
-// ---- the story --------------------------------------------------------------------------------------------------
-function diff(before, after) {   // a line diff (longest common subsequence): rows of [sign, text]
-  const a = before ? before.split('\n') : [], b = after.split('\n'), L = a.map(() => b.map(() => 0));
-  const at = (i, j) => (i < a.length && j < b.length ? L[i][j] : 0);
-  for (let i = a.length - 1; i >= 0; i--) for (let j = b.length - 1; j >= 0; j--) L[i][j] = a[i] === b[j] ? at(i + 1, j + 1) + 1 : Math.max(at(i + 1, j), at(i, j + 1));
-  const out = [];
-  let i = 0, j = 0;
-  while (i < a.length || j < b.length) {
-    if (i < a.length && j < b.length && a[i] === b[j]) { out.push([' ', a[i]]); i++; j++; } else if (i < a.length && (j >= b.length || at(i + 1, j) >= at(i, j + 1))) out.push(['-', a[i++]]); else out.push(['+', b[j++]]);
-  }
-  return out;
-}
-function story() {
-  const s = G.story, k = order.findIndex((e) => e.name === s.name);
-  $('crumb-src').textContent = s.source;
-  $('crumb-title').textContent = s.title;
-  $('crumb-src').title = `Example ${k + 1} of ${order.length}, stored in ${s.source}`;
-  $('adds').replaceChildren(h('strong', { text: k ? 'What this one adds: ' : 'Start here: ' }), s.adds);
-  // Agents in the order they first edited, read from the recorded tool calls. Each row opens to its change.
-  const firstEdit = (a) => G.N.filter((n) => n.label === 'ToolCall' && n.p.tool !== 'Read' && n.key.startsWith(a.session + '_')).reduce((m, n) => (m == null || n.p.ts < m ? n.p.ts : m), null);
-  $('agents').replaceChildren(...s.agents.slice().sort((x, y) => cmp(firstEdit(x), firstEdit(y))).map((a, k) => {
-    const d = h('div', { class: 'diff', role: 'group', tabindex: 0, 'aria-label': `${a.name}'s change to ${a.path}` }, [h('div', { class: 'f', text: `${a.path}${a.before ? '' : ', new code'}` })]);
-    for (const [sg, t] of diff(a.before, a.after)) d.append(h('code', { class: 'r' + (sg === '+' ? ' add' : sg === '-' ? ' del' : ''), 'data-s': sg === ' ' ? '' : sg === '-' ? '−' : '+', text: t || ' ' }));
-    const more = h('div', { class: 'more', id: `more-${a.session}`, hidden: '' }, [h('p', { text: a.did }), d]);
-    const landed = a.branch === s.landed;
-    const b = h('button', { type: 'button', 'aria-expanded': 'false', 'aria-controls': more.id }, [
-      h('i', { class: 'c' }),
-      h('span', { class: 'who' }, [h('b', { text: a.name }), branchTag(a.branch),
-        h('span', { class: 'chip' + (landed ? ' landed' : ''), title: `${a.name} edits ${nth[k]}; ${landed ? 'its branch lands on main first' : 'its branch is not merged into main'}`,
-          text: `${['1st', '2nd', '3rd'][k] || k + 1 + 'th'} · ${landed ? 'lands first' : 'not merged'}` })]),
-      chev(),
-      h('span', { class: 'asked' }, ['Asked: ', h('q', { text: a.asked })])]);
-    b.addEventListener('click', () => { const open = b.getAttribute('aria-expanded') !== 'true'; b.setAttribute('aria-expanded', String(open)); more.hidden = !open; });
-    const li = h('li', { class: 'agent' }, [b, more]);
-    li.style.setProperty('--c', BRANCH[a.branch] || '#9da0a8');
-    return li;
-  }));
-  $('happened').replaceChildren(...s.happened.map((t) => h('li', { text: t })));
-  $('told-h').textContent = `The exact text Premise handed ${s.told.to}, ${s.told.when}:`;
-  $('told').textContent = s.told.text;
-  $('where').replaceChildren('a JSON copy of ', h('a', { href: `https://github.com/unshDee/premise/blob/main/${s.source}` }, h('code', { text: s.source })));
-  $('cmd-serve').textContent = `relate serve -d ${s.source} --read-only --http 7474 --bolt 7687 --mcp 7688 --auth none`;
-  $('counts').textContent = `${G.N.length} nodes · ${G.R.length} relationships`;
-  const reads = G.N.filter(isRead).length;
-  $('reads-l').textContent = `${reads} Read calls`; $('reads').setAttribute('aria-label', `Show the ${reads} Read calls`);
-  $('reads').hidden = !reads;
-}
-const nth = ['first', 'second', 'third', 'fourth'];
-function branchTag(b) {   // a small branch icon and the branch name, read as "branch b"
-  const s = document.createElementNS(SVGNS, 'svg');
-  s.setAttribute('class', 'i'); s.setAttribute('viewBox', '0 0 16 16'); s.setAttribute('aria-hidden', 'true');
-  el('path', { d: 'M5 3v10 M5 9c0-3 6-2 6-5 M5 3.2a1.4 1.4 0 110 .1 M11 3.2a1.4 1.4 0 110 .1 M5 12.6a1.4 1.4 0 110 .1' }, s);
-  return h('span', { class: 'br', title: 'branch ' + b }, [s, h('span', { class: 'sr', text: 'branch ' }), b]);
-}
-function chev() {
-  const s = document.createElementNS(SVGNS, 'svg');
-  s.setAttribute('class', 'i chev'); s.setAttribute('viewBox', '0 0 16 16'); s.setAttribute('aria-hidden', 'true');
-  el('path', { d: 'M6 4l4 4-4 4' }, s);
-  return s;
 }
 
 // ---- free questions ---------------------------------------------------------------------------------------------
@@ -640,9 +760,9 @@ function ent(v) {
   if (v.kind === 'node') { const l = (v.labels || [])[0]; return `(:${(v.labels || []).join(':')} ${fmt(v.properties?.[G.KEY[l]] ?? v.id, false)})`; }
   return `[:${v.type}]`;
 }
-function fmt(v, top = true) {
+function fmt(v, outer = true) {
   if (v === null || v === undefined) return 'null';
-  if (typeof v === 'string') return top ? v : JSON.stringify(v);
+  if (typeof v === 'string') return outer ? v : JSON.stringify(v);
   if (typeof v !== 'object') return String(v);
   if (Array.isArray(v)) {
     if (v.length && v.every((x) => x && (x.kind === 'node' || x.kind === 'relationship'))) {
@@ -664,15 +784,16 @@ function resultNote(lit, litR) {
   if (state.row >= 0) { const b = h('button', { class: 'linkish', type: 'button', text: 'Light every row' }); b.addEventListener('click', () => pickRow(-1)); box.append(b); }
   else if (state.rows.length > 1 && lit.size) box.append('Press a row to light only that row.');
 }
+function result() { state.sel = -1; render(); paint(); inspect(); }
 function pickRow(k) {
-  state.mode = 'result'; state.row = k; state.sel = -1; inspect(); tour();
+  state.mode = 'result'; state.row = k;
   document.querySelectorAll('#result tbody tr').forEach((tr, i) => tr.setAttribute('aria-selected', String(i === k)));
-  paint();
+  result();
 }
 function showError(text, where = 'The engine returned an error.') {
   $('meta').hidden = false; $('meta').textContent = where;
   $('result').replaceChildren(h('pre', { class: 'err', role: 'alert', text }));
-  state.mode = 'result'; state.rows = []; state.row = -1; tour(); paint(); $('lit').hidden = true;
+  state.rows = []; state.row = -1; $('lit').hidden = true;
 }
 function stripComments(q) { return q.replace(/("(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*')|\/\/[^\n]*|\/\*[\s\S]*?\*\//g, (m, s) => s || ' '); }
 function exec(stmt, ptext) {   // the raw envelope, parsed
@@ -715,8 +836,8 @@ function run() {
   const lits = [...body.matchAll(/'((?:[^'\\]|\\.)*)'|"((?:[^"\\]|\\.)*)"/g)].map((m) => m[1] ?? m[2]);
   const pvals = [];
   (function walk(v) { if (typeof v === 'string') pvals.push(v); else if (v && typeof v === 'object') Object.values(v).forEach(walk); })(params);
-  Object.assign(state, { mode: 'result', rows, ctx: [...lits, ...pvals], allowed: types.size ? types : null, row: -1, sel: -1 });
-  inspect(); tour(); paint();
+  Object.assign(state, { mode: 'result', rows, ctx: [...lits, ...pvals], allowed: types.size ? types : null, row: -1 });
+  result();
 }
 function fill(stmt, params, about) { $('q').value = stmt; $('p').value = params; $('about').textContent = about; }
 const body = (statement) => statement.replace(/^(\s*\/\/[^\n]*\n)+/, '');   // the statement without its comment header
@@ -745,7 +866,7 @@ function status(text, cls) {
 }
 async function engine() {
   if (typeof WebAssembly !== 'object' || typeof WebAssembly.instantiate !== 'function') {
-    status('This browser does not run WebAssembly, so the queries cannot run here. The story, the drawing and the tour work without it.', 'bad');
+    status('This browser does not run WebAssembly, so the queries cannot run here. The steps and the drawing work without it.', 'bad');
     return;
   }
   const t0 = performance.now(), bar = $('engine-bar');
@@ -773,7 +894,7 @@ async function engine() {
   attach();
 }
 // A fresh in-memory database for the current example: the store's constraints, then nodes and relationships in store
-// order, one UNWIND ... CREATE per run of the same label or the same type and end labels. Then every tour step runs again.
+// order, one UNWIND ... CREATE per run of the same label or the same type and end labels. Then every step's query runs again.
 function attach() {
   if (!mod || trapped) return;
   const t = performance.now(), g = G;
@@ -809,26 +930,25 @@ function attach() {
   const ok = g.verified.every((v) => v.same);
   const tStart = window.premiseTiming ? window.premiseTiming.engineMs : 0;
   status(`Relate 1.0.1 in WebAssembly: started in ${tStart < 1000 ? Math.round(tStart) + " ms" : (tStart / 1000).toFixed(1) + " s"}, loaded this graph in ${Math.round(tLoad)} ms` + (ok ? ', every step checked' : ', some steps differ'), ok ? 'ok' : 'bad');
-  if (state.mode === 'tour') tour(!!(document.activeElement && document.activeElement.closest('#steps')));
-  fitBottom();
+  const st = cur();
+  stepPanel(st.kind === 'graph' ? st.j : -1);
 }
 
 // ---- the frame: the bottom panel's tabs, the status bar's popover -
-const BT = ['step', 'console', 'told'];
-function bottom(name, open) {   // select a bottom tab; open: also show the bottom panel if it is hidden
-  if (open) $('bottom').hidden = false;
+const BT = ['step', 'console'];
+function bottom(name) {   // select a bottom tab
   $('bottom').dataset.tab = name;
   BT.forEach((b) => { const on = b === name; $('bt-' + b).setAttribute('aria-selected', String(on)); $('bt-' + b).tabIndex = on ? 0 : -1; $('bp-' + b).hidden = !on; });
   fitBottom();
 }
 function frame() {
   BT.forEach((b, k) => {
-    $('bt-' + b).addEventListener('click', () => bottom(b, true));
+    $('bt-' + b).addEventListener('click', () => bottom(b));
     $('bt-' + b).addEventListener('keydown', (e) => {
       const to = { ArrowRight: k + 1, ArrowLeft: k - 1 }[e.key];
       if (to == null) return;
       e.preventDefault();
-      const n = BT[(to + BT.length) % BT.length]; bottom(n, true); $('bt-' + n).focus();
+      const n = BT[(to + BT.length) % BT.length]; bottom(n); $('bt-' + n).focus();
     });
   });
   $('how').addEventListener('click', () => { const p = $('how-pop'); p.hidden = !p.hidden; $('how').setAttribute('aria-expanded', String(!p.hidden)); });
@@ -851,15 +971,19 @@ async function show(name, focusTab) {
     const box = t.closest('.tabs');   // keep the chosen tab in view in its scrolling strip
     if (t.offsetLeft < box.scrollLeft || t.offsetLeft + t.offsetWidth > box.scrollLeft + box.clientWidth) box.scrollLeft = t.offsetLeft - 8;
     if (focusTab) t.focus({ preventScroll: true });
-    $('canvas').setAttribute('aria-labelledby', t.id);
+    $('stage').setAttribute('aria-labelledby', t.id);
   });
   const data = await load(name);
-  G = index(data);
-  G.off = new Set(HIDDEN);
-  $('reads').setAttribute('aria-pressed', 'false');
+  index(data);
+  G.whole = false; G.zoom = 'fit';
+  $('whole').setAttribute('aria-pressed', 'false');
   Object.assign(state, { step: 0, mode: 'tour', rows: [], row: -1, sel: -1 });
-  G.zoom = 'fit';
-  story(); tour(); questions(); fitBottom(); draw(); inspect(); paint(false);
+  $('where').replaceChildren('a JSON copy of ', h('a', { href: `https://github.com/unshDee/premise/blob/main/${G.story.source}` }, h('code', { text: G.story.source })));
+  $('cmd-serve').textContent = `relate serve -d ${G.story.source} --read-only --http 7474 --bolt 7687 --mcp 7688 --auth none`;
+  $('counts').textContent = `${G.N.length} nodes · ${G.R.length} relationships`;
+  situation(); told(); questions(); captionHeight();
+  bottom('step');
+  draw(); go(0);
   $('canvas').scrollTo(0, 0);
   if (location.hash.slice(1) !== name) history.replaceState(null, '', '#' + name);
   if (mod) { $('run').disabled = true; try { attach(); } catch (e) { status('Relate did not load this example: ' + (e && e.message || e), 'bad'); } }
@@ -871,22 +995,18 @@ async function show(name, focusTab) {
     let tried = false;
     try { tried = sessionStorage.getItem('premise-reload') === BUILD; sessionStorage.setItem('premise-reload', BUILD); } catch (e) { tried = true; }
     if (!tried) { location.reload(); return; }
-    $('crumb-title').textContent = 'This page and its script come from different versions of the site. Reload the page to get both from the same one.';
+    $('step-title').textContent = 'This page and its script come from different versions of the site. Reload the page to get both from the same one.';
     return;
   }
   try {
     const r = await fetch(versioned('graph-data/index.json'));
     if (!r.ok) throw new Error(`graph-data/index.json: HTTP ${r.status}`);
     order = await r.json();
-  } catch (e) { $('crumb-title').textContent = 'The examples did not load: ' + e.message; return; }
+  } catch (e) { $('step-title').textContent = 'The examples did not load: ' + e.message; return; }
   const tabs = $('tabs');
-  order.forEach((e, k) => {   // named like files: "1 · change lands first"
-    const icon = document.createElementNS(SVGNS, 'svg');
-    icon.setAttribute('class', 'i'); icon.setAttribute('viewBox', '0 0 16 16'); icon.setAttribute('aria-hidden', 'true');
-    el('path', { d: 'M4.5 4.5L11.5 8 4.5 11.5 M4.5 4.5v7' }, icon);
-    for (const [cx, cy] of [[4.5, 4.5], [11.5, 8], [4.5, 11.5]]) el('circle', { cx, cy, r: 1.8, fill: 'var(--island)' }, icon);
-    const t = h('button', { class: 'tab', type: 'button', role: 'tab', id: 'tab-' + e.name, 'aria-controls': 'canvas', 'aria-selected': 'false', tabindex: -1, title: e.title },
-      [icon, `${k + 1} · ${e.tab.toLowerCase()}`]);
+  order.forEach((e, k) => {
+    const t = h('button', { class: 'tab', type: 'button', role: 'tab', id: 'tab-' + e.name, 'aria-controls': 'stage', 'aria-selected': 'false', tabindex: -1, title: e.title },
+      [h('span', { class: 't', text: `${k + 1} · ${e.tab}` }), h('span', { class: 's', text: e.sub })]);
     t.dataset.name = e.name;
     t.addEventListener('click', () => show(e.name));
     tabs.append(t);
@@ -898,29 +1018,30 @@ async function show(name, focusTab) {
     ev.preventDefault();
     show(order[(to + order.length) % order.length].name, true);
   });
-  $('back').addEventListener('click', () => go(state.mode === 'tour' ? state.step - 1 : 0));
-  $('next').addEventListener('click', () => go(state.mode === 'tour' ? state.step + 1 : 0));
-  $('leave').addEventListener('click', () => {   // pressed: the whole graph; pressed again: back to the current step
-    if (state.mode === 'tour') { state.mode = 'none'; state.sel = -1; inspect(); tour(); paint(); } else go(state.step);
-  });
-  $('reads').addEventListener('click', () => {
-    G.reads = !G.reads; $('reads').setAttribute('aria-pressed', String(G.reads));
-    if (state.sel >= 0 && !shown(state.sel)) state.sel = -1;
-    draw(); inspect();
-  });
+  $('back').addEventListener('click', () => go(state.mode === 'tour' ? state.step - 1 : state.step));
+  $('next').addEventListener('click', () => go(state.mode === 'tour' ? state.step + 1 : state.step));
+  $('whole').addEventListener('click', () => setWhole(!G.whole));
   $('run').addEventListener('click', run);
   for (const id of ['q', 'p']) $(id).addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey || id === 'p')) { e.preventDefault(); run(); } });
   $('insp-close').addEventListener('click', closeNode);
   frame(); zoomable();
   let pending = 0;
-  window.addEventListener('resize', () => { cancelAnimationFrame(pending); pending = requestAnimationFrame(fitBottom); });
+  window.addEventListener('resize', () => { cancelAnimationFrame(pending); pending = requestAnimationFrame(() => { if (G) { G.tallest = null; captionHeight(); render(); stepPanel(cur().kind === 'graph' ? cur().j : -1); } }); });
   document.addEventListener('keydown', (e) => {
-    if (e.key !== 'Escape') return;
-    if (!$('how-pop').hidden) { $('how-pop').hidden = true; $('how').setAttribute('aria-expanded', 'false'); $('how').focus(); }
-    else if (state.sel >= 0) closeNode();
+    if (e.key === 'Escape') {
+      if (!$('how-pop').hidden) { $('how-pop').hidden = true; $('how').setAttribute('aria-expanded', 'false'); $('how').focus(); }
+      else if (state.sel >= 0) closeNode();
+      return;
+    }
+    // Left and right arrows step through the story, except where they already mean something.
+    if ((e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || !G) return;
+    if (e.target.closest && e.target.closest('input, textarea, select, [role="tab"], .grid, pre, .diff, details')) return;
+    e.preventDefault();
+    (e.key === 'ArrowRight' ? $('next') : $('back')).click();
   });
   const want = location.hash.slice(1);
-  try { await show(order.some((e) => e.name === want) ? want : order[0].name); } catch (e) { $('crumb-title').textContent = 'The example did not load: ' + e.message; return; }
+  try { await show(order.some((e) => e.name === want) ? want : order[0].name); } catch (e) { $('step-title').textContent = 'The example did not load: ' + e.message; return; }
   window.addEventListener('hashchange', () => { const n = location.hash.slice(1); if (order.some((e) => e.name === n) && n !== G.story.name) show(n); });
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { if (G) { measure = null; draw(); paint(false); } });
   try { await engine(); } catch (e) { status('Relate did not start: ' + (e && e.message || e), 'bad'); }
 })();
