@@ -43,7 +43,7 @@
 .hglab.words { font: 600 15px var(--sans); color: var(--la); }
 
 /* the message, worded as the product words it */
-.hbrief > * { border-left: 4px solid var(--premise); padding-left: 11px; margin: 0; }
+.hbrief > * { margin: 0; }
 .hbrief .from { font: 500 14.5px/24px var(--sans); color: var(--premise); }
 .hbrief .hl { font: 600 16.5px/24px var(--sans); }
 .hbrief .what, .hbrief .sig, .hbrief .site { font: 15px/28px var(--code); overflow-wrap: anywhere; }

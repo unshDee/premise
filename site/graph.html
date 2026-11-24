@@ -59,7 +59,6 @@
   .tab .s { font-size: 12px; white-space: nowrap; }
   .tab:hover { background: var(--hover); }
   .tab[aria-selected="true"] { background: var(--tabsel); color: #c3cbe0; }
-  .tab[aria-selected="true"]::after { content: ""; position: absolute; left: 10px; right: 10px; bottom: 0; height: 3px; border-radius: 3px 3px 0 0; background: var(--accent); }
   .main { flex: 1; min-height: 0; display: flex; gap: var(--gap); padding: 0 var(--gap); }
   .col { display: flex; flex-direction: column; gap: var(--gap); min-width: 0; min-height: 0; }
   .col.left { flex: 0 0 250px; } .col.right { flex: 0 0 280px; } .col.center { flex: 1 1 0; }
@@ -90,7 +89,7 @@
   #say { margin: 4px 0 0; font-size: 14px; line-height: 1.5; color: var(--fg); max-width: 78ch; }
   .terms { margin: 8px 0 0; display: flex; flex-wrap: wrap; gap: 4px 18px; }
   .terms div { display: flex; gap: 7px; align-items: baseline; }
-  .terms dt { flex: none; font: 500 12px var(--mono); color: var(--c); padding: 0 6px; border-radius: 4px; box-shadow: inset 0 0 0 1px var(--c); }
+  .terms dt { flex: none; font: 500 12px var(--mono); color: var(--c); padding: 0 6px; border-radius: 4px; background: var(--raised); }
   .terms dd { margin: 0; color: var(--muted); font-size: 13px; }
   .stepnav { flex: none; display: flex; gap: 6px; }
   .big { height: 36px; padding: 0 14px; display: inline-flex; align-items: center; gap: 6px; border: 0; border-radius: 8px; background: var(--raised); color: var(--fg); font-weight: 500; font-size: 13.5px; cursor: pointer; white-space: nowrap; }
@@ -105,7 +104,7 @@
   #situation, #payoff { padding: 14px 16px 16px; container-type: inline-size; }
   .cards { display: grid; gap: 10px; grid-template-columns: minmax(0, 1fr); }
   @container (min-width: 640px) { .cards { grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); } }
-  .card { min-width: 0; padding: 10px 12px 12px; border-radius: 8px; background: var(--inline); box-shadow: inset 0 2px 0 var(--c); }
+  .card { min-width: 0; padding: 10px 12px 12px; border-radius: 8px; background: var(--inline); }
   .card header { display: flex; align-items: center; gap: 8px; }
   .card .c, .aside summary::before { width: 9px; height: 9px; border-radius: 50%; background: var(--c); flex: none; }
   .card header b { font-size: 14px; }
@@ -136,7 +135,7 @@
   .outcome .last { background: var(--delbg); } .outcome .last dt { color: #ffb0b2; }
   .toldh { margin: 0 0 8px; color: var(--muted); }
   .toldh b { color: var(--fg); }
-  .told { margin: 0; padding: 12px 14px; border-radius: 8px; background: var(--inline); box-shadow: inset 3px 0 0 #f0705a; font: 12.5px/1.6 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; color: var(--fg); max-width: 110ch; }
+  .told { margin: 0; padding: 12px 14px; border-radius: 8px; background: var(--inline); font: 12.5px/1.6 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; color: var(--fg); max-width: 110ch; }
 
   #graphview { position: relative; display: flex; flex-direction: column; overflow: hidden; }
   .tools { flex: none; display: flex; justify-content: flex-end; align-items: center; gap: 2px; padding: 4px 8px 0; }
@@ -160,15 +159,15 @@
   #svg .n.k-Prompt text { font-style: italic; font-weight: 400; }
   #svg .n.k-Ref rect { fill: transparent; stroke: #5f6269; stroke-dasharray: 3 3; }
   #svg .n.k-Symbol rect { fill: transparent; stroke: transparent; }
-  #svg .n.now rect { fill: #1f3157; stroke: var(--accent); stroke-width: 1.6; }
+  #svg .n.now rect { fill: #1f3157; stroke: #1f3157; stroke-width: 1; }
   #svg .n.now text { fill: #f4f6fb; }
   #svg .n:hover rect { stroke: #8a8e96; }
   #svg .n:focus { outline: none; }
   #svg .n:focus-visible rect { stroke: var(--focus); stroke-dasharray: none; stroke-width: 2.5; }
-  #svg .n.sel rect { stroke: var(--warn); stroke-width: 2.5; stroke-dasharray: none; }
+  #svg .n.sel rect { stroke: #c8ccd4; stroke-width: 1.5; stroke-dasharray: none; }
   #svg .fresh { animation: appear .35s ease-out; }
   @keyframes appear { from { opacity: 0; } to { opacity: 1; } }
-  #svg .elab rect { fill: var(--island); stroke-width: 1; }
+  #svg .elab rect { fill: var(--island); stroke: none !important; }
   #svg .elab text { font: 500 10.5px var(--mono); }
 
   /* ---- steps ---- */
@@ -187,7 +186,7 @@
   .btabs .tablist { align-items: center; gap: 2px; flex-wrap: wrap; min-width: 0; }
   .btab { height: 26px; display: inline-flex; align-items: center; gap: 6px; padding: 0 9px; border: 0; border-radius: 6px; background: none; color: var(--muted); cursor: pointer; white-space: nowrap; }
   .btab:hover { background: var(--hover); color: var(--fg); }
-  .btab[aria-selected="true"] { background: var(--tabsel); color: var(--fg); box-shadow: inset 0 0 0 1px var(--tabline); }
+  .btab[aria-selected="true"] { background: var(--tabsel); color: var(--fg); }
   .btab small { color: var(--dim); font-size: 12px; }
   #bottom.none[data-tab="step"] #bp-step { display: none; }
   .bpanel { flex: 1 1 auto; min-height: 0; overflow: auto; padding: 0 10px 8px; overscroll-behavior: contain; }
