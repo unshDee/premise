@@ -1,32 +1,32 @@
 [
  {
   "name": "lands-first",
-  "tab": "The change merges first",
-  "sub": "the agent calling the old function is told",
+  "tab": "Start here",
+  "sub": "Agent A adds a parameter to total(). Agent B's new code still calls total() the old way.",
   "title": "A changes total(). B's new code still calls the old one."
  },
  {
   "name": "warned",
-  "tab": "Before anything merges",
-  "sub": "the agent making the change is told at once",
+  "tab": "What if nothing is merged yet?",
+  "sub": "A is told about B's code right after it edits total().",
   "title": "B calls total() first. Then A changes it and is told at once."
  },
  {
   "name": "caller-first",
-  "tab": "The caller merges first",
-  "sub": "the agent making the change is told",
+  "tab": "What if B merges first?",
+  "sub": "A is told that its edit to total() would break B's code on main.",
   "title": "B's call lands on main first. A, who changed total(), is told."
  },
  {
   "name": "demo",
-  "tab": "A larger case",
-  "sub": "three agents, three callers, a chain of calls",
+  "tab": "A realistic case",
+  "sub": "Three agents. One removes a parameter that three files written by another still pass.",
   "title": "A removes a parameter. B's new code still passes it, in three files."
  },
  {
   "name": "demo-fixed",
-  "tab": "Case 4, fixed",
-  "sub": "the agent updates its calls",
+  "tab": "After the agent is told",
+  "sub": "Case 4 again: B merges main and fixes its three calls.",
   "title": "B is told, merges main and fixes its three callers."
  }
 ]
