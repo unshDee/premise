@@ -56,7 +56,7 @@
   .tablist { display: flex; gap: 4px; }
   .tab { flex: 1 0 0; min-width: 168px; display: flex; flex-direction: column; align-items: flex-start; gap: 1px; padding: 6px 10px 7px; border: 0; border-radius: 7px; background: none; color: var(--muted); cursor: pointer; text-align: left; position: relative; }
   .tab .t { font-weight: 600; color: var(--fg); white-space: nowrap; }
-  .tab .s { font-size: 12px; white-space: nowrap; }
+  .tab .s { font-size: 12px; line-height: 1.3; }
   .tab:hover { background: var(--hover); }
   .tab[aria-selected="true"] { background: var(--tabsel); color: #c3cbe0; }
   .main { flex: 1; min-height: 0; display: flex; gap: var(--gap); padding: 0 var(--gap); }
@@ -300,8 +300,8 @@
   </header>
 
   <div class="intro">
-    <h1>When two agents break each other's code</h1>
-    <p>Two coding agents change the same codebase on separate branches. Git merges both without a conflict, and the code breaks. Step through how a graph of what each agent read and wrote catches it.</p>
+    <h1>How Premise catches a break that Git does not</h1>
+    <p>Two coding agents change the same codebase on separate branches. Git merges both without a conflict, and the code breaks. Each example below is that same collision with a different order of events. Step through one to see what is recorded in the graph and who is told.</p>
   </div>
 
   <div class="tabs"><div class="tablist" role="tablist" aria-label="Examples, from simple to larger" id="tabs"></div></div>
@@ -405,6 +405,6 @@
   </footer>
 </div>
 
-<script type="module" src="graph.js?v=fe95d0b861c9"></script>
+<script type="module" src="graph.js?v=8f35801137f3"></script>
 </body>
 </html>

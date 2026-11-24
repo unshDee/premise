@@ -149,7 +149,7 @@ TYPE_ERROR = ("print_receipt() calls total(price) with one argument, but total()
 # the relationships of the types the step names that join them. `terms` explains, in plain words, the
 # relationship types the step adds. `outcome` says what Git does and what happens after the merge.
 EXAMPLES = [
-    {"name": "lands-first", "build": lands_first, "tab": "The basic race", "sub": "one function, one caller",
+    {"name": "lands-first", "build": lands_first, "tab": "The change merges first", "sub": "the agent calling the old function is told",
      "title": "A changes total(). B's new code still calls the old one.", "callee": "total",
      "agents": SMALL_AGENTS,
      "outcome": [
@@ -187,7 +187,7 @@ EXAMPLES = [
                     "RETURN e.id AS edit, e.path AS file, g.severity AS change, v.key AS now_on_main, "
                     "g.told IS NOT NULL AS told"},
      ]},
-    {"name": "warned", "build": warned, "tab": "Warned early", "sub": "told right after the edit",
+    {"name": "warned", "build": warned, "tab": "Before anything merges", "sub": "the agent making the change is told at once",
      "title": "B calls total() first. Then A changes it and is told at once.", "callee": "total",
      "agents": SMALL_AGENTS,
      "outcome": [
@@ -222,7 +222,7 @@ EXAMPLES = [
           "cypher": "MATCH (e:ToolCall)-[w:WARNED]->(c:SymbolVersion)\n"
                     "RETURN e.id AS edit, w.callee AS about, c.key AS caller"},
      ]},
-    {"name": "caller-first", "build": caller_first, "tab": "The other order", "sub": "the caller lands first",
+    {"name": "caller-first", "build": caller_first, "tab": "The caller merges first", "sub": "the agent making the change is told",
      "title": "B's call lands on main first. A, who changed total(), is told.", "callee": "total",
      "agents": SMALL_AGENTS,
      "outcome": [
@@ -250,7 +250,7 @@ EXAMPLES = [
           "cypher": "MATCH (e:ToolCall)-[k:BREAKS]->(c:SymbolVersion)\n"
                     "RETURN e.id AS edit, k.callee AS changed, c.key AS caller, k.told IS NOT NULL AS told"},
      ]},
-    {"name": "demo", "build": race, "tab": "A bigger race", "sub": "three agents, chains of calls",
+    {"name": "demo", "build": race, "tab": "A larger case", "sub": "three agents, three callers, a chain of calls",
      "title": "A removes a parameter. B's new code still passes it, in three files.", "callee": "convert_weights",
      "agents": RACE_AGENTS,
      "outcome": [
@@ -307,7 +307,7 @@ EXAMPLES = [
                     "RETURN e.id AS edit, e.path AS file, g.severity AS change, v.key AS now_on_main, "
                     "g.told IS NOT NULL AS told\nORDER BY edit"},
      ]},
-    {"name": "demo-fixed", "build": fixed, "tab": "After the fix", "sub": "the finding closes",
+    {"name": "demo-fixed", "build": fixed, "tab": "Case 4, fixed", "sub": "the agent updates its calls",
      "title": "B is told, merges main and fixes its three callers.", "callee": "convert_weights",
      "agents": FIXED_AGENTS,
      "outcome": [
