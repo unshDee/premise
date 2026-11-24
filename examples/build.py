@@ -174,7 +174,7 @@ EXAMPLES = [
           "terms": {"RESTS_ON": "B's edit relies on this version of total()"},
           "cypher": "MATCH (e:ToolCall {branch: 'b'})-[d:RESTS_ON]->(v:SymbolVersion {name: 'total'})\n"
                     "RETURN e.id AS edit, e.path AS file, d.callers AS callers, v.key AS rests_on"},
-         {"title": "A's change lands on main", "say": "A's branch merges into main. When B's turn ends, the check takes "
+         {"title": "A's change merges into main", "say": "A's branch merges into main. When B's turn ends, the check takes "
                                                       "two snapshots of main: where B's branch started, and main now. "
                                                       "They hold different versions of total().",
           "terms": {"HAS": "this snapshot of main holds this version"},
@@ -223,7 +223,7 @@ EXAMPLES = [
                     "RETURN e.id AS edit, w.callee AS about, c.key AS caller"},
      ]},
     {"name": "caller-first", "build": caller_first, "tab": "What if B merges first?", "sub": "A is told that its edit to total() would break B's code on main.",
-     "title": "B's call lands on main first. A, who changed total(), is told.", "callee": "total",
+     "title": "B's call merges into main first. A, who changed total(), is told.", "callee": "total",
      "agents": SMALL_AGENTS,
      "outcome": [
          ["Git", "B's branch merges into main first. A's branch would merge too, with no conflict."],
@@ -237,7 +237,7 @@ EXAMPLES = [
          {"title": "A changes total()", "say": "A's edit replaced total(price), version 1, with total(price, tax), "
                                                "version 2. No code calls total() yet, so there is nothing to warn A about.",
           "terms": EDITED, "cypher": CHANGE_TOTAL},
-         {"title": "B's caller lands on main", "say": "Then B wrote print_receipt(), which calls total(price), version 1, "
+         {"title": "B's code merges into main", "say": "Then B wrote print_receipt(), which calls total(price), version 1, "
                                                       "and B's branch merged into main. The snapshot of main taken at "
                                                       "the end of A's turn holds that caller.",
           "terms": CALLED | {"HAS": "this snapshot of main holds this version"},
@@ -319,7 +319,7 @@ EXAMPLES = [
      "params": {"name": "convert_weights", "symbol": "kernels.py#convert_weights", "branch": "b",
                 "now": "now:main:b", "fork": "fork:main:b"},
      "steps": [
-         {"title": "B's edits were flagged", "say": "The same race as example 4. At the end of B's turn, B's three "
+         {"title": "B's edits were flagged", "say": "The same situation as example 4. At the end of B's turn, B's three "
                                                     "edits were flagged against convert_weights(), version 3, the "
                                                     "version on main.",
           "terms": {"FLAGGED": "B's edit relies on code main has changed; it points at main's version"},

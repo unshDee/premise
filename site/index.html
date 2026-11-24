@@ -344,7 +344,7 @@
       </div>
     </div>
     <div class="wrap wide">
-      <iframe class="explainer" src="https://www.youtube-nocookie.com/embed/ViRytzQ2sSs?rel=0" title="Premise explainer: two agents work at the same time, the merge is clean, the code breaks, then the same race with Premise" width="1280" height="720" loading="lazy" allow="accelerometer; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>
+      <iframe class="explainer" src="https://www.youtube-nocookie.com/embed/ViRytzQ2sSs?rel=0" title="Premise explainer: two agents work at the same time, the merge is clean, the code breaks, then the same situation with Premise" width="1280" height="720" loading="lazy" allow="accelerometer; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>
       <p class="play"><a class="pill light" href="demo.html">Try the interactive demo</a></p>
     </div>
   </section>
@@ -488,7 +488,7 @@
   <div class="wrap">
     <div class="head rv">
       <h2>Does it help?</h2>
-      <p class="lead">Real agents on seven real collisions, 21 runs each way.<sup class="fn"><a href="#fn1" id="fnref1" aria-label="Footnote 1: what this test does not show">1</a></sup> How many times the merged code worked:</p>
+      <p class="lead">Real agents on seven real cases from public repositories, 21 runs each way.<sup class="fn"><a href="#fn1" id="fnref1" aria-label="Footnote 1: what this test does not show">1</a></sup> How many times the merged code worked:</p>
     </div>
 
     <div class="trio">
@@ -517,7 +517,7 @@
     <div class="fourth rv">
       <div class="n">7<small> of 12</small></div>
       <div class="dots" role="img" aria-label="7 of 12 cases flagged, 5 missed"><i class="hit" style="--n: 7"></i><i class="miss" style="--n: 5"></i></div>
-      <p>real collisions where the check named the call that broke. The five it missed are changes in what a function returns or does.<sup class="fn"><a href="#fn2" id="fnref2" aria-label="Footnote 2: what I do not claim">2</a></sup></p>
+      <p>real cases where the check named the call that broke. The five it missed are changes in what a function returns or does.<sup class="fn"><a href="#fn2" id="fnref2" aria-label="Footnote 2: what I do not claim">2</a></sup></p>
     </div>
 
   </div>
@@ -548,7 +548,7 @@ sess-b_05, test_cpu.py,  import, ["test_cpu_conversion_keeps_every_weight"]</pre
   <div class="wrap">
     <div class="head rv">
       <h2>Try it</h2>
-      <p class="lead">Three commands. The last one replays the race on a local page.</p>
+      <p class="lead">Three commands. The last one replays the example on a local page.</p>
     </div>
     <div class="cmds rv">
       <div class="bar"><code>git clone https://github.com/unshDee/premise &amp;&amp; cd premise</code><button class="copy" type="button">Copy</button></div>
@@ -581,7 +581,7 @@ sess-b_05, test_cpu.py,  import, ["test_cpu_conversion_keeps_every_weight"]</pre
       </details>
       <details>
         <summary>Who gets told, and when?</summary>
-        <p>Both sides of a race, each at the end of its turn and before it merges: the agent whose calls went stale, and the agent that changed a function main has since gained callers of. If both sides changed the same function, Premise leaves it to git's conflict.</p>
+        <p>Both agents, each at the end of its turn and before it merges: the agent whose calls went stale, and the agent that changed a function main has since gained callers of. If both sides changed the same function, Premise leaves it to git's conflict.</p>
       </details>
       <details>
         <summary>Does Premise use a model?</summary>

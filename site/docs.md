@@ -16,7 +16,7 @@ the agent fixes them before the merge. When the callers land first, Premise
 tells the other agent, the one that changed the function, which callers on the
 base its change breaks.
 
-In a test with real agents on seven real collisions from public repositories,
+In a test with real agents on seven real cases from public repositories,
 the merged code worked in 16 of 21 runs with Premise's briefing, 14 of 21 with
 a plain "this function changed" notice, and 0 of 21 with no notice. No briefed
 run left the code silently broken
@@ -37,7 +37,7 @@ two-day feasibility spike and its measurements are in
 
 Two measurements, both on real code. Neither says how often this happens.
 
-**1. Real collisions.** I searched merged pull requests for fixes that
+**1. Real cases.** I searched merged pull requests for fixes that
 describe a semantic merge conflict, and kept the twelve Python cases where the
 fix names both colliding PRs ([`bench/cases.txt`](../bench/cases.txt)). In each,
 two PRs passed their checks, git merged them cleanly, and main broke.
@@ -135,7 +135,7 @@ main broken.
 
 ![premise watch at the step where branch a lands: branch b's edit list with three edits marked stale, the diff of cpu.py with the line that calls convert_weights() marked, and the Premise panel saying three edits will break](watch-page.png)
 
-opens a local page laid out like a desktop git client and replays the race.
+opens a local page laid out like a desktop git client and replays the example.
 Pick a branch in the bar at the top. The list on the left is that branch's
 recorded edits in order, each marked if it is stale (✕, or ! when it is only to
 re-check), built on a stale edit (▲), a fix (✓) or the change that broke others
@@ -191,27 +191,27 @@ uv venv --python 3.12 .venv && uv pip install --python .venv/bin/python -e .
 ```
 
 `premise demo` builds a throwaway git repo with three agent sessions in three
-worktrees and prints the story in five steps:
+worktrees and prints what happens in five steps:
 
 1. **The early warning.** Agent B, on its own branch, adds three callers of
    `convert_weights()` that pass `input_dtype`, in files A never touches, plus
    one function that calls one of those callers. Then agent A removes the
    `input_dtype` parameter. The exact text Premise hands A right after that
    edit: which files on branch `b`, not merged yet, call the old version.
-2. **The race.** A goes ahead and lands on `main`. Git merges B without a
+2. **The merge.** A goes ahead and merges into `main`. Git merges B without a
    conflict; the merged code raises `TypeError`. The report draws each branch
    as a line with one node per edit.
 3. **The end-of-turn message.** The exact text Premise hands agent B when its
    turn ends: `convert_weights` on main no longer takes `input_dtype`.
 4. **The fix.** B merges `main` and updates its callers; the report turns green.
-5. **The other order.** The same race in a second repo, where B's callers land
+5. **The other merge order.** The same example in a second repo, where B's callers land
    on `main` first. Now A, the agent that changed `convert_weights()`, is told
    which callers on `main` its change breaks.
 
 A third session, C, edits a different function in the same file as
 `convert_weights` and is never flagged.
 
-The race is modelled on a real one. In vllm, [#65542](https://github.com/vllm-project/vllm/pull/65542)
+The example is modelled on a real case. In vllm, [#65542](https://github.com/vllm-project/vllm/pull/65542)
 removed `input_dtype` from a weight-conversion function and
 [#63711](https://github.com/vllm-project/vllm/pull/63711), merged seven hours
 later, added a test that still passed it. Both were green, git merged them
@@ -263,7 +263,7 @@ More queries are in [How Relate is used](#how-relate-is-used).
 | `premise --base develop --branch feature-x` | Same, for another base or branch |
 | `premise check --json` | The same result for scripts and CI. `--strict` also fails on any open finding, not only `broken` ones |
 | `premise watch` | The live page for this repository. `--port`, `--no-open` |
-| `premise demo` | The seeded race described above. `--watch` replays it in the live page |
+| `premise demo` | The example described above. `--watch` replays it in the live page |
 | `premise blame path:line` | Which recorded edit wrote this code, the prompt behind it, and what it rested on. `--history`, `--json` |
 | `premise mcp` | Serves the graph read-only to an MCP host over stdio, for an agent to query. Needs the Relate CLI. See [Graph queries for agents](#graph-queries-for-agents) |
 
@@ -489,7 +489,7 @@ What to know:
    now, so it closes when the branch has merged the base and rewritten the
    caller so that it fits, or when the function takes the old calls again.
    Merging the base alone leaves it open. Run against the three real
-   collisions in `bench/cases.txt` where the function's author merged last
+   cases in `bench/cases.txt` where the function's author merged last
    (abicheck, hermes-plugin-plow, SkyRL), with the PR's changes replayed as
    one recorded session, it names the same broken functions as the replay.
 
@@ -583,12 +583,12 @@ relate --read-only -d .premise/store "MATCH (t:ToolCall)-[:RESTS_ON]->(v) RETURN
 
 | Path | What it is |
 | --- | --- |
-| [`examples/demo.rl`](../examples/demo.rl) | The demo race's graph as a single file, in the repo. No setup needed to inspect it |
+| [`examples/demo.rl`](../examples/demo.rl) | The demo's graph as a single file, in the repo. No setup needed to inspect it |
 | `examples/*.rl` | The graph page's other examples, built by [`examples/build.py`](../examples/build.py) |
 | `.premise/store` | The live directory store, in the main checkout of a repository you use Premise on. Git-ignored, created on the first hook call. `PREMISE_STORE` overrides the path |
 
 **A store you can inspect without running anything:**
-[`examples/demo.rl`](../examples/demo.rl) is the graph recorded by the demo race,
+[`examples/demo.rl`](../examples/demo.rl) is the graph recorded by the demo,
 exported to a single file with `relate clone`. Queries to paste, from the
 repository root. What the graph holds:
 
@@ -616,8 +616,8 @@ relate --read-only -d examples/demo.rl --param 'branch="b"' --param 'now="now:ma
 ```
 
 **In the browser, nothing to install:** [explore the graph](https://premise.anshdawda.me/graph)
-has five examples, from one function and one caller to this demo race and its
-fix. Each is told as a story and drawn, then walked through in steps; each step
+has five examples, from one function and one caller to this demo and its
+fix. Each starts with the code the agents changed, then draws the graph step by step; each step
 lights part of the drawing and shows the Cypher query that finds it, with its
 rows. The other four stores sit next to this one (`examples/*.rl`), recorded
 the same way, by replaying hook payloads through the real recorder and hooks
@@ -663,7 +663,7 @@ From `bench/`, on macOS arm64, Python 3.12, Relate 1.0.1. Raw output is in
 | Stop hook on a feature branch (checkpoint and check, both directions) | 0.20 s median on the demo repo; 0.39 to 0.81 s on five real PRs; 7.3 s and 8.0 s on two vllm PRs ([`bench/stop.py`](../bench/stop.py), 10 calls each) |
 | Two sessions writing flat out, 360 calls | 13 lock conflicts, all retried, 0 writes lost |
 | Four sessions writing flat out, 720 calls | 315 lock conflicts, all retried, 0 writes lost, worst call 3.8 s |
-| Scripted race (`bench/race.py`) | 3 of 3 stale callers flagged, 0 false positives, control clean |
+| Scripted example (`bench/race.py`) | 3 of 3 stale callers flagged, 0 false positives, control clean |
 
 The two vllm PRs change many functions with common names (`__init__`, `apply`),
 so the other direction reads about 190 files the base changed. The example hook
@@ -759,7 +759,7 @@ not be the session that made the edits.
 ```
 premise/        recorder (hook), check and queries, report, demo builder and its fixture repo
 hooks/          hook configuration for each agent, and an MCP server configuration
-bench/          real-collision replay, agent test, race, latency, concurrency and regression checks
+bench/          real-case replay, agent test, scripted example, latency, concurrency and regression checks
 examples/       a recorded store to inspect without running anything
 docs/           spike notes
 site/           the website, and this documentation (site/docs.md)

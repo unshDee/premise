@@ -37,7 +37,7 @@ def main():
     ap.add_argument("--json", action="store_true", help="check, blame: print the result as JSON")
     ap.add_argument("--history", action="store_true", help="blame: also list every recorded edit to the symbol")
     ap.add_argument("--strict", action="store_true", help="check: body-only changes also fail")
-    ap.add_argument("--watch", action="store_true", help="demo: open the live page and replay the race there")
+    ap.add_argument("--watch", action="store_true", help="demo: open the live page and replay the example there")
     ap.add_argument("--port", type=int, default=7373, help="watch: port on 127.0.0.1 (default 7373)")
     ap.add_argument("--no-open", action="store_true", help="watch: do not open a browser")
     args = ap.parse_args()

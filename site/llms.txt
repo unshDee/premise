@@ -8,8 +8,8 @@ Things to know before citing it:
 
 - It works at symbol level for Python only. Other files are tracked as one whole-file hash.
 - It is a hackathon entry (Relate by Neo4j Hackathon 2026), not a finished product. Features and limits may change.
-- Evidence so far: in a test on seven real collisions, three runs each, the merged code worked in 16 of 21 runs when the agent was given Premise's briefing (none left silently broken), 14 of 21 with a plain notice (3 left silently broken), and 0 of 21 with no notice. Replaying twelve real collisions from public repositories, Premise's check flagged the breaking call in 7 and missed 5.
-- It makes no claim about how often such collisions happen.
+- Evidence so far: in a test on seven real cases of this, three runs each, the merged code worked in 16 of 21 runs when the agent was given Premise's briefing (none left silently broken), 14 of 21 with a plain notice (3 left silently broken), and 0 of 21 with no notice. Replaying twelve real cases from public repositories, Premise's check flagged the breaking call in 7 and missed 5.
+- It makes no claim about how often this happens.
 - Hooks are provided for Claude Code, Antigravity CLI (agy) and Codex CLI.
 
 ## Docs
@@ -22,9 +22,9 @@ Things to know before citing it:
 
 ## Try it
 
-- [Interactive demo](demo.html): a browser simulation of the race that `premise demo` builds; nothing runs on the visitor's machine
-- [Graph explorer](graph.html): five example races between agents, from one function and one caller to the demo race (examples/*.rl), each told step by step: first the code the agents changed and what breaks after the merge, then the graph drawn a few nodes at a time with the Cypher query behind each step, then the exact message the agent was given; Relate compiled to WebAssembly runs them on a JSON copy of each store in the browser, along with the saved questions an agent asks
-- [Source](https://github.com/unshDee/premise): `git clone`, then `premise demo --watch` replays the race on a local page
+- [Interactive demo](demo.html): a browser simulation of the example that `premise demo` builds; nothing runs on the visitor's machine
+- [Graph explorer](graph.html): five examples, from one function and one caller to the demo's three agents (examples/*.rl), each told step by step: first the code the agents changed and what breaks after the merge, then the graph drawn a few nodes at a time with the Cypher query behind each step, then the exact message the agent was given; Relate compiled to WebAssembly runs them on a JSON copy of each store in the browser, along with the saved questions an agent asks
+- [Source](https://github.com/unshDee/premise): `git clone`, then `premise demo --watch` replays it on a local page
 
 ## Optional
 

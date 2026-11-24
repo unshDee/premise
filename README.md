@@ -93,8 +93,8 @@ which the `relate-db` Python package does not include.
    uv venv --python 3.12 .venv && uv pip install --python .venv/bin/python -e .
    ```
 
-2. Run the demo. It replays one race in both orders through the real recorder
-   and prints the story. `--watch` adds a local page that replays it.
+2. Run the demo. It replays one example in both merge orders through the real recorder
+   and prints what happened. `--watch` adds a local page that replays it.
    ```bash
    .venv/bin/premise demo
    ```
@@ -116,7 +116,7 @@ repository, see [Using it on your own repo](https://premise.anshdawda.me/docs#us
 
 | Path | What it is |
 | --- | --- |
-| [`examples/demo.rl`](examples/demo.rl) | The demo race's graph as a single file, in the repo. No setup needed to inspect it |
+| [`examples/demo.rl`](examples/demo.rl) | The demo's graph as a single file, in the repo. No setup needed to inspect it |
 | `examples/*.rl` | The graph page's other examples, built by [`examples/build.py`](examples/build.py) |
 | `.premise/store` | The live directory store, in the main checkout of a repository you use Premise on. Git-ignored, created on the first hook call. `PREMISE_STORE` overrides the path |
 
@@ -128,7 +128,7 @@ relate --read-only -d examples/demo.rl "MATCH (w:SymbolVersion) (()-[:CALLS]->(m
 
 ## Does it help?
 
-Seven real collisions from public repositories, three runs each (Claude
+Seven real cases of this from public repositories, three runs each (Claude
 Sonnet). After the merge, did the code work?
 
 | What the agent is told | Works | Merge conflict | Merges cleanly, broken | Cost per run |
@@ -138,7 +138,7 @@ Sonnet). After the merge, did the code work?
 | Premise's briefing | 16 of 21 | 5 | 0 | $0.12 |
 
 With the briefing no run left the code silently broken. Replaying twelve real
-collisions, the check flagged the call that broke in 7 of 12. These numbers are
+cases, the check flagged the call that broke in 7 of 12. These numbers are
 too few to rank the briefing against a plain notice, and say nothing about how
 often this happens: [method and limits](https://premise.anshdawda.me/docs#does-it-help).
 
@@ -151,9 +151,9 @@ At [premise.anshdawda.me/docs](https://premise.anshdawda.me/docs), and as [`site
 - [Warned before either side lands](https://premise.anshdawda.me/docs#warned-before-either-side-lands): right after an edit changes a function, the agent is told which unmerged branches call the old version
 - [Blame for agents](https://premise.anshdawda.me/docs#blame-for-agents): `premise blame path:line` shows the edit that wrote a line, the prompt behind it and what it rested on
 - [Graph queries for agents](https://premise.anshdawda.me/docs#graph-queries-for-agents): `premise mcp` serves the graph to an agent over MCP, with six saved questions
-- [Explore the graph](https://premise.anshdawda.me/graph): five example races, from one function and one caller to the demo race, each drawn and walked through step by step with the Cypher behind each step, run by Relate in your browser (WebAssembly), nothing to install
+- [Explore the graph](https://premise.anshdawda.me/graph): five examples, from one function and one caller to the demo's three agents, each drawn and walked through step by step with the Cypher behind each step, run by Relate in your browser (WebAssembly), nothing to install
 - [Which agents](https://premise.anshdawda.me/docs#which-agents): Claude Code, agy, Codex CLI
-- [Measurements](https://premise.anshdawda.me/docs#measurements): hook latency, lock conflicts, the scripted race
+- [Measurements](https://premise.anshdawda.me/docs#measurements): hook latency, lock conflicts, the scripted example
 - [Known limits](https://premise.anshdawda.me/docs#known-limits)
 - [Related work](https://premise.anshdawda.me/docs#related-work)
 

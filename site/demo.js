@@ -304,7 +304,7 @@
   // [text, key of the control to point at]
   function hint(s) {
     if (s.tests === 'pass') return ['Both branches are on main and the test passes. Start over to play it again.', 'reset'];
-    if (s.tests === 'fail') return ['Git reported no conflict and main is broken. Turn on Premise to replay the same race.', 'premise'];
+    if (s.tests === 'fail') return ['Git reported no conflict and main is broken. Turn on Premise to replay the same steps.', 'premise'];
     if (s.mergedB) return s.branch === 'main' ? ['Run the test on the merged code.', 'act'] : ['Both branches are on main. Switch to main and run the test.', 'br-main'];
     if (!s.mergedA) {
       if (!s.seenB) return ['Agent a removed a parameter. Read the diff, then switch to branch b to see what agent b wrote at the same time.', 'br-b'];
@@ -392,7 +392,7 @@
     var live = h('div', { class: 'pd-live', role: 'status', 'aria-live': 'polite' });
     root.textContent = '';
     root.appendChild(win);
-    root.appendChild(h('p', { class: 'pd-note' }, ['A simulation of the race ', h('code', { text: 'premise demo' }), ' builds; nothing runs on your machine.']));
+    root.appendChild(h('p', { class: 'pd-note' }, ['A simulation of the example ', h('code', { text: 'premise demo' }), ' builds; nothing runs on your machine.']));
     root.appendChild(live);
 
     function isChange(r) { return r.t !== ' '; }
@@ -500,7 +500,7 @@
     var live = h('div', { class: 'pd-live', role: 'status', 'aria-live': 'polite' });
     root.textContent = '';
     root.appendChild(win);
-    root.appendChild(h('p', { class: 'pd-note' }, ['A simulation of the race ', h('code', { text: 'premise demo' }), ' builds; nothing runs on your machine.']));
+    root.appendChild(h('p', { class: 'pd-note' }, ['A simulation of the example ', h('code', { text: 'premise demo' }), ' builds; nothing runs on your machine.']));
     root.appendChild(live);
 
     function say(text) { live.textContent = text; }
@@ -630,7 +630,7 @@
           term('git merge --no-edit ' + which, k === 'mergeA' ? TEXT.mergeA : s.fixed ? TEXT.mergeBFixed : TEXT.mergeB),
           k === 'mergeB' && !s.fixed ? h('p', { class: 'pd-quiet', text: 'The two branches changed different files, so git has nothing to object to.' }) : null];
       }
-      if (k === 'order') return [head('', '\u2022', 'a lands first in this race'), h('p', { text: 'In the race the demo builds, agent a\u2019s change reaches main before b merges. Switch to branch a and merge it, then come back.' })];
+      if (k === 'order') return [head('', '\u2022', 'a merges first in this example'), h('p', { text: 'In this example, agent a\u2019s change reaches main before b merges. Switch to branch a and merge it, then come back.' })];
       if (k === 'notest') return [head('', '\u2022', 'No test on main yet'), h('p', {}, [h('code', { text: 'test_cpu.py' }), ' was written by agent b. It arrives on main when b merges.'])];
       if (k === 'test') {
         return s.tests === 'pass'
@@ -711,7 +711,7 @@
           say(s.tests === 'pass' ? 'The test passes on main.' : 'main is broken. ' + TEXT.error);
         } else if (s.branch === 'b' && !s.mergedB) {
           s.tab = 'changes';
-          if (!s.mergedA) { s.panel = 'order'; say('a lands first in this race.'); }
+          if (!s.mergedA) { s.panel = 'order'; say('a merges first in this example.'); }
           else if (s.premise && !s.told) { s.told = true; s.panel = 'brief'; s.file = 'cpu.py'; s.jump = SITES['cpu.py'].line; say(TEXT.brief.lead); }
           else if (s.premise && !s.fixed) { s.fixed = true; s.panel = 'fixed'; s.jump = (SITES[s.file] || {}).line; say(TEXT.safe); }
           else { s.mergedB = true; s.panel = 'mergeB'; say('Merged b into main. No conflicts.'); }
