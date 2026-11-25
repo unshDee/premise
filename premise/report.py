@@ -347,7 +347,7 @@ def breaks_message(result, breaks):
     base, branch = result["base"], result["branch"]
     groups = by_symbol(breaks)
     lines = [f"Premise: {plural(len(groups), 'function')} changed on branch {branch} "
-             f"{'is' if len(groups) == 1 else 'are'} called the old way by code that has since been merged into {base}."]
+             f"{'is' if len(groups) == 1 else 'are'} called the old way by code that has since landed on {base}."]
     if result["merges_cleanly"]:
         lines.append("Git merges the two branches without a conflict, so no other check reports this.")
     for symbol, group in groups.items():
