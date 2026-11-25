@@ -56,7 +56,7 @@ def graph(result):
             events.append([e["ts"], e["branch"], "✗", "bold red" if e["id"] in is_open else "red",
                            f"uses the old {short(stale[e['id']]['symbol'])}"])
         elif e["id"] in built_on:
-            events.append([e["ts"], e["branch"], "▲", "bold dark_orange",
+            events.append([e["ts"], e["branch"], "▲", "bold #cf8e6d",
                            f"built on {built_on[e['id']]['through'][0].split('.')[-1]}()"])
         else:
             events.append([e["ts"], e["branch"], "●", color[e["branch"]], None])
@@ -64,7 +64,7 @@ def graph(result):
         # base_ts is a commit time in whole seconds; keep the node after the edits it contains
         last = max(e["ts"] for e in result["edits"] if e["branch"] == b
                    and (e["id"] in changes or e["ts"] < result["base_ts"] + 10**9))
-        events.append([max(result["base_ts"], last + 1), b, "┛", color[b], f"{b} lands on {base} · git: no conflict"])
+        events.append([max(result["base_ts"], last + 1), b, "┛", color[b], f"{b} merged into {base}"])
     told = [f["told"] for f in everything if f["told"]]
     if told:
         events.append([min(told), branch, "!", "bold yellow", "agent told"])
@@ -117,7 +117,7 @@ def graph(result):
             line.append(*cells.get((y, x), (" ", "")))
         out.append(line)
     out.append(Text.assemble("\n", ("◆", "bold yellow"), (" breaking change   ", "dim"), ("✗", "bold red"),
-                             (" written against the old version   ", "dim"), ("▲", "bold dark_orange"),
+                             (" written against the old version   ", "dim"), ("▲", "bold #cf8e6d"),
                              (" built on one of those   ", "dim"), ("!", "bold yellow"),
                              (" agent told   ", "dim"), ("✓", "bold green"), (" fixed   ", "dim"),
                              "●", (" other edit", "dim")))
@@ -127,7 +127,7 @@ def graph(result):
 def diff_block(old, new):
     diff = list(difflib.unified_diff((old or "").splitlines(), new.splitlines(), lineterm="", n=0))[2:]
     diff = [line for line in diff if not line.startswith("@@")]
-    return Padding(Syntax("\n".join(diff), "diff", background_color="default", word_wrap=True), (0, 0, 0, 2))
+    return Padding(Syntax("\n".join(diff), "diff", theme="ansi_dark", background_color="default", word_wrap=True), (0, 0, 0, 2))
 
 
 def by_symbol(findings):
@@ -208,8 +208,8 @@ def render(result):
         if f["now"] is not None:
             parts.append(diff_block(f["rested_on"], f["now"]))
         for c in f["changed_by"]:
-            parts.append(Text.assemble(("  changed on ", "dim"), c["branch"],
-                                       (f", asked: “{c['prompt'][:110]}{'…' * (len(c['prompt']) > 110)}”" if c["prompt"] else "", "dim italic")))
+            parts.append(Text.assemble(("  changed on branch ", "dim"), c["branch"],
+                                       (f", where the agent was asked: “{c['prompt'][:110]}{'…' * (len(c['prompt']) > 110)}”" if c["prompt"] else "", "dim italic")))
         parts.append(Text(f"  written against the old version on {branch}:", style="dim"))
         for g in group:
             where = ", ".join(c + "()" for c in g["callers"] or [] if not c.startswith("<"))
@@ -347,7 +347,7 @@ def breaks_message(result, breaks):
     base, branch = result["base"], result["branch"]
     groups = by_symbol(breaks)
     lines = [f"Premise: {plural(len(groups), 'function')} changed on branch {branch} "
-             f"{'is' if len(groups) == 1 else 'are'} called the old way by code that has since landed on {base}."]
+             f"{'is' if len(groups) == 1 else 'are'} called the old way by code that has since been merged into {base}."]
     if result["merges_cleanly"]:
         lines.append("Git merges the two branches without a conflict, so no other check reports this.")
     for symbol, group in groups.items():

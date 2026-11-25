@@ -1,5 +1,5 @@
 """premise: report on this branch (`check`, the default); `blame <path>[:<line>]`
-for the recorded edit that wrote some code; `demo` for a seeded race; `hook` for Claude Code;
+for the recorded edit that wrote some code; `demo` for a worked example; `hook` for Claude Code;
 `mcp` serves the graph read-only to an MCP host over stdio (needs the Relate CLI)."""
 import argparse
 import json
@@ -57,22 +57,22 @@ def main():
         paths = demo.build(Path(tempfile.mkdtemp(prefix="premise-demo-")) / "run")
         os.environ["PREMISE_STORE"] = str(paths["store"])
         cwd = paths["b"]
-        con.print(Rule("1. Two agents, two branches. Agent b calls convert_weights(); agent a changes it and is warned "
-                       "right after the edit", style="dim"), "")
+        con.print(Rule("1. Agent b calls convert_weights(). Agent a changes it, and is told:", style="dim"), "")
         con.print(Panel(paths["warned"], border_style="yellow", padding=(0, 2)), "")
-        con.print(Rule("2. Agent a goes ahead, and its change lands on main", style="dim"), "")
+        con.print(Rule("2. Agent a's branch is merged into main. premise check on branch b:", style="dim"), "")
         con.print(report.render(check.check(cwd)), "")
         con.print(Rule("3. What Premise tells agent b when its turn ends", style="dim"), "")
         con.print(Panel(demo.resolve(paths), border_style="yellow", padding=(0, 2)), "")
-        con.print(Rule("4. Agent b merged main and fixed its callers", style="dim"), "")
+        con.print(Rule("4. Agent b merges main and fixes its 3 callers. premise check again:", style="dim"), "")
         con.print(report.render(check.check(cwd)), "")
-        con.print(Rule("5. The other order: b's callers land first, and agent a, who changed the function, is told",
-                       style="dim"), "")
+        con.print(Rule("5. If b's branch is merged into main first, Premise tells agent a:", style="dim"), "")
         other = demo.build(Path(tempfile.mkdtemp(prefix="premise-demo-")) / "run", first="b")
         os.environ["PREMISE_STORE"] = str(other["store"])
         con.print(Panel(demo.tell(other, "a"), border_style="yellow", padding=(0, 2)), "")
         os.environ["PREMISE_STORE"] = str(paths["store"])
-        con.print(f"[dim]demo repos: {paths['repo']}, {other['repo']} (sessions are replayed hook payloads, not live agents)[/dim]")
+        con.print("[dim]demo repos (sessions are replayed hook payloads, not live agents):[/dim]")
+        for repo in (paths["repo"], other["repo"]):  # one per line and never broken, so a path can be copied
+            con.print(f"[dim]  {repo}[/dim]", soft_wrap=True)
         con.print("[dim]modelled on vllm-project/vllm #65542 and #63711, which merged cleanly and broke main (fixed in #65810)[/dim]")
         if args.watch:
             args.command = "watch"
