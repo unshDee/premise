@@ -5,105 +5,109 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Premise · watch</title>
 <style>
+  /* A flat dark "islands" frame, as on the site's graph page: rounded panels on a lighter frame, 5px gaps, compact bars,
+     no gradients or shadows. State is a flat background, a small mark or a text colour; never a coloured edge or outline. */
   :root {
     color-scheme: dark;
-    --page: radial-gradient(90% 60% at 70% 0%, #17272d 0%, #0a1316 55%, #060c0e 100%) fixed #060c0e;
-    --win: #10191d; --edge: rgba(255, 255, 255, .14); --line: rgba(255, 255, 255, .1); --hover: rgba(255, 255, 255, .06); --on: rgba(255, 255, 255, .13);
-    --fg: #faf8f5; --fg2: rgba(250, 248, 245, .72); --fg3: rgba(250, 248, 245, .5); --code: #0b1417; --raised: rgba(255, 255, 255, .03);
-    --accent: #ffb9a8; --red: #f0705a; --green: #5fcf9a; --orange: #f2a05c; --ochre: #f0c14b;
-    --add: #10231f; --del: #271917; --kw: #c3b0f5; --str: #e9cf96; --fn: #8cc0ea;
-    --l0: #e8e6e1; --l1: #7fb7e6; --l2: #b9a2f2; --l3: #8fd6c4; --l4: #e59bc0;
+    --frame: #26282c; --island: #191a1c; --inline: #212326; --raised: #33353b; --raised2: #40434a; --line: #26282c;
+    --fg: #d1d3d9; --fg2: #bcbec4; --fg3: #9fa2a8; --dim: #73767c; --hover: #ffffff17; --sel: #2a4371; --tabsel: #233558;
+    --accent: #3871e1; --on-accent: #fff; --red: #f57e84; --green: #6db083; --ochre: #d59637; --orange: #cf8e6d;
+    --add: #203b2a; --del: #3f1e21; --kw: #cf8e6d; --str: #6aab73; --fn: #56a8f5; --num: #2aacb8;
+    --l0: #dfe1e5; --l1: #56a8f5; --l2: #c77dbb; --l3: #2aacb8; --l4: #d5b778;
+    /* the names the script uses: --win behind the timeline, --code behind code and inside marks */
+    --win: var(--island); --code: var(--island);
+    --r: 10px; --gap: 5px;
     --sans: Inter, system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-    --serif: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
-    --mono: ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+    --mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
     --t: .5s; --ease: cubic-bezier(.4, 0, .2, 1);
   }
-  :root[data-theme=light] { color-scheme: light; --page: #e9e6e0; --win: #fbfaf7; --edge: rgba(0, 0, 0, .16); --line: rgba(0, 0, 0, .11); --hover: rgba(0, 0, 0, .05); --on: rgba(0, 0, 0, .1);
-            --fg: #23262b; --fg2: rgba(35, 38, 43, .78); --fg3: rgba(35, 38, 43, .56); --code: #ffffff; --raised: rgba(0, 0, 0, .025);
-            --accent: #c2402a; --red: #c2402a; --green: #23794e; --orange: #b85a12; --ochre: #96690a;
-            --add: #e3f4ea; --del: #fbe6e1; --kw: #6b45c2; --str: #8a5a00; --fn: #1f6aa8;
-            --l0: #2f3238; --l1: #2f77b0; --l2: #7250c2; --l3: #17807b; --l4: #a8507a; }
+  :root[data-theme=light] { color-scheme: light;
+    --frame: #e4e5e8; --island: #ffffff; --inline: #f3f4f6; --raised: #e6e7ea; --raised2: #d8dade; --line: #e4e5e8;
+    --fg: #1e1f22; --fg2: #3a3c41; --fg3: #5e6168; --dim: #84878e; --hover: #0000000d; --sel: #d5e1fb; --tabsel: #dfe7fa;
+    --red: #c9353d; --green: #2f7d4a; --ochre: #9c6207; --orange: #b0561c;
+    --add: #e2f2e5; --del: #fbe3e4; --kw: #0033b3; --str: #067d17; --fn: #00627a; --num: #1750eb;
+    --l0: #3d4047; --l1: #2f77b0; --l2: #9a4f8f; --l3: #138a94; --l4: #8a6d1e; }
   *, *::before, *::after { box-sizing: border-box; }
   html, body { height: 100%; margin: 0; }
-  body { background: var(--page); color: var(--fg); font: 13.5px/1.45 var(--sans); padding: 16px; -webkit-font-smoothing: antialiased; }
+  body { background: var(--frame); color: var(--fg); font: 13px/1.45 var(--sans); -webkit-font-smoothing: antialiased; }
+  code { font-family: var(--mono); font-variant-ligatures: none; }
   button { font: inherit; color: inherit; background: none; border: 0; margin: 0; padding: 0; cursor: pointer; text-align: left; }
   button:disabled { opacity: .4; cursor: default; }
-  :focus-visible { outline: 2px solid #5fb7ff; outline-offset: 2px; border-radius: 6px; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; border-radius: 6px; }
   p { margin: 0; } ins, del { text-decoration: none; } .muted { color: var(--fg3); }
-  .win { height: 100%; min-height: 560px; display: flex; flex-direction: column; overflow: hidden; background: var(--win); border: 1px solid var(--edge);
-         border-radius: 14px; box-shadow: 0 30px 90px rgba(0, 0, 0, .45), inset 0 1px 0 rgba(255, 255, 255, .06); }
+  .win { height: 100%; min-height: 560px; display: flex; flex-direction: column; gap: var(--gap); padding: 0 var(--gap) var(--gap); }
+  .island { background: var(--island); border-radius: var(--r); overflow: hidden; }
 
   /* bar */
-  .bar { display: flex; align-items: center; gap: 8px 12px; padding: 9px 14px; border-bottom: 1px solid var(--line); }
-  .dots { display: flex; gap: 7px; margin-right: 2px; } .dots i { width: 11px; height: 11px; border-radius: 50%; }
-  .dots i:nth-child(1) { background: #e0705f; } .dots i:nth-child(2) { background: #dcae4a; } .dots i:nth-child(3) { background: #58b98a; }
-  .repo { color: var(--fg3); white-space: nowrap; } .repo b { color: var(--fg); font-weight: 600; } .repo b::before { content: "/"; color: var(--fg3); font-weight: 400; margin: 0 6px; }
-  #branches { display: flex; gap: 2px; padding: 3px; border-radius: 10px; background: var(--hover); box-shadow: inset 0 0 0 1px var(--line); min-width: 0; overflow-x: auto; }
+  .bar { flex: none; min-height: 38px; display: flex; align-items: center; gap: 6px 10px; padding: 4px 0 0 7px; }
+  .repo { color: var(--fg3); white-space: nowrap; } .repo b { color: var(--fg); font-weight: 600; } .repo b::before { content: "/"; color: var(--dim); font-weight: 400; margin: 0 6px; }
+  #branches { display: flex; gap: 2px; padding: 3px; border-radius: 8px; background: var(--island); min-width: 0; overflow-x: auto; }
   #branches:empty { display: none; }
-  .br { flex: none; display: inline-flex; align-items: center; gap: 7px; padding: 4px 11px; border-radius: 7px; font: 500 13px/18px var(--mono); color: var(--fg2); white-space: nowrap; }
-  .br i { width: 8px; height: 8px; border-radius: 50%; border: 1.6px solid var(--lane); } .br small { font: 11.5px var(--sans); color: var(--fg3); }
-  .br:hover { background: var(--hover); color: var(--fg); } .br[aria-pressed=true] { background: var(--on); color: var(--fg); } .br[aria-pressed=true] i { background: var(--lane); }
-  .br em { font: 600 11px/16px var(--mono); padding: 0 5px; border-radius: 99px; font-style: normal; color: var(--flag); box-shadow: inset 0 0 0 1px currentColor; } .br em:empty { display: none; }
+  .br { flex: none; display: inline-flex; align-items: center; gap: 7px; height: 24px; padding: 0 9px; border-radius: 6px; font: 500 12.5px/18px var(--mono); color: var(--fg3); white-space: nowrap; }
+  .br i { width: 8px; height: 8px; border-radius: 50%; border: 1.6px solid var(--lane); } .br small { font: 12px var(--sans); color: var(--dim); }
+  .br:hover { background: var(--hover); color: var(--fg); } .br[aria-pressed=true] { background: var(--tabsel); color: var(--fg); } .br[aria-pressed=true] i { background: var(--lane); }
+  .br em { font: 600 11px/16px var(--mono); padding: 0 5px; border-radius: 4px; font-style: normal; color: var(--flag); background: var(--raised); } .br em:empty { display: none; }
   .space { flex: 1; } .stat { color: var(--fg3); font-size: 12px; white-space: nowrap; }
-  .seg { display: flex; gap: 2px; padding: 3px; border-radius: 10px; box-shadow: inset 0 0 0 1px var(--line); }
-  .seg button, .ctl { padding: 4px 12px; border-radius: 7px; font-weight: 500; color: var(--fg2); white-space: nowrap; } .ctl { box-shadow: inset 0 0 0 1px var(--line); }
-  .seg button:hover, .ctl:hover:not(:disabled) { background: var(--hover); color: var(--fg); }
-  .seg button.on { background: var(--accent); color: #10191d; } .ctl.on { background: var(--on); color: var(--fg); }
+  .seg { display: flex; gap: 2px; padding: 3px; border-radius: 8px; background: var(--island); }
+  .seg button, .ctl { height: 24px; padding: 0 10px; border-radius: 6px; font-weight: 500; color: var(--fg3); white-space: nowrap; }
+  .ctl { background: var(--raised); color: var(--fg); }
+  .seg button:hover { background: var(--hover); color: var(--fg); } .ctl:hover:not(:disabled) { background: var(--raised2); }
+  .seg button.on { background: var(--accent); color: var(--on-accent); } .ctl.on { background: var(--sel); }
+  .bar > .ctl { height: 30px; }
   #live.on::before { content: ""; display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: currentColor; margin-right: 6px; animation: pulse 1.6s ease-in-out infinite; }
 
-  /* layout */
-  .body { flex: 1; min-height: 0; display: grid; grid-template-columns: clamp(210px, 19vw, 270px) minmax(0, 1fr) clamp(290px, 27vw, 390px); }
-  .side, .main, .prem { display: flex; flex-direction: column; min-height: 0; min-width: 0; }
-  .side { border-right: 1px solid var(--line); } .prem { border-left: 1px solid var(--line); background: var(--raised); }
-  .head { flex: none; display: flex; align-items: baseline; gap: 10px; padding: 9px 14px; border-bottom: 1px solid var(--line); min-width: 0; min-height: 39px; }
+  /* layout: three columns of islands */
+  .body { flex: 1; min-height: 0; display: grid; gap: var(--gap); grid-template-columns: clamp(210px, 19vw, 270px) minmax(0, 1fr) clamp(290px, 27vw, 390px); }
+  .side, .main, .prem, .pane { display: flex; flex-direction: column; min-height: 0; min-width: 0; }
+  .main { gap: var(--gap); } .pane { flex: 1; }
+  .head { flex: none; display: flex; align-items: baseline; gap: 10px; padding: 8px 12px; border-bottom: 1px solid var(--line); min-width: 0; min-height: 36px; }
   .head strong { font-weight: 600; white-space: nowrap; } .head .sub { color: var(--fg3); font-size: 12px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .head code { font: 600 13px var(--mono); }
-  .chip { margin-left: auto; flex: none; font-size: 11.5px; line-height: 18px; padding: 0 8px; border-radius: 99px; color: var(--flag, var(--fg3)); box-shadow: inset 0 0 0 1px currentColor; white-space: nowrap; }
+  .head code { font: 600 12.5px var(--mono); }
+  .chip { margin-left: auto; flex: none; font-size: 11.5px; line-height: 18px; padding: 0 6px; border-radius: 5px; background: var(--raised); color: var(--flag, var(--fg3)); white-space: nowrap; }
   .is-stale { --flag: var(--red); } .is-warn, .is-change { --flag: var(--ochre); } .is-built { --flag: var(--orange); } .is-fix, .is-fixed { --flag: var(--green); }
 
   /* edit list */
-  #list { flex: 1; min-height: 0; overflow: auto; padding: 6px; }
-  .none { padding: 14px 10px; color: var(--fg3); }
-  .edit { display: flex; align-items: flex-start; gap: 9px; width: 100%; padding: 7px 8px; border-radius: 8px; }
-  .edit:hover { background: var(--hover); } .edit[aria-current] { background: var(--on); }
-  .badge { flex: none; width: 18px; height: 18px; margin-top: 1px; border-radius: 5px; font: 600 10.5px/18px var(--mono); text-align: center; color: var(--flag, var(--fg3)); box-shadow: inset 0 0 0 1px currentColor; }
-  .is-stale > .badge, .is-fix > .badge, .is-change > .badge, .is-built > .badge, .is-warn > .badge { background: var(--flag); color: var(--code); box-shadow: none; }
+  #list { flex: 1; min-height: 0; overflow: auto; padding: 4px 6px 6px; }
+  .none { padding: 12px 8px; color: var(--fg3); }
+  .edit { display: flex; align-items: flex-start; gap: 9px; width: 100%; padding: 6px 8px; border-radius: 6px; }
+  .edit:hover { background: var(--hover); } .edit[aria-current] { background: var(--sel); }
+  .badge { flex: none; width: 18px; height: 18px; margin-top: 1px; border-radius: 5px; font: 700 10.5px/18px var(--mono); text-align: center; color: var(--flag, var(--fg3)); background: var(--raised); }
+  .is-stale > .badge, .is-fix > .badge, .is-change > .badge, .is-built > .badge, .is-warn > .badge { background: var(--flag); color: var(--code); }
   .edit .f { min-width: 0; flex: 1; display: grid; } .edit .f b { font: 500 12.5px/18px var(--mono); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .edit .f small { font: 11.5px/16px var(--mono); color: var(--fg3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .cnt { flex: none; display: flex; gap: 5px; font: 11.5px/18px var(--mono); } .cnt ins { color: var(--green); } .cnt del { color: var(--red); }
-  .sep { display: flex; align-items: center; gap: 8px; padding: 5px 8px; font-size: 11.5px; color: var(--fg3); } .sep::before, .sep::after { content: ""; flex: 1; border-top: 1px solid var(--line); }
+  .sep { display: flex; align-items: center; gap: 8px; padding: 5px 8px; font-size: 11.5px; color: var(--fg3); } .sep::before, .sep::after { content: ""; flex: 1; border-top: 1px solid var(--raised); }
   .sep.told { color: var(--ochre); }
 
   /* code */
   #code { flex: 1; min-height: 0; overflow: auto; background: var(--code); }
-  .lines { display: inline-block; min-width: 100%; padding-bottom: 14px; vertical-align: top; }
-  .bh { position: sticky; left: 0; display: flex; gap: 8px; align-items: baseline; padding: 10px 14px 4px; font: 11.5px var(--sans); color: var(--fg3); }
-  .bh code { font: 12px var(--mono); color: var(--fg2); } .bh em { font-style: normal; padding: 0 6px; border-radius: 99px; box-shadow: inset 0 0 0 1px var(--line); }
-  .ln { display: flex; font: 13px/22px var(--mono); white-space: pre; background: var(--code); }
+  .lines { display: inline-block; min-width: 100%; padding-bottom: 12px; vertical-align: top; }
+  .bh { position: sticky; left: 0; display: flex; gap: 8px; align-items: baseline; padding: 10px 12px 4px; font: 11.5px var(--sans); color: var(--fg3); }
+  .bh code { font: 12px var(--mono); color: var(--fg2); } .bh em { font-style: normal; padding: 0 6px; border-radius: 4px; background: var(--raised); }
+  .ln { display: flex; font: 12.5px/22px var(--mono); white-space: pre; background: var(--code); color: var(--fg2); font-variant-ligatures: none; }
   .ln.add { background: var(--add); } .ln.del { background: var(--del); }
-  .gut { position: sticky; left: 0; flex: none; display: flex; background: inherit; color: var(--fg3); user-select: none; }
+  .gut { position: sticky; left: 0; flex: none; display: flex; background: inherit; color: var(--dim); user-select: none; }
   .gut i { font-style: normal; width: 38px; text-align: right; font-size: 12px; } .gut i:last-child { width: 26px; text-align: center; }
   .add .gut i:last-child { color: var(--green); } .del .gut i:last-child { color: var(--red); }
-  .src { padding-right: 28px; } .del .src { color: var(--fg2); }
-  .t-kw { color: var(--kw); } .t-str { color: var(--str); } .t-com { color: var(--fg3); } .t-num { color: var(--orange); } .t-fn { color: var(--fn); }
-  .ln.flag { background: color-mix(in srgb, var(--flag) 17%, var(--code)); } .ln.flag .gut { box-shadow: inset 3px 0 0 var(--flag); color: var(--flag); }
-  .ln mark { color: inherit; background: color-mix(in srgb, var(--flag) 32%, transparent); border-radius: 3px; box-shadow: 0 0 0 1px color-mix(in srgb, var(--flag) 40%, transparent); }
-  .ann { background: color-mix(in srgb, var(--flag) 9%, var(--code)); }
-  .ann span { position: sticky; left: 0; display: inline-block; padding: 4px 14px 7px 102px; font: 12.5px/1.45 var(--sans); white-space: normal; }
-  .ann.top span { padding-left: 14px; } .ann b { color: var(--flag); margin-right: 7px; } .ann small { color: var(--fg3); font-size: 12px; }
+  .src { padding-right: 28px; } .del .src { color: var(--fg3); }
+  .t-kw { color: var(--kw); } .t-str { color: var(--str); } .t-com { color: var(--dim); } .t-num { color: var(--num); } .t-fn { color: var(--fn); }
+  .ln.flag { background: color-mix(in srgb, var(--flag) 16%, var(--code)); } .ln.flag .gut { color: var(--flag); }
+  .ln mark { color: inherit; background: color-mix(in srgb, var(--flag) 34%, transparent); border-radius: 3px; }
+  .ann { background: color-mix(in srgb, var(--flag) 8%, var(--code)); }
+  .ann span { position: sticky; left: 0; display: inline-block; padding: 4px 12px 7px 102px; font: 12.5px/1.45 var(--sans); white-space: normal; color: var(--fg); }
+  .ann.top span { padding-left: 12px; } .ann b { color: var(--flag); margin-right: 7px; } .ann small { color: var(--fg3); font-size: 12px; }
   .flash { animation: flash 1.4s ease-out; }
-  .banner { position: sticky; left: 0; padding: 12px 14px; border-bottom: 1px solid var(--line); background: color-mix(in srgb, var(--flag) 7%, var(--code)); display: grid; gap: 8px; white-space: normal; }
+  .banner { position: sticky; left: 0; padding: 12px; border-bottom: 1px solid var(--line); background: color-mix(in srgb, var(--flag) 7%, var(--code)); display: grid; gap: 8px; white-space: normal; }
   .banner > b { color: var(--flag); font-weight: 600; }
-  .empty { height: 100%; display: grid; place-content: center; gap: 6px; text-align: center; padding: 30px; color: var(--fg2); max-width: 560px; margin: 0 auto; }
-  .empty strong { font: 400 26px/1.15 var(--serif); color: var(--fg); }
-  .sigs { display: grid; gap: 6px; }
-  .sig { border-radius: 9px; padding: 6px 10px 7px; border: 1px solid var(--line); min-width: 0; } .sig span { display: block; font-size: 11.5px; color: var(--fg2); }
-  .sig code { display: block; font: 12px/1.5 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
-  .sig.was { background: color-mix(in srgb, var(--red) 10%, transparent); border-color: color-mix(in srgb, var(--red) 30%, transparent); }
-  .sig.now { background: color-mix(in srgb, var(--green) 9%, transparent); border-color: color-mix(in srgb, var(--green) 28%, transparent); }
+  .empty { height: 100%; display: grid; place-content: center; gap: 6px; text-align: center; padding: 30px; color: var(--fg3); max-width: 560px; margin: 0 auto; }
+  .empty strong { font: 600 16px/1.3 var(--sans); color: var(--fg); }
+  .sigs { display: grid; gap: 4px; }
+  .sig { border-radius: 6px; padding: 5px 9px 6px; min-width: 0; background: var(--inline); } .sig span { display: block; font-size: 11.5px; color: var(--fg3); }
+  .sig code { display: block; font: 12px/1.5 var(--mono); color: var(--fg); white-space: pre-wrap; overflow-wrap: anywhere; }
+  .sig.was { background: var(--del); } .sig.now { background: var(--add); }
 
   /* timeline strip */
-  #strip { flex: none; max-height: 34%; overflow: auto; border-top: 1px solid var(--line); background: var(--win); }
+  #strip { flex: none; max-height: 34%; overflow: auto; background: var(--win); }
   svg { display: block; }
   .lane-name { font: 500 12.5px var(--mono); } .lbl { font: 10.5px var(--sans); fill: var(--fg3); }
   .node { cursor: pointer; opacity: 0; transition: opacity var(--t) var(--ease); } .node.on { opacity: 1; }
@@ -115,47 +119,46 @@
   .look, .sel, .cur { opacity: 0; transition: opacity var(--t) var(--ease); }
   .node[data-role=change] .change, .node[data-role=stale] .stale, .node[data-role=warn] .warn, .node[data-role=built] .built, .node[data-role=fix] .fix, .node[data-role=was] .was,
   .node.selected .sel, .node.current .cur { opacity: 1; }
-  .cur { fill: none; stroke: var(--accent); stroke-width: 1; stroke-dasharray: 2 3; } .sel { fill: none; stroke: var(--fg); stroke-width: 1.4; }
+  .cur { fill: var(--raised); stroke: none; } .sel { fill: none; stroke: var(--fg); stroke-width: 1.4; }
 
   /* premise panel */
   #cards { flex: 1; min-height: 0; overflow: auto; }
-  .intro { padding: 12px 16px 0; color: var(--fg2); }
-  .card { padding: 14px 16px 16px; display: grid; gap: 9px; border-bottom: 1px solid var(--line); color: var(--fg2); min-width: 0; }
+  .intro { padding: 12px 14px 0; color: var(--fg3); }
+  .card { padding: 12px 14px 14px; display: grid; gap: 8px; border-bottom: 1px solid var(--line); color: var(--fg2); min-width: 0; }
   .card .on { display: flex; justify-content: space-between; gap: 10px; font-size: 12px; color: var(--fg3); }
-  .verdict { font: 400 24px/1.15 var(--serif); letter-spacing: -.01em; color: var(--flag, var(--fg)); transition: color var(--t) var(--ease); }
+  .verdict { font: 600 18px/1.3 var(--sans); color: var(--flag, var(--fg)); transition: color var(--t) var(--ease); }
   .what { color: var(--fg); } .what b { font: 600 12.5px var(--mono); }
-  .quote { font: italic 14px/1.4 var(--serif); color: var(--fg2); }
-  .lab { font-size: 12px; color: var(--fg3); margin-bottom: -5px; }
-  .site { display: flex; gap: 8px; align-items: baseline; width: calc(100% + 12px); margin: 0 -6px; padding: 4px 6px; border-radius: 7px; font: 12.5px/1.45 var(--mono); color: var(--fg); min-width: 0; }
-  .site:hover { background: var(--hover); } .site[aria-current] { background: var(--on); }
+  .quote { font: italic 13px/1.45 var(--sans); color: var(--fg); }
+  .lab { font-size: 12px; color: var(--fg3); margin-bottom: -4px; }
+  .site { display: flex; gap: 8px; align-items: baseline; width: calc(100% + 12px); margin: 0 -6px; padding: 3px 6px; border-radius: 6px; font: 12.5px/1.45 var(--mono); color: var(--fg); min-width: 0; }
+  .site:hover { background: var(--hover); } .site[aria-current] { background: var(--sel); }
   .site > i { flex: none; width: 13px; text-align: center; font-style: normal; color: var(--flag); } .site span { color: var(--fg3); min-width: 0; overflow-wrap: anywhere; }
   .fixit { font-size: 12.5px; }
 
   /* transport */
-  .transport { flex: none; border-top: 1px solid var(--line); padding: 10px 14px; display: grid; gap: 8px; }
-  #caption { min-height: 1.45em; font-size: 14px; color: var(--fg); } #caption b { font-weight: 600; }
-  #caption .step { font: 500 10.5px/1.7 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--accent); padding: 0 7px; border-radius: 99px; box-shadow: inset 0 0 0 1px currentColor; margin-right: 9px; vertical-align: 1px; }
-  .controls { display: flex; align-items: center; gap: 8px; }
-  .controls input[type=range] { flex: 1; min-width: 80px; accent-color: var(--accent); }
-  .controls select { font: 12.5px var(--sans); padding: 4px 6px; color: var(--fg); background: var(--win); border: 1px solid var(--line); border-radius: 7px; }
-  .count { min-width: 52px; text-align: right; color: var(--fg3); font: 12px var(--mono); } .keys { color: var(--fg3); font-size: 12px; white-space: nowrap; }
+  .transport { flex: none; padding: 8px 10px 8px 12px; display: grid; gap: 7px; }
+  #caption { min-height: 1.45em; font-size: 13.5px; color: var(--fg); } #caption b { font-weight: 600; }
+  #caption .step { font: 500 12px/18px var(--sans); color: var(--fg3); padding: 1px 7px; border-radius: 5px; background: var(--raised); margin-right: 9px; white-space: nowrap; }
+  .controls { display: flex; align-items: center; gap: 6px; }
+  .controls input[type=range] { flex: 1; min-width: 80px; margin: 0 6px; accent-color: var(--accent); }
+  .controls select { font: 12.5px var(--sans); height: 24px; padding: 0 6px; color: var(--fg); background: var(--raised); border: 0; border-radius: 6px; }
+  .count { min-width: 52px; text-align: right; color: var(--fg3); font: 12px var(--mono); } .keys { color: var(--dim); font-size: 12px; white-space: nowrap; }
   .swap { animation: fade .25s var(--ease); }
   @keyframes flow { to { stroke-dashoffset: -16; } }
   @keyframes fade { from { opacity: 0; transform: translateY(4px); } }
   @keyframes pulse { 50% { opacity: .35; } }
-  @keyframes flash { 0%, 35% { background: color-mix(in srgb, var(--flag, var(--accent)) 45%, var(--code)); } }
+  @keyframes flash { 0%, 35% { background: color-mix(in srgb, var(--flag, var(--accent)) 40%, var(--code)); } }
   @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
-  @media (max-width: 1180px) { .stat, .keys, .dots { display: none; } body { padding: 8px; } #caption { min-height: 2.9em; } }
-  @media (max-width: 860px) {  /* not a phone layout: the three panes stack and the page scrolls */
-    html, body { height: auto; } .win { height: auto; } .bar { flex-wrap: wrap; } .body { display: block; }
-    .side, .prem { border: 0; border-bottom: 1px solid var(--line); } #list { max-height: 220px; } #code { height: 420px; flex: none; } #strip { max-height: 200px; }
+  @media (max-width: 1180px) { .stat, .keys { display: none; } #caption { min-height: 2.9em; } }
+  @media (max-width: 860px) {  /* not a phone layout: the islands stack and the page scrolls */
+    html, body { height: auto; } .win { height: auto; } .bar { flex-wrap: wrap; } .body { display: flex; flex-direction: column; }
+    #list { max-height: 220px; } #code { height: 420px; flex: none; } #strip { max-height: 200px; }
   }
 </style>
 </head>
 <body>
 <div class="win">
   <header class="bar">
-    <span class="dots" aria-hidden="true"><i></i><i></i><i></i></span>
     <span class="repo">premise<b id="repo">…</b></span>
     <div id="branches" role="group" aria-label="Branch"></div>
     <span class="space"></span>
@@ -167,21 +170,23 @@
     </div>
   </header>
   <div class="body">
-    <nav class="side" aria-label="Recorded edits">
+    <nav class="side island" aria-label="Recorded edits">
       <div class="head"><strong id="listhead">Edits</strong><span class="sub" id="listsub"></span></div>
       <div id="list"></div>
     </nav>
     <section class="main">
-      <div class="head" id="filehead"></div>
-      <div id="code" tabindex="0" role="region" aria-label="Diff of the selected edit"><div class="empty"><strong>Reading the graph…</strong></div></div>
-      <div id="strip" aria-label="Branch timeline"></div>
+      <div class="pane island">
+        <div class="head" id="filehead"></div>
+        <div id="code" tabindex="0" role="region" aria-label="Diff of the selected edit"><div class="empty"><strong>Reading the graph…</strong></div></div>
+      </div>
+      <div id="strip" class="island" aria-label="Branch timeline"></div>
     </section>
-    <aside class="prem">
+    <aside class="prem island">
       <div class="head"><strong>Premise</strong><span class="sub" id="premsub"></span></div>
       <div id="cards"></div>
     </aside>
   </div>
-  <footer class="transport">
+  <footer class="transport island">
     <div id="caption" aria-live="polite">&nbsp;</div>
     <div class="controls">
       <button class="ctl" id="back" title="One step back (left arrow)">◀ Back</button>
@@ -351,12 +356,12 @@ function build() {
     el('circle', {cx, cy, r: 13, class: 'cur'}, g);
     if (e.type === 'land') {
       el('circle', {cx, cy, r: 5, fill: 'var(--win)', stroke: color(e.lane), 'stroke-width': 2}, g);
-      const right = cx > W - 190;  // keep the label inside the strip
-      el('text', {x: cx + (right ? -9 : 9), y: cy - 12, class: 'lbl', 'text-anchor': right ? 'end' : 'start'}, g, `${e.lane} lands · git: no conflict`);
+      const right = cx > W - 230;  // keep the label inside the strip
+      el('text', {x: cx + (right ? -9 : 9), y: cy - 12, class: 'lbl', 'text-anchor': right ? 'end' : 'start'}, g, `${e.lane} merged into ${M.base} · git: no conflict`);
     } else if (e.type === 'told') {
       el('circle', {cx, cy, r: 7.5, fill: 'var(--win)', stroke: 'var(--ochre)', 'stroke-width': 1.6}, g);
       el('text', {x: cx, y: cy + 4, 'text-anchor': 'middle', fill: 'var(--ochre)', 'font-weight': 700, 'font-size': 11}, g, '!');
-      el('title', {}, g, 'Premise told the agent');
+      el('title', {}, g, `Premise told the agent on ${e.lane}`);
     } else {
       el('circle', {cx, cy, r: 11, class: 'sel'}, g);
       el('circle', {cx, cy, r: 3.6, fill: 'var(--win)', stroke: color(e.lane), 'stroke-width': 1.5}, g);
@@ -410,16 +415,16 @@ function list(S) {
     b.classList.toggle('is-warn', bad.length + cut.length > 0); b.classList.toggle('is-fix', !bad.length && !cut.length && ok);
     b.lastChild.textContent = bad.length + cut.length || (ok ? '✓' : '');
   });
-  $('listhead').textContent = branch === M.base ? `Landed on ${branch}` : `Edits on ${branch}`;
+  $('listhead').textContent = branch === M.base ? `Merged into ${branch}` : `Edits on ${branch}`;
   $('listsub').textContent = n ? `${n} recorded` : '';
   put($('list'), mine.map(e => {
-    if (e.type === 'land') return `<div class="sep">${esc(e.lane)} landed on ${esc(M.base)} · git: no conflict</div>`;
-    if (e.type === 'told') return `<div class="sep told">Premise told the agent</div>`;
+    if (e.type === 'land') return `<div class="sep">${esc(e.lane)} merged into ${esc(M.base)} · git: no conflict</div>`;
+    if (e.type === 'told') return `<div class="sep told">Premise told the agent on ${esc(e.lane)}</div>`;
     const kind = S.kind(e.id), add = e.code.reduce((t, b) => t + b.rows.filter(r => r[0] === '+').length, 0), del = e.code.reduce((t, b) => t + b.rows.filter(r => r[0] === '-').length, 0);
     return `<button class="edit ${kind ? 'is-' + kind : ''}" data-id="${esc(e.id)}"${e.id === selected ? ' aria-current="true"' : ''} title="${esc(ROLE[kind] || 'An ordinary edit')}">
       <span class="badge">${MARK[kind] || '·'}</span><span class="f"><b>${esc(e.file)}</b><small>${branch === M.base ? esc(e.lane) + ' · ' : ''}${esc(wrote(e))}</small></span>
       <span class="cnt">${e.code.length ? `<ins>+${add}</ins><del>−${del}</del>` : ''}</span></button>`;
-  }).join('') || `<div class="none">${!k ? 'Nothing has happened yet.' : branch === M.base ? `No recorded edit has landed on ${esc(branch)}.` : `No edits recorded on ${esc(branch)} yet.`}</div>`);
+  }).join('') || `<div class="none">${!k ? 'Nothing has happened yet.' : branch === M.base ? `No branch with recorded edits has been merged into ${esc(branch)} yet.` : `No edits recorded on ${esc(branch)} yet.`}</div>`);
 }
 
 // A few lines of Python colouring. ponytail: one line at a time, so the middle lines of a
@@ -519,12 +524,12 @@ function premise(S) {
     const all = p.symbols.flatMap(s => s.edits), bad = all.filter(e => broken(e.id)).length, ok = all.filter(e => fixed(e.id)).length;
     const will = all.filter(e => broken(e.id) && e.verdict === 'broken').length, built = p.built.filter(b => S.role[b.id] === 'built');
     const verdict = will ? `${plural(will, 'edit')} will break` : bad ? `${plural(bad, 'edit')} to re-check` : ok ? 'Safe to merge' : 'Nothing stale so far';
-    const sub = bad ? `${will ? 'when' : 'before'} ${esc(p.branch)} merges into ${esc(M.base)}${will && bad > will ? ` · ${bad - will} more to re-check` : ''}${built.length ? ` · ${built.length} more built on ${bad > 1 ? 'them' : 'it'}` : ''}`
+    const sub = bad ? `${will ? 'when' : 'before'} ${esc(p.branch)} merges into ${esc(M.base)}${will && bad > will ? ` · ${bad - will} more to re-check` : ''}${built.length ? ` · ${built.length} more ${built.length === 1 ? 'edit is' : 'edits are'} built on ${bad > 1 ? 'them' : 'it'}` : ''}`
               : ok ? `${plural(ok, 'stale edit')} fixed` : `No edit on ${esc(p.branch)} rests on changed code at this step.`;
     const site = (id, mark, kind, file, where) => `<button class="site is-${kind}" data-id="${esc(id)}" data-jump="1"${id === selected ? ' aria-current="true"' : ''} title="Show this edit"><i>${mark}</i><b>${esc(file)}</b><span>${esc(where)}</span></button>`;
     const syms = p.symbols.filter(s => s.edits.some(e => broken(e.id) || fixed(e.id))).map(s => `${sigs(s)}
       <p class="what"><b>${esc(s.name)}</b> ${esc(s.what)} <span class="muted">${s.name === s.file ? '' : '· ' + esc(s.file)}</span></p>
-      ${s.changed_by.length ? '' : `<p class="muted">changed on ${esc(M.base)} by an edit that was not recorded</p>`}${s.changed_by.map(c => `<p class="muted">changed on ${esc(c.branch)}${c.prompt ? ', asked:' : ''}</p>${c.prompt ? `<p class="quote">“${esc(c.prompt.slice(0, 150))}${c.prompt.length > 150 ? '…' : ''}”</p>` : ''}`).join('')}
+      ${s.changed_by.length ? '' : `<p class="muted">changed on ${esc(M.base)} by an edit that was not recorded</p>`}${s.changed_by.map(c => `<p class="muted">changed on branch ${esc(c.branch)}${c.prompt ? ', where the agent was asked:' : ''}</p>${c.prompt ? `<p class="quote">“${esc(c.prompt.slice(0, 150))}${c.prompt.length > 150 ? '…' : ''}”</p>` : ''}`).join('')}
       <p class="lab">written against the old version on ${esc(p.branch)}</p>
       <div>${s.edits.filter(e => broken(e.id) || fixed(e.id)).map(e => site(e.id, MARK[S.kind(e.id)], S.kind(e.id), e.file, e.where)).join('')}</div>`).join('');
     const more = built.length ? `<p class="lab">built on those edits, so broken with them</p><div>${built.map(b => site(b.id, '▲', 'built', b.file, b.path)).join('')}</div>` : '';
@@ -574,20 +579,20 @@ function narrate(S) {
   const e = M.events[k - 1], who = `<b>${esc(e.lane)}</b>`, open = S.links.filter(l => l.kind === 'stale' && !l.fixed);
   if (e.type === 'land') {
     const mine = open.filter(l => S.lane(l.from) === e.lane), uniq = f => [...new Set(mine.map(f))], n = uniq(l => l.to).length;
-    return `${who} lands on ${esc(M.base)}. Git sees no conflict` + (n
-      ? `, but ${plural(n, 'edit')} on ${uniq(l => S.lane(l.to)).map(esc).join(', ')} still rest${n > 1 ? '' : 's'} on the old ${uniq(l => l.symbol).map(esc).join(', ')}.` : '.');
+    return `Branch ${who} is merged into ${esc(M.base)}. Git sees no conflict` + (n
+      ? `, but ${plural(n, 'edit')} on ${uniq(l => S.lane(l.to)).map(esc).join(', ')} still use${n > 1 ? '' : 's'} the old ${uniq(l => l.symbol).map(esc).join(', ')}.` : '.');
   }
   if (e.type === 'told') return `The agent on ${who} ends its turn, and Premise tells it ` + ((M.panels.find(p => p.branch === e.lane) || {}).symbols?.length
-    ? 'which of its edits rest on old code.' : `which callers on ${esc(M.base)} still call the old version of what it changed.`);
-  const did = `${who} ${e.tool === 'Write' ? 'writes' : 'edits'} ${e.wrote.length || e.code.length ? esc(wrote(e)) + ' in ' : ''}${esc(e.file)}`;
+    ? `which of its edits were written against code that has since changed on ${esc(M.base)}.` : `which callers on ${esc(M.base)} still call the old version of what it changed.`);
+  const did = `The agent on ${who} ${e.tool === 'Write' ? 'writes' : 'edits'} ${e.wrote.length || e.code.length ? esc(wrote(e)) + ' in ' : ''}${esc(e.file)}`;
   const fixes = M.links.find(l => l.fixed_by.includes(e.id)), uses = M.links.find(l => l.to === e.id && l.kind === 'stale');
   const built = M.links.find(l => l.to === e.id && l.kind === 'built'), breaks = M.links.find(l => l.from === e.id && l.kind === 'stale');
   if (fixes) return `${did}, updating it for the new ${esc(fixes.kind === 'stale' ? fixes.symbol : M.links.find(l => l.to === fixes.from)?.symbol || 'version')}.` + (open.length ? '' : ` Nothing stale is left.`);
-  if (breaks) return `${did}, changing ${esc(breaks.symbol)}. It is only on ${who}'s branch so far.`;
+  if (breaks) return `${did}. Now ${esc(breaks.symbol)} ${esc(breaks.what)}. The change is only on branch ${who} so far.`;
   const cut = M.panels.flatMap(p => p.breaks).filter(s => s.callers.some(c => c.edit === e.id)), n = cut.flatMap(s => s.callers.filter(c => c.edit === e.id)).length;
   if (n) return `${did}, changing ${cut.map(s => esc(s.name)).join(', ')}. ${plural(n, 'caller')} on ${esc(M.base)} still call${n === 1 ? 's' : ''} the old version.`;
-  if (uses) return `${did}. It ${uses.symbol.endsWith('()') ? 'calls' : 'rests on'} ${esc(uses.symbol)}` + (S.role[e.id] !== 'stale' ? ' as it is today.' : uses.from == null ? `, which has since changed on ${esc(M.base)}.` : ', which has already changed.');
-  if (built) return `${did}. It is built on ${esc(built.through[0])}, which ${who} wrote earlier.`;
+  if (uses) return `${did}. It ${uses.symbol.endsWith('()') ? 'calls' : 'rests on'} ${esc(uses.symbol)}` + (S.role[e.id] !== 'stale' ? ' as it is today.' : uses.from == null ? `, which has since changed on ${esc(M.base)}.` : `, which has already changed on branch ${esc(S.lane(uses.from))}.`);
+  if (built) return `${did}. It is built on ${esc(built.through[0])}, which the same agent wrote earlier.`;
   return did + '.';
 }
 
@@ -600,7 +605,7 @@ function transport(S) {
                          : `<span class="step">Step ${k}</span>${narrate(S)}`);
 }
 
-// Moments worth a longer look: a landing, the warning, and the end.
+// Moments worth a longer look: a merge into the base, the warning, and the end.
 function dwell() {
   const e = M.events[k - 1], pace = +$('speed').value;
   return pace * (!e || k === M.events.length || e.type === 'land' || e.type === 'told' ? 2.4 : 1);
