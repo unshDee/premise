@@ -133,9 +133,11 @@ main broken.
 .venv/bin/premise demo --watch
 ```
 
-![premise watch at the step where branch a lands: branch b's edit list with three edits marked stale, the diff of cpu.py with the line that calls convert_weights() marked, and the Premise panel saying three edits will break](watch-page.png)
+![premise watch at the step where branch a is merged into main: branch b's edit list with three edits marked stale, the diff of cpu.py with the line that calls convert_weights() marked, and the Premise panel saying three edits will break](watch-page.png)
 
-opens a local page laid out like a desktop git client and replays the example.
+opens a local page and replays the example: a bar of branches at the top, then
+three panels side by side (the branch's edits, the selected edit's code, and
+what Premise reports), with the branches drawn as lines under the code.
 Pick a branch in the bar at the top. The list on the left is that branch's
 recorded edits in order, each marked if it is stale (✕, or ! when it is only to
 re-check), built on a stale edit (▲), a fix (✓) or the change that broke others
@@ -145,8 +147,8 @@ line that calls the changed function is marked with what changed, and the
 change that broke others shows its old and new signature. The panel on the
 right is what `premise check` reports for that branch. Clicking a file there
 jumps to that edit and its marked line. Under the code, the branches are drawn
-as lines with a node per edit; click a node to select it. When agent A's change
-lands on `main`, red arcs run from it to every edit it just broke, and an
+as lines with a node per edit; click a node to select it. When agent A's branch
+is merged into `main`, red arcs run from it to every edit it just broke, and an
 orange one to the code built on those. When agent B is told and fixes its
 callers, they turn green.
 
@@ -156,7 +158,7 @@ callers, they turn green.
 store every second and a half, so edits appear as your agents make them.
 **Replay** plays how the current state came about, following each edit as it
 happens, with a one-sentence caption for each step and a longer pause on the
-landing and the warning. Step with **Back** and **Forward** (or the arrow
+merge into `main` and the warning. Step with **Back** and **Forward** (or the arrow
 keys), drag the slider, press space to pause, and pick a speed. Adding `#13` to
 the address opens the page at step 13. The page is dark, with a **Light**
 switch in the bar.
@@ -204,8 +206,8 @@ worktrees and prints what happens in five steps:
 3. **The end-of-turn message.** The exact text Premise hands agent B when its
    turn ends: `convert_weights` on main no longer takes `input_dtype`.
 4. **The fix.** B merges `main` and updates its callers; the report turns green.
-5. **The other merge order.** The same example in a second repo, where B's callers land
-   on `main` first. Now A, the agent that changed `convert_weights()`, is told
+5. **The other merge order.** The same example in a second repo, where B's branch is
+   merged into `main` first. Now A, the agent that changed `convert_weights()`, is told
    which callers on `main` its change breaks.
 
 A third session, C, edits a different function in the same file as
