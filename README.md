@@ -20,9 +20,9 @@ order, and the code is broken. Premise records what each agent reads and edits
 in a [Relate](https://relatedb.ai/) graph, and tells whichever agent has not
 merged yet, at the end of its turn:
 
-- If A's change lands first, B is told what changed and which of its files
+- If A's branch is merged first, B is told what changed and which of its files
   still call the old version.
-- If B's callers land first, A is told which callers on the base its change
+- If B's branch is merged first, A is told which callers on the base its change
   breaks.
 
 The relationships that matter: an edit `RESTS_ON` the version of each function
@@ -148,7 +148,7 @@ At [premise.anshdawda.me/docs](https://premise.anshdawda.me/docs), and as [`site
 
 - [How it works](https://premise.anshdawda.me/docs#how-it-works): record, link, check, grade, follow the chain, tell and track, the other direction
 - [Using it on your own repo](https://premise.anshdawda.me/docs#using-it-on-your-own-repo): hooks, commands, settings
-- [Warned before either side lands](https://premise.anshdawda.me/docs#warned-before-either-side-lands): right after an edit changes a function, the agent is told which unmerged branches call the old version
+- [Warned before either branch is merged](https://premise.anshdawda.me/docs#warned-before-either-branch-is-merged): right after an edit changes a function, the agent is told which unmerged branches call the old version
 - [Blame for agents](https://premise.anshdawda.me/docs#blame-for-agents): `premise blame path:line` shows the edit that wrote a line, the prompt behind it and what it rested on
 - [Graph queries for agents](https://premise.anshdawda.me/docs#graph-queries-for-agents): `premise mcp` serves the graph to an agent over MCP, with six saved questions
 - [Explore the graph](https://premise.anshdawda.me/graph): five examples, from one function and one caller to the demo's three agents, each drawn and walked through step by step with the Cypher behind each step, run by Relate in your browser (WebAssembly), nothing to install

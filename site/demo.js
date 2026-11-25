@@ -562,7 +562,7 @@
       }
       if (s.branch === 'c') notes.push(['', 'Control branch, never flagged']);
       if (s.branch === 'main') {
-        notes.push(['', s.mergedB ? 'a and b have landed' : s.mergedA ? 'a has landed' : 'Nothing merged yet']);
+        notes.push(['', s.mergedB ? 'a and b are merged into main' : s.mergedA ? 'a is merged into main' : 'Nothing merged yet']);
         if (s.tests) notes.push(s.tests === 'pass' ? ['ok', 'The test passes'] : ['bad', 'The test fails: TypeError']);
       }
       if (s.premise && !(s.branch === 'b' && (s.told || s.fixed))) notes.push(['', 'Premise is recording edits']);
@@ -580,7 +580,7 @@
     function diffPane(v, files) {
       if (!files.length) {
         return h('div', { class: 'pd-diffwrap' }, [h('div', { class: 'pd-empty' }, [
-          h('strong', { text: v.merge ? 'A merge commit' : 'Nothing has landed on main yet' }),
+          h('strong', { text: v.merge ? 'A merge commit' : 'Nothing is merged into main yet' }),
           h('span', { text: v.merge ? 'Git joined the two histories and reported no conflicts.' : 'Both agents are still working on their own branches.' })])]);
       }
       var f = s.file, rows = diff(v.old[f], v.now[f]), add = 0, del = 0, body = lineRows(rows, flags(s, f), true);

@@ -12,7 +12,7 @@ in different files, git merges cleanly and the code is broken. Premise records
 what each agent's edits rest on, in a [Relate](https://relatedb.ai/) graph. When
 a function an edit calls changes on the base branch, Premise tells the agent
 that made the edit what changed and which of its call sites are affected, and
-the agent fixes them before the merge. When the callers land first, Premise
+the agent fixes them before the merge. When the callers are merged first, Premise
 tells the other agent, the one that changed the function, which callers on the
 base its change breaks.
 
@@ -276,9 +276,9 @@ those, `!` the moment the agent
 was told, `✓` the edit that fixed it. The line that rises to the base is the
 branch landing there.
 
-## Warned before either side lands
+## Warned before either branch is merged
 
-The end-of-turn check needs one side to have landed on the base. The graph
+The end-of-turn check needs one branch to have been merged into the base. The graph
 knows sooner: every worktree records into one store, so while agent A edits
 `total()`, the store already holds agent B's edits on branch `b` that call the
 version A is replacing, even though `b` has not merged.
@@ -314,11 +314,11 @@ It stays silent when:
 - the change is body-only, or the contract changed in a part no caller visibly uses
 - nobody on another branch rests on the function
 - the other branch has since rewritten its caller, or has been deleted
-- the base already holds that caller: it has landed, and `premise check` reports it from the base side
+- the base already holds that caller: it has been merged, and `premise check` reports it from the base side
 - the agent was already told about that caller for that version of the function (a `WARNED` edge records it)
 - `PREMISE_TELL=0` is set, which also turns off the end-of-turn message
 
-If the same caller then lands on the base during the same turn, the `Stop`
+If the same caller is then merged into the base during the same turn, the `Stop`
 hook does not repeat it, and `premise check` still reports it. On any error the
 hook logs to `.premise/hook.log`, says nothing and lets the edit stand. A silent
 check adds about 0.5 ms to the 41 ms hook. A warning costs about 30 ms more.
@@ -329,7 +329,7 @@ whose hooks document the same `additionalContext` output for `apply_patch`
 agents are not warned.
 
 What it cannot see: callers recorded after the edit (those are reported by the
-end-of-turn check once one side lands), edits made outside a recorded session,
+end-of-turn check once one branch is merged), edits made outside a recorded session,
 edits on a detached HEAD, and the agent on the other branch, which is not told
 that the function it calls has been changed elsewhere.
 
@@ -475,7 +475,7 @@ What to know:
    flagged. Merging the base without touching the callers leaves it open.
    Premise cannot judge whether a rewrite is correct, only that it happened.
 7. **The other direction.** The branch that changed a function can merge
-   last, after callers of the old version have landed on the base from someone
+   last, after callers of the old version have been merged into the base from someone
    else. Those callers were not written by this branch's sessions, so `premise
    check` reads them from git: it takes the Python files the base added or
    changed since the fork that mention the name of a function this branch
@@ -747,7 +747,7 @@ not be the session that made the edits.
   - Callers on the base are resolved the same way as an agent's own calls, so
     the same calls are missed: inherited methods, dynamic dispatch, star
     imports. There is no name-match fallback for methods here.
-  - Callers are told to the author only. Whoever landed them on the base is
+  - Callers are told to the author only. Whoever merged them into the base is
     not told.
   - It adds two `git show` calls per candidate file to the check. On the
     three real cases it took 0.25 to 0.8 s of a 0.5 to 2 s check.

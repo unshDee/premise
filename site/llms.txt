@@ -2,7 +2,7 @@
 
 > Premise tells a coding agent when code its edits rest on has changed on the branch it is about to merge into. It covers the case where two branches merge without a git conflict and the merged code is broken anyway.
 
-Premise records what coding agents read and edit into a graph stored in an embedded Relate (by Neo4j) database inside the repository. Each edit is linked to the version of every function it calls. When that function changes on the base branch, Premise tells the agent at the end of its turn what changed and which of its call sites are affected. When the callers land on the base first, it tells the other agent, the one that changed the function, which callers on the base its change breaks. Only deterministic code writes to the graph; Premise itself calls no model.
+Premise records what coding agents read and edit into a graph stored in an embedded Relate (by Neo4j) database inside the repository. Each edit is linked to the version of every function it calls. When that function changes on the base branch, Premise tells the agent at the end of its turn what changed and which of its call sites are affected. When the callers are merged into the base first, it tells the other agent, the one that changed the function, which callers on the base its change breaks. Only deterministic code writes to the graph; Premise itself calls no model.
 
 Things to know before citing it:
 

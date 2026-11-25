@@ -355,11 +355,11 @@
   <div class="wrap">
     <div class="head rv">
       <h2>Different files. No conflict.</h2>
-      <p class="lead">Agent A removes a parameter and lands on main. Agent B has added callers that still pass it, in files A never touched.</p>
+      <p class="lead">Agent A removes a parameter and its branch is merged into main. Agent B has added callers that still pass it, in files A never touched.</p>
     </div>
     <div class="pair rv">
       <figure class="diff">
-        <figcaption><span>kernels.py</span><span>Agent A, landed on main</span></figcaption>
+        <figcaption><span>kernels.py</span><span>Agent A, merged into main</span></figcaption>
         <pre><span class="was">- def convert_weights(backend, weights, scale, <mark>input_dtype</mark>, group_size=GROUP_SIZE):</span><span class="now">+ def convert_weights(backend, weights, scale, group_size=GROUP_SIZE):</span></pre>
       </figure>
       <figure class="diff">
@@ -423,7 +423,7 @@
           </div>
 
           <div class="hisl" data-at="2.05" data-fx="pop" style="left: 600px; top: 380px; width: 600px; height: 132px">
-            <div class="hhead">pricing.py<span class="hsub">Agent A’s change, landed on main</span></div>
+            <div class="hhead">pricing.py<span class="hsub">Agent A’s change, merged into main</span></div>
             <div class="hbody"><div class="hrow del" data-at="2.15" data-fx="pop"><span class="sg">−</span>def total(price): return price</div><div class="hrow add" data-at="2.3" data-fx="pop"><span class="sg">+</span>def total(price, <mark>tax</mark>): return price + tax</div></div>
           </div>
 
@@ -449,7 +449,7 @@
             </div></div>
           </li>
           <li>
-            <div class="hcall"><span class="hstep">3 of 4</span><p>A’s change lands on main. One traversal finds every edit that rests on a changed version.</p></div>
+            <div class="hcall"><span class="hstep">3 of 4</span><p>A’s change is merged into main. One traversal finds every edit that rests on a changed version.</p></div>
             <div class="hfig" aria-hidden="true"><div class="hisl">
               <div class="hhead">Premise<span class="hsub">what each edit rests on</span></div>
               <div class="hgraph">
