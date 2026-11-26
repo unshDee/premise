@@ -644,6 +644,58 @@ The MCP surface offers `read_cypher` and `get_schema`. Neo4j Browser should
 connect to `bolt://127.0.0.1:7687`. For a live store that a recorder is
 writing, `--read-only=live` follows it.
 
+**The same questions in SQL.** Premise could be built on a relational store.
+[`bench/sql_compare.py`](../bench/sql_compare.py) copies the demo graph into
+SQLite, asks both questions above in SQL, and checks that the rows are the
+same as Relate's:
+
+| Question | Cypher on Relate | SQL on SQLite |
+| --- | --- | --- |
+| Which edits on branch b rest on a version main has replaced | 6 lines | 17 lines, 9 joins |
+| What reaches `convert_weights` through up to six calls, and through what | 2 lines | 15 lines, a recursive query |
+| Schema to write first | none | 6 tables, 5 indexes |
+
+Both answer in under a millisecond on a graph this small, so speed is not the
+reason. The chain question shows the difference. In Cypher:
+
+```cypher
+MATCH (w:SymbolVersion) (()-[:CALLS]->(m:SymbolVersion)){1,6} (:SymbolVersion {name: $name})
+RETURN w.path AS file, w.name AS name, [x IN m | x.name] AS through
+```
+
+In SQL:
+
+```sql
+WITH RECURSIVE chain (start, at, depth, through) AS (
+  SELECT c.src, c.dst, 1, json_array(v.name)
+  FROM calls c JOIN symbol_version v ON v.key = c.dst
+  UNION ALL
+  SELECT ch.start, c.dst, ch.depth + 1, json_insert(ch.through, '$[#]', v.name)
+  FROM chain ch
+  JOIN calls c ON c.src = ch.at
+  JOIN symbol_version v ON v.key = c.dst
+  WHERE ch.depth < 6
+)
+SELECT w.path AS file, w.name AS name, chain.through AS through
+FROM chain
+JOIN symbol_version w ON w.key = chain.start
+JOIN symbol_version t ON t.key = chain.at
+WHERE t.name = :name
+```
+
+What Relate gives Premise that the SQL version would have to build:
+
+- **The check reads as the thing it checks.** Each `MATCH` line is one sentence
+  of the rule: an edit rests on a version, the fork had one version of that
+  function, main now has another.
+- **New kinds of fact need no migration.** `FLAGGED`, `BREAKS` and `WARNED`
+  were each added as a relationship type, with no change to stored data.
+- **An agent can ask its own questions.** `relate serve` puts `get_schema` and
+  `read_cypher` on any store over MCP with no code from this repo, and a path
+  question an agent writes is a line or two.
+- **The store speaks Bolt and the Neo4j HTTP API**, so Neo4j drivers and tools
+  can read a Premise graph as it is.
+
 **Things found in Relate 1.0.1** along the way, all worked around in code and
 marked there:
 
