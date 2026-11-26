@@ -1,0 +1,46 @@
+  Grep {"pattern": "warmup_committable_blocks|kv_cache\\.commit|extensible", "path": "vllm/v1/worker/gpu_worker.py", "output_mode": "content"}
+    -> 92:from vllm.utils.extensible_tensor import granule_size
+114:from vllm.v1.worker.extensible_kv_cache import (
+334:        # An extensible KV cache lives outside the allocator pool; keep its
+336:        extensible_kv_cache = getattr(self.model_runner, "extensible_kv_cache", None)
+337:        if extensible_kv_cache is not None:
+338:            extensible_kv_cache.release_physical()
+363:        # Back the extensible KV cache before the connector re-registers it.
+364:        extensible_kv_cache = getattr(self.model_runner, "extensible_kv_cache", None)
+365:        if extensible_kv_cache is not None
+  Read {"file_path": "./wt-t4/vllm/v1/worker/gpu_worker.py", "offset": 1070, "limit": 60}
+    -> 1070	                skip_eplb=True,
+1071	                remove_lora=False,
+1072	                randomize_inputs=self.randomize_dummy_inputs,
+1073	            )
+1074	        self.model_runner.maybe_remove_all_loras(self.model_runner.lora_config)
+1075	
+1076	        # Warmup and tune the kernels used during model execution before
+1077	        # cuda graph capture.
+1078	        kernel_warmup(self)
+1079	
+1080	        # An extensible KV cache is sized from the peak of these full-batch
+1081	        # steps, so they also run when JIT warmup is off (enforce_eager).
+1082	        if (
+1083	           
+  Grep {"pattern": "def commit", "path": "vllm/v1/worker/extensible_kv_cache.py", "output_mode": "content", "-A": 12}
+    -> 183:    def commit(
+184-        self, num_blocks: int, defragment: bool = False, shrink: bool = False
+185-    ) -> None:
+186-        """Back the first num_blocks blocks; new blocks are zeroed.
+187-
+188-        Grow-only unless shrink is set, which remaps a smaller prefix and
+189-        discards contents. defragment remaps each segment as one driver
+190-        allocation (discarding contents): UCX cannot RDMA a range spanning
+191-        several allocations.
+192-        """
+193-        num_blocks = min(num_blocks, self.capacity_blocks)
+194-        sizes = [num_blocks * stride for stride in se
+  Edit {"replace_all": false, "file_path": "./wt-t4/vllm/v1/worker/gpu_worker.py", "old_string": "                - stats.get(\"allocated_bytes.all.current\", 0),\n            )\n\n        cuda_graph_memory_bytes = 0", "new_string": "                - stats.get(\"allocated_bytes.all.current\", 0),\n            )\n            # Release the warmup's blocks so capture gets that memory. They\n            # hold dummy data, and capture only addresses the null block.\n            kv_cache.commit(1, shrink=True
+    -> The file ./wt-t4/vllm/v1/worker/gpu_worker.py has been updated successfully.
+
+ASSISTANT: I added the fix in `vllm/v1/worker/gpu_worker.py`, in `compile_or_warm_up_model`. I haven't run any tests, the new `test_capture_gets_the_memory_warmup_committed` test isn't written, and nothing is committed.
+
+Right after the sizing warmup records its peak headroom, the worker now calls `kv_cache.commit(1, shrink=True)`. That releases the warmup's dummy-data blocks before `capture_model()` runs, so CUDA graph capture can use that memory.
+
+The PR's validation (the 31B runs, 114 passing tests) needs a GPU, and I'm on a Mac. I didn't check the PR's safety claims, such as capture only addressing the null block, against the code.

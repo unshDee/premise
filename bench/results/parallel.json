@@ -1,0 +1,1073 @@
+{
+ "rule_commit": "6831076",
+ "repos": [
+  {
+   "repo": "vllm-project/vllm",
+   "branch": "main",
+   "base": "3bc0f430883c575d4076280d8d10d77cd4bfc07c",
+   "bytes": 151243788,
+   "files": 9201,
+   "package": "vllm"
+  },
+  {
+   "repo": "unslothai/unsloth",
+   "branch": "main",
+   "base": "2d3deb5f57dd3fbcf6f024148528e47b605842f1",
+   "bytes": 189097975,
+   "files": 10689,
+   "package": "studio"
+  },
+  {
+   "repo": "home-assistant/core",
+   "branch": "dev",
+   "base": "fd864375b04b2b4ed1d6c383a4bd8b0293d6e809",
+   "bytes": 227531689,
+   "files": 30483,
+   "package": "homeassistant"
+  },
+  {
+   "repo": "NousResearch/hermes-agent",
+   "branch": "main",
+   "base": "73e6ddea81f8cda6f1dc6fd1cafb88bdce27836b",
+   "bytes": 251094485,
+   "files": 24576,
+   "package": "tests"
+  },
+  {
+   "repo": "BerriAI/litellm",
+   "branch": "main",
+   "base": "43daa2598e67a97253d7fcef2536aec6129030ea",
+   "bytes": 267104877,
+   "files": 15672,
+   "package": "tests"
+  }
+ ],
+ "repo": "vllm-project/vllm",
+ "branch": "main",
+ "base": "3bc0f430883c575d4076280d8d10d77cd4bfc07c",
+ "bytes": 151243788,
+ "files": 9201,
+ "package": "vllm",
+ "tasks": [
+  {
+   "pr": 64560,
+   "url": "https://github.com/vllm-project/vllm/pull/64560",
+   "title": "[ROCm][Perf][MLA] Fuse the decode W_UK absorb, q concat + fp8 quant and head pad via AITER",
+   "merged": "2026-11-12T00:30:57Z",
+   "lines": 199,
+   "files": 5,
+   "prompt": "This directory is a checkout of vllm-project/vllm. Make the change this pull request describes. Do not commit.\n\n[ROCm][Perf][MLA] Fuse the decode W_UK absorb, q concat + fp8 quant and head pad via AITER\n\n## Overview\n\nOn ROCm with AITER MLA and an fp8 KV cache, each MLA decode layer builds the asm decode query in three launches: the bf16 W_UK absorb `torch.bmm`, the q concat + static fp8 quant, and the `repeat_interleave` head pad to the asm kernel's 16 heads. This PR replaces them with one AITER Triton kernel, `fused_bf16_bmm_cat_quant_pad_mla` (ROCm/aiter#7171), when AITER ships a tuned config for the layer's shape.\n\nDepends on ROCm/aiter#7171. Without it, the tuned-config check returns false and the existing path runs unchanged.\n\n## Claims\n\n- Kimi-K2.6-MXFP4, TP8, MI355X: output throughput **+3.2% to +7.1%**, mean TPOT **\u22122.8% to \u22126.2%** across 1k/1k (concurrency 16/64/128) and 1k/8k (concurrency 64).\n- Decode query prep: 61 \u00d7 (5.66 + 4.55 + 5.32) \u00b5s \u2192 61 \u00d7 4.58 \u00b5s per decode step, **947 \u00b5s \u2192 279 \u00b5s**, two fewer launches per layer.\n- Accuracy unchanged within stderr (GSM8K 5-shot, GPQA diamond CoT 0-shot).\n\n## Validation\n\nKimi-K2.6-MXFP4, TP8, 8\u00d7 MI355X, fp8 KV cache, AITER at ROCm/aiter#7171. Both builds ran on the same node and container; one run per configuration.\n\n**Serving benchmark** (`vllm bench serve`, random dataset, `--ignore-eos`, `--temperature 0`, `--seed 0`, num prompts = 10 \u00d7 concurrency):\n\n| ISL/OSL | Concurrency | Output tok/s (base \u2192 PR) | Mean TPOT ms (base \u2192 PR) | Mean TTFT ms (base \u2192 PR) |\n|---|---:|---|---|---|\n| 1k/1k | 16 | 1,580 \u2192 1,693 (+7.1%) | 9.80 \u2192 9.19 (\u22126.2%) | 348 \u2192 278 |\n| 1k/1k | 64 | 4,151 \u2192 4,335 (+4.4%) | 14.78 \u2192 14.13 (\u22124.4%) | 666 \u2192 657 |\n| 1k/1k | 128 | 6,343 \u2192 6,549 (+3.2%) | 19.34 \u2192 18.80 (\u22122.8%) | 871 \u2192 773 |\n| 1k/8k | 64 | 3,964 \u2192 4,115 (+3.8%) | 16.07 \u2192 15.48 (\u22123.7%) | 637 \u2192 600 |\n\nThe TPOT gain matches a fixed saving of about 0.6 ms per decode step: about 6% of a 9.8 ms step, 4.4% of 14.8 ms, 2.8% of 19.3 ms.\n\n**Profile** (rank 0, 1,020 full-batch decode steps at concurrency 64; the kernel count confirms the fused path runs in all 61 layers):\n\n| Per decode step | Base | PR |\n|---|---:|---:|\n| W_UK `torch.bmm` (hipBLASLt `MT64x16x64`) | 345 \u00b5s | \u2014 |\n| q concat + fp8 quant (inductor) | 278 \u00b5s | \u2014 |\n| Head pad (`float8_copy`) | 324 \u00b5s | \u2014 |\n| `_fused_bf16_bmm_cat_quant_pad_mla_kernel` | \u2014 | 279 \u00b5s |\n| Kernels per step | 1,309 | 1,187 (\u2212122 = 61 \u00d7 2) |\n\nThe profiled steps' totals also differ by run-to-run collective time (`cross_device_reduce_2stage`, reduce-scatter), which is unrelated to this change. The 668 \u00b5s above is the part this PR changes.\n\n**Accuracy** (lm_eval):\n\n| Task | Metric | Base | PR |\n|---|---|---:|---:|\n| gsm8k (5-shot) | flexible-extract | 0.9287 \u00b1 0.0071 | 0.9318 \u00b1 0.0069 |\n| gsm8k (5-shot) | strict-match | 0.9287 \u00b1 0.0071 | 0.9325 \u00b1 0.0069 |\n| gpqa_diamond_cot_zeroshot | flexible-extract | 0.6768 \u00b1 0.0333 | 0.6667 \u00b1 0.0336 |\n| gpqa_diamond_cot_zeroshot | strict-match | 0.0707 \u00b1 0.0183 | 0.0707 \u00b1 0.0183 |\n\n**Tests**\n\n```bash\npython -m pytest tests/v1/attention/test_mla_backends.py -k aiter_fused_decode_query -v -rs\n```\n\nAll 6 cases pass on MI355X (gfx950) with AITER at ROCm/aiter#7171.\n\n`test_aiter_fused_decode_query_matches_unfused_ops` compares the fused output with exactly what `MLAAttention` builds otherwise: `torch.bmm` into the token-major buffer, `_DecodeConcatQuantFP8.forward_native`, then `AiterMLAHelper.get_mla_padded_q`. It covers 1, 64 and 300 tokens, with `q_scale` 1.0 and 0.37. The only expected difference is the BMM's accumulation order, which can move a value by one fp8 step, so the test allows one step and requires under 1% of bytes to differ.\n\n## Details\n\n**Where it plugs in.** The fused call sits in the decode branch of `MLAAttention.forward_impl`. That branch runs inside the opaque attention custom op, so deciding per step from the attention metadata is safe under `torch.compile` and CUDA graphs. It runs only when every one of these holds:\n\n- AITER MLA is enabled.\n- W_UK takes the bf16 `torch.bmm` path: not the AITER fp4/fp8 BMMs, not AMX, and `q_pad_num_heads` unset.\n- The KV cache is fp8 and the impl takes a quantized query.\n- There is no DCP.\n- AITER has a tuned config for (heads, `kv_lora_rank`, `qk_nope_head_dim`). This is checked per shape at M=128, like `_triton_gemm_config_is_tuned`'s other callers, so the shape's tuned large-M (`any`) config is used above the largest bucket.\n\n**Head padding comes from the backend.** The asm decode's head count depends on the step: Gluon decode/verify and the DCP routes read the unpadded query. A new `MLAAttentionImpl.decode_query_padded_num_heads()` returns `None` by default. `AiterMLAImpl` returns the asm head count only when that step pads by repeating heads (`get_mla_padded_q`'s divisor case). `_forward_mqa` now also accepts a query that arrives at that count; `get_mla_padded_q` returns it unchanged, and `get_mla_unpadded_o` (`[:, ::2]`) unpads it as before.\n\n**Numerics.** The kernel computes what the unfused path does: the fp32 accumulator is rounded to bf16, multiplied by `1 / q_scale`, clamped to vLLM's `get_fp8_min_max()` bound and cast to vLLM's fp8 dtype. Each head is then written twice, matching `repeat_interleave`.\n\n**Limitations.**\n- Tuned configs exist only for gfx950. On other archs the check returns false.\n- CI: the MI355 \"V1 Attention\" step runs `test_mla_backends.py` with `VLLM_ROCM_USE_AITER=1`. The new test skips there until vLLM's ROCm image pins an AITER that includes the kernel.\n\n**Related work.**\n- #55230 fuses decode RoPE + MLA KV-cache write + fp8 query assembly through AITER's HIP `fused_qk_rope_concat_and_cache_mla`, also in this decode branch. Both PRs replace the q concat + fp8 quant, so they can't both run that op as written. This PR instead removes the W_UK BMM and the head pad with it (\u2212668 \u00b5s per decode step here; #55230 reports \u22120.29 ms for its two launches). Folding RoPE and the KV write into this kernel would combine the two as a follow-up.\n- #36573 (draft) fuses the AITER fp4/fp8 BMM variants with RoPE behind an env flag. This PR covers the default bf16 W_UK path and the head padding.\n- Duplicate check: searched open PRs for fused BMM / W_UK / decode query / head pad / concat+quant on MLA and ROCm. Only the two above overlap, and neither covers the bf16 W_UK BMM or the head pad.\n\n---"
+  },
+  {
+   "pr": 66704,
+   "url": "https://github.com/vllm-project/vllm/pull/66704",
+   "title": "[Misc] Warn when gpu_memory_utilization withholds memory from the extensible KV cache",
+   "merged": "2026-11-12T00:43:21Z",
+   "lines": 129,
+   "files": 4,
+   "prompt": "This directory is a checkout of vllm-project/vllm. Make the change this pull request describes. Do not commit.\n\n[Misc] Warn when gpu_memory_utilization withholds memory from the extensible KV cache\n\n## Overview\n\nWith the extensible KV cache, an explicit `gpu_memory_utilization` is a hard cap on everything the engine uses, and the KV cache gets what is left inside it. Values just under 1.0, such as a 0.9 carried over from estimate-based sizing, therefore leave free device memory unused, and nothing says so. This PR adds a startup warning for that case and fixes the out-of-memory error, which blamed the device when the cap was the limit (#66192, #66193).\n\n## Claims\n\n- A startup warning, logged once per node, fires when an explicit `gpu_memory_utilization` above 0.8 and below 1.0 keeps at least 1 GiB of measured free memory out of the extensible KV cache. It states the amount and suggests leaving the setting unset unless other processes share the GPU.\n- No warning when the setting is left unset, set to 1.0 or set to 0.8 or below, or when another process already holds the memory above the cap.\n- When `gpu_memory_utilization` is below 1.0, the KV cache memory error names it and its 1.0 default, instead of claiming the cache \"already takes all device memory\". After warmup, it also names CUDA graphs and points at the capture sizes.\n\n## Validation\n\nGB200, `Qwen/Qwen3.5-0.8B`, `max_model_len=4096`, one run each:\n\n| `gpu_memory_utilization` | Warning | KV cache |\n|---|---|---|\n| 0.9 | \"caps this instance at 165.88 GiB, keeping 15.03 GiB of free device memory out of the KV cache\" | 23920 blocks (157.68 GiB) |\n| unset (1.0) | none | 26200 blocks (172.71 GiB) |\n\nThe 15.03 GiB in the warning is exactly the difference between the two KV caches.\n\nThe new error text, from `max_model_len=262144`:\n- At `gpu_memory_utilization=0.05`: \"... 3.07 GiB KV cache is needed, which is larger than the available KV cache memory (2.97 GiB) ... The KV cache gets what is left after the model and its activations within `gpu_memory_utilization`=0.05; increase it (with the extensible KV cache it defaults to 1.0) or decrease `max_model_len` or `max_num_seqs`.\"\n- At 0.03: \"No available memory for the cache blocks\", with the same hint.\n\nBoth come from the sizing estimate made before warmup. The variant raised after warmup, which also mentions CUDA graphs, did not trigger in these runs.\n\n**Unit test.** `test_measured_sizing_warns_when_utilization_withholds_memory` covers four cases:\n- 0.9 warns;\n- unset doesn't;\n- 0.5 doesn't;\n- 0.9 doesn't when another process already holds the memory above the cap.\n\n`pytest tests/v1/worker/test_extensible_kv_cache.py -k \"measure or measured\"`: 7 passed.\n\nThe cluster runs used a recent main checkout plus this diff. Its vendored flash-attn interface works with the prebuilt binaries there; today's main does not. The two `vllm/` files this PR changes are identical between the two.\n\n## Details\n\n**How the warning measures what is held back.** `measure_kv_cache_blocks` sizes the cache from memory measured after warmup. The warning repeats that sizing with a budget of all memory free at startup, which leaves only the device as the limit. The difference is what the cap keeps from the KV cache. A cap that only stops the engine from growing into memory another process holds therefore does not warn.\n\n**Why above 0.8.**\n- Explicit values just under 1.0 look like habits carried over from older defaults: the long-standing 0.9, or 0.92 without the extensible cache.\n- Estimate-based sizing needed that headroom. The extensible cache measures warmup and CUDA graph memory instead, and its 1.0 default already keeps a safety margin.\n- Lower values usually mean the GPU is deliberately shared.\n- A value of exactly 1.0 is the default.\n\n**Where it applies.** `measure_kv_cache_blocks` runs only when the extensible KV cache is active. Configs that fall back to estimate-based sizing never reach it: no VMM support, `kv_cache_memory_bytes`, or NIXL without IMEX.\n\n**Not in this PR.** Several in-repo examples and recipes still pass `--gpu-memory-utilization 0.9`. They will now log this warning, which is accurate for them.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01Xgy3B5rJEBQ7NUrLWNd5JJ\n\n---"
+  },
+  {
+   "pr": 66274,
+   "url": "https://github.com/vllm-project/vllm/pull/66274",
+   "title": "[Bugfix] Broadcast scalar block scales in Triton fused MoE",
+   "merged": "2026-11-12T00:53:59Z",
+   "lines": 7,
+   "files": 1,
+   "prompt": "This directory is a checkout of vllm-project/vllm. Make the change this pull request describes. Do not commit.\n\n[Bugfix] Broadcast scalar block scales in Triton fused MoE\n\n## Overview\n\n## Claims\n\n- Avoid rank-0 tensor slicing when a weight-scale group contains the entire N tile, for both `SWAP_AB` orientations.\n- Preserve the scalar-load optimization from #64760 and the existing vector-scale path.\n\n## Validation\n\nPrior validation reported in #66195 used vLLM `a2bcb5657` with this same kernel change, torch 2.15.0 and Triton 3.9.0 on 4x GB200. The unpatched image failed during startup; the patched image started and completed an 8k-input/1k-output benchmark at concurrency 1, 64 and 256. This is prior validation, not a run of this branch based on `5a763c3649`.\n\nReproducer:\n\n```bash\nvllm serve Qwen/Qwen3.8-Flash-Next-FP8 \\\n  --tensor-parallel-size 4 --trust-remote-code --language-model-only \\\n  --max-model-len 9216 --gpu-memory-utilization 0.9\n```\n\nThe original runs additionally used `--load-format runai_streamer`.\n\nCurrent-branch test attempted:\n\n```bash\n.venv/bin/python -m pytest tests/kernels/moe/test_block_fp8.py -k refined_block_scales -v\n```\n\nBlocked during conftest import by missing NumPy; the local environment also lacks PyTorch and CUDA hardware. Existing `test_w8a8_block_fp8_fused_moe_refined_block_scales` exercises the reported `[32, 32]` configuration against a native reference. No new tests were added.\n\n## Details\n\n#64760 makes `offs_bsn` scalar when `group_n >= BLOCK_SIZE_N` and `group_n % BLOCK_SIZE_N == 0`. Loading through that pointer yields a rank-0 `b_scale`, but the accumulation still slices it with two indices. Triton 3.9 rejects this. Use the same compile-time condition at accumulation to broadcast the scalar directly; keep vector slicing otherwise. The change adds no runtime branch or host/device synchronization.\n\nDuplicate checks on 2026-11-07 found no open PR referencing #66195 and no overlapping fix in searches for scalar MoE scales and `b_scale`/Triton. Nearby #52577 addresses K-tile bounds and scale indexing in other paths, not this scalar broadcast failure.\n\nAI assistance (Codex) was used to inspect the reports, prepare the patch, and draft this description. Before submission, the human submitter must review every changed line, run the relevant GPU tests and confirm current-branch serving validation.\n\n---"
+  },
+  {
+   "pr": 66523,
+   "url": "https://github.com/vllm-project/vllm/pull/66523",
+   "title": "[Bugfix] Extensible KV cache: release warmup's blocks before CUDA graph capture",
+   "merged": "2026-11-12T00:55:52Z",
+   "lines": 160,
+   "files": 7,
+   "prompt": "This directory is a checkout of vllm-project/vllm. Make the change this pull request describes. Do not commit.\n\n[Bugfix] Extensible KV cache: release warmup's blocks before CUDA graph capture\n\n## Overview\n\n## Claims\n\n- `google/gemma-4-31B-it` with `cudagraph_mm_encoder` on 1\u00d7 H100, `gpu_memory_utilization=0.95`: main crashes at startup with `torch.OutOfMemoryError` at both `max_model_len=4096` and 8192. With this PR both start and serve.\n- Graphs captured while only the null block is committed stay valid after the cache regrows. With Qwen3-0.6B and CUDA graphs, greedy outputs match the run with the extensible cache off.\n- Only startup changes: one remap before capture. Nothing changes in steady state.\n\n## Validation\n\n1\u00d7 H100 80GB (SM90), main `821851eab0`, MRV2. The 31B runs use the same model, ViT on `FLASH_ATTN`, `compilation_config={\"cudagraph_mm_encoder\": True}`, `limit_mm_per_prompt={\"image\": 2}` and greedy decoding over 6 image prompts:\n\n| `max_model_len` | main | this PR |\n|---|---|---|\n| 4096 | `OutOfMemoryError` in `_dummy_sampler_run`, right after capture (3.89 GiB of graphs) | starts: 772 blocks (7.54 GiB) of KV, 6/6 prompts generate |\n| 8192 | `OutOfMemoryError`, same place (4.47 GiB of graphs) | starts: 714 blocks (6.97 GiB) of KV, 6/6 prompts generate |\n\nThe OOM site depends on how much is left. When I filed #65868 on `871147447b`, capture itself failed; at 4096 it started, because the graphs were smaller.\n\n```bash\npytest tests/v1/worker/test_extensible_kv_cache.py tests/v1/worker/test_gpu_worker.py tests/v1/worker/test_gpu_warmup_blocks.py\n# 114 passed\n```\n\nThe new `test_capture_gets_the_memory_warmup_committed` starts Qwen3-0.6B with CUDA graphs and records how many KV blocks are committed when `capture_model()` runs. It then checks that greedy outputs match the run with the extensible cache off. Without the fix it fails with `assert [1025] == [1]`.\n\n## Details\n\n**Root cause.** With the extensible cache, `profile_cudagraph_memory()` returns 0, so no memory is set aside for CUDA graphs before KV sizing. The comment there says the cache \"measures the capture footprint after warmup\". Meanwhile, warmup commits blocks up to `warmup_committable_blocks`, which only keeps the profiled activation peak plus a margin free (about 2.8 GiB on 31B). So capture runs in whatever is left. Decoder graphs fit in that. Encoder graphs (3.9\u20135.8 GiB here) do not.\n\n**Fix.** In `Worker.compile_or_warm_up_model`, right after the sizing warmup measures its transient peak, call `kv_cache.commit(1, shrink=True)`. This is safe because:\n- The warmup blocks hold only dummy data.\n- Capture addresses only the null block: `BlockTables.get_dummy_block_tables` zeroes the block tables, and `get_dummy_slot_mappings` pads with `PAD_SLOT_ID`.\n- The views stay valid across commits, because the virtual reservation does not move. `test_views_stay_valid_across_commits` and `test_shrinking_commit_remaps_to_the_smaller_prefix` already cover this.\n- `measure_kv_cache_blocks` sizes the cache from free memory plus committed bytes, so it gives the same answer whatever is committed at that point.\n\nAs a result, the final size now accounts for all graph memory, and a config that cannot fit fails with the usual \"not enough KV cache\" error instead of OOM.\n\n**Alternatives considered.**\n- *Reserving an encoder-graph estimate in `reserved_headroom_bytes`.* This needs a pre-capture estimate, which is what the extensible cache avoids.\n- *Capturing encoder graphs before warmup.* This splits `capture_model()` and reorders startup.\n\nReleasing the blocks is 4 lines and keeps the existing order.\n\n**Cost.** The cache is remapped and zeroed again after capture. The 31B log shows 2 s from \"Graph capturing finished\" to \"Extended KV cache\", out of a ~200 s startup. That 2 s also includes the sampler warmup and the final measurement.\n\n**Not a duplicate:**\n- `gh pr list --search \"65868 in:body\"` finds no open PR.\n- #51590 fixes CUDA graph memory profiling for the non-extensible path, which this PR does not touch.\n- #47363 is the original extensible-cache demo.\n\n**AI assistance:** prepared with AI assistance (Claude Code). I reviewed every changed line and ran the commands above.\n\n---\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)"
+  },
+  {
+   "pr": 57796,
+   "url": "https://github.com/vllm-project/vllm/pull/57796",
+   "title": "[Frontend][Multimodal] Accept features together with content_parts in /generate",
+   "merged": "2026-11-12T01:42:33Z",
+   "lines": 203,
+   "files": 6,
+   "prompt": "This directory is a checkout of vllm-project/vllm. Make the change this pull request describes. Do not commit.\n\n[Frontend][Multimodal] Accept features together with content_parts in /generate\n\n## Purpose\n\nMulti-turn multimodal RL on `/inference/v1/generate`: by turn N the prompt holds earlier images already expanded (from the previous response's `prompt_token_ids` / `mm_placeholders`) plus a new image with a compact placeholder. Today the request has to pick one of two mutually exclusive inputs, and neither fits:\n\n- `content_parts` only: the processor matches the first placeholder tokens it finds, which sit inside the earlier expanded runs, so the prompt is silently corrupted unless the caller collapses every earlier run first.\n- `features` only: the new image has no processed data.\n\nAs discussed below with @DarkLight1337 and @hickeyma, this PR lets the two be used together instead of detecting expansion in the processor (the earlier version of this PR):\n\n- `features` carries the earlier items, already expanded, at explicit ranges.\n- `content_parts` carries the new media. Only the prompt after the last `features` range is rendered, so the matcher never sees the expanded runs; its placeholders are shifted past that prefix and appended to the `features` items.\n\nA new placeholder placed before the last `features` range is not in the rendered part, so it cannot be matched and the request gets a 400. The only processor change turns that unmatched-item `assert` (a 500) into a `VLLMValidationError`. Requests that use only one of the two fields behave as before.\n\n## Why this is not a duplicate\n\nSearched open PRs for `content_parts features`, `generate multimodal features`, `mm_placeholders generate`. #53169 reprocesses raw images to shrink payloads and does not combine the two inputs. #54548 (keep `is_embed` across the round trip) is orthogonal; until it lands, `features` items lose `is_embed` as they already do today.\n\n## Test Plan\n\n```bash\npytest tests/entrypoints/scale_out/token_in_token_out/test_serving_multimodal_tokens.py -v\n```\n\n`test_features_with_content_parts` renders a two-image prompt, then sends the first image as `features` and the second as `content_parts` with its placeholder collapsed, and checks that `/generate` returns the same `prompt_token_ids` and `mm_placeholders` as `/render`. On main this request is rejected (`content_parts and features are mutually exclusive`).\n\n## Test Result\n\nQwen3-VL-2B-Instruct on 1x GB200 in the `vllm/vllm-openai` nightly image (`18f8f96`, with this diff applied to its copies of the changed files): `6 passed`. Without the change, `test_features_with_content_parts` fails (400 Bad Request).\n\nAI assistance (Claude) was used; I reviewed every changed line.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)"
+  },
+  {
+   "pr": 66197,
+   "url": "https://github.com/vllm-project/vllm/pull/66197",
+   "title": "[Bugfix] Exclude FlashInfer autotune peak from KV cache sizing",
+   "merged": "2026-11-12T02:19:28Z",
+   "lines": 66,
+   "files": 4,
+   "prompt": "This directory is a checkout of vllm-project/vllm. Make the change this pull request describes. Do not commit.\n\n[Bugfix] Exclude FlashInfer autotune peak from KV cache sizing\n\n## Overview\n\nExclude the one-off FlashInfer autotune peak from the extensible KV cache's transient reserve while preserving the peaks before and after tuning. Addresses the startup regression in [#66193](https://github.com/vllm-project/vllm/issues/66193), introduced by #56492.\n\n## Claims\n\n- Keep FlashInfer autotuning enabled without reserving its tactic-profiling scratch peak throughout serving.\n- Preserve the profiled activation reserve and transients from warmup before and after autotuning.\n- Restore startup for the reported Qwen3.8-27B-NVFP4 MTP3 workload on a 32 GB RTX 5090 at `--gpu-memory-utilization 0.85`.\n\n## Validation\n\nThe accounting patch was tested on the two pinned vLLM versions below, as recorded in [#66193](https://github.com/vllm-project/vllm/issues/66193). This branch additionally initializes the saved worker field to zero, matching the patch's existing fallback and satisfying type checking. These are existing GPU measurements, not new runs of this branch, which is based on `2aca74f916`.\n\nSingle RTX 5090, `nvidia/Qwen3.8-27B-NVFP4`, MTP3, max model length 36,000, concurrency 1, FlashInfer autotune enabled; one run per arm:\n\n| vLLM base | Unpatched reserve / KV cache | Patched reserve / KV cache | Unpatched \u2192 patched startup | Patched output tok/s: 2k/128 / 2k/1000 + 32k shared prefix |\n|---|---|---|---|---|\n| `dd4e40142` | 3.83 / 1.51 GiB | 1.79 / 3.56 GiB | ValueError \u2192 passes | 66.1 / 33.7 |\n| `4fab5a074` | 3.83 / 1.46 GiB | 1.79 / 3.51 GiB | ValueError \u2192 passes | 68.5 / 36.2 |\n\nStartup reproduction, run against each unpatched and patched wheel:\n\n```bash\nvllm serve nvidia/Qwen3.8-27B-NVFP4 \\\n  --gpu-memory-utilization 0.85 --max-model-len 36000 --max-num-seqs 1 \\\n  --speculative-config.method mtp --speculative-config.num_speculative_tokens 3 \\\n  --cudagraph-capture-sizes 4 8 16 --quantization modelopt_fp4 \\\n  --enable-prefix-caching --load-format runai_streamer\n```\n\nThe patched server completes both benchmark scenarios. The classic-sizing comparison on `dd4e40142` measured 69.0 / 28.8 output tok/s; these single runs do not establish a throughput improvement. Full benchmark details and the environment report are in the issue.\n\nThe warmup module is byte-identical between this branch's base and `4fab5a074`; the worker's `_compile_or_warm_up_model` method is also unchanged apart from line offsets. A fresh GPU run of this branch and model accuracy evaluation remain outstanding. Higher concurrency, TP > 1, other GPUs, and other model families have not been validated for this fix.\n\n## Details\n\nThe extensible cache sizes its reserve from the allocator peak over warmup. FlashInfer autotuning profiles candidate tactics using temporary scratch buffers, so its peak can exceed the memory needed by the selected tactics during serving. Charging that peak inside an explicit utilization budget leaves too little KV capacity even when the device has free memory.\n\nBefore tuning, save `allocated_bytes.all.peak - allocated_bytes.all.current`. After tuning, collect garbage, synchronize, and reset the peak counter. At the existing reserve calculation, take the maximum of the saved transient, the later warmup transient, and the existing profiled reserve. Cleanup and synchronization occur only during startup with the extensible cache enabled. Later warmup still exercises the selected tactics before cache sizing and CUDA graph capture.\n\nThis does not remove persistent allocations or change the memory budget. The two 16,384-token configurations discussed in #66193 still fail because retained non-KV allocations consume their budgets. Other autotuning steps are unchanged.\n\nDuplicate checks on 2026-11-07 found no open PR referencing #66193 or implementing this fix. Related #54209 and #54479 address compilation peaks during initial memory profiling; #55828 addresses accounting for other processes. This patch targets FlashInfer tuning during the later extensible-cache warmup window.\n\nAI assistance was used: the patch and original GPU investigation were prepared with Opus; Codex prepared this branch, reviewed the integration, and drafted this description. Human line-by-line review and confirmation of validation are pending before submission.\n\n---"
+  },
+  {
+   "pr": 64883,
+   "url": "https://github.com/vllm-project/vllm/pull/64883",
+   "title": "[ROCm][Perf][DSv4.1] Mono: tuned K2 FFN seam at TP4 / TP8",
+   "merged": "2026-11-12T02:30:36Z",
+   "lines": 57,
+   "files": 5,
+   "prompt": "This directory is a checkout of vllm-project/vllm. Make the change this pull request describes. Do not commit.\n\n[ROCm][Perf][DSv4.1] Mono: tuned K2 FFN seam at TP4 / TP8\n\n## Overview\n\n**Stacked on #64152, which is stacked on #63893 and #63027. Only the last commit, `3e7bf14c49`, belongs to this PR.**\n\nOn gfx950 (MI355X) at TP4 and TP8, K2's FFN seam and the FFN launch's seam now use the tuned seam that #63027 wrote for its TP2 compress-ratio-2 layers. The MoE route also loads its bias before it polls the logits. Outputs stay bit for bit the same as the generic seam's. On DeepSeek-V4.1-Flash with TP4 `--monokernel`, the decode step is 144 us shorter at c1 (-2.8%) and 449 us shorter at c4 (-5.3%).\n\n### Stacking (review only the last commit)\n\nFork branch `okorzh-amd/vllm:okorzh/dsv41-mono-tuned-k2-seam`, head `3e7bf14c49`, on main `4b47db922b`:\n\n| Commit | From | Must land first |\n|---|---|---|\n| `96fa04ad7a`, `043dd8da90`, `37372f010c` | #63027 (tuned TP2 ratio-2 builds), rebased onto main | yes |\n| `3d923a6848` | #63893 (tuned K1 at TP4) | yes |\n| `0cc5f92bd5` | #64152 (tuned K1 at TP8) | yes |\n| **`3e7bf14c49`** | **this PR** | |\n\n#63893 has since been force-pushed to `d47af6ce62`. That push rebases its commit, and #63027's three commits under it, onto main `913fccd118` and trims comments. #63027's own PR head is still `d104a70f8d`. #64152 and this branch still sit on `3d923a6848`, and this branch will be rebased when #64152 is.\n\n## Claims\n\n- **Decode step at TP4 (measured):**\n  - Setup: 4x MI355X, DeepSeek-V4.1-Flash `--monokernel`, DSpark k=6, synthetic AL 3.87. 4-round ABBA against the stack without this commit.\n  - Results: c1 **-144 us (-2.83%)**, c2 **-80 us (-1.26%)**, c4 **-449 us (-5.35%)**.\n  - Every round is faster at every concurrency. Each mean is larger than t x SE and larger than the base A/A spread, the rule #63893 states.\n- **Outputs bit for bit unchanged (measured, at the tested shapes):**\n  - The numerics test compares the whole layer (K1 + K2) bit for bit against a `generic=True` runner at TP4 and TP8, at 6-48 rows. It now compares the FFN launch the same way.\n  - The test passes on MI355X. It is not vacuous: a mutant that scales half of the tuned seam's fp32 TP sums by 1 + 2^-7 (1-2 bf16 ulps) fails it. With the mutant in K2, the whole-layer compare fails; with it in the FFN launch, the new compare fails.\n- **Accuracy within noise (measured):** GSM8K with every decode-only step on mono goes from 0.9199 to 0.9165 (McNemar exact p = 0.20, 6 paired passes). AL goes from 3.5785 to 3.5810.\n- **Scope:**\n  - The gate is fixed at build time, with no env var. `MonoBuild.tuned_seam` equals `tuned_front`: gfx950, not `generic`, TP4 or TP8, plus the TP2 ratio-2 builds, which already had this seam.\n  - It selects the tuned seam for the target's K2, the DSpark draft's K2 and the FFN launch, and it turns on the route's early bias load.\n  - K2's attention back half, the router and the rest of the MoE stay generic.\n  - TP2, gfx942 and `generic=True` builds compile the same code as before. This is inferred from the gate; those builds were not recompiled. The scratch layout does not change.\n- **TP8:** checked only by the bit compare and the CI cases. There is no TP8 end-to-end A/B.\n\n## Validation\n\n**Unit tests (measured).**\n- Image `kog:seam2`: `vllm/vllm-openai-rocm:nightly-rocm100-335dd77b09`, with its mono package and `mono_decode.py` replaced by this branch's files (byte-identical).\n- The nightly lies between main `4b47db922b` and `67d677bdef`, and that range has no mono changes.\n\n```bash\n# 4x MI355X: the commands of the mi355_4 CI step\npytest -v -s tests/models/test_dsv41_mono_numerics.py  # [2] [4] PASS; [8] (8 GPUs) and the gfx942 test skip; 230 s\npytest -v -s tests/models/test_dsv41_mono_layers.py    # [2-8] [4-8] PASS; [4-42] (gfx942), [8-8] [8-28] (8 GPUs) skip; 402 s\n# 8x MI355X: the ids of the mi355_8 CI step (run here in one session; CI runs them as 2 commands)\npytest -v -s \"tests/models/test_dsv41_mono_numerics.py::test_mono_decode_layer_matches_vllm[8]\" \\\n  \"tests/models/test_dsv41_mono_layers.py::test_mono_decode_matches_the_model[8-8]\" \\\n  \"tests/models/test_dsv41_mono_layers.py::test_mono_decode_matches_the_model[8-28]\"   # 3 PASS; 592 s\n```\n\n- **Test change:**\n  - Since #63893 and #64152, `_check_layers` compares K1 + K2 bit for bit against the `generic=True` runner at TP4 and TP8, so it already covers K2's tuned seam.\n  - When `build_key(M, 0).tuned_seam` is set, the test now also runs the FFN launch on both runners. It asserts that the outputs and the normed scratch are `torch.equal`.\n  - `ffn_kernel` now passes `generic`, so the reference FFN launch is a generic build.\n  - Cases, as (ratio, requests x tokens): (1, 1x6), (0, 1x7), (2, 2x6), (2, 6x6), (2, 8x6). That is 6, 7, 12, 36 and 48 rows.\n  - Then come 300 CUDA-graph replays. Each replay is asserted bit-identical to the first run, so run-to-run noise cannot make the bit compare flaky.\n- **Mutant controls** (`test_mono_decode_layer_matches_vllm[4]`):\n  - The mutant multiplies `acc0` in `reduce_slice_quad` (half of the tuned seam's fp32 TP sums) by 1 + 2^-7 before the bf16 rounding.\n  - One build puts the mutant in K2 only, another in the FFN launch only.\n  - **K2 mutant:** FAILS the whole-layer compare.\n  - **FFN mutant:** passes the whole-layer compare and FAILS the new FFN compare.\n  - Both fail at the first case, `ratio 1, 1 x 6`.\n- **CI:** any change under `vllm/models/deepseek_v41/amd/` triggers these steps:\n  - `test_areas/models_basic.yaml` runs exactly the ids above in `:amd: (MI355) DeepSeek-V4.1 Mono Decode Numerics` (mi355_4) and `:amd: (MI355) DeepSeek-V4.1 Mono Decode Numerics TP8` (mi355_8).\n  - `test-amd.yaml` has only the 4-GPU step, and it is marked optional.\n  - The MI300 gfx942 mono steps also run: `models_basic.yaml` on mi300_4 and `kernels.yaml` on mi300_1. They build gfx942 code that this commit leaves unchanged, and they were not run here.\n\n**Decode step A/B (measured)**\n\n| 4x MI355X, TP4 `--monokernel`, DSpark k=6, AV off, synthetic AL 3.87 | base (stack) | this PR | delta, mean of 4 rounds | per round (E1 / E2 / E3 / E4) |\n|---|---:|---:|---:|---:|\n| c1 step, 7 rows (ITL p50) | 5.084 ms | 4.940 ms | **-144 us (-2.83%)** | -135 / -142 / -152 / -147 us |\n| c2 step, 14 rows | 6.317 ms | 6.238 ms | **-80 us (-1.26%)** | -67 / -86 / -79 / -86 us |\n| c4 step, 28 rows | 8.404 ms | 7.955 ms | **-449 us (-5.35%)** | -466 / -388 / -471 / -472 us |\n\n- **Noise:**\n  - t x SE of the mean round delta (t = 3.18, 3 df): 12 / 15 / 65 us at c1 / c2 / c4.\n  - Base A/A spread of the round means: 15 / 36 / 66 us.\n  - All 2,304 requests completed, with 0 engine faults.\n- **Design:**\n  - Both arms run at the same time, one TP4 server per GPU half. The halves swap between rounds, 2 rounds each way.\n  - Each server runs a warm-up, then 3 runs x {c1, c2, c4} x 32 prompts: random 32k in / 1024 out, `--ignore-eos`.\n- **Images:**\n  - Base `kog:stack`: the nightly plus the stack's mono package (`0cc5f92bd5`).\n  - This PR, E3/E4: `kog:seam2`.\n  - This PR, E1/E2: `kog:seam`, built from the pre-fix tree `9d5ccb4509`. That is a local commit that was not pushed. Its mono package and test equal this branch's earlier push, `7a52eda806`, except for one README paragraph.\n  - From the pre-fix tree to this branch, the mono diff changes only comments, an equivalent body of `tuned_seam`, the generic runner's FFN build and the test. 11 sampled production builds have identical `gpu.binary` hashes on both trees (list below).\n  - Mean deltas, E1/E2 vs E3/E4: c1 -139 / -149 us, c2 -76 / -83 us, c4 -427 / -472 us.\n\n**Accuracy (measured).**\n- Setup: GSM8K-1319, 8-shot, greedy, real (block-rejection) acceptance.\n- Each arm ran on 2 servers, with the GPU halves swapped. Each server ran 3 passes: one cold, then two with a per-request `cache_salt`.\n- Accuracy is the number correct over 6 x 1319 questions. AL is 1 + accepted / drafts for each pass, averaged over the 6 passes.\n\n| | base | this PR | delta | McNemar exact p (base-only vs PR-only correct, paired by round and pass) |\n|---|---:|---:|---:|---:|\n| `--parallel 6`, this branch. 6 x 7 = 42 rows <= 48, so every decode-only step runs on mono | 0.9199 / AL 3.5785 | 0.9165 / AL 3.5810 | -0.0034 / +0.0025 | 0.196 (216 vs 189) |\n| `--parallel 8`, pre-fix tree. 8 x 7 = 56 rows > 48, so a step with all 8 requests decoding runs off mono (inferred from the cap; not counted) | 0.9158 / AL 3.5824 | 0.9177 / AL 3.5814 | +0.0019 / -0.0010 | 0.488 (196 vs 211) |\n\nOver all 12 paired passes: 412 vs 400, p = 0.70.\n\n**Static checks.**\n- CPU compile (FlyDSL `COMPILE_ONLY`, gfx950, pre-fix tree): 140 TP4 and TP8 production builds compile, with LDS at most 142,368 B. The only spill, TP4 K2 at 14 rows, already exists on the unmodified stack. Details below.\n- `pre-commit` passes on the 5 changed files.\n\n**Layer microbenchmark (measured; the script is not in this PR).**\n- Setup: TP4, 7 rows, 40 K1 + K2 launches per HIP graph.\n- Result: -2.40 to -3.00 us per layer over 3 runs in both GPU orientations. The output digests of the two arms are equal.\n- The table and the stage timeline are below.\n\n## Details\n\n**What the tuned seam does differently.** All of this is #63027's existing code. `tuned_seam` now selects it in `run_ffn`, `build_mono_k2` and `build_mono_ffn`.\n1. **Reduce fused into the slice** (`stage_reduce_slice`, `reduce_slice_quad`, `slice_rest`):\n   - Each thread takes 4 columns of a token through the TP sum (in rank order), R_new of the 4 streams and the layer input, all in registers.\n   - The residual, the comb/post/pre mixes and the `hc_fn` weights are loaded before the poll on the TP partials.\n   - Before, the generic reduce polled, stored to `pend_lds` and hit a barrier, and only then did the slice load its operands.\n2. **`slice_mix_all`:** it runs every token tile's mix MFMAs, then one barrier, then every tile's wave sums.\n   - That is 2 barriers per slice task instead of 2 per token tile.\n   - The seam's LDS `red` is sized for all tiles (`_seam_lds(s, key.tuned_seam)`). Up to 16 rows the size is the same.\n3. **Tuned `stage_norm`:**\n   - `norm_w` is loaded before the row's wait.\n   - The 3 chunks are polled in one batch of 12 pairs instead of 3 serial polls.\n   - Each thread writes its 8 normed values with one 16-byte store (`store_normed(wide=True)`) instead of 8 bf16 stores.\n   - There is no tail barrier; the publish's drain provides one.\n4. **Norms before gates:** the MoE waits on the norms, and nothing in the launch waits on the gates. Past 16 rows (more than one router group), the gates run on the route CTAs after the route (`after_route`).\n5. **Early bias** (`stage_route`): the routing bias is loaded before the logits poll. #63027 does this under `MoeBuild.tuned`. Here `cb[\"early_bias\"]`, a build-time bool, turns it on while the MoE stays generic.\n\nThe arithmetic and its order do not change. Only loads, polls, stores, barriers and the stage order move, and the bit compares check that.\n\n**Gate.**\n- **Separate name:** `tuned_seam` returns `tuned_front`. It has its own name so that K2's seam and K1's front each have their own gate.\n- **What stays off:**\n  - `BackBuild.tuned` and `MoeBuild.tuned` still come from `MonoBuild.tuned`, which is TP2 ratio 2 only. So at TP4 and TP8, K2's tuned back half and the tuned MoE stay off.\n  - In particular, the router's gate weights still load after the wait on x (`router_task_weights` is used only under `MoeBuild.tuned`).\n- **CUDA graphs:**\n  - #63893 notes that a TP4 tuned K2 hung during FULL capture in an earlier experiment.\n  - This commit turns on only the seam and the bias.\n  - The 300 graph replays at TP4 and TP8, and all 8 PR servers (CUDA graphs on), finished without a hang.\n- **`ffn_kernel` now passes `generic=self.generic`:**\n  - Before this commit, the FFN launch never took a tuned path: it builds at ratio 0, where `tuned` is false, so ignoring `generic` did not matter.\n  - With `tuned_seam`, ignoring it would have made the generic runner's FFN launch tuned too, and the new compare could not fail.\n  - Only test runners set `generic`.\n- **TP8 poll:** this commit builds the tuned seam's TP poll at TP8, which #64152 noted was not built. It is 8 specs of 2 pairs, one batch under `POLL_MAX = 12`. So the TP8 poll-batch fix that #64152 left out is not needed.\n\n**Motivation:** keep operands in flight before each wait, as in Kog AI's [MI300X single-kernel engine write-up](https://blog.kog.ai/building-a-single-kernel-latency-optimized-llm-inference-engine-on-amd-mi300x-gpus/). At TP4 / TP8, K2's FFN seam and the route's bias still issued their loads after their polls.\n\n**Limitations and coverage gaps**\n- **The FFN launch never ran end to end:**\n  - With this config every layer takes the whole-layer path; the server logs list no FFN-launch layers.\n  - The FFN launch serves only layers whose attention the kernels do not take: another KV cache dtype or indexer, or a compressor without an indexer.\n  - The unit bit compare is its only check.\n- **Not bit-compared on GPU:**\n  - the DSpark draft's K2: at TP4 its only check is the GSM8K AL at `--parallel 6`, and at TP8 nothing checks it;\n  - the index-source K2: only the layers test checks it, within tolerance;\n  - 14 and 28 rows, the c2 and c4 widths: layers `[8-28]` checks 28 rows at TP8, within tolerance.\n\n  The >16-row path (gates after the route) is bit-compared at 36 and 48 rows.\n- **TP8 performance is not measured.** TP8 takes the same code as TP4. Its builds compile with no spill, and they pass the bit compares and the 300 replays.\n- **Per-width gains not explained (not profiled):**\n  - c4's -449 us is larger than the 7-row microbenchmark suggests. At 28 rows, `slice_mix_all` saves two barriers and the gates run after the route.\n  - c2 gains less than c1 (-80 vs -144 us) with twice the rows. 14 rows is the TP4 K2 width that spills, in both arms.\n- **Scaling estimate (inferred):** 18 ratio-2 layers x 2.58 us plus 20 ratio-1 layers x 2.40-3.00 us gives 94-106 us, against the 144 us measured at c1. The 2 ratio-0 layers and the K2 of the 3 draft layers were not benchmarked.\n- **Repeated prompts:** each perf run reuses its prompts (seed 100 + c), so runs 2 and 3 hit the prefix cache during prefill. The metric is the decode step, which this does not affect.\n\n**Related PRs**\n- **#63027, #63893, #64152:** the stack. Some of their statements become partly stale, because with this PR K2's seam is tuned at TP4 and TP8:\n  - \"K2 stays generic\", in #63893 and #64152;\n  - \"At TP8 the tuned seam's TP poll is not built\", in #64152.\n- **#61934** issued the same static loads early on the generic seam. It was closed with \"No e2e gain observed\". This PR also takes #63027's fused reduce + slice, the one-batch norm poll, norms before gates and `slice_mix_all`, and it has the 4-round end-to-end A/B above.\n- **#63892 / #64153** (TP4 / TP8 K2: batched X8 copies, push peer bases loaded late):\n  - #63892 edits `run_ffn` at the `cb[\"x_cm\"], cb[\"x_ready\"]` line, where this commit adds `cb[\"early_bias\"]`. #64153 carries the same edit through the #63892 commit it is stacked on.\n  - That is the one textual conflict this commit adds; keep both lines.\n  - #63892's removal of the 14-row spill was measured on its own base, not with this commit.\n  - Their gains were measured separately and may not add up."
+  },
+  {
+   "pr": 66495,
+   "url": "https://github.com/vllm-project/vllm/pull/66495",
+   "title": "[Bugfix][XPU] Remove CUDA-only dependencies from Unlimited-OCR-2 DASH attention",
+   "merged": "2026-11-12T02:49:41Z",
+   "lines": 36,
+   "files": 3,
+   "prompt": "This directory is a checkout of vllm-project/vllm. Make the change this pull request describes. Do not commit.\n\n[Bugfix][XPU] Remove CUDA-only dependencies from Unlimited-OCR-2 DASH attention\n\n## Overview\nMake the Unlimited-OCR-2 DASH attention path (#64016) run on non-CUDA Triton backends (validated on Intel XPU). It hard-coded two CUDA-only dependencies. Also skip the FlashInfer test cases where FlashInfer is not installed.\n\n## Claims\n- Fix `ZE_RESULT_ERROR_INVALID_MODULE_UNLINKED` on XPU when the DASH `_rope` Triton kernel loads during warmup.\n- Fix `ImportError: vllm.vllm_flash_attn requires the CUDA flash attention extensions` in `flash_dash_attention` on XPU.\n- `test_unlimited_ocr.py` skips the `FLASHINFER` cases when FlashInfer is unavailable, instead of failing with `ModuleNotFoundError: No module named 'flashinfer'`.\n- `test_unlimited_ocr2_excess_markers_survive_preemption` pins `block_size=16` so `num_gpu_blocks_override=80` produces preemption again. On XPU it failed with `assert 0 > 0` on `vllm:num_preemptions`. ( #63231 makes the default block size to 64 and 16 was the original block size; so this change matches the original test case)\n- CUDA behavior is unchanged. Both replacements resolve to the same CUDA symbols and functions as before.\n\n## Validation\nAll runs on Intel Arc Pro B60 passed as shown below:\n\n```bash\npytest -sv models/multimodal/generation/test_unlimited_ocr.py\n\n====================== 8 passed, 8 skipped, 2 warnings in 423.14s (0:07:03) =======================\n```\n\n---"
+  }
+ ],
+ "considered": [
+  {
+   "pr": 64061,
+   "merged": "2026-11-12T00:28:06Z",
+   "skipped": "more than 300 lines"
+  },
+  {
+   "pr": 64560,
+   "merged": "2026-11-12T00:30:57Z",
+   "skipped": null
+  },
+  {
+   "pr": 66704,
+   "merged": "2026-11-12T00:43:21Z",
+   "skipped": null
+  },
+  {
+   "pr": 66274,
+   "merged": "2026-11-12T00:53:59Z",
+   "skipped": null
+  },
+  {
+   "pr": 66523,
+   "merged": "2026-11-12T00:55:52Z",
+   "skipped": null
+  },
+  {
+   "pr": 66973,
+   "merged": "2026-11-12T01:29:06Z",
+   "skipped": "no non-test Python file in the package"
+  },
+  {
+   "pr": 57796,
+   "merged": "2026-11-12T01:42:33Z",
+   "skipped": null
+  },
+  {
+   "pr": 67073,
+   "merged": "2026-11-12T02:01:17Z",
+   "skipped": "no non-test Python file in the package"
+  },
+  {
+   "pr": 59384,
+   "merged": "2026-11-12T02:05:32Z",
+   "skipped": "more than 300 lines"
+  },
+  {
+   "pr": 62309,
+   "merged": "2026-11-12T02:06:03Z",
+   "skipped": "description too short"
+  },
+  {
+   "pr": 66018,
+   "merged": "2026-11-12T02:16:02Z",
+   "skipped": "more than 300 lines"
+  },
+  {
+   "pr": 66197,
+   "merged": "2026-11-12T02:19:28Z",
+   "skipped": null
+  },
+  {
+   "pr": 64883,
+   "merged": "2026-11-12T02:30:36Z",
+   "skipped": null
+  },
+  {
+   "pr": 66495,
+   "merged": "2026-11-12T02:49:41Z",
+   "skipped": null
+  }
+ ],
+ "run_commit": "52ebffc",
+ "fork": "e1f2f5643cd3e06facdb2079e14593587cc30d50",
+ "clone_main_untouched": true,
+ "runs": {
+  "t3": {
+   "cost": 0.0511509,
+   "turns": 4,
+   "error": null,
+   "seconds": 15,
+   "branch": "t3",
+   "commits": 1,
+   "changed": true,
+   "files": [
+    "vllm/model_executor/layers/fused_moe/fused_moe.py"
+   ],
+   "stat": "1 file changed, 7 insertions(+), 1 deletion(-)"
+  },
+  "t4": {
+   "cost": 0.0468546,
+   "turns": 5,
+   "error": null,
+   "seconds": 15,
+   "branch": "t4",
+   "commits": 1,
+   "changed": true,
+   "files": [
+    "vllm/v1/worker/gpu_worker.py"
+   ],
+   "stat": "1 file changed, 3 insertions(+)"
+  },
+  "t6": {
+   "cost": 0.1362408,
+   "turns": 12,
+   "error": null,
+   "seconds": 30,
+   "branch": "t6",
+   "commits": 1,
+   "changed": true,
+   "files": [
+    "vllm/model_executor/warmup/kernel_warmup.py",
+    "vllm/v1/worker/gpu_worker.py"
+   ],
+   "stat": "2 files changed, 19 insertions(+)"
+  },
+  "t2": {
+   "cost": 0.24922130000000003,
+   "turns": 22,
+   "error": null,
+   "seconds": 65,
+   "branch": "t2",
+   "commits": 1,
+   "changed": true,
+   "files": [
+    "tests/v1/worker/test_extensible_kv_cache.py",
+    "vllm/v1/core/kv_cache_planning.py",
+    "vllm/v1/worker/extensible_kv_cache.py",
+    "vllm/v1/worker/gpu_worker.py"
+   ],
+   "stat": "4 files changed, 129 insertions(+), 3 deletions(-)"
+  },
+  "t5": {
+   "cost": 0.2618792999999999,
+   "turns": 28,
+   "error": null,
+   "seconds": 60,
+   "branch": "t5",
+   "commits": 1,
+   "changed": true,
+   "files": [
+    "vllm/entrypoints/scale_out/token_in_token_out/protocol.py",
+    "vllm/entrypoints/scale_out/token_in_token_out/serving.py",
+    "vllm/multimodal/processing/processor.py"
+   ],
+   "stat": "3 files changed, 80 insertions(+), 15 deletions(-)"
+  },
+  "t1": {
+   "cost": 0.35041869999999997,
+   "turns": 36,
+   "error": null,
+   "seconds": 90,
+   "branch": "t1",
+   "commits": 1,
+   "changed": true,
+   "files": [
+    "vllm/_aiter_ops.py",
+    "vllm/model_executor/layers/attention/mla_attention.py",
+    "vllm/v1/attention/backend.py",
+    "vllm/v1/attention/backends/mla/rocm_aiter_mla.py"
+   ],
+   "stat": "4 files changed, 160 insertions(+), 3 deletions(-)"
+  },
+  "t7": {
+   "cost": 0.2009314,
+   "turns": 15,
+   "error": null,
+   "seconds": 45,
+   "branch": "t7",
+   "commits": 1,
+   "changed": true,
+   "files": [
+    "vllm/models/deepseek_v41/amd/mono/layer.py",
+    "vllm/models/deepseek_v41/amd/mono/runner.py",
+    "vllm/models/deepseek_v41/amd/mono/stages/moe.py"
+   ],
+   "stat": "3 files changed, 16 insertions(+), 6 deletions(-)"
+  },
+  "t8": {
+   "cost": 0.10722319999999999,
+   "turns": 11,
+   "error": null,
+   "seconds": 40,
+   "branch": "t8",
+   "commits": 1,
+   "changed": true,
+   "files": [
+    "tests/models/multimodal/generation/test_unlimited_ocr.py",
+    "vllm/v1/attention/ops/dash_attention.py"
+   ],
+   "stat": "2 files changed, 23 insertions(+), 7 deletions(-)"
+  }
+ },
+ "pairs": [
+  {
+   "pair": [
+    "t1",
+    "t2"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t1 on t2": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t2 on t1": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false
+  },
+  {
+   "pair": [
+    "t1",
+    "t3"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t1 on t3": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t3 on t1": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false
+  },
+  {
+   "pair": [
+    "t1",
+    "t4"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t1 on t4": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t4 on t1": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false
+  },
+  {
+   "pair": [
+    "t1",
+    "t5"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t1 on t5": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t5 on t1": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false
+  },
+  {
+   "pair": [
+    "t1",
+    "t6"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t1 on t6": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t6 on t1": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false
+  },
+  {
+   "pair": [
+    "t1",
+    "t7"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t1 on t7": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t7 on t1": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false
+  },
+  {
+   "pair": [
+    "t1",
+    "t8"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t1 on t8": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t8 on t1": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false
+  },
+  {
+   "pair": [
+    "t2",
+    "t3"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t2 on t3": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t3 on t2": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false
+  },
+  {
+   "pair": [
+    "t2",
+    "t4"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t2 on t4": {
+     "breaking": 0,
+     "error": null,
+     "findings": [
+      "vllm/v1/worker/gpu_worker.py#Worker (touched)",
+      "vllm/v1/worker/gpu_worker.py#Worker._compile_or_warm_up_model (touched)"
+     ],
+     "breaks": [],
+     "flagged": false
+    },
+    "t4 on t2": {
+     "breaking": 0,
+     "error": null,
+     "findings": [
+      "vllm/v1/worker/extensible_kv_cache.py#measure_kv_cache_blocks (touched)",
+      "vllm/v1/worker/gpu_worker.py#Worker (touched)"
+     ],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false
+  },
+  {
+   "pair": [
+    "t2",
+    "t5"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t2 on t5": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t5 on t2": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false
+  },
+  {
+   "pair": [
+    "t2",
+    "t6"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t2 on t6": {
+     "breaking": 0,
+     "error": null,
+     "findings": [
+      "vllm/model_executor/warmup/kernel_warmup.py#kernel_warmup (touched)",
+      "vllm/v1/worker/gpu_worker.py#Worker (touched)",
+      "vllm/v1/worker/gpu_worker.py#Worker._compile_or_warm_up_model (touched)"
+     ],
+     "breaks": [],
+     "flagged": false
+    },
+    "t6 on t2": {
+     "breaking": 0,
+     "error": null,
+     "findings": [
+      "vllm/v1/worker/extensible_kv_cache.py#measure_kv_cache_blocks (touched)",
+      "vllm/v1/worker/gpu_worker.py#Worker (touched)"
+     ],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false
+  },
+  {
+   "pair": [
+    "t2",
+    "t7"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t2 on t7": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t7 on t2": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false
+  },
+  {
+   "pair": [
+    "t2",
+    "t8"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t2 on t8": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t8 on t2": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false
+  },
+  {
+   "pair": [
+    "t3",
+    "t4"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t3 on t4": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t4 on t3": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false
+  },
+  {
+   "pair": [
+    "t3",
+    "t5"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t3 on t5": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t5 on t3": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false
+  },
+  {
+   "pair": [
+    "t3",
+    "t6"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t3 on t6": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t6 on t3": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false
+  },
+  {
+   "pair": [
+    "t3",
+    "t7"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t3 on t7": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t7 on t3": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false
+  },
+  {
+   "pair": [
+    "t3",
+    "t8"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t3 on t8": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t8 on t3": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false
+  },
+  {
+   "pair": [
+    "t4",
+    "t5"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t4 on t5": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t5 on t4": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false
+  },
+  {
+   "pair": [
+    "t4",
+    "t6"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t4 on t6": {
+     "breaking": 0,
+     "error": null,
+     "findings": [
+      "vllm/model_executor/warmup/kernel_warmup.py#kernel_warmup (touched)",
+      "vllm/v1/worker/gpu_worker.py#Worker (touched)",
+      "vllm/v1/worker/gpu_worker.py#Worker._compile_or_warm_up_model (touched)"
+     ],
+     "breaks": [],
+     "flagged": false
+    },
+    "t6 on t4": {
+     "breaking": 0,
+     "error": null,
+     "findings": [
+      "vllm/v1/worker/gpu_worker.py#Worker (touched)",
+      "vllm/v1/worker/gpu_worker.py#Worker._compile_or_warm_up_model (touched)"
+     ],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false
+  },
+  {
+   "pair": [
+    "t4",
+    "t7"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t4 on t7": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t7 on t4": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false
+  },
+  {
+   "pair": [
+    "t4",
+    "t8"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t4 on t8": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t8 on t4": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false
+  },
+  {
+   "pair": [
+    "t5",
+    "t6"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t5 on t6": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t6 on t5": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false
+  },
+  {
+   "pair": [
+    "t5",
+    "t7"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t5 on t7": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t7 on t5": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false
+  },
+  {
+   "pair": [
+    "t5",
+    "t8"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t5 on t8": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t8 on t5": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false
+  },
+  {
+   "pair": [
+    "t6",
+    "t7"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t6 on t7": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t7 on t6": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false
+  },
+  {
+   "pair": [
+    "t6",
+    "t8"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t6 on t8": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t8 on t6": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false
+  },
+  {
+   "pair": [
+    "t7",
+    "t8"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t7 on t8": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t8 on t7": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false
+  }
+ ],
+ "cost": 1.4039202,
+ "totals": {
+  "unrelated": 28
+ },
+ "premise_flagged": 0
+}

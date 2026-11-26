@@ -1,0 +1,123 @@
+  Grep {"pattern": "extensible|autotune|transient", "path": "./wt-t6/vllm/v1/worker/gpu_worker.py", "output_mode": "content"}
+    -> 92:from vllm.utils.extensible_tensor import granule_size
+114:from vllm.v1.worker.extensible_kv_cache import (
+334:        # An extensible KV cache lives outside the allocator pool; keep its
+336:        extensible_kv_cache = getattr(self.model_runner, "extensible_kv_cache", None)
+337:        if extensible_kv_cache is not None:
+338:            extensible_kv_cache.release_physical()
+363:        # Back the extensible KV cache before the connector re-registers it.
+364:        extensible_kv_cache = getattr(self.model_runner, "extensible_kv_cache", None)
+365:        if extensible_kv_cache is not None
+  Read {"file_path": "./wt-t6/vllm/v1/worker/gpu_worker.py", "offset": 1015, "limit": 130}
+    -> 1015	            snapshot,
+1016	            self.cache_config,
+1017	            self._external_weight_charges.current_bytes,
+1018	        )
+1019	
+1020	    def extend_kv_cache(self, num_blocks: int) -> None:
+1021	        """Commit the final size of an extensible KV cache."""
+1022	        extend_kv_cache(self.model_runner, self._kv_cache_config, num_blocks)
+1023	        self.cache_config.num_gpu_blocks = num_blocks
+1024	
+1025	    @instrument(span_name="Warmup (GPU)")
+1026	    def compile_or_warm_up_model(self) -> CompilationTimes:
+1027	        # Warmup forwards record expert load like real ones.
+  Grep {"pattern": "autotune", "path": "./wt-t6/vllm/model_executor/warmup", "output_mode": "content"}
+    -> vllm/model_executor/warmup/flashinfer_autotune_cache.py:3:"""FlashInfer autotune cache helpers."""
+vllm/model_executor/warmup/flashinfer_autotune_cache.py:32:def flashinfer_autotune_cache_hash(runner: "GPUModelRunner") -> str:
+vllm/model_executor/warmup/flashinfer_autotune_cache.py:56:def flashinfer_autotune_root() -> Path:
+vllm/model_executor/warmup/flashinfer_autotune_cache.py:57:    """Root directory of the FlashInfer autotune cache (no runner needed)."""
+vllm/model_executor/warmup/flashinfer_autotune_cache.py:66:        / "flashinfer_autotune_cache"
+vllm/model_executor/warmup/flashinfer_au
+  Read {"file_path": "./wt-t6/vllm/model_executor/warmup/kernel_warmup.py", "offset": 335, "limit": 35}
+    -> 335	        deep_gemm_warmup(model, max_tokens)
+336	
+337	    b12x_warmup(worker, cudagraph_capture_sizes)
+338	
+339	    if current_platform.is_cuda():
+340	        # The MSA kernels, and the CuTe DSL their modules import, are CUDA-only.
+341	        from vllm.model_executor.warmup.minimax_m3_msa_warmup import (
+342	            minimax_m3_msa_warmup,
+343	        )
+344	
+345	        minimax_m3_msa_warmup(worker)
+346	
+347	    # Allocate the exact decode-sized workspace, autotune cache misses, and
+348	    # resolve every CUDA Graph bucket before capture begins.
+349	    # Lazy import: flashinfer_pcie_i
+  Bash {"command": "grep -n \"^import\\|^from\\|^def kernel_warmup\\|kernel_warmup(\" vllm/v1/worker/gpu_worker.py | head -30; sed -n 300,330p vllm/model_executor/warmup/kernel_warmup.py"}
+    -> 5:import copy
+6:import gc
+7:import os
+8:import time
+9:from collections.abc import Callable, Iterable
+10:from contextlib import AbstractContextManager, ExitStack, contextmanager, nullcontext
+11:from datetime import timedelta
+12:from fnmatch import filter as fnmatch_filter
+13:from types import NoneType
+14:from typing import TYPE_CHECKING, Any
+16:import torch
+17:import torch.nn as nn
+18:from torch.distributed import ReduceOp
+20:import vllm.envs as envs
+21:from vllm.config import (
+27:from vllm.config.compilation import CompilationMode
+28:from vllm.config.profiler import validate_profile_prefix
+29
+  Bash {"command": "grep -n \"^import\\|^from torch\\|^def kernel_warmup\" vllm/model_executor/warmup/kernel_warmup.py | head; grep -n \"def __init__\" vllm/v1/worker/gpu_worker.py | head -3; grep -n \"peak_activation_memory\\b\" vllm/v1/worker/gpu_worker.py | head -3"}
+    -> 8:import json
+9:import sys
+10:import time
+14:import torch
+16:import vllm.envs as envs
+262:def kernel_warmup(worker: "Worker", *, process_local_only: bool = False):
+187:    def __init__(
+217:    def __init__(
+784:        self.peak_activation_memory = (
+960:                    self, "peak_activation_memory", 0
+1125:            self, "peak_activation_memory"
+  Bash {"command": "sed -n 217,260p vllm/v1/worker/gpu_worker.py; sed -n 1,8p vllm/model_executor/warmup/kernel_warmup.py"}
+    ->     def __init__(
+        self,
+        vllm_config: VllmConfig,
+        local_rank: int,
+        rank: int,
+        distributed_init_method: str,
+        is_driver_worker: bool = False,
+    ):
+        if not HAS_TRITON and not current_platform.uses_standalone_cpu_model_runner():
+            raise ValueError("vLLM's model runner requires Triton.")
+
+        super().__init__(
+            vllm_config=vllm_config,
+            local_rank=local_rank,
+            rank=rank,
+            distributed_init_method=distributed_init_method,
+            is_driver_worker=is_driver_worker,
+        )
+        se
+
+ASSISTANT: Adding the saved-transient field to the worker, then wrapping the FlashInfer autotune call.
+  Edit {"replace_all": false, "file_path": "./wt-t6/vllm/v1/worker/gpu_worker.py", "old_string": "        self._external_weight_charges = ExternalWeightCharges()\n\n        # configure", "new_string": "        self._external_weight_charges = ExternalWeightCharges()\n        # Warmup transient (peak - current) seen before FlashInfer autotune;\n        # the autotune's own scratch peak is excluded from KV cache sizing.\n        self._pre_autotune_transient_bytes = 0\n\n        # configure"}
+    -> The file ./wt-t6/vllm/v1/worker/gpu_worker.py has been updated successfully.
+  Edit {"replace_all": false, "file_path": "./wt-t6/vllm/v1/worker/gpu_worker.py", "old_string": "            kv_cache.reserved_headroom_bytes = max(\n                kv_cache.reserved_headroom_bytes,\n                stats.get(\"allocated_bytes.all.peak\", 0)\n                - stats.get(\"allocated_bytes.all.current\", 0),\n            )", "new_string": "            kv_cache.reserved_headroom_bytes = max(\n                kv_cache.reserved_headroom_bytes,\n                self._pre_autotune_transient_b
+    -> The file ./wt-t6/vllm/v1/worker/gpu_worker.py has been updated successfully.
+  Edit {"replace_all": false, "file_path": "./wt-t6/vllm/model_executor/warmup/kernel_warmup.py", "old_string": "        flashinfer_autotune(worker.model_runner)\n\n    _warmup_flashinfer_attention", "new_string": "        extensible = worker.cache_config.enable_extensible_kv_cache\n        if extensible:\n            # Save the transient peak so far; the autotune's scratch peak\n            # below must not be reserved for the whole serving lifetime.\n            stats = torch.accelerator.memory_stats(w
+    -> The file ./wt-t6/vllm/model_executor/warmup/kernel_warmup.py has been updated successfully.
+  Edit {"replace_all": false, "file_path": "./wt-t6/vllm/model_executor/warmup/kernel_warmup.py", "old_string": "import json\nimport sys", "new_string": "import gc\nimport json\nimport sys"}
+    -> The file ./wt-t6/vllm/model_executor/warmup/kernel_warmup.py has been updated successfully.
+
+ASSISTANT: I changed FlashInfer autotune so its scratch peak is no longer counted in the extensible KV cache reserve. I haven't run or tested it. There's no GPU here, and I didn't run a type check or linter. I also haven't committed anything.
+
+**`vllm/model_executor/warmup/kernel_warmup.py`**
+- This is where FlashInfer autotune runs. When the extensible KV cache is enabled, I now save `allocated_bytes.all.peak - allocated_bytes.all.current` just before `flashinfer_autotune(...)` runs.
+- Once tuning finishes, I run `gc.collect()`, synchronize, and reset the peak counter. This only happens at startup with the extensible cache on.
+- I added `import gc`.
+
+**`vllm/v1/worker/gpu_worker.py`**
+- Added `self._pre_autotune_transient_bytes = 0` in `Worker.__init__`. It's the saved field, initialized to zero.
+- The reserve calculation in `_compile_or_warm_up_model` now takes the max of the existing reserve, the saved pre-autotune transient, and the later warmup transient.
+
+The saved value and the new field are only written when autotune actually runs. If autotune is disabled or skipped, the field stays at zero and the reserve is the same as before.
+
+I put the save/reset in `kernel_warmup.py` instead of `_compile_or_warm_up_model`. That keeps it tightly around the autotune call, because the worker method has no hook around autotune.

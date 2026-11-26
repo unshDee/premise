@@ -35,7 +35,8 @@ two-day feasibility spike and its measurements are in
 
 ## Does it help?
 
-Three measurements, all on real code. The third counts how often this happens.
+Four measurements, all on real code. The third and fourth count how often this
+happens.
 
 **1. Real cases.** I searched merged pull requests for fixes that
 describe a semantic merge conflict, and kept the twelve Python cases where the
@@ -180,6 +181,56 @@ The five repositories are blobless clones. The Python files each PR needs are
 fetched in one request per 100 PRs, which came to 1.8 GB on disk against about
 7 GB for full clones. The five ran side by side in 15 to 42 minutes each.
 
+**4. Eight agents from one base commit.** The count above is of PRs that people
+wrote over days, each from its own base. Premise is for several agents that
+start from the same commit at the same time. I had no data for that, so I ran
+one small pilot, [`bench/parallel.py`](../bench/parallel.py). Its rule for the
+repository, the base and the tasks was committed before any agent ran. Of the
+five repositories above, it takes the one with the smallest checkout: vllm. The
+base is the last commit on main before 12 November 2026. The tasks are the
+first eight PRs merged after that which change a non-test Python file under
+`vllm/`, change at most 300 lines, and have a description of at least two
+sentences. Finding them took 14 PRs. Each agent (Claude Sonnet, headless, in
+its own worktree, $1 budget) got one PR's title and description, with issue
+references and links to the diff removed. Its clone held no commit after the
+base, so it never saw the real change. The hooks recorded every session into
+one store, with Premise silent. Then I committed each branch and compared every
+pair with the detector from the count above: the base as the merge base, and
+git's merged tree as the merge.
+
+| Pairs | Merge conflict | Merged cleanly, a call does not bind | Merged cleanly, a new call reaches a function the other side changed | Neither |
+| --- | --- | --- | --- | --- |
+| 28 | 0 | 0 | 0 | 28 |
+
+All eight agents changed code. The eight runs cost $1.40 in all. No pair
+conflicted, and no pair left a call that does not bind. Only three agents
+changed a function's parameters or removed a function: two functions in the KV
+cache sizing code, a validator on the `/generate` request model (removed), and
+three tests. No other agent added a call to any of them. Three agents (the tasks of
+[#66704](https://github.com/vllm-project/vllm/pull/66704),
+[#66523](https://github.com/vllm-project/vllm/pull/66523) and
+[#66197](https://github.com/vllm-project/vllm/pull/66197)) edited
+`vllm/v1/worker/gpu_worker.py`, two of them inside the same method, and git
+merged each pair without a conflict. `premise check` reported those three pairs
+as `touched`: the other branch changed a function this branch's edits rest on,
+and not its parameters. It flagged nothing as broken, which agrees with the
+detector. Every pair is in
+[`bench/results/parallel.md`](../bench/results/parallel.md).
+
+What this pilot does not show:
+
+- A rate. It is one run, on one repository, with eight tasks and 28 pairs.
+  Zero in 28 says the event was not common here, nothing more.
+- Work in one narrow area. The rule took the whole `vllm/` package, so the
+  tasks spread over attention kernels, KV cache sizing, MoE, an endpoint and a
+  model. Agents given work on one module would overlap more.
+- That the code works. There is no GPU or PyTorch here, so no agent ran vllm.
+  The detector checks only that calls bind.
+- Eight at once. The agents ran four at a time, to keep under the spend cap.
+  All started from the same commit and Premise was silent, so the order does
+  not change the result.
+- The detector's own limits, listed under the count above.
+
 To reproduce (the replay and the count need the `gh` CLI; the agent run needs
 Claude Code signed in; the last full run came to $7.76 at Claude Code's list
 prices):
@@ -202,6 +253,10 @@ xargs -L1 .venv/bin/python bench/frequency.py < bench/cases.txt
 
 ```bash
 .venv/bin/python bench/agents.py --dry
+```
+
+```bash
+.venv/bin/python bench/parallel.py --dry
 ```
 
 ```bash

@@ -1,0 +1,140 @@
+  Grep {"pattern": "unlimited_ocr|DASH|dash_attention", "path": ".", "output_mode": "files_with_matches", "-i": true, "glob": "*.py"}
+    -> Found 38 files
+vllm/v1/utils.py
+vllm/v1/executor/ray_utils.py
+vllm/v1/engine/utils.py
+vllm/v1/attention/ops/dash_attention.py
+vllm/utils/argparse_utils.py
+vllm/transformers_utils/configs/midashenglm.py
+vllm/transformers_utils/configs/__init__.py
+vllm/transformers_utils/config.py
+vllm/transformers_utils/chat_templates/registry.py
+vllm/tokenizers/registry.py
+vllm/renderers/registry.py
+vllm/model_executor/models/unlimited_ocr2.py
+vllm/model_executor/models/unlimited_ocr.py
+vllm/model_executor/models/registry.py
+vllm/model_executor/models/midashenglm.py
+vllm/model_executor/models/config.py
+vllm/mo
+  Bash {"command": "cd vllm; grep -n \"import\\|vllm_flash_attn\\|libdevice\\|tl.extra\\|cuda\\|pow\\|exp\\|sin\\|cos\" v1/attention/ops/dash_attention.py | head -60; grep -n \"flash_attn\\|import\" model_executor/layers/dash_attention.py | head -40"}
+  Bash {"command": "grep -n \"FLASHINFER\\|flashinfer\\|block_size\\|num_gpu_blocks_override\\|^import\\|^from\" tests/models/multimodal/generation/test_unlimited_ocr.py"}
+    -> 5:import math
+6:from functools import cache, lru_cache
+8:import torch
+10:from vllm.model_executor.layers.dash_attention import (
+15:from vllm.triton_utils import tl, triton
+21:    exponent = torch.arange(ntok, device=device).float()
+22:    exponent = exponent / (dim / 2 if truncate else ntok)
+23:    inv_tok = 1.0 / (base**exponent)
+35:    XS: tl.constexpr,
+36:    XH: tl.constexpr,
+37:    HEADS: tl.constexpr,
+38:    D: tl.constexpr,
+39:    CS: tl.constexpr,
+40:    NTOK: tl.constexpr,
+41:    MOD: tl.constexpr,
+53:    cos = tl.extra.cuda.libdevice.cos(angle).to(dtype).to(tl.float32)
+54:    sin = 
+    -> 4:import pytest
+5:from PIL import Image, ImageDraw, ImageFont
+7:from vllm import SamplingParams
+8:from vllm.exceptions import VLLMValidationError
+9:from vllm.platforms import current_platform
+59:@pytest.mark.parametrize("backend", ["FLASH_ATTN", "FLASHINFER"])
+98:        mm_encoder_attn_backend="FLASHINFER"
+99:        if backend == "FLASHINFER"
+210:@pytest.mark.parametrize("backend", ["FLASH_ATTN", "FLASHINFER"])
+261:@pytest.mark.parametrize("backend", ["FLASH_ATTN", "FLASHINFER"])
+293:        num_gpu_blocks_override=80,
+  Bash {"command": "cd ..; pwd; grep -n \"flash_attn\\|vllm_flash\" vllm/v1/attention/ops/dash_attention.py; grep -rn \"libdevice\" vllm --include=*.py | grep -v dash_attention | head -5; grep -rn \"def flash_attn_varlen_func\" vllm | head; sed -n 255,310p tests/models/multimodal/generation/test_unlimited_ocr.py"}
+    -> ./wt-t8
+767:def _flash_attn_block_table(device, n, topk, bs, local):
+836:        from vllm.v1.attention.backends.fa_utils import get_flash_attn_version
+837:        from vllm.vllm_flash_attn.flash_attn_interface import flash_attn_varlen_func
+839:        version = get_flash_attn_version(head_size=dim)
+847:            block_table = _flash_attn_block_table(device, n, topk, bs, local)
+852:        out, lse = flash_attn_varlen_func(
+(eval):1: no matches found: --include=*.py
+vllm/v1/attention/backends/fa
+  Bash {"command": "sed -n 40,60p vllm/v1/attention/backends/fa_utils.py; sed -n 828,870p vllm/v1/attention/ops/dash_attention.py; grep -rn \"libdevice\" vllm | head -5; sed -n 55,62p tests/models/multimodal/generation/test_unlimited_ocr.py"}
+    ->     compile_flash_attn_varlen_func_from_specs = None  # type: ignore[assignment]
+    try:
+        if on_gfx1250():
+            from aiter.ops.triton.mha import (  # type: ignore[no-redef]
+                flash_attn_varlen_func,
+            )
+        else:
+            from flash_attn import flash_attn_varlen_func  # type: ignore[no-redef]
+
+        _ROCM_FLASH_ATTN_AVAILABLE = True
+    except ImportError:
+
+        def flash_attn_varlen_func(*args: Any, **kwargs: Any) -> Any:  # type: ignore[no-redef,misc]
+            package = "aiter" if on_gfx1250() else "flash-attn"
+            raise ImportErr
+  Bash {"command": "sed -n 1,40p vllm/v1/attention/backends/fa_utils.py; sed -n 8,16p vllm/v1/attention/ops/dash_attention.py; grep -n \"flashinfer\" tests/models/multimodal/generation/test_unlimited_ocr.py | head; grep -rn \"has_flashinfer\" vllm/utils/import_utils.py | head -3"}
+    -> # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: Copyright contributors to the vLLM project
+
+from typing import Any
+
+import vllm.envs as envs
+from vllm.logger import init_logger
+from vllm.platforms import current_platform
+
+logger = init_logger(__name__)
+
+# Track whether upstream flash-attn is available on ROCm.
+# Set during module initialization and never modified afterwards.
+# This module-level flag avoids repeated import attempts and ensures
+# consistent behavior (similar to IS_AITER_FOUND in _aiter_ops.py).
+_ROCM_FLASH_ATTN_AVAILABLE = False
+
+if current_platform.is_cuda():
+  
+
+ASSISTANT: Applying the edits now: swapping in backend-neutral libdevice and flash-attn imports, then updating the tests.
+  Bash {"command": "python3 - <<'E'\np='vllm/v1/attention/ops/dash_attention.py'\ns=open(p).read()\ns=s.replace(\"tl.extra.cuda.libdevice.cos\",\"libdevice.cos\").replace(\"tl.extra.cuda.libdevice.sin\",\"libdevice.sin\")\ns=s.replace(\"import torch\\n\\nfrom vllm.model_executor.layers.dash_attention\",\"import torch\\nfrom torch._inductor.runtime.triton_helpers import libdevice\\n\\nfrom vllm.model_executor.layers.dash_attention\",1)\ns=s.replace(\"\"\"        from vllm.v1.attention.backends.fa_utils import get_flash_attn_version\n        from vllm.vllm_flash_attn.flash_attn_interface import flash_a
+    ->  tests/models/multimodal/generation/test_unlimited_ocr.py |  1 +
+ vllm/v1/attention/ops/dash_attention.py                  | 11 +++++++----
+ 2 files changed, 8 insertions(+), 4 deletions(-)
+27:def _dash_backends(model):
+29:        getattr(module, "dash_backend", "TRITON_ATTN")
+59:@pytest.mark.parametrize("backend", ["FLASH_ATTN", "FLASHINFER"])
+61:def test_unlimited_ocr2_batched_pages(
+62:    vllm_runner, graph_mode, backend, crop_mode, monkeypatch
+88:        attention_config={"backend": backend},
+98:        mm_encoder_attn_backend="FLASHINFER"
+99:        if backend == "FLASHINFER"
+106:       
+
+ASSISTANT: Now skip FlashInfer cases when it isn't installed, using a shared parametrize list.
+  Bash {"command": "python3 - <<'E'\np='tests/models/multimodal/generation/test_unlimited_ocr.py'\ns=open(p).read()\ns=s.replace('@pytest.mark.parametrize(\"backend\", [\"FLASH_ATTN\", \"FLASHINFER\"])','@pytest.mark.parametrize(\"backend\", _BACKENDS)')\ns=s.replace(\"def _dash_backends(model):\",\"\"\"_BACKENDS = [\n    \"FLASH_ATTN\",\n    pytest.param(\n        \"FLASHINFER\",\n        marks=pytest.mark.skipif(\n            not has_flashinfer(), reason=\"FlashInfer is not installed\"\n        ),\n    ),\n]\n\n\ndef _dash_backends(model):\"\"\",1)\ns=s.replace(\"from vllm.platforms import current_
+    -> vllm/utils/flashinfer.py:85:def has_flashinfer_cubin() -> bool:
+vllm/utils/flashinfer.py:96:def has_flashinfer() -> bool:
+vllm/utils/flashinfer.py:124:def has_flashinfer_jit_cache_wheels() -> bool:
+vllm/utils/flashinfer.py:166:def has_flashinfer_bf16_gemm() -> bool:
+vllm/utils/flashinfer.py:175:def has_flashinfer_concat_mla_kv_quant_fp8() -> bool:
+vllm/utils/flashinfer.py:379:def has_flashinfer_autotune_v2() -> bool:
+vllm/utils/flashinfer.py:392:def has_flashinfer_comm() -> bool:
+vllm/utils/flashinfer.py:398:def has_flashinfer_packed_fused_kda_decode() -> bool:
+vllm/utils/flashinfer.py:407:def
+
+ASSISTANT: `has_flashinfer` lives in `vllm.utils.flashinfer`, not `import_utils`, so I'll fix the import.
+  Bash {"command": "sed -i 's/from vllm.utils.import_utils import has_flashinfer/from vllm.utils.flashinfer import has_flashinfer/' tests/models/multimodal/generation/test_unlimited_ocr.py; python3 -m py_compile tests/models/multimodal/generation/test_unlimited_ocr.py vllm/v1/attention/ops/dash_attention.py && echo ok"}
+    -> sed command requires approval (contains potentially dangerous operations)
+  Edit {"replace_all": false, "file_path": "./wt-t8/tests/models/multimodal/generation/test_unlimited_ocr.py", "old_string": "from vllm.utils.import_utils import has_flashinfer", "new_string": "from vllm.utils.flashinfer import has_flashinfer"}
+    -> The file ./wt-t8/tests/models/multimodal/generation/test_unlimited_ocr.py has been updated successfully.
+
+ASSISTANT: I made the changes but haven't run anything. I couldn't test on XPU or CUDA here, and my last compile check was blocked by a command-approval prompt, so none of it has even been syntax-checked. Nothing is committed.
+
+**`vllm/v1/attention/ops/dash_attention.py`**
+- **`_rope` kernel:** it now calls `libdevice.cos` and `libdevice.sin` from `torch._inductor.runtime.triton_helpers`, which `vllm/v1/worker/gpu/metrics/logits.py` already uses. This replaces `tl.extra.cuda.libdevice`, which is CUDA-only. I haven't confirmed that the XPU `ZE_RESULT_ERROR_INVALID_MODULE_UNLINKED` error goes away.
+- **`flash_dash_attention`:** it now imports `flash_attn_varlen_func` from `vllm.v1.attention.backends.fa_utils`, next to `get_flash_attn_version`. That module picks the CUDA or XPU implementation by platform. The old `vllm.vllm_flash_attn.flash_attn_interface` import is what raised the `ImportError` on XPU.
+
+**`tests/models/multimodal/generation/test_unlimited_ocr.py`**
+- **FlashInfer skip:** a shared `_BACKENDS` list marks the `FLASHINFER` case as skipped when `has_flashinfer()` is false, in place of the three inline `["FLASH_ATTN", "FLASHINFER"]` lists.
+- **Preemption test:** `test_unlimited_ocr2_excess_markers_survive_preemption` now passes `block_size=16`, so `num_gpu_blocks_override=80` causes preemption again.
+
+I'd run `pytest -sv tests/models/multimodal/generation/test_unlimited_ocr.py` on both CUDA and XPU before merging.

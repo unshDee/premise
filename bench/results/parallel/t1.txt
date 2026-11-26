@@ -1,0 +1,331 @@
+  Grep {"pattern": "_DecodeConcatQuantFP8|get_mla_padded_q|_triton_gemm_config_is_tuned", "path": ".", "output_mode": "content", "glob": "vllm/**/*.py"}
+    -> vllm/_aiter_ops.py:237:def _triton_gemm_config_is_tuned(config_name: str, N: int, K: int) -> bool:
+vllm/_aiter_ops.py:4497:            return _triton_gemm_config_is_tuned("GEMM-A8W8_BLOCKSCALE", n, k)
+vllm/_aiter_ops.py:4521:            return _triton_gemm_config_is_tuned(
+vllm/model_executor/layers/attention/mla_attention.py:789:        self._decode_concat_quant_fp8_op = _DecodeConcatQuantFP8(
+vllm/model_executor/layers/attention/mla_attention.py:1701:class _DecodeConcatQuantFP8(QuantFP8):
+vllm/v1/attention/backends/mla/rocm_aiter_mla.py:365:    archs use the asm persistent decode, which `get
+  Read {"file_path": "./wt-t1/vllm/_aiter_ops.py", "offset": 225, "limit": 50}
+    -> 225	    return False
+226	
+227	
+228	def is_aiter_found_and_supported_on_rdna() -> bool:
+229	    """RDNA (gfx11 + gfx12) analog of `is_aiter_found_and_supported()`."""
+230	    if current_platform.is_rocm() and IS_AITER_FOUND:
+231	        from vllm.platforms.rocm import on_rdna
+232	
+233	        return on_rdna()
+234	    return False
+235	
+236	
+237	def _triton_gemm_config_is_tuned(config_name: str, N: int, K: int) -> bool:
+238	    from aiter.ops.triton.utils.gemm_config_utils import get_gemm_config
+239	
+240	    # any M shape under 1024 should be tuned
+241	    M_TUNE_PROBE = 128
+242	
+243	    return g
+  Read {"file_path": "./wt-t1/vllm/v1/attention/backends/mla/rocm_aiter_mla.py", "offset": 2500, "limit": 70}
+    -> 2500	        `_AITER_MAX_PADDED_MLA_HEADS` (128) unless they are already
+2501	        16-aligned. That bound was established for the asm *decode* padding, so
+2502	        an architecture with, say, 136 heads per rank would be refused the
+2503	        prefill here for a reason that was never measured against this kernel
+2504	        pair. Revisit the constant rather than special-casing prefill.
+2505	        """
+2506	        m = AiterMLAHelper._AITER_MIN_MLA_HEADS
+2507	        return -(-num_heads // m) * m
+2508	
+2509	    @staticmethod
+2510	    def get_mla_padded_q(
+2511	        num_heads: int, q
+  Grep {"pattern": "_decode_concat_quant_fp8_op|W_UK_T|def forward_impl|_forward_mqa|q_pad_num_heads|dcp_world_size", "path": "./wt-t1/vllm/model_executor/layers/attention/mla_attention.py", "output_mode": "content"}
+    -> 483:        self.W_UK_T_dcp_qrep: torch.Tensor | None = None
+648:        self.q_pad_num_heads = getattr(self.impl, "q_pad_num_heads", None)
+734:        if self.use_pcp and self.impl.dcp_world_size > 1 and not self.supports_pcp_dcp:
+751:        if self.impl.dcp_world_size > 1:
+767:                padded_num_heads=self.q_pad_num_heads,
+789:        self._decode_concat_quant_fp8_op = _DecodeConcatQuantFP8(
+967:    def forward_impl(
+1027:        if self.use_pcp and self.impl.dcp_world_size > 1 and quant_key is not None:
+1075:            and self.impl.dcp_world_size <= 1
+1113:            if self.q_p
+  Read {"file_path": "./wt-t1/vllm/model_executor/layers/attention/mla_attention.py", "offset": 1060, "limit": 230}
+    -> 1060	                num_mqa_tokens = q.size(0)
+1061	                num_mha_tokens = 0
+1062	
+1063	        mha_use_quant_output = (
+1064	            quant_key is not None
+1065	            and self.prefill_backend is not None
+1066	            and self.prefill_backend.supports_quant_output(quant_key)
+1067	            and (
+1068	                not self.impl.is_sparse
+1069	                or attn_metadata.prefill_max_seq_len  # type: ignore[attr-defined]
+1070	                <= attn_metadata.topk_tokens  # type: ignore[attr-defined]
+1071	            )
+1072	            and attn_metadata is not Non
+  Read {"file_path": "./wt-t1/vllm/v1/attention/backends/mla/rocm_aiter_mla.py", "offset": 3590, "limit": 50}
+    -> 3590	            return self._forward_segmented_dcp_verify(
+3591	                q_nope,
+3592	                q_pe,
+3593	                verify,
+3594	                kv_c_and_k_pe_cache,
+3595	                layer,
+3596	                decode.attn_out_dtype,
+3597	            )
+3598	
+3599	        if type(q) is tuple:
+3600	            q = torch.cat(q, dim=-1)
+3601	
+3602	        assert isinstance(q, torch.Tensor)
+3603	        assert decode.paged_kv_indptr is not None
+3604	        assert decode.paged_kv_indices is not None
+3605	        B = q.shape[0]
+3606	
+3607	        assert q.shape[1] == self._d
+  Grep {"pattern": "def _forward_mqa|def forward_mqa|use_gluon_decode\\(|asm_decode_num_heads|class AiterMLAImpl|_decode_num_heads =|def supports_quant_query_input|q\\.shape\\[1\\]", "path": "./wt-t1/vllm/v1/attention/backends/mla/rocm_aiter_mla.py", "output_mode": "content"}
+    -> 885:    asm_decode_num_heads: int = 0
+1201:        self._decode_num_heads = self.num_heads * self.dcp_world_size
+1903:        use_gluon_decode = AiterMLAHelper.use_gluon_decode(
+2172:            asm_decode_num_heads=(
+2520:        if q.shape[1] == m:
+2555:    def use_gluon_decode(
+2655:class AiterMLAImpl(MLACommonImpl[AiterMLAMetadata]):
+3411:    def forward_mqa(
+3436:    def _forward_mqa(
+3607:        assert q.shape[1] == self._decode_num_heads, (
+3609:            f"{self._decode_num_heads}, got {q.shape[1]}"
+3613:        asm_dcp_heads = decode.asm_decode_num_heads
+  Grep {"pattern": "supports_quant_query_input", "path": "./wt-t1/vllm/model_executor/layers/attention/mla_attention.py", "output_mode": "content"}
+    -> 621:                and self.impl.supports_quant_query_input
+756:                and self.impl.supports_quant_query_input
+1168:                    and self.impl.supports_quant_query_input
+1191:            if fp8_attention and self.impl.supports_quant_query_input:
+3517:        self.supports_quant_query_input = True
+  Read {"file_path": "./wt-t1/vllm/v1/attention/backends/mla/rocm_aiter_mla.py", "offset": 3405, "limit": 185}
+    -> 3405	            self.scale,
+3406	            paged_kv.size(1),
+3407	            k_scale=layer._k_scale,
+3408	        )
+3409	        return output
+3410	
+3411	    def forward_mqa(
+3412	        self,
+3413	        q: torch.Tensor | tuple[torch.Tensor, torch.Tensor],
+3414	        kv_c_and_k_pe_cache: torch.Tensor,
+3415	        attn_metadata: AiterMLAMetadata,
+3416	        layer: AttentionLayer,
+3417	    ) -> tuple[torch.Tensor, torch.Tensor | None]:
+3418	        decode = attn_metadata.decode
+3419	        if decode is None or decode.varlen_q_rows is None:
+3420	            return self._forward_mqa(q
+  Read {"file_path": "./wt-t1/vllm/model_executor/layers/attention/mla_attention.py", "offset": 3485, "limit": 60}
+    -> 3485	        q_lora_rank: int | None,
+3486	        kv_lora_rank: int,
+3487	        qk_nope_head_dim: int,
+3488	        qk_rope_head_dim: int,
+3489	        qk_head_dim: int,
+3490	        v_head_dim: int,
+3491	        kv_b_proj: ColumnParallelLinear,
+3492	        # DSV3.2 MLA Specific Arguments
+3493	        indexer: object | None = None,
+3494	        q_pad_num_heads: int | None = None,
+3495	    ) -> None:
+3496	        if kv_sharing_target_layer_name is not None:
+3497	            raise NotImplementedError(
+3498	                "KV sharing is only supported by sparse MLA backends"
+3499	           
+  Read {"file_path": "./wt-t1/vllm/model_executor/layers/attention/mla_attention.py", "offset": 1695, "limit": 60}
+    -> 1695	
+1696	
+1697	@CustomOp.register(
+1698	    "mla_decode_concat_quant_fp8",
+1699	    dynamic_arg_dims={"decode_ql_nope": 0, "decode_q_pe": 0},
+1700	)
+1701	class _DecodeConcatQuantFP8(QuantFP8):
+1702	    """QuantFP8 variant that concatenates decode_ql_nope and decode_q_pe before
+1703	    quantization. When disabled, forward_native is compiled via torch.compile,
+1704	    fusing cat/reshape/quant/view together.
+1705	    """
+1706	
+1707	    def _make_forward(quant_fn):  # noqa: N805
+1708	        """Factory to create forward methods that concat before quantization."""
+1709	
+1710	        def forward
+
+ASSISTANT: I've read the MLA decode branch and the AITER backend. Next I'll check how the asm head count is recorded in the metadata, then write the changes.
+  Read {"file_path": "./wt-t1/vllm/v1/attention/backends/mla/rocm_aiter_mla.py", "offset": 2150, "limit": 40}
+    -> 2150	            assert dcp_tot_seq_lens_device is not None
+2151	            dcp_verify = self._build_dcp_verify_row_view(
+2152	                int(max_qo_len),
+2153	                block_table_tensor,
+2154	                dcp_tot_seq_lens_device,
+2155	            )
+2156	
+2157	        attn_metadata = AiterMLADecodeMetadata(
+2158	            block_table=block_table_tensor,
+2159	            seq_lens=seq_lens_for_kernel,
+2160	            paged_kv_indptr=paged_kv_indptr,
+2161	            paged_kv_indices=paged_kv_indices,
+2162	            paged_kv_last_page_len=paged_kv_last_page_len,
+2163	       
+  Grep {"pattern": "def get_fp8_min_max|^from vllm.platforms|^from vllm._aiter_ops|rocm_aiter_ops|current_platform", "path": "./wt-t1/vllm/model_executor/layers/attention/mla_attention.py", "output_mode": "content", "head_limit": 12}
+    -> 219:from vllm._aiter_ops import rocm_aiter_ops
+264:from vllm.platforms import current_platform
+323:_FP8_DTYPE = current_platform.fp8_dtype()
+391:    if weight_dtype == current_platform.fp8_dtype():
+628:                current_platform.fp8_dtype() if fp8_query else dtype,
+654:        self.use_direct_call = not current_platform.opaque_attention_op()
+753:                current_platform.fp8_dtype()
+777:        self.is_aiter_triton_fp8_bmm_enabled = rocm_aiter_ops.is_fp8bmm_enabled()
+781:            rocm_aiter_ops.is_fp4bmm_enabled()
+1046:            kv_cache = kv_cache.view(current_platform.fp8_d
+  Grep {"pattern": "def get_fp8_min_max", "path": "./wt-t1/vllm", "output_mode": "content"}
+    -> vllm/model_executor/layers/quantization/utils/quant_utils.py:99:def get_fp8_min_max() -> tuple[float, float]:
+  Grep {"pattern": "def is_fp8bmm_enabled|def triton_fp8_bmm", "path": "./wt-t1/vllm/_aiter_ops.py", "output_mode": "content", "-A": 25}
+    -> 2605:    def is_fp8bmm_enabled(cls) -> bool:
+2606-        return cls._AITER_ENABLED and cls._FP8BMM_ENABLED
+2607-
+2608-    @classmethod
+2609-    @if_aiter_supported
+2610-    def is_fp4bmm_enabled(cls) -> bool:
+2611-        from vllm.platforms.rocm import get_cdna_version
+2612-
+2613-        # TODO GFX1250: Enable for cdna 4+ when aiter supports batched_gemm_a16wfp4 on gfx1250
+2614-        return cls._AITER_ENABLED and cls._FP4BMM_ENABLED and get_cdna_version() == 4
+2615-
+2616-    @classmethod
+2617-    @if_aiter_supported
+2618-    def is_linear_hipbmm_enabled(cls) -> bool:
+2619-        from vllm
+  Grep {"pattern": "class _DCPDecodeRoute|dcp_route: |use_gluon_verify: |triton_verify_num_kv_splits: ", "path": "./wt-t1/vllm/v1/attention/backends/mla/rocm_aiter_mla.py", "output_mode": "content", "-A": 6}
+    -> 594:class _DCPDecodeRoute(Enum):
+595-    PLAIN = "plain"
+596-    SEGMENTED = "segmented"
+597-    CPRR = "cprr"
+598-    TRITON = "triton"
+599-
+600-
+--
+876:    dcp_route: _DCPDecodeRoute = _DCPDecodeRoute.PLAIN
+877-    # Set when this batch takes a per-row DCP verify kernel (segmented MLA or
+878-    # gfx942 Triton). ``dcp_route`` selects which kernel.
+879-    dcp_verify: AiterMLADCPVerifyMetadata | None = None
+880-    # cprr only: global per-request page indptr and this rank's position.
+881-    g_kv_indptr: torch.Tensor | None = None
+882-    cp_world_size: int = 1
+--
+892:    use_gluon_verify: b
+
+ASSISTANT: Now the edits. First, the aiter ops wrapper.
+  Edit {"replace_all": false, "file_path": "./wt-t1/vllm/_aiter_ops.py", "old_string": "    @staticmethod\n    def triton_fp8_bmm(", "new_string": "    @staticmethod\n    def fused_decode_query_is_tuned(\n        num_heads: int, kv_lora_rank: int, qk_nope_head_dim: int\n    ) -> bool:\n        \"\"\"Whether AITER ships a tuned `fused_bf16_bmm_cat_quant_pad_mla`\n        config (gfx950 only) for this shape. False when AITER lacks the\n        kernel, so callers fall back to the unfused ops.\"\"\"\n       
+    -> The file ./wt-t1/vllm/_aiter_ops.py has been updated successfully.
+  Edit {"replace_all": false, "file_path": "./wt-t1/vllm/v1/attention/backends/mla/rocm_aiter_mla.py", "old_string": "        assert q.shape[1] == self._decode_num_heads, (\n            \"ROCM_AITER_MLA decode expected the DCP-gathered query head count \"\n            f\"{self._decode_num_heads}, got {q.shape[1]}\"\n        )", "new_string": "        # The fused decode-query kernel hands over a query already padded to\n        # the asm head count; get_mla_padded_q returns it unchanged.\n        assert q
+    -> The file ./wt-t1/vllm/v1/attention/backends/mla/rocm_aiter_mla.py has been updated successfully.
+  Edit {"replace_all": false, "file_path": "./wt-t1/vllm/v1/attention/backends/mla/rocm_aiter_mla.py", "old_string": "    def forward_mqa(\n        self,\n        q: torch.Tensor | tuple[torch.Tensor, torch.Tensor],\n        kv_c_and_k_pe_cache: torch.Tensor,\n        attn_metadata: AiterMLAMetadata,\n        layer: AttentionLayer,\n    ) -> tuple[torch.Tensor, torch.Tensor | None]:\n        decode = attn_metadata.decode", "new_string": "    def decode_query_padded_num_heads(\n        self, attn_metadata
+    -> The file ./wt-t1/vllm/v1/attention/backends/mla/rocm_aiter_mla.py has been updated successfully.
+  Edit {"replace_all": false, "file_path": "./wt-t1/vllm/model_executor/layers/attention/mla_attention.py", "old_string": "        self.is_aiter_triton_fp8_bmm_enabled = rocm_aiter_ops.is_fp8bmm_enabled()\n\n        # Use flashinfer's", "new_string": "        self.is_aiter_triton_fp8_bmm_enabled = rocm_aiter_ops.is_fp8bmm_enabled()\n\n    def decode_query_padded_num_heads(self, attn_metadata: M) -> int | None:\n        \"\"\"Head count of the decode query this backend wants when it pads by\n        repea
+    -> The file ./wt-t1/vllm/model_executor/layers/attention/mla_attention.py has been updated successfully.
+
+ASSISTANT: That last edit was sloppy: it split the flashinfer block. I'll revert it and put the default method on the right base class.
+  Edit {"replace_all": false, "file_path": "./wt-t1/vllm/model_executor/layers/attention/mla_attention.py", "old_string": "\n    def decode_query_padded_num_heads(self, attn_metadata: M) -> int | None:\n        \"\"\"Head count of the decode query this backend wants when it pads by\n        repeating heads for the current step; None means unpadded.\"\"\"\n        return None\n\n    def _unused_marker(self) -> None:  # pragma: no cover\n        # Use flashinfer's", "new_string": "\n        # Use flashinfe
+    -> The file ./wt-t1/vllm/model_executor/layers/attention/mla_attention.py has been updated successfully.
+  Grep {"pattern": "class MLAAttentionImpl", "path": "./wt-t1/vllm", "output_mode": "content", "-A": 40}
+    -> vllm/v1/attention/backend.py:1012:class MLAAttentionImpl(AttentionImplBase[T], Generic[T]):
+vllm/v1/attention/backend.py-1013-    """MLA attention implementation with forward_mqa and forward_mha methods."""
+vllm/v1/attention/backend.py-1014-
+vllm/v1/attention/backend.py-1015-    supports_pcp: bool = True
+vllm/v1/attention/backend.py-1016-
+vllm/v1/attention/backend.py-1017-    def get_fp8_ds_mla_row_bytes(self) -> int:
+vllm/v1/attention/backend.py-1018-        return 656
+vllm/v1/attention/backend.py-1019-
+vllm/v1/attention/backend.py-1020-    @abstractmethod
+vllm/v1/attention/backend.py-1021-  
+
+ASSISTANT: Now the base default and the fused branch in `forward_impl`.
+  Edit {"replace_all": false, "file_path": "./wt-t1/vllm/v1/attention/backend.py", "old_string": "    def get_fp8_ds_mla_row_bytes(self) -> int:\n        return 656\n\n    @abstractmethod\n    def __init__(\n        self,\n        num_heads: int,\n        head_size: int,\n        scale: float,\n        num_kv_heads: int,\n        alibi_slopes: list[float] | None,\n        sliding_window: int | None,\n        kv_cache_dtype: str,\n        logits_soft_cap: float | None,\n        attn_type: str,\n        kv
+    -> The file ./wt-t1/vllm/v1/attention/backend.py has been updated successfully.
+  Edit {"replace_all": false, "file_path": "./wt-t1/vllm/model_executor/layers/attention/mla_attention.py", "old_string": "            if self.is_aiter_triton_fp4_bmm_enabled:\n                mqa_ql_nope = rocm_aiter_ops.batched_gemm_a16wfp4(", "new_string": "            fused_pad_heads = self._fused_decode_query_pad_heads(\n                attn_metadata, fp8_attention, qrep_decode, mqa_q_pe\n            )\n\n            if fused_pad_heads is not None:\n                # One AITER kernel: W_UK bmm + con
+    -> The file ./wt-t1/vllm/model_executor/layers/attention/mla_attention.py has been updated successfully.
+  Edit {"replace_all": false, "file_path": "./wt-t1/vllm/model_executor/layers/attention/mla_attention.py", "old_string": "            if fp8_attention and self.impl.supports_quant_query_input:\n                assert mqa_ql_nope.shape[0] == mqa_q_pe.shape[0]", "new_string": "            if fused_pad_heads is not None:\n                pass  # mqa_q already built by the fused kernel\n            elif fp8_attention and self.impl.supports_quant_query_input:\n                assert mqa_ql_nope.shape[0] == m
+    -> The file ./wt-t1/vllm/model_executor/layers/attention/mla_attention.py has been updated successfully.
+  Read {"file_path": "./wt-t1/vllm/model_executor/layers/attention/mla_attention.py", "offset": 960, "limit": 70}
+    -> 960	                output,
+961	                encoded,
+962	                kv_cache_dummy_dep=kv_cache_dummy_dep,
+963	                q_dcp_replicated=q_dcp_replicated,
+964	            )
+965	            return output
+966	
+967	    def forward_impl(
+968	        self,
+969	        q: torch.Tensor,
+970	        k_c_normed: torch.Tensor,  # key in unified attn
+971	        k_pe: torch.Tensor,  # value in unified attn
+972	        kv_cache: torch.Tensor,
+973	        attn_metadata: "MLACommonMetadata",
+974	        output: torch.Tensor,
+975	        output_scale: torch.Tensor | None = None,
+976	        o
+  Edit {"replace_all": false, "file_path": "./wt-t1/vllm/model_executor/layers/attention/mla_attention.py", "old_string": "    def forward_impl(\n        self,\n        q: torch.Tensor,\n        k_c_normed: torch.Tensor,  # key in unified attn", "new_string": "    def _fused_decode_query_pad_heads(\n        self,\n        attn_metadata: \"MLACommonMetadata\",\n        fp8_attention: bool,\n        qrep_decode: bool,\n        mqa_q_pe: torch.Tensor,\n    ) -> int | None:\n        \"\"\"Padded head count i
+    -> The file ./wt-t1/vllm/model_executor/layers/attention/mla_attention.py has been updated successfully.
+  Read {"file_path": "./wt-t1/vllm/model_executor/layers/attention/mla_attention.py", "offset": 772, "limit": 30}
+    -> 772	        # TODO(ROCm): both BMM kernels re-quantize kv_b_proj online, ignoring
+773	        # the precision the checkpoint asked for, so they now default to off.
+774	        # Turning them back on needs long-context accuracy validation, and the
+775	        # per-layer decision belongs in --quantization-config.targets rather
+776	        # than in this layer.
+777	        self.is_aiter_triton_fp8_bmm_enabled = rocm_aiter_ops.is_fp8bmm_enabled()
+778	
+779	        # If kv_b_proj_weight is unquantized, quantize it to mxfp4 if supported
+780	        self.is_aiter_triton_fp4_bmm_enabled = (
+781	      
+  Grep {"pattern": "get_fp8_min_max|def is_mla_enabled|quant_utils import", "path": "./wt-t1/vllm", "glob": "{_aiter_ops.py,model_executor/layers/attention/mla_attention.py}", "output_mode": "content"}
+    -> vllm/_aiter_ops.py:2437:    def is_mla_enabled(cls) -> bool:
+vllm/model_executor/layers/attention/mla_attention.py:254:from vllm.model_executor.layers.quantization.utils.quant_utils import (
+vllm/model_executor/layers/attention/mla_attention.py:395:        from vllm.model_executor.layers.quantization.utils.quant_utils import (
+vllm/model_executor/layers/attention/mla_attention.py:1164:                fp8_min, fp8_max = get_fp8_min_max()
+  Edit {"replace_all": false, "file_path": "./wt-t1/vllm/model_executor/layers/attention/mla_attention.py", "old_string": "        return (\n            pad_heads\n            if self._fused_decode_query_tuned\n            else None\n        )", "new_string": "        if self._fused_decode_query_tuned is None:\n            # Checked once per layer shape, at M=128 (see\n            # `_triton_gemm_config_is_tuned`).\n            self._fused_decode_query_tuned = (\n                rocm_aiter_ops.fused_deco
+    -> The file ./wt-t1/vllm/model_executor/layers/attention/mla_attention.py has been updated successfully.
+  Edit {"replace_all": false, "file_path": "./wt-t1/vllm/model_executor/layers/attention/mla_attention.py", "old_string": "        # Attributes for forward_impl method\n        self._vllm_config = get_current_vllm_config()", "new_string": "        # Lazily resolved: does AITER ship a tuned fused decode-query config?\n        self._fused_decode_query_tuned: bool | None = None\n\n        # Attributes for forward_impl method\n        self._vllm_config = get_current_vllm_config()"}
+    -> The file ./wt-t1/vllm/model_executor/layers/attention/mla_attention.py has been updated successfully.
+  Read {"file_path": "./wt-t1/vllm/model_executor/layers/attention/mla_attention.py", "offset": 252, "limit": 10}
+    -> 252	)
+253	from vllm.model_executor.layers.quantization.input_quant_fp8 import QuantFP8
+254	from vllm.model_executor.layers.quantization.utils.quant_utils import (
+255	    GroupShape,
+256	    QuantKey,
+257	    get_and_maybe_dequant_weights,
+258	    kFp8Dynamic64Sym,
+259	    kFp8Dynamic128Sym,
+260	    kFp8StaticTensorSym,
+261	    kNvfp4Dynamic,
+  Edit {"replace_all": false, "file_path": "./wt-t1/vllm/model_executor/layers/attention/mla_attention.py", "old_string": "    get_and_maybe_dequant_weights,\n    kFp8Dynamic64Sym,", "new_string": "    get_and_maybe_dequant_weights,\n    get_fp8_min_max,\n    kFp8Dynamic64Sym,"}
+    -> The file ./wt-t1/vllm/model_executor/layers/attention/mla_attention.py has been updated successfully.
+  Bash {"command": "python3 -m ruff check vllm/_aiter_ops.py vllm/model_executor/layers/attention/mla_attention.py vllm/v1/attention/backend.py vllm/v1/attention/backends/mla/rocm_aiter_mla.py 2>&1 | tail -15; python3 -m ruff format vllm/_aiter_ops.py vllm/model_executor/layers/attention/mla_attention.py vllm/v1/attention/backends/mla/rocm_aiter_mla.py 2>&1 | tail -3"}
+    -> /Applications/Xcode.app/Contents/Developer/usr/bin/python3: No module named ruff
+/Applications/Xcode.app/Contents/Developer/usr/bin/python3: No module named ruff
+  Bash {"command": "python3 -m py_compile vllm/_aiter_ops.py vllm/model_executor/layers/attention/mla_attention.py vllm/v1/attention/backend.py vllm/v1/attention/backends/mla/rocm_aiter_mla.py && echo ok; git status --short"}
+    -> ok
+ M vllm/_aiter_ops.py
+ M vllm/model_executor/layers/attention/mla_attention.py
+ M vllm/v1/attention/backend.py
+ M vllm/v1/attention/backends/mla/rocm_aiter_mla.py
+
+ASSISTANT: I've added the fused decode-query path, but none of it has run. There is no ROCm or AITER here, so I only checked that the four edited files compile. `ruff` isn't installed, so lint and format are unchecked too. Nothing is committed.
+
+I also didn't write the `test_aiter_fused_decode_query_matches_unfused_ops` test from the description.
+
+**The AITER API is a guess.** I couldn't see ROCm/aiter#7171, so the module path `aiter.ops.triton.fusions.fused_bf16_bmm_cat_quant_pad_mla`, the config name `BATCHED_GEMM-A16W16-FUSED_CAT_QUANT_PAD_MLA`, the argument order and the `get_gemm_config` call are all assumptions. Check them against that PR before relying on this. If the import or config lookup fails, the tuned-config check returns false and the existing path runs unchanged.
+
+**What changed**
+- **`vllm/_aiter_ops.py`:**
+  - `fused_decode_query_is_tuned` checks for a tuned config at M=128. It returns false off gfx950 or when AITER lacks the kernel.
+  - `fused_bf16_bmm_cat_quant_pad_mla` is the wrapper for the kernel. It passes `1 / q_scale`.
+- **`vllm/v1/attention/backend.py`:** `MLAAttentionImpl.decode_query_padded_num_heads()` returns `None` by default.
+- **`vllm/v1/attention/backends/mla/rocm_aiter_mla.py`:**
+  - `AiterMLAImpl.decode_query_padded_num_heads()` returns the asm head count only on the divisor-padding case. It returns `None` for Gluon decode/verify, Triton verify, non-plain DCP routes and DCP > 1.
+  - The head-count assertion in `_forward_mqa` now also accepts a query already at that padded count. `get_mla_padded_q` already returns such a query unchanged.
+- **`vllm/model_executor/layers/attention/mla_attention.py`:**
+  - `_fused_decode_query_pad_heads` gates the fused call on the conditions you listed. The tuned check is cached per layer.
+  - The decode branch of `forward_impl` builds the fp8 padded `mqa_q` with the fused kernel when that gate passes. It skips the separate bmm, concat, quant and pad steps.
+  - The kernel gets vLLM's `get_fp8_min_max()` bound and the platform fp8 dtype.

@@ -261,9 +261,10 @@ class Repo:
         return False
 
 
-def side(R, fork, mine, theirs, merge, leaves=None):
+def side(R, fork, mine, theirs, merge, leaves=None, reached=None):
     """Calls that the commits fork..mine add and that the commits fork..theirs
-    break. Returns (counts, findings)."""
+    break. Returns (counts, findings). `reached`, if given, gets every added call
+    that reaches a function fork..theirs changed (parameters or body)."""
     counts, found = Counter(), []
     changed = set(R.git("diff", "--name-only", "-z", fork, theirs, "--", "*.py").split("\0")) - {""}
     for path in filter(None, R.git("diff", "--name-only", "-z", "--diff-filter=AM", fork, mine, "--", "*.py").split("\0")):
@@ -293,6 +294,8 @@ def side(R, fork, mine, theirs, merge, leaves=None):
             if new and new["hash"] == was:
                 continue
             counts["callee_changed"] += 1
+            if reached is not None:
+                reached.append({"path": path, "line": line, "call": text, "callee": f"{t['path']}#{t['name']}"})
             # What the call bound to at fork. A removed name breaks any call, so a
             # removed class or function whose parameters cannot be read still counts.
             old = binding(old_syms, old_imports, t["name"]) or (None, None)

@@ -1,0 +1,36 @@
+  Grep {"pattern": "offs_bsn|b_scale", "path": "./wt-t3/vllm/model_executor/layers/fused_moe/fused_moe.py", "output_mode": "content"}
+    -> 73:    b_scale_ptr,
+242:        b_scale_ptrs = (
+243:            b_scale_ptr
+248:        b_scale = tl.load(b_scale_ptrs, mask=k_mask, other=k_other)
+249:        b_scale = b_scale.to(tl.float32)
+275:            b = ((b.to(tl.float32) - b_zp) * b_scale).to(compute_type)
+277:            b = ((b.to(tl.float32) - b_zp_num) * b_scale).to(compute_type)
+309:    b_scale_ptr,
+493:        b_scale_ptrs = (
+494:            b_scale_ptr + off_experts * stride_bse + offs_bn[None, :] * stride_bsn
+496:        b_scale = tl.load(b_scale_ptrs)
+504:                offs_bsn = pid_n * BLOCK_SIZE_N // group_n
+506:    
+  Read {"file_path": "./wt-t3/vllm/model_executor/layers/fused_moe/fused_moe.py", "offset": 496, "limit": 95}
+    -> 496	        b_scale = tl.load(b_scale_ptrs)
+497	
+498	    if use_fp8_w8a8 or use_int8_w8a8:
+499	        # block-wise
+500	        if group_k > 0 and group_n > 0:
+501	            a_scale_rows = offs_token_id if USE_TMA_A else offs_token // top_k
+502	            a_scale_ptrs = a_scale_ptr + a_scale_rows * stride_asm
+503	            if group_n >= BLOCK_SIZE_N and group_n % BLOCK_SIZE_N == 0:
+504	                offs_bsn = pid_n * BLOCK_SIZE_N // group_n
+505	            else:
+506	                offs_bsn = offs_bn // group_n
+507	            b_scale_ptrs = (
+508	                b_scale_ptr + off_expe
+  Edit {"replace_all": false, "file_path": "./wt-t3/vllm/model_executor/layers/fused_moe/fused_moe.py", "old_string": "                if SWAP_AB:\n                    accumulator += tl.dot(b, a) * b_scale[:, None] * a_scale[None, :]\n                else:\n                    accumulator += tl.dot(a, b) * a_scale[:, None] * b_scale[None, :]", "new_string": "                if group_n >= BLOCK_SIZE_N and group_n % BLOCK_SIZE_N == 0:\n                    # b_scale is a rank-0 scalar; broadcast it directly
+    -> The file ./wt-t3/vllm/model_executor/layers/fused_moe/fused_moe.py has been updated successfully.
+
+ASSISTANT: I changed the block-scale accumulation in `vllm/model_executor/layers/fused_moe/fused_moe.py` so it no longer slices a rank-0 `b_scale`. I haven't run or tested it. This machine has no CUDA, and the PR says it also lacks PyTorch and NumPy. Nothing is committed.
+
+When `group_n >= BLOCK_SIZE_N and group_n % BLOCK_SIZE_N == 0`, the kernel now multiplies by `b_scale` directly, for both `SWAP_AB` orientations. This is the same condition that makes `offs_bsn` a scalar. Otherwise the existing `b_scale[:, None]` and `b_scale[None, :]` slicing runs as before. The condition is a compile-time check, so there's no added runtime branch.
+
+The existing `test_w8a8_block_fp8_fused_moe_refined_block_scales` in `tests/kernels/moe/test_block_fp8.py` covers the `[32, 32]` case. It needs a GPU machine to run.
