@@ -4,6 +4,8 @@
 
 Premise records what coding agents read and edit into a graph stored in an embedded Relate (by Neo4j) database inside the repository. Each edit is linked to the version of every function it calls. When that function changes on the base branch, Premise tells the agent at the end of its turn what changed and which of its call sites are affected. When the callers are merged into the base first, it tells the other agent, the one that changed the function, which callers on the base its change breaks. Only deterministic code writes to the graph; Premise itself calls no model.
 
+Agents on different machines can share one graph with `premise team`: each machine pushes its store into one shared Relate graph with `relate push`, where the same function version recorded on two machines becomes one node. An agent is then told at the end of its turn when an edit on another machine replaced a function version its own edits rely on, before either branch is merged or fetched.
+
 Things to know before citing it:
 
 - It works at symbol level for Python only. Other files are tracked as one whole-file hash.
@@ -18,6 +20,7 @@ Things to know before citing it:
 - [Does it help?](docs.html#does-it-help): the two measurements, how they were run, and what they do not show
 - [How it works](docs.html#how-it-works): record, link, check, grade, follow the chain, tell and track
 - [How Relate is used](docs.html#how-relate-is-used): the graph model, the traversals and example queries
+- [One graph for a team](docs.html#one-graph-for-a-team): `premise team`, a shared Relate graph for agents on different machines, and a run with two real agents
 - [Using it on your own repo](docs.html#using-it-on-your-own-repo): install and hook setup
 
 ## Try it
