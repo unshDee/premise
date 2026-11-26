@@ -488,8 +488,17 @@ Code on b uses a function version that was changed on another machine or branch:
   convert_weights() in kernels.py was changed on branch a (its parameters changed); cpu.py here still uses the old version
     was: def convert_weights(backend, weights, scale, input_dtype, group_size=GROUP_SIZE):
     now: def convert_weights(backend, weights, scale, group_size=GROUP_SIZE):
-The other branch may not be on this machine yet; git fetch gets it.
+
+convert_weights() as the other branch now has it:
+    def convert_weights(backend, weights, scale, group_size=GROUP_SIZE):
+        ...
+
+The other branch may exist only on another machine, so it may not be possible to fetch it. Do not break code that works on this branch to match it. Tell the user which calls will need to change when the two branches are merged, and what the change is.
 ```
+
+The message includes the whole changed function as the other branch now has
+it (shortened to `...` here), so the agent can say what the change is without
+seeing that branch.
 
 What the local check already reports in the same turn is not said twice. If
 the shared graph cannot be reached, the hook says so on stderr and the local
