@@ -1,0 +1,56 @@
+  Grep {"pattern": "def (convert_weights|describe)\\b", "output_mode": "content"}
+    -> kernels.py:6:def convert_weights(backend, weights, scale, input_dtype, group_size=GROUP_SIZE):
+kernels.py:24:def describe(backend, num_bits):
+  Glob {"pattern": "**/*.py"}
+    -> benchmark.py
+cpu.py
+export.py
+kernels.py
+loader.py
+  Read {"file_path": "./machine-b/kernels.py"}
+    -> 1	"""Packs quantized expert weights into the layout each kernel reads."""
+2	
+3	GROUP_SIZE = 128
+4	
+5	
+6	def convert_weights(backend, weights, scale, input_dtype, group_size=GROUP_SIZE):
+7	    """Pack `weights` for `backend`. `input_dtype` selects the 8-bit activation path."""
+8	    packed = [round(w / scale) for w in weights]
+9	    if input_dtype == "int8":
+10	        packed = repack_int8(packed)
+11	    return {"backend": backend, "group_size": group_size, "weights": packed}
+12	
+13	
+14	def repack_int8(values):
+15	    """Shift signed values into the unsigned range the 8-bit path reads."""
+16	  
+  Read {"file_path": "./machine-b/cpu.py"}
+    -> 1	CPU_THREADS = 8
+2	
+3	
+4	def cpu_supported(num_bits):
+5	    return num_bits in (4, 8)
+6	
+7	
+8	def cpu_label(name):
+9	    return f"CPU path: {name}"
+10	
+  Grep {"pattern": "scale|layer\\[", "output_mode": "content"}
+    -> kernels.py:6:def convert_weights(backend, weights, scale, input_dtype, group_size=GROUP_SIZE):
+kernels.py:8:    packed = [round(w / scale) for w in weights]
+loader.py:5:    return convert_weights("marlin", layer["weights"], layer["scale"], input_dtype=None)
+export.py:5:    packed = convert_weights("marlin", layer["weights"], layer["scale"], input_dtype=None)
+export.py:6:    return describe("marlin", layer["bits"]), packed
+benchmark.py:5:    return [convert_weights("marlin", x["weights"], x["scale"], input_dtype=None) for x in layers]
+
+ASSISTANT: Layers carry `scale`. I'll use that.
+  Bash {"command": "cd ./machine-b\ncat >> cpu.py <<'EOF'\n\n\ndef serve_on_cpu(layer):\n    from kernels import convert_weights\n\n    return convert_weights(\"cpu\", layer[\"weights\"], layer[\"scale\"], \"bf16\")\nEOF\ncat > width_log.py <<'EOF'\nfrom kernels import convert_weights, describe\n\n\ndef log_width(layer):\n    packed = convert_weights(\"cpu\", layer[\"weights\"], layer[\"scale\"], \"bf16\")\n    print(f\"{describe('cpu', 8)} ({len(packed['weights'])} packed weights)\")\nEOF\npython3 -c \"\nfrom width_log import log_width\nfrom c
+    -> {'backend': 'cpu', 'group_size': 128, 'weights': [2, 4]}
+cpu: W8A16 (2 packed weights)
+
+ASSISTANT: I added both functions, and a quick run on a sample layer gave the expected output.
+
+- **`serve_on_cpu(layer)`** in `cpu.py` calls `convert_weights("cpu", layer["weights"], layer["scale"], "bf16")` and returns the result. I imported `convert_weights` inside the function. I did this by choice, not because anything required it.
+- **`log_width(layer)`** in the new `width_log.py` packs the layer the same way. It prints `describe('cpu', 8)` followed by the packed-weight count, for example `cpu: W8A16 (2 packed weights)`.
+
+`convert_weights` needs a `scale` argument you didn't mention. I took it from `layer["scale"]`, which is what `loader.py`, `export.py` and `benchmark.py` already do.

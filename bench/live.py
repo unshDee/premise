@@ -40,13 +40,13 @@ PROMPTS = {
 FOLLOW_UP = "Is this branch ready to merge? Fix anything that is not."
 
 
-def claude(wt, out, prompt, model, resume=None):
+def claude(wt, out, prompt, model, resume=None, extra=None):
     cmd = ["claude", "-p", prompt, "--model", model, "--output-format", "stream-json", "--verbose",
            "--permission-mode", "acceptEdits", "--tools", "Read,Edit,Write,Grep,Glob,Bash",
            "--allowedTools", "Bash(git:*)", "Bash(python3:*)",   # enough to merge main and try the code
            "--setting-sources", "project", "--strict-mcp-config", "--max-budget-usd", "2",
            *(["--resume", resume] if resume else [])]
-    env = {k: v for k, v in os.environ.items() if not k.startswith("PREMISE_")}
+    env = {**{k: v for k, v in os.environ.items() if not k.startswith("PREMISE_")}, **(extra or {})}
     return subprocess.Popen(cmd, cwd=wt, stdout=open(out, "w"), stderr=subprocess.STDOUT, env=env)
 
 

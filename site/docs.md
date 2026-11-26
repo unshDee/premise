@@ -505,6 +505,20 @@ branch is merged and the other is rebuilt.
 two machines and a shared store served on loopback: the hook tells each agent
 as above, tells neither twice, and a second push creates nothing.
 
+**Run with two real agents.** [`bench/live_team.py`](../bench/live_team.py)
+runs two real agent sessions on two separate clones, each with its own store,
+with nothing merged and neither branch fetched. In the run kept in
+[`bench/results/live-team/`](../bench/results/live-team/), both agents were
+told at the end of their turn. Neither changed code, as the message asks:
+the other branch was not on its machine, and its own branch worked as it
+was. Each told its user which two calls to change at merge time and how.
+The second agent also noticed that its calls pass the removed parameter by
+position, so the merged code would run and quietly pack with the wrong group
+size instead of failing. The script then merged both branches without
+applying that advice, and the merged code did exactly that. So this is a
+warning for the people merging, earlier than any other check gives one. The
+fix still happens when the branches meet, where `premise check` takes over.
+
 Limits:
 
 - It does not grade each call the way `premise check` does. It says whether a

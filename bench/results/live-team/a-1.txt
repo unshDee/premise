@@ -1,0 +1,69 @@
+  Grep {"pattern": "convert_weights|input_dtype", "output_mode": "content"}
+    -> kernels.py:6:def convert_weights(backend, weights, scale, input_dtype, group_size=GROUP_SIZE):
+kernels.py:7:    """Pack `weights` for `backend`. `input_dtype` selects the 8-bit activation path."""
+kernels.py:9:    if input_dtype == "int8":
+loader.py:1:from kernels import convert_weights
+loader.py:5:    return convert_weights("marlin", layer["weights"], layer["scale"], input_dtype=None)
+export.py:1:from kernels import convert_weights, describe
+export.py:5:    packed = convert_weights("marlin", layer["weights"], layer["scale"], input_dtype=None)
+benchmark.py:1:from kernels import convert_weights
+  Read {"file_path": "./machine-a/kernels.py"}
+    -> 1	"""Packs quantized expert weights into the layout each kernel reads."""
+2	
+3	GROUP_SIZE = 128
+4	
+5	
+6	def convert_weights(backend, weights, scale, input_dtype, group_size=GROUP_SIZE):
+7	    """Pack `weights` for `backend`. `input_dtype` selects the 8-bit activation path."""
+8	    packed = [round(w / scale) for w in weights]
+9	    if input_dtype == "int8":
+10	        packed = repack_int8(packed)
+11	    return {"backend": backend, "group_size": group_size, "weights": packed}
+12	
+13	
+14	def repack_int8(values):
+15	    """Shift signed values into the unsigned range the 8-bit path reads."""
+16	  
+  Grep {"pattern": "repack_int8", "output_mode": "content"}
+    -> kernels.py:10:        packed = repack_int8(packed)
+kernels.py:14:def repack_int8(values):
+
+ASSISTANT: `repack_int8` is only used by that branch, so I'll remove it too.
+  Edit {"replace_all": false, "file_path": "./machine-a/kernels.py", "old_string": "def convert_weights(backend, weights, scale, input_dtype, group_size=GROUP_SIZE):\n    \"\"\"Pack `weights` for `backend`. `input_dtype` selects the 8-bit activation path.\"\"\"\n    packed = [round(w / scale) for w in weights]\n    if input_dtype == \"int8\":\n        packed = repack_int8(packed)\n    return {\"backend\": backend, \"group_size\": group_size, \"weights\": packed}\n\n\ndef repack_int8(values):\n    \"\"\"Shift signed values into the unsigned rang
+    -> The file ./machine-a/kernels.py has been updated successfully. (file state is current in your context — no need to Read it back)
+  Edit {"replace_all": false, "file_path": "./machine-a/loader.py", "old_string": ", input_dtype=None)", "new_string": ")"}
+    -> The file ./machine-a/loader.py has been updated successfully.
+  Edit {"replace_all": false, "file_path": "./machine-a/export.py", "old_string": ", input_dtype=None)", "new_string": ")"}
+    -> The file ./machine-a/export.py has been updated successfully.
+  Edit {"replace_all": false, "file_path": "./machine-a/benchmark.py", "old_string": ", input_dtype=None)", "new_string": ")"}
+    -> The file ./machine-a/benchmark.py has been updated successfully.
+
+ASSISTANT: I removed the `input_dtype` parameter from `convert_weights()` in `kernels.py`, along with the int8 branch inside it. I didn't run anything, so the change is untested.
+
+I also deleted `repack_int8()`. Its only caller was that branch, so nothing else used it.
+
+The three callers in `loader.py`, `export.py` and `benchmark.py` all passed `input_dtype=None`. I dropped that argument from each call.
+
+USER: Stop hook feedback:
+Premise, from the graph shared by every machine on this repository:
+A change on a replaced a function version that other branches still use:
+  convert_weights() in kernels.py was changed here (its parameters changed); cpu.py on branch b still uses the old version
+    was: def convert_weights(backend, weights, scale, input_dtype, group_size=GROUP_SIZE):
+    now: def convert_weights(backend, weights, scale, group_size=GROUP_SIZE):
+  convert_weights() in kernels.py was changed here (its parameters changed); width_log.py on branch b still uses the old version
+    was: def convert_weights(backend, weights, scale, input_dtype, group_size=GROUP_SIZE):
+    now: def convert_weights(backend, weights, scale, group_size=GROUP_SIZE):
+
+The other branch may exist only on another machine, so it may not be possible to fetch it. Do not break code that works on this branch to match it. Tell the user which calls will need to change when the two branches are merged, and what the change is.
+
+ASSISTANT: The change is done on branch `a`. Branch `b` still calls the old `convert_weights()` signature, so merging will break it unless its callers are updated first. I haven't touched anything on `b`, and I haven't tried to fetch it.
+
+These calls on `b` will need to change at merge time:
+- **`cpu.py`:** its `convert_weights(...)` call.
+- **`width_log.py`:** its `convert_weights(...)` call.
+
+In both files, remove the `input_dtype` argument. That means dropping `input_dtype=None`, or whatever value is passed positionally in fourth place. The new signature is `convert_weights(backend, weights, scale, group_size=GROUP_SIZE)`.
+
+I haven't seen the code on `b`, so I'm relying on the hook report for what those calls pass. If either call passes `"int8"`, removing the argument won't be enough. That code relies on the 8-bit activation path, which no longer exists, so someone would have to decide how to handle it. That would be a real conflict between the two branches.
+
+I'm leaving `a` as it is, because restoring the parameter would reintroduce the support you asked me to remove.

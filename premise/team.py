@@ -23,17 +23,19 @@ import urllib.request
 from pathlib import Path
 
 # Edits on $branch that rest on a function version an edit on another branch replaced.
-# Skipped once the code that edit wrote has itself been rewritten.
+# Skipped once the code that edit wrote has itself been rewritten. The change is judged against the
+# newest version the changing branch wrote, not the first edit's half-finished one.
 RELIES = """
 MATCH (mine:ToolCall {branch: $branch})-[:RESTS_ON]->(old:SymbolVersion)<-[:REPLACED]-(other:ToolCall)
 WHERE other.branch <> $branch
   AND NOT EXISTS { MATCH (mine)-[:WROTE]->(:SymbolVersion)<-[:REPLACED]-(:ToolCall) }
 OPTIONAL MATCH (why:Prompt {id: other.prompt})
-OPTIONAL MATCH (other)-[:WROTE]->(new:SymbolVersion)<-[:HAS_VERSION]-(:Symbol)-[:HAS_VERSION]->(old)
-RETURN DISTINCT old.name AS function, old.path AS defined_in, mine.path AS file,
-       other.branch AS branch, why.text AS prompt,
-       CASE WHEN new IS NULL THEN 'removed' WHEN new.sig <> old.sig THEN 'signature' ELSE 'body' END AS change,
-       split(old.text, '\n')[0] AS was, split(new.text, '\n')[0] AS now
+OPTIONAL MATCH (old)<-[:HAS_VERSION]-(:Symbol)-[:HAS_VERSION]->(v:SymbolVersion)<-[:WROTE]-(w:ToolCall {branch: other.branch})
+WITH old, mine.path AS file, other.branch AS branch, why.text AS prompt, v, w ORDER BY w.ts DESC
+WITH old, file, branch, prompt, collect(v.sig)[0] AS sig, collect(v.text)[0] AS text
+RETURN DISTINCT old.name AS function, old.path AS defined_in, file, branch, prompt,
+       CASE WHEN text IS NULL THEN 'removed' WHEN sig <> old.sig THEN 'signature' ELSE 'body' END AS change,
+       split(old.text, '\n')[0] AS was, split(text, '\n')[0] AS now, text AS now_text
 ORDER BY function, file
 """
 # The other direction: edits on other branches that rest on a version $branch replaced.
@@ -42,11 +44,12 @@ MATCH (mine:ToolCall {branch: $branch})-[:REPLACED]->(old:SymbolVersion)<-[:REST
 WHERE other.branch <> $branch
   AND NOT EXISTS { MATCH (other)-[:WROTE]->(:SymbolVersion)<-[:REPLACED]-(:ToolCall) }
 OPTIONAL MATCH (why:Prompt {id: other.prompt})
-OPTIONAL MATCH (mine)-[:WROTE]->(new:SymbolVersion)<-[:HAS_VERSION]-(:Symbol)-[:HAS_VERSION]->(old)
-RETURN DISTINCT old.name AS function, old.path AS defined_in, other.path AS file,
-       other.branch AS branch, why.text AS prompt,
-       CASE WHEN new IS NULL THEN 'removed' WHEN new.sig <> old.sig THEN 'signature' ELSE 'body' END AS change,
-       split(old.text, '\n')[0] AS was, split(new.text, '\n')[0] AS now
+OPTIONAL MATCH (old)<-[:HAS_VERSION]-(:Symbol)-[:HAS_VERSION]->(v:SymbolVersion)<-[:WROTE]-(w:ToolCall {branch: mine.branch})
+WITH old, other.path AS file, other.branch AS branch, why.text AS prompt, v, w ORDER BY w.ts DESC
+WITH old, file, branch, prompt, collect(v.sig)[0] AS sig, collect(v.text)[0] AS text
+RETURN DISTINCT old.name AS function, old.path AS defined_in, file, branch, prompt,
+       CASE WHEN text IS NULL THEN 'removed' WHEN sig <> old.sig THEN 'signature' ELSE 'body' END AS change,
+       split(old.text, '\n')[0] AS was, split(text, '\n')[0] AS now, text AS now_text
 ORDER BY function, file
 """
 
@@ -101,8 +104,14 @@ def untold(store, url, branch, known=()):
     if not new["relies"] and not new["relied_on"]:
         return ""
     seen_file.write_text(json.dumps(sorted(seen)))
-    return ("Premise, from the graph shared by every machine on this repository:\n" + render(new, branch).rstrip()
-            + "\nThe other branch may not be on this machine yet; git fetch gets it.")
+    out = ["Premise, from the graph shared by every machine on this repository:", render(new, branch).rstrip()]
+    for fn, text in {r["function"]: r["now_text"] for r in new["relies"] if r["now_text"]}.items():
+        lines = text.splitlines()   # the changed function as the other branch has it, so the agent need not guess
+        out += ["", f"{fn}() as the other branch now has it:", *("    " + x for x in lines[:40]), *(["    ..."] if len(lines) > 40 else [])]
+    out += ["", "The other branch may exist only on another machine, so it may not be possible to fetch it. "
+            "Do not break code that works on this branch to match it. Tell the user which calls will need "
+            "to change when the two branches are merged, and what the change is."]
+    return "\n".join(out)
 
 
 WHAT = {"signature": "its parameters changed", "removed": "it was removed", "body": "only its body changed"}

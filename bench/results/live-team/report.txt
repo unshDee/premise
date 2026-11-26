@@ -1,0 +1,24 @@
+git merge a, git merge b into main: exit codes [0, 0]
+merged code: exit 0
+{'backend': 'cpu', 'group_size': 'bf16', 'weights': [1, 2]}
+cpu: W8A16 (2 packed weights)
+
+premise team, asked for each branch after the run:
+[a]
+A change on a replaced a function version that other branches still use:
+  convert_weights() in kernels.py was changed here (its parameters changed); cpu.py on branch b still uses the old version
+    was: def convert_weights(backend, weights, scale, input_dtype, group_size=GROUP_SIZE):
+    now: def convert_weights(backend, weights, scale, group_size=GROUP_SIZE):
+  convert_weights() in kernels.py was changed here (its parameters changed); width_log.py on branch b still uses the old version
+    was: def convert_weights(backend, weights, scale, input_dtype, group_size=GROUP_SIZE):
+    now: def convert_weights(backend, weights, scale, group_size=GROUP_SIZE):
+
+[b]
+Code on b uses a function version that was changed on another machine or branch:
+  convert_weights() in kernels.py was changed on branch a (its parameters changed); cpu.py here still uses the old version
+    was: def convert_weights(backend, weights, scale, input_dtype, group_size=GROUP_SIZE):
+    now: def convert_weights(backend, weights, scale, group_size=GROUP_SIZE):
+  convert_weights() in kernels.py was changed on branch a (its parameters changed); width_log.py here still uses the old version
+    was: def convert_weights(backend, weights, scale, input_dtype, group_size=GROUP_SIZE):
+    now: def convert_weights(backend, weights, scale, group_size=GROUP_SIZE):
+
