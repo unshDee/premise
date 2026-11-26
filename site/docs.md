@@ -35,7 +35,7 @@ two-day feasibility spike and its measurements are in
 
 ## Does it help?
 
-Two measurements, both on real code. Neither says how often this happens.
+Three measurements, all on real code. The third counts how often this happens.
 
 **1. Real cases.** I searched merged pull requests for fixes that
 describe a semantic merge conflict, and kept the twelve Python cases where the
@@ -101,18 +101,103 @@ What this test does not show:
 - The agent's earlier work is replayed into the graph as one write per file,
   not recorded from a live session.
 
-**What I do not claim: how often this happens.** I replayed 1,950 merged PRs
-from 13 repositories. Of 619 where the base had moved under new Python code,
-the check would have briefed the agent on one, and none of the candidates I
-read by hand was a real break. Merged PRs passed their checks, so this data filters out exactly
-the failures I am looking for. The twelve cases above show it happens, not
-how often.
+**3. How often.** [`bench/frequency.py`](../bench/frequency.py) counts it
+from git history. No model judges anything. For each PR merged into the
+default branch it takes three commits: the PR's last commit, the default
+branch just before the merge, and their merge base. It counts a case when one
+side added a call, the other side changed that function's parameters or
+removed it, and git merges the two sides without a conflict. The call must
+bind to the function as it was at the merge base, and must not bind to it as
+it is on the other side. The merge commit itself must still hold the call, and
+the call must still not bind there. Calls are resolved the way the recorder
+resolves them. Then it walks the default branch forward to the first commit
+after which the call binds or is gone.
 
-To reproduce (the replay needs the `gh` CLI; the agent run needs Claude Code
-signed in; the last full run came to $7.76 at Claude Code's list prices):
+I picked the repositories by one rule: of the 100 most-starred Python
+repositories pushed to in November 2026, the five with the most PRs merged in
+the 28 days to 25 November. The window is every PR merged into the default
+branch from 12 to 25 November 2026.
+
+| Repository | Merged PRs | Base had moved | Added a call to a function in another file | A new call reaches a function the other side changed | Merged cleanly, call does not bind |
+| --- | --- | --- | --- | --- | --- |
+| [vllm-project/vllm](https://github.com/vllm-project/vllm) | 1,120 | 1,061 | 699 | 97 | 1 |
+| [NousResearch/hermes-agent](https://github.com/NousResearch/hermes-agent) | 2,099 | 2,018 | 654 | 62 | 0 |
+| [home-assistant/core](https://github.com/home-assistant/core) | 1,726 | 1,656 | 901 | 29 | 0 |
+| [unslothai/unsloth](https://github.com/unslothai/unsloth) | 1,751 | 1,597 | 1,037 | 115 | 0 |
+| [BerriAI/litellm](https://github.com/BerriAI/litellm) | 1,450 | 1,334 | 926 | 227 | 0 |
+| Total | 8,146 | 7,666 | 4,217 | 530 | 1 |
+
+In 8,146 merged PRs it found one pair. [vllm #61452](https://github.com/vllm-project/vllm/pull/61452)
+removed `FullAttentionSpec`, `KVCacheGroupSpec` and `SlidingWindowSpec` from
+`vllm/v1/kv_cache_interface.py`. [#61798](https://github.com/vllm-project/vllm/pull/61798),
+forked before that, added a test that imports and builds all three. Git merged
+it 2.6 hours later without a conflict. The test file then failed on import for 19
+commits and 5.7 hours, until [#67420](https://github.com/vllm-project/vllm/pull/67420).
+This pair is already one of the twelve cases above. The window turned up no
+new case.
+
+On the twelve cases above, it finds all seven that a changed parameter list or
+a removed name explains, and none of the five that changed behaviour. Each
+comes with the PR on the other side and the first commit after which the call
+binds again:
+
+| Repository | Merged first | Merged second | What does not bind | Fixed by | Broken for |
+| --- | --- | --- | --- | --- | --- |
+| vllm | [#61452](https://github.com/vllm-project/vllm/pull/61452) removed three classes | [#61798](https://github.com/vllm-project/vllm/pull/61798) calls them | `FullAttentionSpec(...)` and four more calls in a test | [#67420](https://github.com/vllm-project/vllm/pull/67420) | 19 commits, 5.7 h |
+| vllm | [#65542](https://github.com/vllm-project/vllm/pull/65542) removed `input_dtype` | [#63711](https://github.com/vllm-project/vllm/pull/63711) passes it | `convert_to_wna16_moe_kernel_format(..., input_dtype=...)` | [#65810](https://github.com/vllm-project/vllm/pull/65810) | 7 commits, 0.5 h |
+| weave | [#6991](https://github.com/wandb/weave/pull/6991) moved `timestamp_to_datetime_str` out of `utils.py` | [#7021](https://github.com/wandb/weave/pull/7021) calls it | `timestamp_to_datetime_str(timestamp)`, twice | [#7046](https://github.com/wandb/weave/pull/7046) | 1 commit, 1.4 h |
+| RekAI | [#14](https://github.com/shizukutanaka/RekAI/pull/14) added a required `provider` | [#16](https://github.com/shizukutanaka/RekAI/pull/16) calls without it | `metrics.record_tokens(usage.total_tokens)` | [#17](https://github.com/shizukutanaka/RekAI/pull/17) | 1 commit, 168 h |
+| abicheck | [#1902](https://github.com/abicheck/abicheck/pull/1902) calls `sectioned_document_for_write` | [#1903](https://github.com/abicheck/abicheck/pull/1903) removed it | `sectioned_document_for_write(snap)` | [#1906](https://github.com/abicheck/abicheck/pull/1906) | 3 commits, 0.5 h |
+| hermes-plugin-plow | [#134](https://github.com/plow-pbc/hermes-plugin-plow/pull/134) calls `_channel_prompt` with four arguments | [#135](https://github.com/plow-pbc/hermes-plugin-plow/pull/135) added a required `authority` | `_channel_prompt(chat, ..., self._identity)` | [#144](https://github.com/plow-pbc/hermes-plugin-plow/pull/144) | 6 commits, 5.2 h |
+| SkyRL | [#594](https://github.com/NovaSky-AI/SkyRL/pull/594) builds `FutureStub` in a new test | [#610](https://github.com/NovaSky-AI/SkyRL/pull/610) removed the class | `FutureStub(request_id)` | [#615](https://github.com/NovaSky-AI/SkyRL/pull/615) | 2 commits, 2.2 h |
+
+File, line, signatures and merge commits for every case are in
+[`bench/results/frequency.md`](../bench/results/frequency.md); the counts are
+in [`bench/results/frequency.json`](../bench/results/frequency.json).
+
+What this count does not include:
+
+- Breaks that never reached the default branch. A PR whose CI caught the break,
+  or whose author merged the base in first, is not counted. So this is the
+  rate of breaks that got past review and CI, not the rate of the situation.
+- Calls the recorder cannot resolve. Of 530,135 new calls, 177,528 resolved to
+  a function in the repository. Method calls on an object whose class the code
+  does not name, inherited methods and values returned from calls are not
+  followed.
+- Functions whose parameters cannot be read: dataclasses, pydantic models,
+  classes without their own `__init__`, and functions with any decorator other
+  than a short list (`staticmethod`, `classmethod`, `lru_cache`,
+  `contextmanager` and a few more). These count only when the name was
+  removed. In 114 of the 530 PRs, every changed function that the PR's own new
+  calls reached was of this kind.
+- A removed name that the caller's import could still find: a re-export, a
+  module `__getattr__`, a star import, or a string holding the name.
+- Changes in what a function returns or raises. The five misses above are of
+  this kind.
+- Anything but Python. Five repositories and two weeks is a small sample.
+
+The five repositories are blobless clones. The Python files each PR needs are
+fetched in one request per 100 PRs, which came to 1.8 GB on disk against about
+7 GB for full clones. The five ran side by side in 15 to 42 minutes each.
+
+To reproduce (the replay and the count need the `gh` CLI; the agent run needs
+Claude Code signed in; the last full run came to $7.76 at Claude Code's list
+prices):
 
 ```bash
 xargs -L1 .venv/bin/python bench/replay.py < bench/cases.txt
+```
+
+```bash
+xargs -L1 .venv/bin/python bench/frequency.py < bench/cases.txt
+```
+
+```bash
+.venv/bin/python bench/frequency.py vllm-project/vllm --days 14 --until 2026-11-25
+```
+
+```bash
+.venv/bin/python bench/frequency.py --check
 ```
 
 ```bash

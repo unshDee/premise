@@ -49,6 +49,17 @@ def symbols(src, rel):
     return {e["name"]: e for e in entries}, imports
 
 
+def base_of(git, n, m, head):
+    """The base branch just before PR n's merge commit m ("" if git cannot tell)."""
+    parents = git("rev-list", "--parents", "-n1", m).split()[1:]
+    if len(parents) == 2:
+        return parents[0]
+    if f"(#{n})" in git("log", "-1", "--format=%s", m):  # squash merge
+        return git("rev-parse", f"{m}~1")
+    # rebase merge: the PR's commits were replayed onto the base
+    return git("rev-parse", f"{m}~{max(1, int(git('rev-list', '--count', head, f'^{m}')))}", check=False)
+
+
 def replay(repo, root, pr):
     """One PR -> one result row."""
     def git(*a, check=True):
@@ -64,13 +75,7 @@ def replay(repo, root, pr):
     if not m or any(subprocess.run(["git", "cat-file", "-e", c], cwd=root, capture_output=True).returncode
                     for c in (head, m)):  # merged into a branch other than the default one
         return {**row, "status": "no-commits"}
-    parents = git("rev-list", "--parents", "-n1", m).split()[1:]
-    if len(parents) == 2:
-        base = parents[0]
-    elif f"(#{n})" in git("log", "-1", "--format=%s", m):  # squash merge
-        base = git("rev-parse", f"{m}~1")
-    else:  # rebase merge: the PR's commits were replayed onto the base
-        base = git("rev-parse", f"{m}~{max(1, int(git('rev-list', '--count', head, f'^{m}')))}", check=False)
+    base = base_of(git, n, m, head)
     sync = git("merge-base", head, base, check=False) if base else ""
     if not sync:
         return {**row, "status": "no-merge-base"}

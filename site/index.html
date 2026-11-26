@@ -525,9 +525,8 @@
     <div class="fourth rv">
       <div class="n">7<small> of 12</small></div>
       <div class="dots" role="img" aria-label="7 of 12 cases flagged, 5 missed"><i class="hit" style="--n: 7"></i><i class="miss" style="--n: 5"></i></div>
-      <p>real cases where the check named the call that broke. The five it missed are changes in what a function returns or does.<sup class="fn"><a href="#fn2" id="fnref2" aria-label="Footnote 2: what I do not claim">2</a></sup></p>
+      <p>real cases where the check named the call that broke. The five it missed are changes in what a function returns or does.<sup class="fn"><a href="#fn2" id="fnref2" aria-label="Footnote 2: how often this happens">2</a></sup></p>
     </div>
-    <!-- frequency: result goes here -->
 
   </div>
 </section>
@@ -642,7 +641,7 @@ The other branch may exist only on another machine, so it may not be possible to
   <div class="wrap">
     <ol>
       <li id="fn1"><b>What this test does not show.</b> The judge checks that calls bind and removed names are gone; it does not run tests or check behaviour. Three runs per cell, one model (Claude Sonnet), seven cases: too few to rank the two notices by how often the code works. With the briefing no run broke silently, and runs took half the turns and half the cost. The agents have file tools only, no git: in one case (SkyRL) the fix meant editing a test that exists only on main, and all three briefed runs copied it over instead of merging, which ended in a merge conflict. The agent told nothing has no reason to look at main, so its zero is the baseline, not a finding. The agent's earlier work is replayed into the graph, not recorded from a live session. <a href="#fnref1" aria-label="Back to the text">↩</a></li>
-      <li id="fn2"><b>What I do not claim: how often this happens.</b> I replayed 1,950 merged PRs from 13 repositories. Of 619 where the base had moved under new Python code, the check would have briefed the agent on one, and none of the candidates I read by hand was a real break. The twelve cases show it happens, not how often. <a href="docs.html#does-it-help">Method and raw rows</a> <a href="#fnref2" aria-label="Back to the text">↩</a></li>
+      <li id="fn2"><b>How often.</b> In 8,146 pull requests merged into five busy Python repositories over two weeks, 530 added a call to a function the other side had changed. Git merged one without a conflict and left main with calls that fail (vllm #61798, broken for 5.7 hours). This counts only breaks that got past review and CI. On the twelve known cases the same count finds all seven that a changed parameter list or a removed name explains. <a href="docs.html#does-it-help">Method and raw rows</a> <a href="#fnref2" aria-label="Back to the text">↩</a></li>
     </ol>
   </div>
 </section>

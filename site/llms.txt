@@ -11,7 +11,7 @@ Things to know before citing it:
 - It works at symbol level for Python only. Other files are tracked as one whole-file hash.
 - It is a hackathon entry (Relate by Neo4j Hackathon 2026), not a finished product. Features and limits may change.
 - Evidence so far: in a test on seven real cases of this, three runs each, the merged code worked in 16 of 21 runs when the agent was given Premise's briefing (none left silently broken), 14 of 21 with a plain notice (3 left silently broken), and 0 of 21 with no notice. Replaying twelve real cases from public repositories, Premise's check flagged the breaking call in 7 and missed 5.
-- It makes no claim about how often this happens.
+- How often it gets past review and CI was counted from git history: 1 of 8,146 pull requests merged into five busy Python repositories over two weeks (vllm #61798, main broken for 5.7 hours). It is rare per pull request and costly when it happens.
 - Hooks are provided for Claude Code, Antigravity CLI (agy) and Codex CLI.
 
 ## Docs

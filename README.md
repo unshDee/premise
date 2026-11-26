@@ -35,7 +35,9 @@ and 5 ended in a merge conflict, which git reports ([details](#does-it-help)).
 
 Agent A changes a function. Agent B, on another branch, writes calls to the old
 version in different files. Git merges both without a conflict, in either
-order, and the code is broken. Premise records what each agent reads and edits
+order, and the code is broken. This is rare for any one pull request and costly
+when it happens: in seven known cases the main branch stayed broken for between
+half an hour and a week, and Git reported nothing. Premise records what each agent reads and edits
 in a [Relate](https://relatedb.ai/) graph, and tells whichever agent has not
 merged yet, at the end of its turn:
 
@@ -164,9 +166,15 @@ Sonnet). After the merge, did the code work?
 | Premise's briefing | 16 of 21 | 5 | 0 | $0.12 |
 
 Replaying twelve real cases, the check flagged the call that broke in 7 of 12.
-These numbers are too few to rank the briefing against a plain notice, and say
-nothing about how often this happens: [method and limits](https://premise.anshdawda.me/docs#does-it-help).
-<!-- frequency: result goes here -->
+These numbers are too few to rank the briefing against a plain notice:
+[method and limits](https://premise.anshdawda.me/docs#does-it-help).
+
+How often it gets past review and CI: I counted from git history in five busy
+Python repositories. Of 8,146 pull requests merged in two weeks, 530 added a
+call to a function the other side had changed. One merged without a conflict
+and left the main branch broken: vllm #61798 used three classes that #61452
+had removed, and main stayed broken for 5.7 hours. Every case is linked in
+the docs.
 
 Two real Claude Code sessions, run through the hooks once in each merge order
 ([`bench/live.py`](bench/live.py)): both times the agent that had not merged was

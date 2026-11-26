@@ -1,0 +1,925 @@
+{
+ "known": {
+  "Lightning-AI/LitServe": {
+   "added_call_elsewhere": 2,
+   "added_resolved_call": 2,
+   "base_moved": 2,
+   "binding_broken_before_merge": 0,
+   "callee_changed_either": 0,
+   "callee_changed_on_base": 0,
+   "callee_changed_unreadable_only": 0,
+   "calls_added": 81,
+   "calls_resolved": 23,
+   "default_branch": "main",
+   "events": [],
+   "pairs": 0,
+   "prs": 2,
+   "prs_with_event": 0,
+   "reverse_binding_broken_before_merge": 0,
+   "reverse_callee_changed": 0,
+   "status": {
+    "usable": 2
+   },
+   "tip": "68c4943be1eeabd18561ac6704b6043459d6fa40",
+   "usable": 2,
+   "window": {
+    "prs": [
+     758,
+     730
+    ]
+   }
+  },
+  "NVIDIA-NeMo/RL": {
+   "added_call_elsewhere": 2,
+   "added_resolved_call": 2,
+   "base_moved": 2,
+   "binding_broken_before_merge": 0,
+   "callee_changed_either": 1,
+   "callee_changed_on_base": 1,
+   "callee_changed_unreadable_only": 0,
+   "calls_added": 1490,
+   "calls_resolved": 330,
+   "default_branch": "main",
+   "events": [],
+   "pairs": 0,
+   "prs": 2,
+   "prs_with_event": 0,
+   "reverse_binding_broken_before_merge": 0,
+   "reverse_callee_changed": 0,
+   "status": {
+    "usable": 2
+   },
+   "tip": "dfe2dcd7d03e61e1cd3564ab6c03e3d06acb5408",
+   "usable": 2,
+   "window": {
+    "prs": [
+     3668,
+     3391
+    ]
+   }
+  },
+  "NovaSky-AI/SkyRL": {
+   "added_call_elsewhere": 1,
+   "added_resolved_call": 1,
+   "base_moved": 1,
+   "binding_broken_before_merge": 0,
+   "callee_changed_either": 1,
+   "callee_changed_on_base": 0,
+   "callee_changed_unreadable_only": 0,
+   "calls_added": 27,
+   "calls_resolved": 11,
+   "default_branch": "main",
+   "events": [
+    {
+     "both_edited_f": false,
+     "call": "FutureStub(request_id)",
+     "callee": "skyrl-tx/tests/tinker/test_engine.py#FutureStub",
+     "caller": {
+      "commit": "22f14bcfa2e72a6b804d6adf0b8cdbd14470c11a",
+      "pr": 594
+     },
+     "changer": {
+      "commit": "e74133c9ad8fb0cf3124925e5b38fa69618c7ecb",
+      "pr": 610
+     },
+     "direction": "changer merged last",
+     "file": "skyrl-tx/tests/tinker/test_engine.py",
+     "fix": {
+      "commit": "25abf39be14f1fa905e1cb108162dfe876aefa04",
+      "commits": 2,
+      "hours": 2.2,
+      "pr": 615,
+      "unclear": false
+     },
+     "line": 333,
+     "new": null,
+     "old": "class FutureStub:",
+     "pr": 610,
+     "test": true
+    }
+   ],
+   "pairs": 1,
+   "prs": 1,
+   "prs_with_event": 1,
+   "reverse_binding_broken_before_merge": 1,
+   "reverse_callee_changed": 1,
+   "status": {
+    "usable": 1
+   },
+   "tip": "7efa70ae576f9b01ac33d0937d956abd35ca73cd",
+   "usable": 1,
+   "window": {
+    "prs": [
+     610
+    ]
+   }
+  },
+  "abicheck/abicheck": {
+   "added_call_elsewhere": 1,
+   "added_resolved_call": 1,
+   "base_moved": 1,
+   "binding_broken_before_merge": 0,
+   "callee_changed_either": 0,
+   "callee_changed_on_base": 0,
+   "callee_changed_unreadable_only": 0,
+   "calls_added": 256,
+   "calls_resolved": 100,
+   "default_branch": "main",
+   "events": [
+    {
+     "both_edited_f": false,
+     "call": "sectioned_document_for_write(snap)",
+     "callee": "abicheck/storage/snapshot_encode.py#sectioned_document_for_write",
+     "caller": {
+      "commit": "d7db42399c8b29c1c6d0a4ce8ea01e53307bb42b",
+      "pr": 1902
+     },
+     "changer": {
+      "commit": "1acbf30138963a6cc0c5369da82401d47ad2515d",
+      "pr": 1903
+     },
+     "direction": "changer merged last",
+     "file": "abicheck/storage/bundle_member_carriers.py",
+     "fix": {
+      "commit": "afb3a6ac823653beaa96bebdaef9f787be11deb3",
+      "commits": 3,
+      "hours": 0.5,
+      "pr": 1906,
+      "unclear": false
+     },
+     "line": 67,
+     "new": null,
+     "old": "def sectioned_document_for_write(snap: AbiSnapshot) -> dict[str, Any]:",
+     "pr": 1903,
+     "test": false
+    }
+   ],
+   "pairs": 1,
+   "prs": 1,
+   "prs_with_event": 1,
+   "reverse_binding_broken_before_merge": 0,
+   "reverse_callee_changed": 0,
+   "status": {
+    "usable": 1
+   },
+   "tip": "424835ea65dfd9f8ddd5d0ee067b7a4f6e3c2fb5",
+   "usable": 1,
+   "window": {
+    "prs": [
+     1903
+    ]
+   }
+  },
+  "jentic/jentic-one": {
+   "added_call_elsewhere": 2,
+   "added_resolved_call": 2,
+   "base_moved": 2,
+   "binding_broken_before_merge": 0,
+   "callee_changed_either": 1,
+   "callee_changed_on_base": 1,
+   "callee_changed_unreadable_only": 0,
+   "calls_added": 194,
+   "calls_resolved": 80,
+   "default_branch": "main",
+   "events": [],
+   "pairs": 0,
+   "prs": 2,
+   "prs_with_event": 0,
+   "reverse_binding_broken_before_merge": 0,
+   "reverse_callee_changed": 0,
+   "status": {
+    "usable": 2
+   },
+   "tip": "fae3b2a7490f5885a0b8d82a177e448e6801eedc",
+   "usable": 2,
+   "window": {
+    "prs": [
+     1742,
+     1869
+    ]
+   }
+  },
+  "kubernetes-sigs/inference-perf": {
+   "added_call_elsewhere": 2,
+   "added_resolved_call": 2,
+   "base_moved": 2,
+   "binding_broken_before_merge": 0,
+   "callee_changed_either": 2,
+   "callee_changed_on_base": 2,
+   "callee_changed_unreadable_only": 0,
+   "calls_added": 252,
+   "calls_resolved": 109,
+   "default_branch": "main",
+   "events": [],
+   "pairs": 0,
+   "prs": 2,
+   "prs_with_event": 0,
+   "reverse_binding_broken_before_merge": 0,
+   "reverse_callee_changed": 0,
+   "status": {
+    "usable": 2
+   },
+   "tip": "a2438dce47969f32517e218f3ad7af881dd32cd8",
+   "usable": 2,
+   "window": {
+    "prs": [
+     629,
+     575
+    ]
+   }
+  },
+  "nvidia-cosmos/cosmos-rl": {
+   "added_call_elsewhere": 1,
+   "added_resolved_call": 1,
+   "base_moved": 1,
+   "binding_broken_before_merge": 0,
+   "callee_changed_either": 1,
+   "callee_changed_on_base": 1,
+   "callee_changed_unreadable_only": 0,
+   "calls_added": 29,
+   "calls_resolved": 5,
+   "default_branch": "main",
+   "events": [],
+   "pairs": 0,
+   "prs": 1,
+   "prs_with_event": 0,
+   "reverse_binding_broken_before_merge": 0,
+   "reverse_callee_changed": 0,
+   "status": {
+    "usable": 1
+   },
+   "tip": "27c623e43258add8fdf5a55343d68f94337c63dd",
+   "usable": 1,
+   "window": {
+    "prs": [
+     709
+    ]
+   }
+  },
+  "plow-pbc/hermes-plugin-plow": {
+   "added_call_elsewhere": 0,
+   "added_resolved_call": 1,
+   "base_moved": 1,
+   "binding_broken_before_merge": 0,
+   "callee_changed_either": 0,
+   "callee_changed_on_base": 0,
+   "callee_changed_unreadable_only": 0,
+   "calls_added": 119,
+   "calls_resolved": 25,
+   "default_branch": "main",
+   "events": [
+    {
+     "both_edited_f": false,
+     "call": "_channel_prompt(chat, 'owner' if owner_dm else 'member', self._chats[home], self._identity)",
+     "callee": "plow-chat-platform/__init__.py#_channel_prompt",
+     "caller": {
+      "commit": "ba41d6196d2ac610c14cec270ab8ac26f30d9533",
+      "pr": 134
+     },
+     "changer": {
+      "commit": "2aea0c0c596f14d91fb97785e643fdbbf4e26dc2",
+      "pr": 135
+     },
+     "direction": "changer merged last",
+     "file": "plow-chat-platform/__init__.py",
+     "fix": {
+      "commit": "023401edfde7d7ee56191376eee6c094b24feff5",
+      "commits": 6,
+      "hours": 5.2,
+      "pr": 144,
+      "unclear": false
+     },
+     "line": 2705,
+     "new": "def _channel_prompt(chat, role, roster, identity, authority):",
+     "old": "def _channel_prompt(chat, role, roster, identity):",
+     "pr": 135,
+     "test": false
+    }
+   ],
+   "pairs": 1,
+   "prs": 1,
+   "prs_with_event": 1,
+   "reverse_binding_broken_before_merge": 0,
+   "reverse_callee_changed": 0,
+   "status": {
+    "usable": 1
+   },
+   "tip": "f3848955df1f53aa17b061017882cb430cfd99cf",
+   "usable": 1,
+   "window": {
+    "prs": [
+     135
+    ]
+   }
+  },
+  "shizukutanaka/RekAI": {
+   "added_call_elsewhere": 1,
+   "added_resolved_call": 1,
+   "base_moved": 1,
+   "binding_broken_before_merge": 1,
+   "callee_changed_either": 1,
+   "callee_changed_on_base": 1,
+   "callee_changed_unreadable_only": 0,
+   "calls_added": 43,
+   "calls_resolved": 31,
+   "default_branch": "main",
+   "events": [
+    {
+     "both_edited_f": false,
+     "call": "metrics.record_tokens(usage.total_tokens)",
+     "callee": "apps/api/rekai/metrics.py#Metrics.record_tokens",
+     "caller": {
+      "commit": "1ef6a9dc1abd6181cbb617f7a86d4049b86ac0b0",
+      "pr": 16
+     },
+     "changer": {
+      "commit": "276bf6352daaea83745aed8db596d5fff05cdbcb",
+      "pr": 14
+     },
+     "direction": "caller merged last",
+     "file": "apps/api/rekai/service.py",
+     "fix": {
+      "commit": "5444e740fa3462d4185c0848dcb2020c785b55c2",
+      "commits": 1,
+      "hours": 168.3,
+      "pr": 17,
+      "unclear": false
+     },
+     "line": 222,
+     "new": "def record_tokens(self, count: int, provider: str) -> None:",
+     "old": "def record_tokens(self, count: int) -> None:",
+     "pr": 16,
+     "test": false
+    }
+   ],
+   "pairs": 1,
+   "prs": 1,
+   "prs_with_event": 1,
+   "reverse_binding_broken_before_merge": 0,
+   "reverse_callee_changed": 0,
+   "status": {
+    "usable": 1
+   },
+   "tip": "ef9eba0de9f36810a44b97eb3de7d11d5798d98c",
+   "usable": 1,
+   "window": {
+    "prs": [
+     16
+    ]
+   }
+  },
+  "vllm-project/vllm": {
+   "added_call_elsewhere": 2,
+   "added_resolved_call": 2,
+   "base_moved": 2,
+   "binding_broken_before_merge": 2,
+   "callee_changed_either": 2,
+   "callee_changed_on_base": 2,
+   "callee_changed_unreadable_only": 0,
+   "calls_added": 343,
+   "calls_resolved": 206,
+   "default_branch": "main",
+   "events": [
+    {
+     "both_edited_f": true,
+     "call": "int_wna16.convert_to_wna16_moe_kernel_format(backend=WNA16MoEBackend.ZEN_CPU, layer=torch.nn.Module(), quant_config=_ct_quant_args(num_bits=num_bits, group_size=32), input_dtype=torch.bfloat16, w13=w13, w2=w2, w13_scale=w13_scale, w2_scale=w2_scale)",
+     "callee": "vllm/model_executor/layers/fused_moe/oracle/int_wna16.py#convert_to_wna16_moe_kernel_format",
+     "caller": {
+      "commit": "305a8396f5c88ca53125ab671fa0a59eb629c6e3",
+      "pr": 63711
+     },
+     "changer": {
+      "commit": "ff9b7d3ae3abb3f71cffba5e2bc1ff5d2c4f33c5",
+      "pr": 65542
+     },
+     "direction": "caller merged last",
+     "file": "tests/kernels/quantization/test_zen_da8w4.py",
+     "fix": {
+      "commit": "0997a174a55249be1a86636a95d3315dcf191185",
+      "commits": 7,
+      "hours": 0.5,
+      "pr": 65810,
+      "unclear": false
+     },
+     "line": 502,
+     "new": "def convert_to_wna16_moe_kernel_format(backend: WNA16MoEBackend, layer: torch.nn.Module, quant_config: QuantizationConfig | QuantizationArgs | None, w13: torch.Tensor, w2: torch.Tensor, w13_scale: torch.Tensor, w2_scale: torch.Tensor, w13_qzeros: torch.Tensor | None = None, w2_qzeros: torch.Tensor | None = None, w13_bias: torch.Tensor | None = None, w2_bias: torch.Tensor | None = None) -> (tuple[ torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor | None, torch.Tensor | None, torch.Tensor | None, torch.Tensor | None, ] | None):",
+     "old": "def convert_to_wna16_moe_kernel_format(backend: WNA16MoEBackend, layer: torch.nn.Module, quant_config: QuantizationConfig | QuantizationArgs | None, input_dtype: torch.dtype | None, w13: torch.Tensor, w2: torch.Tensor, w13_scale: torch.Tensor, w2_scale: torch.Tensor, w13_qzeros: torch.Tensor | None = None, w2_qzeros: torch.Tensor | None = None, w13_bias: torch.Tensor | None = None, w2_bias: torch.Tensor | None = None) -> (tuple[ torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor | None, torch.Tensor | None, torch.Tensor | None, torch.Tensor | None, torch.Tensor | None, torch.Tensor | None, ] | None):",
+     "pr": 63711,
+     "test": true
+    },
+    {
+     "both_edited_f": false,
+     "call": "FullAttentionSpec(block_size=16, num_kv_heads=2, head_size=8, dtype=torch.float16)",
+     "callee": "vllm/v1/kv_cache_interface.py#FullAttentionSpec",
+     "caller": {
+      "commit": "519262f41015c572f3fca15b5182dba04eb197be",
+      "pr": 61798
+     },
+     "changer": {
+      "commit": "43c1db8c9f30526fe0342c700e99d2c2648d92e4",
+      "pr": 61452
+     },
+     "direction": "caller merged last",
+     "file": "tests/v1/kv_connector/unit/test_umbp_lazy.py",
+     "fix": {
+      "commit": "65c2b39fac461b9054759c239299d3cb571a3a6a",
+      "commits": 19,
+      "hours": 5.7,
+      "pr": 67420,
+      "unclear": false
+     },
+     "line": 506,
+     "new": null,
+     "old": "class FullAttentionSpec(AttentionSpec):",
+     "pr": 61798,
+     "test": true
+    },
+    {
+     "both_edited_f": false,
+     "call": "KVCacheGroupSpec(['transferred'], spec)",
+     "callee": "vllm/v1/kv_cache_interface.py#KVCacheGroupSpec",
+     "caller": {
+      "commit": "519262f41015c572f3fca15b5182dba04eb197be",
+      "pr": 61798
+     },
+     "changer": {
+      "commit": "43c1db8c9f30526fe0342c700e99d2c2648d92e4",
+      "pr": 61452
+     },
+     "direction": "caller merged last",
+     "file": "tests/v1/kv_connector/unit/test_umbp_lazy.py",
+     "fix": {
+      "commit": "65c2b39fac461b9054759c239299d3cb571a3a6a",
+      "commits": 19,
+      "hours": 5.7,
+      "pr": 67420,
+      "unclear": false
+     },
+     "line": 513,
+     "new": null,
+     "old": "class KVCacheGroupSpec:",
+     "pr": 61798,
+     "test": true
+    },
+    {
+     "both_edited_f": false,
+     "call": "KVCacheGroupSpec(['local'], spec, enable_kv_transfer=False)",
+     "callee": "vllm/v1/kv_cache_interface.py#KVCacheGroupSpec",
+     "caller": {
+      "commit": "519262f41015c572f3fca15b5182dba04eb197be",
+      "pr": 61798
+     },
+     "changer": {
+      "commit": "43c1db8c9f30526fe0342c700e99d2c2648d92e4",
+      "pr": 61452
+     },
+     "direction": "caller merged last",
+     "file": "tests/v1/kv_connector/unit/test_umbp_lazy.py",
+     "fix": {
+      "commit": "65c2b39fac461b9054759c239299d3cb571a3a6a",
+      "commits": 19,
+      "hours": 5.7,
+      "pr": 67420,
+      "unclear": false
+     },
+     "line": 514,
+     "new": null,
+     "old": "class KVCacheGroupSpec:",
+     "pr": 61798,
+     "test": true
+    },
+    {
+     "both_edited_f": false,
+     "call": "SlidingWindowSpec(block_size=16, num_kv_heads=2, head_size=8, dtype=torch.float16, sliding_window=40)",
+     "callee": "vllm/v1/kv_cache_interface.py#SlidingWindowSpec",
+     "caller": {
+      "commit": "519262f41015c572f3fca15b5182dba04eb197be",
+      "pr": 61798
+     },
+     "changer": {
+      "commit": "43c1db8c9f30526fe0342c700e99d2c2648d92e4",
+      "pr": 61452
+     },
+     "direction": "caller merged last",
+     "file": "tests/v1/kv_connector/unit/test_umbp_lazy.py",
+     "fix": {
+      "commit": "65c2b39fac461b9054759c239299d3cb571a3a6a",
+      "commits": 19,
+      "hours": 5.7,
+      "pr": 67420,
+      "unclear": false
+     },
+     "line": 531,
+     "new": null,
+     "old": "class SlidingWindowSpec(AttentionSpec):",
+     "pr": 61798,
+     "test": true
+    },
+    {
+     "both_edited_f": false,
+     "call": "KVCacheGroupSpec(['swa'], swa)",
+     "callee": "vllm/v1/kv_cache_interface.py#KVCacheGroupSpec",
+     "caller": {
+      "commit": "519262f41015c572f3fca15b5182dba04eb197be",
+      "pr": 61798
+     },
+     "changer": {
+      "commit": "43c1db8c9f30526fe0342c700e99d2c2648d92e4",
+      "pr": 61452
+     },
+     "direction": "caller merged last",
+     "file": "tests/v1/kv_connector/unit/test_umbp_lazy.py",
+     "fix": {
+      "commit": "65c2b39fac461b9054759c239299d3cb571a3a6a",
+      "commits": 19,
+      "hours": 5.7,
+      "pr": 67420,
+      "unclear": false
+     },
+     "line": 541,
+     "new": null,
+     "old": "class KVCacheGroupSpec:",
+     "pr": 61798,
+     "test": true
+    }
+   ],
+   "pairs": 2,
+   "prs": 2,
+   "prs_with_event": 2,
+   "reverse_binding_broken_before_merge": 0,
+   "reverse_callee_changed": 0,
+   "status": {
+    "usable": 2
+   },
+   "tip": "43108ffccd6dfd1c1847fe30dad203374ef6582f",
+   "usable": 2,
+   "window": {
+    "prs": [
+     63711,
+     61798
+    ]
+   }
+  },
+  "wandb/weave": {
+   "added_call_elsewhere": 1,
+   "added_resolved_call": 1,
+   "base_moved": 1,
+   "binding_broken_before_merge": 1,
+   "callee_changed_either": 1,
+   "callee_changed_on_base": 1,
+   "callee_changed_unreadable_only": 0,
+   "calls_added": 65,
+   "calls_resolved": 34,
+   "default_branch": "master",
+   "events": [
+    {
+     "both_edited_f": false,
+     "call": "timestamp_to_datetime_str(timestamp)",
+     "callee": "weave/trace_server/calls_query_builder/utils.py#timestamp_to_datetime_str",
+     "caller": {
+      "commit": "afbc77ffeeb3bbce976ebf10f670920e92163c7d",
+      "pr": 7021
+     },
+     "changer": {
+      "commit": "89c5c822484fa0f27f1d02b6edd1e799a04cd318",
+      "pr": 6991
+     },
+     "direction": "caller merged last",
+     "file": "weave/trace_server/calls_query_builder/calls_query_builder.py",
+     "fix": {
+      "commit": "5bd4d1939c23298286ca30762b6538cf8434e83f",
+      "commits": 1,
+      "hours": 1.4,
+      "pr": 7046,
+      "unclear": false
+     },
+     "line": 3193,
+     "new": null,
+     "old": "def timestamp_to_datetime_str(timestamp: float) -> str:",
+     "pr": 7021,
+     "test": false
+    },
+    {
+     "both_edited_f": false,
+     "call": "timestamp_to_datetime_str(int(timestamp) + buffer)",
+     "callee": "weave/trace_server/calls_query_builder/utils.py#timestamp_to_datetime_str",
+     "caller": {
+      "commit": "afbc77ffeeb3bbce976ebf10f670920e92163c7d",
+      "pr": 7021
+     },
+     "changer": {
+      "commit": "89c5c822484fa0f27f1d02b6edd1e799a04cd318",
+      "pr": 6991
+     },
+     "direction": "caller merged last",
+     "file": "weave/trace_server/calls_query_builder/calls_query_builder.py",
+     "fix": {
+      "commit": "5bd4d1939c23298286ca30762b6538cf8434e83f",
+      "commits": 1,
+      "hours": 1.4,
+      "pr": 7046,
+      "unclear": false
+     },
+     "line": 3204,
+     "new": null,
+     "old": "def timestamp_to_datetime_str(timestamp: float) -> str:",
+     "pr": 7021,
+     "test": false
+    }
+   ],
+   "pairs": 1,
+   "prs": 1,
+   "prs_with_event": 1,
+   "reverse_binding_broken_before_merge": 0,
+   "reverse_callee_changed": 0,
+   "status": {
+    "usable": 1
+   },
+   "tip": "30f07a1c8297c75676f770f174349a09294f824c",
+   "usable": 1,
+   "window": {
+    "prs": [
+     7021
+    ]
+   }
+  }
+ },
+ "window": {
+  "BerriAI/litellm": {
+   "added_call_elsewhere": 926,
+   "added_resolved_call": 994,
+   "base_moved": 1334,
+   "binding_broken_before_merge": 1,
+   "callee_changed_either": 227,
+   "callee_changed_on_base": 215,
+   "callee_changed_unreadable_only": 28,
+   "calls_added": 129538,
+   "calls_resolved": 53542,
+   "default_branch": "main",
+   "events": [],
+   "pairs": 0,
+   "prs": 1450,
+   "prs_with_event": 0,
+   "reverse_binding_broken_before_merge": 0,
+   "reverse_callee_changed": 27,
+   "status": {
+    "base-unmoved": 116,
+    "usable": 1334
+   },
+   "tip": "4876f857a95afa580a0f70b8f3d34660baec7d0d",
+   "usable": 1450,
+   "window": {
+    "merged_from": "2026-11-12",
+    "merged_to": "2026-11-25"
+   }
+  },
+  "NousResearch/hermes-agent": {
+   "added_call_elsewhere": 654,
+   "added_resolved_call": 708,
+   "base_moved": 2018,
+   "binding_broken_before_merge": 0,
+   "callee_changed_either": 62,
+   "callee_changed_on_base": 61,
+   "callee_changed_unreadable_only": 8,
+   "calls_added": 141194,
+   "calls_resolved": 54810,
+   "default_branch": "main",
+   "events": [],
+   "pairs": 0,
+   "prs": 2099,
+   "prs_with_event": 0,
+   "reverse_binding_broken_before_merge": 1,
+   "reverse_callee_changed": 7,
+   "status": {
+    "base-unmoved": 81,
+    "usable": 2018
+   },
+   "tip": "d3ecbeeb09523d1c76264cae0e22d84fde59102a",
+   "usable": 2099,
+   "window": {
+    "merged_from": "2026-11-12",
+    "merged_to": "2026-11-25"
+   }
+  },
+  "home-assistant/core": {
+   "added_call_elsewhere": 901,
+   "added_resolved_call": 1004,
+   "base_moved": 1656,
+   "binding_broken_before_merge": 0,
+   "callee_changed_either": 29,
+   "callee_changed_on_base": 27,
+   "callee_changed_unreadable_only": 10,
+   "calls_added": 44239,
+   "calls_resolved": 10605,
+   "default_branch": "dev",
+   "events": [],
+   "pairs": 0,
+   "prs": 1726,
+   "prs_with_event": 0,
+   "reverse_binding_broken_before_merge": 0,
+   "reverse_callee_changed": 2,
+   "status": {
+    "base-unmoved": 70,
+    "usable": 1656
+   },
+   "tip": "9882010fb2e5f5b571a9cfa3336661b59d16deca",
+   "usable": 1726,
+   "window": {
+    "merged_from": "2026-11-12",
+    "merged_to": "2026-11-25"
+   }
+  },
+  "unslothai/unsloth": {
+   "added_call_elsewhere": 1037,
+   "added_resolved_call": 1297,
+   "base_moved": 1597,
+   "binding_broken_before_merge": 0,
+   "callee_changed_either": 115,
+   "callee_changed_on_base": 109,
+   "callee_changed_unreadable_only": 9,
+   "calls_added": 136230,
+   "calls_resolved": 34926,
+   "default_branch": "main",
+   "events": [],
+   "pairs": 0,
+   "prs": 1751,
+   "prs_with_event": 0,
+   "reverse_binding_broken_before_merge": 0,
+   "reverse_callee_changed": 13,
+   "status": {
+    "base-unmoved": 154,
+    "usable": 1597
+   },
+   "tip": "8ab1b618bae2189b08c29ae6700e7f071bc10f99",
+   "usable": 1751,
+   "window": {
+    "merged_from": "2026-11-12",
+    "merged_to": "2026-11-25"
+   }
+  },
+  "vllm-project/vllm": {
+   "added_call_elsewhere": 699,
+   "added_resolved_call": 754,
+   "base_moved": 1061,
+   "binding_broken_before_merge": 1,
+   "callee_changed_either": 97,
+   "callee_changed_on_base": 93,
+   "callee_changed_unreadable_only": 59,
+   "calls_added": 78934,
+   "calls_resolved": 23645,
+   "default_branch": "main",
+   "events": [
+    {
+     "both_edited_f": false,
+     "call": "FullAttentionSpec(block_size=16, num_kv_heads=2, head_size=8, dtype=torch.float16)",
+     "callee": "vllm/v1/kv_cache_interface.py#FullAttentionSpec",
+     "caller": {
+      "commit": "519262f41015c572f3fca15b5182dba04eb197be",
+      "pr": 61798
+     },
+     "changer": {
+      "commit": "43c1db8c9f30526fe0342c700e99d2c2648d92e4",
+      "pr": 61452
+     },
+     "direction": "caller merged last",
+     "file": "tests/v1/kv_connector/unit/test_umbp_lazy.py",
+     "fix": {
+      "commit": "65c2b39fac461b9054759c239299d3cb571a3a6a",
+      "commits": 19,
+      "hours": 5.7,
+      "pr": 67420,
+      "unclear": false
+     },
+     "line": 506,
+     "new": null,
+     "old": "class FullAttentionSpec(AttentionSpec):",
+     "pr": 61798,
+     "test": true
+    },
+    {
+     "both_edited_f": false,
+     "call": "KVCacheGroupSpec(['transferred'], spec)",
+     "callee": "vllm/v1/kv_cache_interface.py#KVCacheGroupSpec",
+     "caller": {
+      "commit": "519262f41015c572f3fca15b5182dba04eb197be",
+      "pr": 61798
+     },
+     "changer": {
+      "commit": "43c1db8c9f30526fe0342c700e99d2c2648d92e4",
+      "pr": 61452
+     },
+     "direction": "caller merged last",
+     "file": "tests/v1/kv_connector/unit/test_umbp_lazy.py",
+     "fix": {
+      "commit": "65c2b39fac461b9054759c239299d3cb571a3a6a",
+      "commits": 19,
+      "hours": 5.7,
+      "pr": 67420,
+      "unclear": false
+     },
+     "line": 513,
+     "new": null,
+     "old": "class KVCacheGroupSpec:",
+     "pr": 61798,
+     "test": true
+    },
+    {
+     "both_edited_f": false,
+     "call": "KVCacheGroupSpec(['local'], spec, enable_kv_transfer=False)",
+     "callee": "vllm/v1/kv_cache_interface.py#KVCacheGroupSpec",
+     "caller": {
+      "commit": "519262f41015c572f3fca15b5182dba04eb197be",
+      "pr": 61798
+     },
+     "changer": {
+      "commit": "43c1db8c9f30526fe0342c700e99d2c2648d92e4",
+      "pr": 61452
+     },
+     "direction": "caller merged last",
+     "file": "tests/v1/kv_connector/unit/test_umbp_lazy.py",
+     "fix": {
+      "commit": "65c2b39fac461b9054759c239299d3cb571a3a6a",
+      "commits": 19,
+      "hours": 5.7,
+      "pr": 67420,
+      "unclear": false
+     },
+     "line": 514,
+     "new": null,
+     "old": "class KVCacheGroupSpec:",
+     "pr": 61798,
+     "test": true
+    },
+    {
+     "both_edited_f": false,
+     "call": "SlidingWindowSpec(block_size=16, num_kv_heads=2, head_size=8, dtype=torch.float16, sliding_window=40)",
+     "callee": "vllm/v1/kv_cache_interface.py#SlidingWindowSpec",
+     "caller": {
+      "commit": "519262f41015c572f3fca15b5182dba04eb197be",
+      "pr": 61798
+     },
+     "changer": {
+      "commit": "43c1db8c9f30526fe0342c700e99d2c2648d92e4",
+      "pr": 61452
+     },
+     "direction": "caller merged last",
+     "file": "tests/v1/kv_connector/unit/test_umbp_lazy.py",
+     "fix": {
+      "commit": "65c2b39fac461b9054759c239299d3cb571a3a6a",
+      "commits": 19,
+      "hours": 5.7,
+      "pr": 67420,
+      "unclear": false
+     },
+     "line": 531,
+     "new": null,
+     "old": "class SlidingWindowSpec(AttentionSpec):",
+     "pr": 61798,
+     "test": true
+    },
+    {
+     "both_edited_f": false,
+     "call": "KVCacheGroupSpec(['swa'], swa)",
+     "callee": "vllm/v1/kv_cache_interface.py#KVCacheGroupSpec",
+     "caller": {
+      "commit": "519262f41015c572f3fca15b5182dba04eb197be",
+      "pr": 61798
+     },
+     "changer": {
+      "commit": "43c1db8c9f30526fe0342c700e99d2c2648d92e4",
+      "pr": 61452
+     },
+     "direction": "caller merged last",
+     "file": "tests/v1/kv_connector/unit/test_umbp_lazy.py",
+     "fix": {
+      "commit": "65c2b39fac461b9054759c239299d3cb571a3a6a",
+      "commits": 19,
+      "hours": 5.7,
+      "pr": 67420,
+      "unclear": false
+     },
+     "line": 541,
+     "new": null,
+     "old": "class KVCacheGroupSpec:",
+     "pr": 61798,
+     "test": true
+    }
+   ],
+   "pairs": 1,
+   "prs": 1120,
+   "prs_with_event": 1,
+   "reverse_binding_broken_before_merge": 1,
+   "reverse_callee_changed": 9,
+   "status": {
+    "base-unmoved": 59,
+    "usable": 1061
+   },
+   "tip": "43108ffccd6dfd1c1847fe30dad203374ef6582f",
+   "usable": 1120,
+   "window": {
+    "merged_from": "2026-11-12",
+    "merged_to": "2026-11-25"
+   }
+  }
+ }
+}
