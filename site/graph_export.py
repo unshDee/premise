@@ -69,7 +69,7 @@ def export(ex, store, told):
         code = {r["how"]: r for r in q(CODE, {"edit": c["edit"], "name": c["name"]}) if r["how"] == "REPLACED"} | {
             r["how"]: r for r in q(CODE, {"edit": c.get("last", c["edit"]), "name": c["name"]}) if r["how"] == "WROTE"}
         assert "WROTE" in code, (ex["name"], a)
-        agents.append({k: a[k] for k in ("session", "name", "branch", "did", "aside") if k in a} | {
+        agents.append({k: a[k] for k in ("session", "name", "machine", "branch", "did", "aside") if k in a} | {
             "asked": asked[a["session"]], "path": code["WROTE"]["path"], "edit": a["code"]["edit"],
             "before": code["REPLACED"]["text"] if "REPLACED" in code else None, "after": code["WROTE"]["text"]})
     steps = []
@@ -78,7 +78,7 @@ def export(ex, store, told):
         res = [dict(r) for r in got]
         cols = list(res[0]) if res else []
         assert res, (ex["name"], s["cypher"])
-        steps.append({k: s[k] for k in ("title", "say", "terms", "cypher")} | {
+        steps.append({k: s[k] for k in ("title", "say", "cmd", "terms", "cypher") if k in s} | {
             "columns": cols, "rows": [[r[c] for c in cols] for r in res]})
     conn.close()
     line = lambda x: json.dumps(x, sort_keys=True, ensure_ascii=False, separators=(",", ":"))

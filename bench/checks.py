@@ -493,16 +493,21 @@ assert exporter["stamped"]() == (exporter["version"](),) * 2, \
 regen = "run PYTHONPATH=$PWD .venv/bin/python examples/build.py"
 assert EX["json_path"]("index").read_text() == EX["index"](), f"site/graph-data/index.json is out of date: {regen}"
 assert sorted(p.name for p in (ROOT / "examples").glob("*.rl")) == sorted(EX["store_path"](e["name"]).name for e in EX["EXAMPLES"])
+cli = EX["relate_cli"]()
 for ex in EX["EXAMPLES"]:
-    fresh, told = EX["record"](ex, W / f"example-{ex['name']}")
     store = EX["store_path"](ex["name"])
-    assert EX["canon"](fresh) == EX["canon"](store), f"{store.relative_to(ROOT)} differs from a fresh build: {regen}"
+    if ex.get("cli") and not cli:   # CI has the relate-db package but not the CLI that serves and pushes
+        print(f"skipped recording {store.relative_to(ROOT)} again: it needs the Relate CLI. Checked only that its "
+              "JSON copy matches it, with what the agent was told taken from that copy")
+        told = EX["committed_told"](ex["name"])
+    else:
+        fresh, told = EX["record"](ex, W / f"example-{ex['name']}")
+        assert EX["canon"](fresh) == EX["canon"](store), f"{store.relative_to(ROOT)} differs from a fresh build: {regen}"
     assert EX["json_path"](ex["name"]).read_text() == export(ex, store, told), \
         f"site/graph-data/{ex['name']}.json differs from {store.relative_to(ROOT)}: {regen}"
 
 # `premise mcp` from a linked worktree serves the store in the main checkout,
 # and an agent's read_cypher call with a saved question gets its rows.
-cli = shutil.which("relate") or shutil.which("relate", path=Path.home() / ".local" / "bin")
 if not cli:
     print("skipped premise mcp: the Relate CLI is not installed")
 else:

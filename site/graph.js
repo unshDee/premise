@@ -8,7 +8,7 @@ const WASM_BYTES = 6932319;   // relate/relate_bg.wasm, unpacked; the progress t
 const REDUCED = matchMedia('(prefers-reduced-motion: reduce)');
 // The page loads graph.js?v=<hash of this script and the data> (site/graph_export.py stamps it). Ask for the data with
 // the same version, so a browser never pairs this script with data it cached for another one.
-const BUILD = '7392fdc543b1';   // stamped by site/graph_export.py with the same version the page asks for
+const BUILD = 'd0d047c28373';   // stamped by site/graph_export.py with the same version the page asks for
 const V = new URL(import.meta.url).searchParams.get('v');
 // A page from one deploy and this script from another: say so instead of failing halfway.
 const MISMATCH = Boolean(V && BUILD && V !== BUILD);
@@ -74,9 +74,11 @@ let order = [];              // examples, in the order of graph-data/index.json
 const state = { step: 0, mode: 'tour', rows: [], ctx: [], allowed: null, row: -1, sel: -1 };
 
 // ---- data -------------------------------------------------------------------------------------------------------
+// The key of each label: the recorder's uniqueness constraints. A store that relate push filled has none of its own.
+const KEYS = { Session: 'id', Prompt: 'id', ToolCall: 'id', SymbolVersion: 'key', Symbol: 'key', Ref: 'name' };
 function index(data) {
   const g = { data, story: data.story, byWasm: new Map() };
-  g.KEY = Object.fromEntries(data.constraints.map((c) => [c.label, c.property]));
+  g.KEY = { ...KEYS, ...Object.fromEntries(data.constraints.map((c) => [c.label, c.property])) };
   g.N = data.nodes.map((n, i) => ({ i, labels: n.labels, label: n.labels[0], p: n.properties, key: n.properties[g.KEY[n.labels[0]]] }));
   g.R = data.relationships.map((r, j) => ({ j, type: r.type, s: r.start, e: r.end, p: r.properties }));
   g.adj = g.N.map(() => []);
@@ -160,7 +162,7 @@ function names() {
   });
   const nows = N.filter((n) => n.label === 'Ref' && String(n.key).startsWith('now:')).length;
   N.forEach((n) => {
-    if (n.label === 'Session') G.name.set(n.i, (G.agent[n.key] || {}).name || n.key);
+    if (n.label === 'Session') { const a = G.agent[n.key] || {}; G.name.set(n.i, a.machine ? `${a.name}, ${a.machine}` : a.name || n.key); }
     else if (n.label === 'Prompt') G.name.set(n.i, '“' + (n.p.text || '') + '”');
     else if (n.label === 'Symbol') G.name.set(n.i, n.p.name === '<module>' ? 'top-level code' : clip((n.p.name || n.key).split('.').pop(), 40) + '()');
     else if (n.label === 'Ref') {
@@ -329,7 +331,7 @@ function plain(n) {   // one line, for the node's accessible name and tooltip
 function sentence(n) {   // what the node is, in words, for the details panel
   const a = agentOf(n), who = a ? a.name : 'an agent';
   switch (n.label) {
-    case 'Session': return `${who}'s session, on branch ${a ? a.branch : '?'}. It was asked one thing and made ${nbrs(n.i, 'MADE').length} tool calls, reads included.`;
+    case 'Session': return `${who}'s session, on branch ${a ? a.branch : '?'}${a && a.machine ? `, recorded on ${a.machine}` : ''}. It was asked one thing and made ${nbrs(n.i, 'MADE').length} tool calls, reads included.`;
     case 'Prompt': return `What ${who} was asked: “${n.p.text}”`;
     case 'ToolCall': {
       const wrote = nbrs(n.i, 'WROTE').map(nm), rests = G.adj[n.i].filter((j) => G.R[j].type === 'RESTS_ON' && G.R[j].s === n.i).map((j) => nm(G.R[j].e));
@@ -614,7 +616,7 @@ function situation() {
   const main = agents.filter((a) => !a.aside), aside = agents.filter((a) => a.aside);
   const card = (a, k) => {
     const c = h('article', { class: 'card', 'aria-label': `${a.name}, branch ${a.branch}` }, [
-      h('header', {}, [h('i', { class: 'c' }), h('b', { text: a.name }), h('span', { class: 'br', text: 'branch ' + a.branch }),
+      h('header', {}, [h('i', { class: 'c' }), h('b', { text: a.machine ? `${a.name}, ${a.machine}` : a.name }), h('span', { class: 'br', text: 'branch ' + a.branch }),
         h('span', { class: 'chip', text: ['edits first', 'edits second', 'edits third'][k] || '' })]),
       h('p', { class: 'asked' }, ['Asked: ', h('q', { text: a.asked })]),
       h('p', { class: 'did', text: a.did }), code(a, s.callee)]);
@@ -672,13 +674,13 @@ function caption(k, res) {
   $('count').textContent = res ? 'Your own question' : `Step ${k + 1} of ${n}`;
   const terms = $('terms');
   terms.replaceChildren();
-  let title, say;
+  let title, say, cmd = '';
   if (res) { title = 'Your question, on the whole graph'; say = 'The drawing lights what its rows name. Press Back or Next to return to the steps.'; }
   else if (st.kind === 'situation') { title = G.story.title; say = 'What each agent was asked and the code it changed, each on its own branch. The graph comes next.'; }
   else if (st.kind === 'told') { const t = G.story.told; title = st.title; say = `The result: the exact text Premise handed ${t.to}, ${t.when}.` + (t.note ? ' ' + t.note : ''); }
   else {
     const s = G.data.steps[st.j];
-    title = s.title; say = s.say;
+    title = s.title; say = s.say; cmd = s.cmd || '';
     for (const [t, words] of Object.entries(s.terms || {})) {
       const d = h('div', {}, [h('dt', { text: t }), h('dd', { text: words })]);
       d.style.setProperty('--c', (REL[t] || ['#9da0a8'])[0]);
@@ -686,6 +688,7 @@ function caption(k, res) {
     }
   }
   terms.hidden = !terms.childElementCount;
+  $('step-cmd').textContent = cmd; $('step-cmd').hidden = !cmd;
   $('step-title').textContent = title; $('say').textContent = say;
   $('next-l').textContent = k === 0 && !res ? 'Next: the graph' : 'Next';
 }
