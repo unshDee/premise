@@ -411,9 +411,17 @@ def tell(root, branch, p, decision="block", since=0):
         said = {(r["symbol"], r["caller"]) for r in check.read(root, check.WARNED_THIS_TURN, {
             "sid": p.get("session_id"), "since": since})} if result["untold_breaks"] else set()
         breaks = [f for f in result["untold_breaks"] if (f["symbol"], f["ckey"]) not in said]
-        if result["untold"] or breaks:
-            print(json.dumps({"decision": decision, "reason": report.agent_message(
-                result, result["untold"], breaks)}))
+        reason = report.agent_message(result, result["untold"], breaks) if result["untold"] or breaks else ""
+        if os.environ.get("PREMISE_TEAM"):  # the graph every machine pushes to; see team.py
+            try:
+                from . import team
+                known = {f["symbol"] for f in [*result["untold"], *breaks]}
+                reason = "\n\n".join(x for x in (reason, team.untold(
+                    store_path(git_context(Path(root))[1]), os.environ["PREMISE_TEAM"], branch, known)) if x)
+            except Exception as e:  # an unreachable shared graph must not cost the local message
+                print(f"premise team: {type(e).__name__}: {e}", file=sys.stderr)
+        if reason:
+            print(json.dumps({"decision": decision, "reason": reason}))
             return True
     except Exception as e:  # the warning is best effort; the turn was already recorded
         print(f"premise tell: {type(e).__name__}: {e}", file=sys.stderr)

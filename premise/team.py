@@ -32,7 +32,8 @@ OPTIONAL MATCH (why:Prompt {id: other.prompt})
 OPTIONAL MATCH (other)-[:WROTE]->(new:SymbolVersion)<-[:HAS_VERSION]-(:Symbol)-[:HAS_VERSION]->(old)
 RETURN DISTINCT old.name AS function, old.path AS defined_in, mine.path AS file,
        other.branch AS branch, why.text AS prompt,
-       CASE WHEN new IS NULL THEN 'removed' WHEN new.sig <> old.sig THEN 'signature' ELSE 'body' END AS change
+       CASE WHEN new IS NULL THEN 'removed' WHEN new.sig <> old.sig THEN 'signature' ELSE 'body' END AS change,
+       split(old.text, '\n')[0] AS was, split(new.text, '\n')[0] AS now
 ORDER BY function, file
 """
 # The other direction: edits on other branches that rest on a version $branch replaced.
@@ -44,24 +45,25 @@ OPTIONAL MATCH (why:Prompt {id: other.prompt})
 OPTIONAL MATCH (mine)-[:WROTE]->(new:SymbolVersion)<-[:HAS_VERSION]-(:Symbol)-[:HAS_VERSION]->(old)
 RETURN DISTINCT old.name AS function, old.path AS defined_in, other.path AS file,
        other.branch AS branch, why.text AS prompt,
-       CASE WHEN new IS NULL THEN 'removed' WHEN new.sig <> old.sig THEN 'signature' ELSE 'body' END AS change
+       CASE WHEN new IS NULL THEN 'removed' WHEN new.sig <> old.sig THEN 'signature' ELSE 'body' END AS change,
+       split(old.text, '\n')[0] AS was, split(new.text, '\n')[0] AS now
 ORDER BY function, file
 """
 
 
-def push(store, url):
+def push(store, url, timeout=120):
     """Merge the local store into the shared graph. Returns relate's JSON report."""
     cli = shutil.which("relate") or shutil.which("relate", path=Path.home() / ".local" / "bin")
     if not cli:
         raise RuntimeError("premise team needs the Relate CLI: curl -sSfL https://relatedb.ai/install.sh | bash")
     env = {"NEO4J_USERNAME": "none", "NEO4J_PASSWORD": "none", **os.environ}  # relate serve --auth none ignores them
-    r = subprocess.run([cli, "push", "--to", url, "-d", str(store), "--json"], capture_output=True, text=True, env=env)
+    r = subprocess.run([cli, "push", "--to", url, "-d", str(store), "--json"], capture_output=True, text=True, env=env, timeout=timeout)
     if r.returncode:
         raise RuntimeError((r.stderr or r.stdout).strip())
     return json.loads(r.stdout)
 
 
-def ask(url, statement, params):
+def ask(url, statement, params, timeout=30):
     """One read on the shared graph over the HTTP Query API v2; rows as dicts."""
     req = urllib.request.Request(f"{url.rstrip('/')}/db/{os.environ.get('NEO4J_DATABASE', 'neo4j')}/query/v2",
                                  json.dumps({"statement": statement, "parameters": params}).encode(),
@@ -69,16 +71,38 @@ def ask(url, statement, params):
     if os.environ.get("NEO4J_USERNAME"):
         cred = f"{os.environ['NEO4J_USERNAME']}:{os.environ.get('NEO4J_PASSWORD', '')}"
         req.add_header("Authorization", "Basic " + base64.b64encode(cred.encode()).decode())
-    with urllib.request.urlopen(req, timeout=30) as resp:
+    with urllib.request.urlopen(req, timeout=timeout) as resp:
         data = json.load(resp)["data"]
     return [dict(zip(data["fields"], row)) for row in data["values"]]
 
 
-def team(store, url, branch):
+def team(store, url, branch, timeout=120):
     """Push, then both questions. {"pushed", "relies", "relied_on"}."""
-    return {"pushed": push(store, url),
-            "relies": ask(url, RELIES, {"branch": branch}),
-            "relied_on": ask(url, RELIED_ON, {"branch": branch})}
+    return {"pushed": push(store, url, timeout),
+            "relies": ask(url, RELIES, {"branch": branch}, min(timeout, 30)),
+            "relied_on": ask(url, RELIED_ON, {"branch": branch}, min(timeout, 30))}
+
+
+def untold(store, url, branch, known=()):
+    """For the end-of-turn hook: push, ask, and return render()'s text for the rows that
+    matter (parameters changed, or removed) and that this machine has not said before.
+    `known` holds symbols ("path#name") the local check is already reporting this turn.
+    ponytail: what was said is a JSON list beside the store, not in the graph; the rows
+    name edits from other machines, which the local graph does not hold."""
+    result = team(store, url, branch, timeout=10)
+    seen_file = Path(store).parent / "team-told.json"
+    seen = set(json.loads(seen_file.read_text())) if seen_file.exists() else set()
+    new = {}
+    for key in ("relies", "relied_on"):
+        new[key] = [r for r in result[key] if r["change"] != "body"
+                    and f"{r['defined_in']}#{r['function']}" not in known
+                    and f"{key}|{branch}|{r['function']}|{r['file']}|{r['branch']}" not in seen]
+        seen |= {f"{key}|{branch}|{r['function']}|{r['file']}|{r['branch']}" for r in new[key]}
+    if not new["relies"] and not new["relied_on"]:
+        return ""
+    seen_file.write_text(json.dumps(sorted(seen)))
+    return ("Premise, from the graph shared by every machine on this repository:\n" + render(new, branch).rstrip()
+            + "\nThe other branch may not be on this machine yet; git fetch gets it.")
 
 
 WHAT = {"signature": "its parameters changed", "removed": "it was removed", "body": "only its body changed"}
@@ -98,5 +122,11 @@ def render(result, branch):
              "{function}() in {defined_in} was changed here ({what}); {file} on branch {branch} still uses the old version")):
         rows = sorted(result[key], key=lambda r: r["change"] == "body")
         if rows:
-            out += [head, *("  " + line.format(what=WHAT[r["change"]], **r) for r in rows), ""]
+            out.append(head)
+            for r in rows:
+                out.append("  " + line.format(what=WHAT[r["change"]], **r))
+                if r["change"] == "signature":
+                    out += [f"    was: {r['was']}", f"    now: {r['now']}"]
+            out.append("")
+            head = None
     return "\n".join(out) or f"Nothing on {branch} uses a version another branch replaced, and nothing elsewhere uses one {branch} replaced."

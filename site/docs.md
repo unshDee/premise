@@ -477,10 +477,33 @@ nothing was found or only bodies changed, 2 on an error. `--json` prints the
 rows. `PREMISE_TEAM` can hold the URL; `NEO4J_USERNAME` and `NEO4J_PASSWORD`
 hold the credentials.
 
+**At the end of every turn.** Set `PREMISE_TEAM` to the URL where the hooks
+run, and the end-of-turn hook does the same push and the same two questions.
+The agent is told about a function whose parameters changed or that was
+removed, with the old and new definition line, once:
+
+```
+Premise, from the graph shared by every machine on this repository:
+Code on b uses a function version that was changed on another machine or branch:
+  convert_weights() in kernels.py was changed on branch a (its parameters changed); cpu.py here still uses the old version
+    was: def convert_weights(backend, weights, scale, input_dtype, group_size=GROUP_SIZE):
+    now: def convert_weights(backend, weights, scale, group_size=GROUP_SIZE):
+The other branch may not be on this machine yet; git fetch gets it.
+```
+
+What the local check already reports in the same turn is not said twice. If
+the shared graph cannot be reached, the hook says so on stderr and the local
+message is unaffected. On loopback the push and the two questions add about
+30 ms to the end of a turn.
+
+Who this is for: several people running agents on their own machines, or one
+person running agents in separate sandboxes or cloud sessions. In both cases
+the stores are apart, so without a shared graph nothing is known until one
+branch is merged and the other is rebuilt.
+
 [`bench/team.py`](../bench/team.py) runs this with two stores standing in for
-two machines and a shared store served on loopback: neither store alone
-returns a row, the shared graph returns the two above, and a second push
-creates nothing.
+two machines and a shared store served on loopback: the hook tells each agent
+as above, tells neither twice, and a second push creates nothing.
 
 Limits:
 
@@ -492,6 +515,10 @@ Limits:
   Neo4j or Aura database should work as the shared graph. Only a shared
   Relate store has been run here.
 - `relate serve` has no TLS. Use it on a trusted network.
+- The push sends everything in the local store, including the text of each
+  prompt. Everyone who can read the shared graph can read those.
+- Branches are matched by name. Two people using the same branch name for
+  different work are treated as one branch.
 
 ## How it works
 

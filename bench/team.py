@@ -16,6 +16,7 @@ ponytail: the shared server is a second Relate store on loopback with no auth. A
 Neo4j or Aura database takes the same `relate push --to`; that is not run here.
 """
 import json
+import os
 import shutil
 import socket
 import subprocess
@@ -66,14 +67,21 @@ def main():
                 break
             except OSError:
                 time.sleep(0.1)
-        first = team.team(one, url, "a")     # machine 1 pushes; machine 2 has not yet
-        second = team.team(two, url, "b")    # machine 2 pushes and is told
-        third = team.team(one, url, "a")     # machine 1 again: now it is told too, and its push adds nothing
+        os.environ["PREMISE_TEAM"] = url     # the end-of-turn hook now pushes and asks
+        said = lambda session: (lambda out: json.loads(out)["reason"] if out.strip() else "")(session.stop()[1].stdout)  # noqa: E731
+        first = said(a)                      # machine 1's turn ends; machine 2 has not pushed yet
+        hook_b = said(b)                     # machine 2's turn ends: its agent is told
+        repeat = said(b)                     # told once only
+        hook_a = said(a)                     # machine 1's next turn ends: its agent is told too
+        second = team.team(two, url, "b")    # the command, by hand
+        third = team.team(one, url, "a")     # and its push adds nothing
     finally:
         server.terminate()
         server.wait()
 
-    assert not first["relies"] and not first["relied_on"], first
+    assert first == "" and repeat == "", (first, repeat)
+    assert "convert_weights() in kernels.py was changed on branch a (its parameters changed); cpu.py here" in hook_b, hook_b
+    assert "width_log.py on branch b still uses the old version" in hook_a, hook_a
     assert [(r["function"], r["file"], r["branch"]) for r in second["relies"]] == [
         ("convert_weights", "cpu.py", "a"), ("convert_weights", "width_log.py", "a")], second
     assert second["relies"][0]["prompt"].startswith("Remove 8-bit activation support"), second
@@ -81,9 +89,10 @@ def main():
         ("convert_weights", "cpu.py", "b"), ("convert_weights", "width_log.py", "b")], third
     created = json.dumps(third["pushed"]).replace(" ", "")
     assert '"created":0' in created and not any(f'"created":{d}' in created for d in "123456789"), created
-    print("machine 1 pushes first: nothing to report")
-    print("machine 2 pushes:\n" + team.render(second, "b"))
-    print("machine 1 again:\n" + team.render(third, "a"))
+    print("machine 1's turn ends first: its agent is told nothing")
+    print("machine 2's turn ends. Its agent is told:\n" + hook_b + "\n")
+    print("machine 2's next turn ends: nothing is repeated")
+    print("machine 1's next turn ends. Its agent is told:\n" + hook_a + "\n")
     print("the second push from machine 1 created nothing")
     shutil.rmtree(run, ignore_errors=True)
 
