@@ -7,7 +7,8 @@ it writes so that each scenario, the words the graph page shows about it, and
 the tour's queries sit in one place and cannot drift apart.
 
 Regenerate every store and its JSON copy for the graph page (needs the Relate
-CLI, for `relate clone`), from the repository root:
+CLI, for `relate clone`, and for `relate serve` and `relate push` in the
+two-machine example), from the repository root:
 
     PYTHONPATH=$PWD .venv/bin/python examples/build.py          # stores and JSON
     PYTHONPATH=$PWD .venv/bin/python examples/build.py --json   # JSON only, after changing words or steps
@@ -28,7 +29,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
-from premise import demo  # noqa: E402
+from premise import demo, team  # noqa: E402
 
 OLD, NEW = "def total(price):\n    return price\n", "def total(price, tax):\n    return price + tax\n"
 CALL = ("def print_receipt(price):\n    print(price)\n",
@@ -91,6 +92,55 @@ def caller_first(run):
     return store, said(a.stop())
 
 
+def relate_cli():
+    return shutil.which("relate") or shutil.which("relate", path=Path.home() / ".local" / "bin")
+
+
+def two_machines(run):
+    """A on machine 1 and B on machine 2, each recording into its own store. At the end of each turn the Stop hook,
+    with PREMISE_TEAM set, pushes that store into a shared store served by `relate serve` (premise/team.py) and asks
+    it about the branch. Returns the shared store and what B was told.
+    ponytail: the two machines are two stores and two worktrees of one repository on this machine, as in bench/team.py."""
+    import relate
+    import socket
+    import time
+    repo, _ = demo.new_repo(run, {"pricing.py": OLD, "receipt.py": CALL[0]})
+    one, two, shared = run / "machine-1" / "store", run / "machine-2" / "store", run / "shared"
+    a = demo.Session(demo.worktree(repo, "a"), "sess-a", one)
+    b = demo.Session(demo.worktree(repo, "b"), "sess-b", two)
+    change_total(a)
+    call_total(b)
+    for store, sid in ((one, "sess-a"), (two, "sess-b")):   # each machine's store holds only its own agent
+        conn = relate.connect(str(store), read_only=True)
+        assert [r["s"] for r in conn.execute("MATCH (s:Session) RETURN s.id AS s")] == [sid], store
+        conn.close()
+    with socket.socket() as sock:
+        sock.bind(("127.0.0.1", 0))
+        port = sock.getsockname()[1]
+    server = subprocess.Popen([relate_cli(), "serve", "-d", str(shared), "--http", str(port), "--auth", "none"],
+                              stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    os.environ["PREMISE_TEAM"] = f"http://127.0.0.1:{port}"
+    try:
+        for _ in range(50):
+            try:
+                socket.create_connection(("127.0.0.1", port), timeout=0.2).close()
+                break
+            except OSError:
+                time.sleep(0.1)
+        assert said(a.stop()) == ""   # machine 1 pushes first: B's edit is not in the shared graph yet
+        told = said(b.stop())         # machine 2 pushes, and the shared graph now joins B's edit to A's
+    finally:
+        del os.environ["PREMISE_TEAM"]
+        server.terminate()
+        server.wait()
+    return shared, told
+
+
+def committed_told(name):
+    """What the agent was told, from the committed JSON copy: for checking an example that needs the Relate CLI to record."""
+    return json.loads(json_path(name).read_text())["story"]["told"]["text"]
+
+
 def race(run):
     paths = demo.build(run)
     os.environ["PREMISE_STORE"] = str(paths["store"])
@@ -135,6 +185,9 @@ SESSIONS = ("MATCH (s:Session)-[:ASKED]->(p:Prompt)\n"
             "RETURN s.id AS session, p.text AS asked\nORDER BY session")
 CHANGE_TOTAL = ("MATCH (e:ToolCall {branch: 'a'})-[r:REPLACED|WROTE]->(v:SymbolVersion {name: 'total'})\n"
                 "RETURN e.id AS edit, type(r) AS how, v.key AS version\nORDER BY how")
+TEAM_AGENTS = [SMALL_AGENTS[0] | {"machine": "machine 1"}, SMALL_AGENTS[1] | {"machine": "machine 2"}]
+# The first four lines of team.RELIES, the question the end-of-turn hook asks the shared graph, for branch b.
+RELIES_CORE = "\n".join(team.RELIES.strip().splitlines()[:4]).replace("$branch", "'b'")
 ASKED = {"ASKED": "the session was given this prompt"}
 EDITED = {"REPLACED": "the edit removed this version", "WROTE": "the edit wrote this version"}
 CALLED = {"WROTE": "the edit wrote this code", "CALLS": "this code calls that version"}
@@ -340,6 +393,54 @@ EXAMPLES = [
                     "WHERE fix.path = e.path AND fix.ts > e.ts\n"
                     "RETURN e.id AS flagged, fix.id AS fixed_by, fix.path AS file, v.key AS rests_on\nORDER BY flagged"},
      ]},
+    {"name": "team", "build": two_machines, "cli": True, "tab": "Two machines",
+     "sub": "A and B are on different machines. Each pushes to one shared graph, and B is told about A's change.",
+     "title": "A changes total() on machine 1. B calls the old total() on machine 2.", "callee": "total",
+     "agents": TEAM_AGENTS,
+     "outcome": [
+         ["Git", "Nothing is merged. A's branch is only on machine 1 and B's branch only on machine 2, so neither "
+                 "agent can see the other's change."],
+         ["After both merge", TYPE_ERROR],
+     ],
+     "told": {"to": "Agent B", "when": "at the end of B's turn, on machine 2"},
+     "params": {"name": "total", "symbol": "pricing.py#total", "branch": "b", "now": "now:main:b", "fork": "fork:main:b"},
+     "steps": [
+         {"title": "Machine 1 records A's change", "say": "Machine 1 records into its own store: A's session, A's prompt "
+                                                         "and A's edit, which replaced total(price), version 1, with "
+                                                         "total(price, tax), version 2. Nothing of B's. The query picks "
+                                                         "out A's session in the shared graph.",
+          "terms": ASKED | EDITED,
+          "cypher": "MATCH (s:Session {id: 'sess-a'})-[:ASKED]->(p:Prompt)\n"
+                    "MATCH (s)-[:MADE]->(e:ToolCall)-[r:REPLACED|WROTE]->(v:SymbolVersion {name: 'total'})\n"
+                    "RETURN s.id AS session, p.text AS asked, e.id AS edit, type(r) AS how, v.key AS version\nORDER BY how"},
+         {"title": "Machine 2 records B's call", "say": "Machine 2 records into a second store. B's edit wrote print_receipt(), "
+                                                       "which calls total(price). From machine 2's copy of pricing.py the "
+                                                       "recorder stored total(price), version 1, and linked B's edit to it.",
+          "terms": CALLED | {"RESTS_ON": "B's edit relies on this version of total()"},
+          "cypher": "MATCH (s:Session {id: 'sess-b'})-[:ASKED]->(p:Prompt)\n"
+                    "MATCH (s)-[:MADE]->(e:ToolCall)-[:WROTE]->(c:SymbolVersion)-[:CALLS]->(v:SymbolVersion {name: 'total'})\n"
+                    "MATCH (e)-[:RESTS_ON]->(v)\n"
+                    "RETURN s.id AS session, p.text AS asked, e.id AS edit, c.key AS wrote, v.key AS rests_on"},
+         {"title": "Both stores are pushed into one graph", "say": "At the end of each turn, the hook runs relate push, which "
+                                                                  "merges nodes on their unique keys. A code version's key is "
+                                                                  "its file, name and a hash of its text, so total(price), "
+                                                                  "version 1, from both machines is one node in the shared "
+                                                                  "graph. It joins A's edit to B's edit.",
+          "cmd": "relate push --to $PREMISE_TEAM -d .premise/store --json",
+          "terms": {},
+          "cypher": "MATCH (s1:Session)-[:MADE]->(a:ToolCall)-[:REPLACED]->(v:SymbolVersion {name: 'total'})\n"
+                    "MATCH (s2:Session)-[:MADE]->(b:ToolCall)-[:RESTS_ON]->(v)\n"
+                    "WHERE a.branch <> b.branch\n"
+                    "RETURN v.key AS version, COUNT { (x:SymbolVersion {key: v.key}) } AS nodes_with_this_key,\n"
+                    "       a.id AS replaced_by, b.id AS rests_on_it, [s1.id, s2.id] AS sessions"},
+         {"title": "At the end of B's turn, the hook asks the shared graph",
+          "say": "After the push from machine 2, the hook asks the shared graph: does an edit on branch b rest on a "
+                 "version that an edit on another branch replaced? These are the first lines of that query in "
+                 "premise/team.py. It returns B's edit, the version it rests on, and A's edit, which replaced it.",
+          "terms": {},
+          "cypher": RELIES_CORE + "\nRETURN mine.id AS edit, mine.path AS file, old.key AS rests_on, other.id AS changed_by, "
+                                  "other.branch AS branch, why.text AS prompt"},
+     ]},
 ]
 STORE = {"demo": "demo.rl"}  # the demo race keeps the name the docs and the README use
 VOLATILE = {"ts", "told", "stopped", "commit"}  # times and commit ids: different on every run
@@ -385,7 +486,7 @@ if __name__ == "__main__":
     # --json: keep the committed stores (their times and commit ids) and only re-export the JSON, after a change to
     # the words or the steps. A store that no longer matches its scenario is an error then: rebuild without --json.
     keep = "--json" in sys.argv[1:]
-    cli = shutil.which("relate") or shutil.which("relate", path=Path.home() / ".local" / "bin")
+    cli = relate_cli()
     if not cli and not keep:
         sys.exit("examples/build.py needs the Relate CLI for `relate clone`: curl -sSfL https://relatedb.ai/install.sh | bash")
     exporter = runpy.run_path(str(ROOT / "site" / "graph_export.py"))
@@ -393,8 +494,13 @@ if __name__ == "__main__":
     json_path("x").parent.mkdir(exist_ok=True)
     json_path("index").write_text(index())
     for ex in EXAMPLES:
-        store, told = record(ex)
         dest = store_path(ex["name"])
+        if ex.get("cli") and not cli:   # --json without the CLI: this example cannot be recorded again
+            print(f"{dest.relative_to(ROOT)}: kept, and what the agent was told kept from its JSON copy "
+                  "(recording it needs the Relate CLI)", file=sys.stderr)
+            store, told = dest, committed_told(ex["name"])
+        else:
+            store, told = record(ex)
         if not keep:
             dest.unlink(missing_ok=True)
             subprocess.run([cli, "clone", str(store), str(dest)], check=True, capture_output=True)

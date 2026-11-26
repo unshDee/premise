@@ -28,5 +28,11 @@
   "tab": "After the agent is told",
   "sub": "Case 4 again: B merges main and fixes its three calls.",
   "title": "B is told, merges main and fixes its three callers."
+ },
+ {
+  "name": "team",
+  "tab": "Two machines",
+  "sub": "A and B are on different machines. Each pushes to one shared graph, and B is told about A's change.",
+  "title": "A changes total() on machine 1. B calls the old total() on machine 2."
  }
 ]
