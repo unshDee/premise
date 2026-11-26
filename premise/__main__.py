@@ -37,6 +37,7 @@ def main():
     ap.add_argument("--branch", help="branch to check (default: the one checked out here)")
     ap.add_argument("--json", action="store_true", help="check, blame: print the result as JSON")
     ap.add_argument("--history", action="store_true", help="blame: also list every recorded edit to the symbol")
+    ap.add_argument("--from-git", action="store_true", help="check: first rebuild the record from the branch's diff (for CI, where no session was recorded)")
     ap.add_argument("--strict", action="store_true", help="check: body-only changes also fail")
     ap.add_argument("--watch", action="store_true", help="demo: open the live page and replay the example there")
     ap.add_argument("--port", type=int, default=7373, help="watch: port on 127.0.0.1 (default 7373)")
@@ -113,6 +114,13 @@ def main():
         return 2 if result["error"] else 0 if any(e["edit"] for e in result["entries"]) else 1
 
     if args.command == "check":
+        if args.from_git:
+            from . import fromgit
+            try:
+                fromgit.record(cwd, args.base)
+            except RuntimeError as e:
+                print(f"premise check --from-git: {e}", file=sys.stderr)
+                return 2
         result = check.check(cwd, args.branch, args.base)
         if args.json:
             print(json.dumps(result, indent=2))

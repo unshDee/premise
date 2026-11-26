@@ -527,5 +527,19 @@ else:
     assert not reply["isError"] and [(r["branch"], r["edit"], r["file"], r["callers"], r["via"], r["defined_in"])
                                      for r in rows] == [("x", "s_01", "refunds.py", ["refund"], "import", "pricing.py")], res
 
+# `premise check --from-git` on a clone with no recorded sessions, as a CI runner sees a pull request:
+# git merges the branch without a conflict, the check rebuilds the record from the diff and exits 1.
+paths = demo.build(W / "fromgit")
+runner = W / "fromgit" / "runner"
+for args, at in ((["clone", "-q", str(paths["repo"]), str(runner)], W), (["fetch", "-q", str(paths["repo"]), "b:b"], runner),
+                 (["checkout", "-q", "b"], runner)):
+    assert demo.git(*args, cwd=at).returncode == 0, args
+env = {k: v for k, v in os.environ.items() if not k.startswith("PREMISE_")} | {"PYTHONPATH": str(ROOT)}
+res = subprocess.run([sys.executable, "-m", "premise", "check", "--from-git", "--base", "origin/main", "--json"],
+                     cwd=runner, env=env, capture_output=True, text=True)
+found = json.loads(res.stdout)
+assert res.returncode == 1 and sorted(f["file"] for f in found["findings"]) == ["cpu.py", "test_cpu.py", "width_log.py"], res
+assert demo.git("merge", "--no-commit", "origin/main", cwd=runner).returncode == 0   # and git sees no conflict
+
 shutil.rmtree(W)
 print("all checks passed")

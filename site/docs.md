@@ -276,6 +276,41 @@ those, `!` the moment the agent
 was told, `✓` the edit that fixed it. The line that rises to the base is the
 branch landing there.
 
+### On pull requests
+
+A pull request's runner never saw the agent work, so it has no recorded
+sessions. `premise check --from-git` rebuilds the record from git instead:
+every Python file the branch changed since it forked goes through the real
+recorder as one edit, into a new Relate store, and the usual check runs on
+it. It exits 1 when the branch calls a function the base branch has since
+changed in a way that breaks the call.
+
+[`action.yml`](../action.yml) wraps this as a GitHub Action. It fails the
+pull request, writes the report to the run's summary, and uploads the Relate
+store it built as the `premise-graph` artifact, which `relate -d` can query:
+
+```yaml
+name: premise
+on: pull_request
+jobs:
+  premise:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+      - uses: unshDee/premise@main
+```
+
+`bench/checks.py` runs the check on a clone with no recorded sessions: git
+merges the demo's branch `b` without a conflict, and the check exits 1 naming
+its three calls. The Action's own steps were run on this machine with a
+runner's variables. It has not run on GitHub yet.
+
+It sees less than the hooks do: one edit per file, no prompts, and no
+warning while the agent is still working.
+
 ## Warned before either branch is merged
 
 The end-of-turn check needs one branch to have been merged into the base. The graph

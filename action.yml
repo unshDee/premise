@@ -1,0 +1,42 @@
+name: Premise check
+description: >-
+  Fails a pull request when its code calls a function the base branch has since changed,
+  in the case where git merges both without a conflict. The Relate graph it builds is
+  uploaded with the run.
+inputs:
+  strict:
+    description: Also fail when only a function's body changed
+    default: "false"
+runs:
+  using: composite
+  steps:
+    - uses: astral-sh/setup-uv@v6
+    - name: Install Premise
+      shell: bash
+      run: |
+        uv venv --python 3.12 "$RUNNER_TEMP/premise-venv"
+        uv pip install --python "$RUNNER_TEMP/premise-venv/bin/python" "$GITHUB_ACTION_PATH"
+    - name: Check the pull request's branch against the base branch
+      shell: bash
+      env:
+        STRICT: ${{ inputs.strict }}
+      run: |
+        # The caller checks out the pull request's head with full history (see the docs).
+        git fetch --quiet origin "$GITHUB_BASE_REF"
+        git checkout --quiet -B "$GITHUB_HEAD_REF"   # a named branch, so the report names it
+        set +e
+        COLUMNS=110 NO_COLOR=1 "$RUNNER_TEMP/premise-venv/bin/premise" check --from-git \
+          --base "origin/$GITHUB_BASE_REF" $([ "$STRICT" = "true" ] && echo --strict) > "$RUNNER_TEMP/premise.txt"
+        code=$?
+        set -e
+        cat "$RUNNER_TEMP/premise.txt"
+        { echo '```'; cat "$RUNNER_TEMP/premise.txt"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+        exit $code
+    - name: Upload the Relate graph
+      if: always()
+      uses: actions/upload-artifact@v4
+      with:
+        name: premise-graph
+        path: .premise/store
+        include-hidden-files: true
+        if-no-files-found: ignore
