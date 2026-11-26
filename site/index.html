@@ -206,6 +206,12 @@
   .term pre { margin: 0; padding: 22px 26px; font-size: 14px; line-height: 1.7; white-space: pre-wrap; overflow-wrap: anywhere; }
   .term .out { color: var(--snow-2); padding-top: 0; }
   .term .prompt::before { content: "$ "; color: var(--gold); }
+  .panel .fine { max-width: 920px; margin: 64px auto 0; color: var(--snow-2); } .panel .fine h3 { color: var(--snow); }
+  .panel .fine a, .panel .quiet a { color: var(--snow); } .panel .quiet { color: var(--snow-2); }
+  .panel p > code { background: rgba(255, 255, 255, .1); }
+  .panel .verdict { margin-top: 120px; } .panel .verdict + .lead { margin-top: 30px; } .panel .lead + .lead { margin-top: 18px; }
+  .run { max-width: 920px; margin: 44px auto 0; } .run .eyebrow { color: var(--snow-2); margin: 0 0 10px 4px; }
+  .run .bar { margin: 0 0 22px; max-width: none; }
   .marks { text-align: center; font-size: 12.5px; line-height: 1.5; color: rgba(250, 248, 245, .62); max-width: 46em; margin: 44px auto 0; }
 
   /* try */
@@ -528,7 +534,7 @@
     <div class="panel rv" style="background-image: url(media/hero.jpg)">
       <div class="head">
         <h2>Built on<img class="logo" src="media/relate-lockup.svg" width="517" height="66" alt="Relate by Neo4j"></h2>
-        <p class="lead">The graph lives in an embedded <a href="https://relatedb.ai/">Relate</a> store in your repository. No server, no configuration.</p>
+        <p class="lead">Premise keeps its graph in an embedded <a href="https://relatedb.ai/">Relate</a> store inside your repository, with nothing to configure. The check that tells an agent its code has changed is a Cypher path query on that graph.</p>
       </div>
       <div class="term glass dark">
         <div class="eyebrow">Which edits on branch b rest on convert_weights</div>
@@ -537,6 +543,36 @@
 sess-b_04, width_log.py, import, ["log_width"]
 sess-b_05, test_cpu.py,  import, ["test_cpu_conversion_keeps_every_weight"]</pre>
       </div>
+      <div class="fine">
+        <div><h3>The check is a path query</h3><p>An edit rests on a function version, and main has since replaced that version: that is one <code>MATCH</code> pattern. <a href="docs.html#how-relate-is-used">The docs ask the same questions in SQL</a>, with the line counts side by side.</p></div>
+        <div><h3>Agents can ask their own questions</h3><p><code>relate serve</code> puts the same store on MCP, so an agent can read the schema and run its own Cypher on it.</p></div>
+        <div><h3>The same queries run in the browser</h3><p>Relate compiled to WebAssembly runs them on the graph explorer page, with nothing to install.</p></div>
+        <div><h3>Stores from different machines merge</h3><p><code>relate push</code> merges one store into another on the uniqueness constraints Premise already declares. Agents on different machines use this to share one graph.</p></div>
+      </div>
+
+      <div class="head">
+        <h3 class="verdict">Agents on different machines share one graph</h3>
+        <p class="lead">Each machine records into its own graph. <code>premise team</code> pushes it into one shared Relate graph. A function version is keyed by a hash of its text, so the same version recorded on two machines becomes one node, and that node connects the edits made on both.</p>
+        <p class="lead">In a run with two real agents on two machines, agent A removed a parameter from <code>convert_weights</code>, and agent B had written two calls that still pass it. Agent B was told at the end of its turn, before either branch was merged or fetched:</p>
+      </div>
+      <div class="term glass dark">
+        <div class="eyebrow">Message to agent B (shortened)</div>
+        <pre class="out">Premise, from the graph shared by every machine on this repository:
+Code on b uses a function version that was changed on another machine or branch:
+  convert_weights() in kernels.py was changed on branch a (its parameters changed); cpu.py here still uses the old version
+    was: def convert_weights(backend, weights, scale, input_dtype, group_size=GROUP_SIZE):
+    now: def convert_weights(backend, weights, scale, group_size=GROUP_SIZE):
+  […]
+
+The other branch may exist only on another machine, so it may not be possible to fetch it. Do not break code that works on this branch to match it. Tell the user which calls will need to change when the two branches are merged, and what the change is.</pre>
+      </div>
+      <div class="run">
+        <p class="eyebrow">Once, on a machine everyone can reach</p>
+        <div class="bar glass"><code>relate serve -d /srv/premise-shared --http 7474 --auth team:secret</code><button class="copy" type="button">Copy</button></div>
+        <p class="eyebrow">On each machine</p>
+        <div class="bar glass"><code>premise team http://that-machine:7474</code><button class="copy" type="button">Copy</button></div>
+      </div>
+      <p class="quiet">With <code>PREMISE_TEAM</code> set to the same URL, the end-of-turn hook pushes and asks after every turn. This is a warning before the merge. The fix still happens when the branches meet, where <code>premise check</code> takes over. <a href="docs.html#one-graph-for-a-team">One graph for a team, in the docs</a></p>
       <p class="play"><a class="pill light" href="graph.html">Explore the graph</a></p>
       <p class="head"><a class="more" href="docs.html#how-relate-is-used">How Relate is used</a></p>
       <p class="marks">Relate, Neo4j and their logos are trademarks of Neo4j, Inc., used here only to identify the product. Premise is an independent hackathon entry and is not endorsed by Neo4j.</p>
@@ -582,6 +618,10 @@ sess-b_05, test_cpu.py,  import, ["test_cpu_conversion_keeps_every_weight"]</pre
       <details>
         <summary>Who gets told, and when?</summary>
         <p>Both agents, each at the end of its turn and before it merges: the agent whose calls went stale, and the agent that changed a function main has since gained callers of. If both sides changed the same function, Premise leaves it to git's conflict.</p>
+      </details>
+      <details>
+        <summary>Does it work when agents run on different machines?</summary>
+        <p>Yes. With <code>premise team</code>, each machine pushes its graph into one shared Relate graph, and an agent is told at the end of its turn when an agent on another machine changed a function its code calls, before either branch is merged: <a href="docs.html#one-graph-for-a-team">one graph for a team</a>.</p>
       </details>
       <details>
         <summary>Does Premise use a model?</summary>
