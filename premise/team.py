@@ -81,6 +81,11 @@ def ask(url, statement, params, timeout=30):
 
 def team(store, url, branch, timeout=120):
     """Push, then both questions. {"pushed", "relies", "relied_on"}."""
+    # `relate push` copies data, not schema. Declare the recorder's uniqueness constraints on the
+    # shared graph too, so two machines pushing at the same moment cannot create one node twice.
+    from .recorder import SCHEMA
+    for stmt in SCHEMA:
+        ask(url, stmt.replace("CREATE CONSTRAINT FOR", "CREATE CONSTRAINT IF NOT EXISTS FOR"), {}, min(timeout, 30))
     return {"pushed": push(store, url, timeout),
             "relies": ask(url, RELIES, {"branch": branch}, min(timeout, 30)),
             "relied_on": ask(url, RELIED_ON, {"branch": branch}, min(timeout, 30))}

@@ -9,27 +9,27 @@
 {"label":"ToolCall","name":"constraint_unique_ToolCall_id","property":"id"}
 ],
 "nodes":[
-{"labels":["Session"],"properties":{"id":"sess-a","stopped":1795606007843975000}},
-{"labels":["Prompt"],"properties":{"id":"sess-a_p0","text":"Add tax to the total.","ts":1795606007069825000}},
-{"labels":["ToolCall"],"properties":{"branch":"a","id":"sess-a_01","path":"pricing.py","prompt":"sess-a_p0","tool":"Read","ts":1795606007224462000}},
+{"labels":["Session"],"properties":{"id":"sess-a","stopped":1795698589545802000}},
+{"labels":["Prompt"],"properties":{"id":"sess-a_p0","text":"Add tax to the total.","ts":1795698589214613000}},
+{"labels":["ToolCall"],"properties":{"branch":"a","id":"sess-a_01","path":"pricing.py","prompt":"sess-a_p0","tool":"Read","ts":1795698589313175000}},
 {"labels":["Symbol"],"properties":{"key":"pricing.py#total","name":"total","path":"pricing.py"}},
 {"labels":["Symbol"],"properties":{"key":"pricing.py#<module>","name":"<module>","path":"pricing.py"}},
 {"labels":["SymbolVersion"],"properties":{"calls":[],"end":2,"hash":"d58fc510064477d3","key":"pricing.py#total@d58fc510064477d3","kind":"symbol","leaf":"total","name":"total","path":"pricing.py","sig":"85b3b59f631c9677","start":1,"text":"def total(price):\n    return price"}},
 {"labels":["SymbolVersion"],"properties":{"calls":[],"end":3,"hash":"e3b0c44298fc1c14","key":"pricing.py#<module>@e3b0c44298fc1c14","kind":"symbol","leaf":"<module>","name":"<module>","path":"pricing.py","sig":"","start":1,"text":""}},
-{"labels":["ToolCall"],"properties":{"branch":"a","id":"sess-a_02","path":"pricing.py","prompt":"sess-a_p0","tool":"Edit","ts":1795606007331915000}},
+{"labels":["ToolCall"],"properties":{"branch":"a","id":"sess-a_02","path":"pricing.py","prompt":"sess-a_p0","tool":"Edit","ts":1795698589349258000}},
 {"labels":["SymbolVersion"],"properties":{"calls":[],"end":2,"hash":"b4f65c865c129e21","key":"pricing.py#total@b4f65c865c129e21","kind":"symbol","leaf":"total","name":"total","path":"pricing.py","sig":"1f399261312c2366","start":1,"text":"def total(price, tax):\n    return price + tax"}},
 {"labels":["Session"],"properties":{"id":"sess-b"}},
-{"labels":["Prompt"],"properties":{"id":"sess-b_p0","text":"Print the total on the receipt.","ts":1795606007436611000}},
-{"labels":["ToolCall"],"properties":{"branch":"b","id":"sess-b_01","path":"receipt.py","prompt":"sess-b_p0","tool":"Read","ts":1795606007535452000}},
+{"labels":["Prompt"],"properties":{"id":"sess-b_p0","text":"Print the total on the receipt.","ts":1795698589391396000}},
+{"labels":["ToolCall"],"properties":{"branch":"b","id":"sess-b_01","path":"receipt.py","prompt":"sess-b_p0","tool":"Read","ts":1795698589426919000}},
 {"labels":["Symbol"],"properties":{"key":"receipt.py#print_receipt","name":"print_receipt","path":"receipt.py"}},
 {"labels":["Symbol"],"properties":{"key":"receipt.py#<module>","name":"<module>","path":"receipt.py"}},
 {"labels":["SymbolVersion"],"properties":{"calls":["print"],"end":2,"hash":"17364f4c569dd334","key":"receipt.py#print_receipt@17364f4c569dd334","kind":"symbol","leaf":"print_receipt","name":"print_receipt","path":"receipt.py","sig":"4a6cf0e5111ca1ed","start":1,"text":"def print_receipt(price):\n    print(price)"}},
 {"labels":["SymbolVersion"],"properties":{"calls":[],"end":3,"hash":"e3b0c44298fc1c14","key":"receipt.py#<module>@e3b0c44298fc1c14","kind":"symbol","leaf":"<module>","name":"<module>","path":"receipt.py","sig":"","start":1,"text":""}},
-{"labels":["ToolCall"],"properties":{"branch":"b","id":"sess-b_02","path":"receipt.py","prompt":"sess-b_p0","tool":"Edit","ts":1795606007645778000}},
+{"labels":["ToolCall"],"properties":{"branch":"b","id":"sess-b_02","path":"receipt.py","prompt":"sess-b_p0","tool":"Edit","ts":1795698589463790000}},
 {"labels":["SymbolVersion"],"properties":{"calls":["print","total"],"end":5,"hash":"3071354fab1e2144","key":"receipt.py#print_receipt@3071354fab1e2144","kind":"symbol","leaf":"print_receipt","name":"print_receipt","path":"receipt.py","sig":"4a6cf0e5111ca1ed","start":4,"text":"def print_receipt(price):\n    print(total(price))"}},
 {"labels":["SymbolVersion"],"properties":{"calls":[],"end":6,"hash":"55960dbc88b7e2fa","key":"receipt.py#<module>@55960dbc88b7e2fa","kind":"symbol","leaf":"<module>","name":"<module>","path":"receipt.py","sig":"","start":1,"text":"from pricing import total"}},
-{"labels":["Ref"],"properties":{"commit":"b91c6c693118bb8a09e1b2ae7d9409e893ffe7b7","name":"now:main:a","ts":1795606008000057000}},
-{"labels":["Ref"],"properties":{"commit":"8e7d1ee384f3bd7d531562271e566c7e35ede405","name":"fork:main:a","ts":1795606008001764000}}
+{"labels":["Ref"],"properties":{"commit":"5936e6ab9207120733cad0397fa909c47720da15","name":"now:main:a","ts":1795698589644476000}},
+{"labels":["Ref"],"properties":{"commit":"4b986f7f4d1645ecd9b928741fdb7a5deb0fa5a8","name":"fork:main:a","ts":1795698589645231000}}
 ],
 "relationships":[
 {"end":1,"properties":{},"start":0,"type":"ASKED"},
@@ -66,7 +66,7 @@
 {"end":6,"properties":{},"start":20,"type":"HAS"},
 {"end":17,"properties":{},"start":19,"type":"HAS"},
 {"end":18,"properties":{},"start":19,"type":"HAS"},
-{"end":17,"properties":{"callee":"pricing.py#total@d58fc510064477d3","told":1795606007978972000,"ts":1795606007978972000},"start":7,"type":"BREAKS"}
+{"end":17,"properties":{"callee":"pricing.py#total@d58fc510064477d3","told":1795698589636321000,"ts":1795698589636321000},"start":7,"type":"BREAKS"}
 ],
 "steps":[
 {"columns":["session","asked"],"cypher":"MATCH (s:Session)-[:ASKED]->(p:Prompt)\nRETURN s.id AS session, p.text AS asked\nORDER BY session","rows":[["sess-a","Add tax to the total."],["sess-b","Print the total on the receipt."]],"say":"Each agent session is a node, linked to the prompt it was given.","terms":{"ASKED":"the session was given this prompt"},"title":"Who was asked what"},

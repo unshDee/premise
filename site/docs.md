@@ -454,6 +454,9 @@ premise team http://that-machine:7474                                   # on eac
    declares, and a function version is keyed by a hash of its text. The same
    version recorded on two machines becomes one node, which joins the two
    machines' edits. Pushing again creates nothing.
+   `relate push` copies data and not schema, so `premise team` first declares
+   the same uniqueness constraints on the shared graph; two machines pushing
+   at the same moment then cannot create one node twice.
 2. **Asks the shared graph about this branch**, in both directions, over the
    HTTP Query API:
 
