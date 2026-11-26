@@ -8,9 +8,28 @@
 <h1 align="center">Premise</h1>
 
 <p align="center">
-  Tells a coding agent when code its edits rely on has changed.<br>
+  Premise compares the code on two branches and tells the agent that has not merged yet which calls will break after the merge.<br>
   <a href="https://premise.anshdawda.me">Website</a> · <a href="https://premise.anshdawda.me/docs">Docs</a> · <a href="https://youtu.be/ViRytzQ2sSs">Video</a> · built for the <a href="https://relate.devpost.com/">Relate by Neo4j Hackathon</a>
 </p>
+
+I ran real agents on seven real cases from public repositories, three runs
+each. Told nothing, 21 of 21 runs merged without a conflict and the code was
+broken. With Premise's message, 0 of 21 were left broken that way: 16 worked,
+and 5 ended in a merge conflict, which git reports ([details](#does-it-help)).
+
+## For judges: five minutes
+
+1. Open the [graph page](https://premise.anshdawda.me/graph): six examples, each
+   drawn step by step, with each step's query run again by Relate in your browser.
+2. With a clone and the Relate CLI, query the demo's graph, a file in this
+   repository: the two lines in [step 4](#setup-and-run).
+3. `premise demo` (needs the clone and the install, steps 1 and 2) replays one
+   example in both merge orders and prints what each agent is told.
+4. Where Relate does the work, in the docs:
+   [the check is a path query](https://premise.anshdawda.me/docs#the-check-is-a-path-query);
+   [stores from several machines merged with `relate push`](https://premise.anshdawda.me/docs#one-graph-for-a-team) (`premise team`);
+   [read-only readers beside a recording writer](https://premise.anshdawda.me/docs#storage-mode-a-directory-store);
+   [the same questions in SQL](https://premise.anshdawda.me/docs#the-same-questions-in-sql).
 
 ## Use case
 
@@ -24,6 +43,11 @@ merged yet, at the end of its turn:
   still call the old version.
 - If B's branch is merged first, A is told which callers on the base its change
   breaks.
+
+Each call is graded against the function's contract: its parameters, defaults,
+raised errors and returned literals. A change that no call visibly depends on
+does not interrupt the agent. Agents on different machines are told too, before
+either branch is merged: `premise team` merges each machine's graph into one.
 
 The relationships that matter: an edit `RESTS_ON` the version of each function
 it calls; an edit `REPLACED` one version and `WROTE` the next; code `CALLS`
@@ -70,20 +94,22 @@ WHERE cur IS NULL OR (cur.hash <> was.hash AND cur.hash <> old.hash)
 ```
 
 A second traversal, a Cypher 25 quantified path pattern, finds code built on a
-flagged edit, up to six calls away. Premise also relies on `MERGE` and `UNWIND`
-with uniqueness constraints, the write-ahead log, the single-writer lock and
-read-only opens beside a writer. Stock Relate 1.0.1 serves any store read-only:
+flagged edit, up to six calls away.
 
-```bash
-relate serve -d examples/demo.rl --read-only --http 7474 --bolt 7687 --mcp 7688 --auth none
-```
+Stores merge: `premise team` pushes each machine's store into one shared graph
+with `relate push`, keyed on the recorder's uniqueness constraints.
 
-Stores also merge: `premise team` pushes each machine's store into one shared
-graph with `relate push`, keyed on those constraints, so an agent is told about
-edits made on another machine.
+Agents in several worktrees write to one store at once. In
+[`bench/concurrency.py`](bench/concurrency.py), four sessions ran 720 hook
+processes flat out: 156 found the store locked by another writer and retried
+(slowest call 3.8 s), and every tool call, `READ` and `WROTE` edge was stored.
+With two sessions, 13 of 360 retried.
 
-Both traversals, every query, the same questions in SQL and three Relate issues found:
-[How Relate is used](https://premise.anshdawda.me/docs#how-relate-is-used).
+Premise also relies on `MERGE` and `UNWIND`, the write-ahead log and read-only
+opens beside a writer. Stock Relate 1.0.1 serves any store read-only over HTTP,
+Bolt and MCP ([command](https://premise.anshdawda.me/docs#serving-a-store)).
+Both traversals, every query, the same questions in SQL and three Relate issues
+found: [How Relate is used](https://premise.anshdawda.me/docs#how-relate-is-used).
 
 ## Setup and run
 
@@ -108,9 +134,11 @@ which the `relate-db` Python package does not include.
    curl -sSfL https://relatedb.ai/install.sh | bash
    ```
 
-4. See the graph. Which edits on branch `b` of the demo rest on `convert_weights`:
+4. See the graph. Which edits on branch `b` of the demo rest on `convert_weights`,
+   then everything that reaches it through a chain of calls:
    ```bash
    relate --read-only -d examples/demo.rl "MATCH (e:ToolCall {branch: 'b'})-[d:RESTS_ON]->(v:SymbolVersion {name: 'convert_weights'}) RETURN e.id, e.path, d.via, d.callers"
+   relate --read-only -d examples/demo.rl "MATCH (w:SymbolVersion) (()-[:CALLS]->(m)){1,6} (:SymbolVersion {name: 'convert_weights'}) RETURN w.path, w.name, [x IN m | x.name] AS through"
    ```
 
 The demo's sessions are replayed hook payloads, not live agents. For your own
@@ -124,12 +152,6 @@ repository, see [Using it on your own repo](https://premise.anshdawda.me/docs#us
 | `examples/*.rl` | The graph page's other examples, built by [`examples/build.py`](examples/build.py) |
 | `.premise/store` | The live directory store, in the main checkout of a repository you use Premise on. Git-ignored, created on the first hook call. `PREMISE_STORE` overrides the path |
 
-Everything that reaches `convert_weights` through a chain of calls:
-
-```bash
-relate --read-only -d examples/demo.rl "MATCH (w:SymbolVersion) (()-[:CALLS]->(m)){1,6} (:SymbolVersion {name: 'convert_weights'}) RETURN w.path, w.name, [x IN m | x.name] AS through"
-```
-
 ## Does it help?
 
 Seven real cases of this from public repositories, three runs each (Claude
@@ -141,24 +163,28 @@ Sonnet). After the merge, did the code work?
 | Only which name changed | 14 of 21 | 4 | 3 | $0.23 |
 | Premise's briefing | 16 of 21 | 5 | 0 | $0.12 |
 
-With the briefing no run left the code silently broken. Replaying twelve real
-cases, the check flagged the call that broke in 7 of 12. These numbers are
-too few to rank the briefing against a plain notice, and say nothing about how
-often this happens: [method and limits](https://premise.anshdawda.me/docs#does-it-help).
+Replaying twelve real cases, the check flagged the call that broke in 7 of 12.
+These numbers are too few to rank the briefing against a plain notice, and say
+nothing about how often this happens: [method and limits](https://premise.anshdawda.me/docs#does-it-help).
+<!-- frequency: result goes here -->
+
+Two real Claude Code sessions, run through the hooks once in each merge order
+([`bench/live.py`](bench/live.py)): both times the agent that had not merged was
+told, and fixed its two stale calls ([`bench/results/`](bench/results)).
 
 ## Documentation
 
 At [premise.anshdawda.me/docs](https://premise.anshdawda.me/docs), and as [`site/docs.md`](site/docs.md) here.
 
 - [How it works](https://premise.anshdawda.me/docs#how-it-works): record, link, check, grade, follow the chain, tell and track, the other direction
-- [Using it on your own repo](https://premise.anshdawda.me/docs#using-it-on-your-own-repo): hooks, commands, settings
 - [Warned before either branch is merged](https://premise.anshdawda.me/docs#warned-before-either-branch-is-merged): right after an edit changes a function, the agent is told which unmerged branches call the old version
-- [Blame for agents](https://premise.anshdawda.me/docs#blame-for-agents): `premise blame path:line` shows the edit that wrote a line, the prompt behind it and what it rested on
 - [One graph for a team](https://premise.anshdawda.me/docs#one-graph-for-a-team): `premise team <url>` merges each machine's store into a shared Relate graph with `relate push`, and tells a branch about edits made on other machines
-- [Graph queries for agents](https://premise.anshdawda.me/docs#graph-queries-for-agents): `premise mcp` serves the graph to an agent over MCP, with six saved questions
-- [Explore the graph](https://premise.anshdawda.me/graph): six examples, from one function and one caller to the demo's three agents, and the first again with the two agents on different machines sharing one graph, each drawn and walked through step by step with the Cypher behind each step, run by Relate in your browser (WebAssembly), nothing to install
+- [Using it on your own repo](https://premise.anshdawda.me/docs#using-it-on-your-own-repo): hooks, commands, settings
 - [Which agents](https://premise.anshdawda.me/docs#which-agents): Claude Code, agy, Codex CLI
 - [Measurements](https://premise.anshdawda.me/docs#measurements): hook latency, lock conflicts, the scripted example
+- [Blame for agents](https://premise.anshdawda.me/docs#blame-for-agents): `premise blame path:line` shows the edit that wrote a line and what it rested on
+- [Graph queries for agents](https://premise.anshdawda.me/docs#graph-queries-for-agents): `premise mcp` serves the graph over MCP, with six saved questions
+- [Explore the graph](https://premise.anshdawda.me/graph): six examples drawn step by step, run by Relate in your browser (WebAssembly)
 - [Known limits](https://premise.anshdawda.me/docs#known-limits)
 - [Related work](https://premise.anshdawda.me/docs#related-work)
 

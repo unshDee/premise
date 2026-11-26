@@ -4,8 +4,8 @@ The full documentation. The [README](../README.md) has the short version. The
 same text is in the repository as [`site/docs.md`](docs.md) and on the website
 at [premise.anshdawda.me/docs](https://premise.anshdawda.me/docs).
 
-Premise tells a coding agent when code it relies on has changed on the branch
-it is about to merge into.
+Premise compares the code on two branches and tells the agent that has not
+merged yet which calls will break after the merge.
 
 When one agent changes a function and another writes callers of the old version
 in different files, git merges cleanly and the code is broken. Premise records
@@ -612,8 +612,10 @@ prompts are stored as the text the user typed.
 
 ## How Relate is used
 
-**Storage mode: a directory store**, at `.premise/store` in the repository's
-main checkout (git-ignored). The reasons:
+### Storage mode: a directory store
+
+The store is at `.premise/store` in the repository's main checkout
+(git-ignored). The reasons:
 
 - Each hook call is a separate short-lived process, so the graph has to be
   durable on disk; `:memory:` cannot work.
@@ -622,7 +624,11 @@ main checkout (git-ignored). The reasons:
 - All worktrees of a repository share the one store, which is what lets a check
   on branch B see what a session on branch A did.
 
-**What the graph models:**
+Sessions in several worktrees write to it at the same time. With four sessions
+writing flat out, no write was lost
+([Measurements](#measurements)).
+
+### What the graph models
 
 ```
 (:Session)-[:ASKED]->(:Prompt)
@@ -643,6 +649,8 @@ The relationships that matter:
 - Versions replace each other: an edit `REPLACED` one version and `WROTE` the next.
 - Code `CALLS` code, version to version.
 - The base branch `HAS` a version of each function at the fork point and now.
+
+### The check is a path query
 
 "Which of my edits rest on a version the base has since replaced, and what is
 built on them, through any number of calls" is a path query, not a join over
@@ -673,7 +681,7 @@ MATCH (e:ToolCall {branch: $branch})-[:WROTE]->(w)
 The other direction (`BREAKS` in the same file) matches a caller the base
 gained since the fork that `CALLS` a version this branch `REPLACED`.
 
-**Relate features relied on:**
+### Relate features relied on
 
 - Cypher `MERGE` / `UNWIND` with parameters for idempotent writes, and
   uniqueness constraints on every key.
@@ -686,14 +694,16 @@ gained since the fork that `CALLS` a version this branch `REPLACED`.
   through any number of the branch's own functions (`DOWNSTREAM` in
   [`premise/check.py`](../premise/check.py)).
 
-**Setup and run:** `pip install relate-db` is pulled in by the package; no
+### Setup and run
+
+`pip install relate-db` is pulled in by the package; no
 server, no configuration. Inspect the store directly with the Relate CLI:
 
 ```bash
 relate --read-only -d .premise/store "MATCH (t:ToolCall)-[:RESTS_ON]->(v) RETURN t.path, v.name LIMIT 10"
 ```
 
-**Where the data lives:**
+### Where the data lives
 
 | Path | What it is |
 | --- | --- |
@@ -701,7 +711,8 @@ relate --read-only -d .premise/store "MATCH (t:ToolCall)-[:RESTS_ON]->(v) RETURN
 | `examples/*.rl` | The graph page's other examples, built by [`examples/build.py`](../examples/build.py) |
 | `.premise/store` | The live directory store, in the main checkout of a repository you use Premise on. Git-ignored, created on the first hook call. `PREMISE_STORE` overrides the path |
 
-**A store you can inspect without running anything:**
+### A store you can inspect without running anything
+
 [`examples/demo.rl`](../examples/demo.rl) is the graph recorded by the demo,
 exported to a single file with `relate clone`. Queries to paste, from the
 repository root. What the graph holds:
@@ -729,7 +740,9 @@ The staleness query itself, against the same file:
 relate --read-only -d examples/demo.rl --param 'branch="b"' --param 'now="now:main:b"' --param 'fork="fork:main:b"' "$(grep -v '^//' premise/stale.cypher)"
 ```
 
-**In the browser, nothing to install:** [explore the graph](https://premise.anshdawda.me/graph)
+### In the browser, nothing to install
+
+[Explore the graph](https://premise.anshdawda.me/graph)
 has six examples, from one function and one caller to this demo and its
 fix, and last the first case again with the two agents on different machines.
 Each starts with the code the agents changed, then draws the graph step by step; each step
@@ -749,7 +762,9 @@ check only compares the store with its JSON copy. The [saved questions](#graph-q
 above are one click each, and a result lights the nodes and relationships it
 names on the drawing.
 
-**Serving a store:** with stock Relate 1.0.1 and no code from this repo, any
+### Serving a store
+
+With stock Relate 1.0.1 and no code from this repo, any
 store can be served read-only on loopback to an MCP client, over HTTP, or over
 Bolt:
 
@@ -762,7 +777,9 @@ The MCP surface offers `read_cypher` and `get_schema`. The Neo4j Python driver
 back as its own types; Neo4j Browser was not tried. For a live store that a recorder is
 writing, `--read-only=live` follows it.
 
-**The same questions in SQL.** Premise could be built on a relational store.
+### The same questions in SQL
+
+Premise could be built on a relational store.
 [`bench/sql_compare.py`](../bench/sql_compare.py) copies the demo graph into
 SQLite, asks both questions above in SQL, and checks that the rows are the
 same as Relate's:
@@ -816,8 +833,9 @@ What Relate gives Premise that the SQL version would have to build:
 - **Stores merge.** `relate push` merges one store into another on its
   constraints, which is all of [One graph for a team](#one-graph-for-a-team).
 
-**Things found in Relate 1.0.1** along the way, all worked around in code and
-marked there:
+### Things found in Relate 1.0.1
+
+Found along the way, all worked around in code and marked there:
 
 - Two processes creating the same directory store at once: the loser fails with
   `ambiguous legacy storage role`. Store creation is serialized with a file lock.
@@ -946,6 +964,9 @@ Premise is a practical implementation of an established idea, not a new one.
 - [STORM: Multi-agent Collaboration with State Management](https://www.alphaxiv.org/abs/2605.20563)
 - [Claim Plane: Enforceable Change Intents and Dynamic Scope for Parallel Coding Agents](https://arxiv.org/pdf/2607.21909)
 - [EA-Graph: Artifact-Anchored Verification Memory for Coding Agents](https://arxiv.org/html/2608.04278)
+
+Among the Relate hackathon entries that were public on 2026-11-26, I found
+none that checks code across branches.
 
 ## AI use
 

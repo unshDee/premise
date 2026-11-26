@@ -4,11 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Premise: every edit rests on a premise</title>
-<meta name="description" content="Premise tells a coding agent when code it relies on has changed on the branch it is about to merge into: the case where two branches merge without a git conflict and the code is broken.">
+<meta name="description" content="Premise compares the code on two branches and tells the agent that has not merged yet which calls will break after the merge.">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Premise">
 <meta property="og:title" content="Premise: every edit rests on a premise">
-<meta property="og:description" content="Premise records what each agent's edits rest on in a Relate graph, and tells the agent when a function it calls has changed on the base branch.">
+<meta property="og:description" content="Premise compares the code on two branches and tells the agent that has not merged yet which calls will break after the merge.">
 <meta name="theme-color" content="#060c0e">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23060c0e'/%3E%3Cg transform='translate(5 5) scale(.6875)' fill='%23faf8f5'%3E%3Ccircle cx='16' cy='8' r='5.5'/%3E%3Ccircle cx='6.5' cy='24' r='5.5'/%3E%3Ccircle cx='25.5' cy='24' r='4.3' fill='none' stroke='%23faf8f5' stroke-width='2.4'/%3E%3C/g%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -130,6 +130,7 @@
   .bar.glass { color: #fff; text-shadow: 0 1px 8px rgba(0, 0, 0, .45); }
   .copy { flex: none; font: 500 13px/20px var(--sans); border: 0; border-radius: 999px; padding: 9px 16px; background: var(--snow); color: var(--night); cursor: pointer; text-shadow: none; }
   .copy:hover { background: #fff; }
+  .hero .sub + .sub { font-size: 16px; font-weight: 400; max-width: 40em; margin-top: 14px; color: var(--snow-2); } .hero .sub a { color: var(--snow); text-underline-offset: 3px; }
   .hero .acts { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; margin-top: 22px; }
 
   /* demo mount */
@@ -330,7 +331,8 @@
     <a class="brand" href="#top" aria-label="Premise"><svg class="pm" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="8" r="5.5" fill="currentColor"/><circle cx="6.5" cy="24" r="5.5" fill="currentColor"/><circle cx="25.5" cy="24" r="4.3" fill="none" stroke="currentColor" stroke-width="2.4"/></svg>premise</a>
     <div class="inner">
       <h1 id="h1"><span>Every edit rests</span><span>on a <i>premise.</i></span></h1>
-      <p class="sub">When someone else changes code your agent built on, git says nothing. Premise tells the agent what changed and what to fix.</p>
+      <p class="sub">Premise compares the code on two branches and tells the agent that has not merged yet which calls will break after the merge.</p>
+      <p class="sub">Real agents on seven real cases: told nothing, 21&nbsp;of&nbsp;21 runs merged without a conflict and the code was broken. With Premise's message, 0&nbsp;of&nbsp;21 did. <a href="#evidence">The test</a></p>
       <div class="bar glass">
         <code>git clone https://github.com/unshDee/premise &amp;&amp; cd premise</code>
         <button class="copy" type="button">Copy</button>
@@ -525,6 +527,7 @@
       <div class="dots" role="img" aria-label="7 of 12 cases flagged, 5 missed"><i class="hit" style="--n: 7"></i><i class="miss" style="--n: 5"></i></div>
       <p>real cases where the check named the call that broke. The five it missed are changes in what a function returns or does.<sup class="fn"><a href="#fn2" id="fnref2" aria-label="Footnote 2: what I do not claim">2</a></sup></p>
     </div>
+    <!-- frequency: result goes here -->
 
   </div>
 </section>
@@ -545,9 +548,9 @@ sess-b_05, test_cpu.py,  import, ["test_cpu_conversion_keeps_every_weight"]</pre
       </div>
       <div class="fine">
         <div><h3>The check is a path query</h3><p>An edit rests on a function version, and main has since replaced that version: that is one <code>MATCH</code> pattern. <a href="docs.html#how-relate-is-used">The docs ask the same questions in SQL</a>, with the line counts side by side.</p></div>
+        <div><h3>Stores from different machines merge</h3><p><code>relate push</code> merges one store into another on the uniqueness constraints Premise already declares. Agents on different machines use this to share one graph.</p></div>
         <div><h3>Agents can ask their own questions</h3><p><code>relate serve</code> puts the same store on MCP, so an agent can read the schema and run its own Cypher on it.</p></div>
         <div><h3>The same queries run in the browser</h3><p>Relate compiled to WebAssembly runs them on the graph explorer page, with nothing to install.</p></div>
-        <div><h3>Stores from different machines merge</h3><p><code>relate push</code> merges one store into another on the uniqueness constraints Premise already declares. Agents on different machines use this to share one graph.</p></div>
       </div>
 
       <div class="head">
@@ -604,8 +607,12 @@ The other branch may exist only on another machine, so it may not be possible to
     <h2 class="rv">Questions</h2>
     <div class="rv">
       <details>
-        <summary>Which languages does it support?</summary>
-        <p>Python, at the level of single functions. It parses with tree-sitter, which has grammars for most languages; Python is the one wired up today. Every other file is already tracked as a whole-file hash.</p>
+        <summary>Who gets told, and when?</summary>
+        <p>Both agents, each at the end of its turn and before it merges: the agent whose calls went stale, and the agent that changed a function main has since gained callers of. If both sides changed the same function, Premise leaves it to git's conflict.</p>
+      </details>
+      <details>
+        <summary>Does it work when agents run on different machines?</summary>
+        <p>Yes. With <code>premise team</code>, each machine pushes its graph into one shared Relate graph, and an agent is told at the end of its turn when an agent on another machine changed a function its code calls, before either branch is merged: <a href="docs.html#one-graph-for-a-team">one graph for a team</a>.</p>
       </details>
       <details>
         <summary>What kinds of change does it name?</summary>
@@ -616,12 +623,8 @@ The other branch may exist only on another machine, so it may not be possible to
         <p>It follows calls through imports and same-file names, and method calls where the code ties the object to a class by name. Inherited methods, values returned from calls, dynamic dispatch and star imports are not followed yet.</p>
       </details>
       <details>
-        <summary>Who gets told, and when?</summary>
-        <p>Both agents, each at the end of its turn and before it merges: the agent whose calls went stale, and the agent that changed a function main has since gained callers of. If both sides changed the same function, Premise leaves it to git's conflict.</p>
-      </details>
-      <details>
-        <summary>Does it work when agents run on different machines?</summary>
-        <p>Yes. With <code>premise team</code>, each machine pushes its graph into one shared Relate graph, and an agent is told at the end of its turn when an agent on another machine changed a function its code calls, before either branch is merged: <a href="docs.html#one-graph-for-a-team">one graph for a team</a>.</p>
+        <summary>Which languages does it support?</summary>
+        <p>Python, at the level of single functions. It parses with tree-sitter, which has grammars for most languages; Python is the one wired up today. Every other file is already tracked as a whole-file hash.</p>
       </details>
       <details>
         <summary>Does Premise use a model?</summary>
