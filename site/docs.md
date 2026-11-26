@@ -436,6 +436,63 @@ What to know:
   not say which directory a server starts in, and I have not checked it, so
   there is no example for them yet.
 
+## One graph for a team
+
+Each machine records into its own embedded store, so two people's agents
+cannot see each other's edits until one branch is fetched. `premise team`
+closes that gap with Relate's own tools and no sync code in this repo:
+
+```bash
+relate serve -d /srv/premise-shared --http 7474 --auth team:secret     # once, on a machine everyone can reach
+premise team http://that-machine:7474                                   # on each developer's machine
+```
+
+`premise team` does two things:
+
+1. **Pushes this machine's store into the shared graph** with `relate push`.
+   The merge keys are the uniqueness constraints the recorder already
+   declares, and a function version is keyed by a hash of its text. The same
+   version recorded on two machines becomes one node, which joins the two
+   machines' edits. Pushing again creates nothing.
+2. **Asks the shared graph about this branch**, in both directions, over the
+   HTTP Query API:
+
+```cypher
+MATCH (mine:ToolCall {branch: $branch})-[:RESTS_ON]->(old:SymbolVersion)<-[:REPLACED]-(other:ToolCall)
+WHERE other.branch <> $branch
+  AND NOT EXISTS { MATCH (mine)-[:WROTE]->(:SymbolVersion)<-[:REPLACED]-(:ToolCall) }
+```
+
+Run on the machine of the agent that wrote two callers, after another
+machine's agent removed a parameter:
+
+```
+Code on b uses a function version that was changed on another machine or branch:
+  convert_weights() in kernels.py was changed on branch a (its parameters changed); cpu.py here still uses the old version
+  convert_weights() in kernels.py was changed on branch a (its parameters changed); width_log.py here still uses the old version
+```
+
+It exits 1 when a function's parameters changed or it was removed, 0 when
+nothing was found or only bodies changed, 2 on an error. `--json` prints the
+rows. `PREMISE_TEAM` can hold the URL; `NEO4J_USERNAME` and `NEO4J_PASSWORD`
+hold the credentials.
+
+[`bench/team.py`](../bench/team.py) runs this with two stores standing in for
+two machines and a shared store served on loopback: neither store alone
+returns a row, the shared graph returns the two above, and a second push
+creates nothing.
+
+Limits:
+
+- It does not grade each call the way `premise check` does. It says whether a
+  function's parameters or only its body changed; `premise check` stays the
+  judge once the other branch is fetched.
+- One shared graph per repository: functions are keyed by path.
+- `relate push` targets anything that speaks the Neo4j HTTP Query API, so a
+  Neo4j or Aura database should work as the shared graph. Only a shared
+  Relate store has been run here.
+- `relate serve` has no TLS. Use it on a trusted network.
+
 ## How it works
 
 1. **Record.** A Claude Code hook runs `python -m premise.recorder` after every
@@ -640,8 +697,9 @@ Bolt:
 relate serve -d examples/demo.rl --read-only --http 7474 --bolt 7687 --mcp 7688 --auth none
 ```
 
-The MCP surface offers `read_cypher` and `get_schema`. Neo4j Browser should
-connect to `bolt://127.0.0.1:7687`. For a live store that a recorder is
+The MCP surface offers `read_cypher` and `get_schema`. The Neo4j Python driver
+(6.4.1) reads the store at `bolt://127.0.0.1:7687` and gets nodes and paths
+back as its own types; Neo4j Browser was not tried. For a live store that a recorder is
 writing, `--read-only=live` follows it.
 
 **The same questions in SQL.** Premise could be built on a relational store.
@@ -695,6 +753,8 @@ What Relate gives Premise that the SQL version would have to build:
   question an agent writes is a line or two.
 - **The store speaks Bolt and the Neo4j HTTP API**, so Neo4j drivers and tools
   can read a Premise graph as it is.
+- **Stores merge.** `relate push` merges one store into another on its
+  constraints, which is all of [One graph for a team](#one-graph-for-a-team).
 
 **Things found in Relate 1.0.1** along the way, all worked around in code and
 marked there:

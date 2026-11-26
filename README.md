@@ -78,7 +78,11 @@ read-only opens beside a writer. Stock Relate 1.0.1 serves any store read-only:
 relate serve -d examples/demo.rl --read-only --http 7474 --bolt 7687 --mcp 7688 --auth none
 ```
 
-Both traversals, every query and three Relate issues found:
+Stores also merge: `premise team` pushes each machine's store into one shared
+graph with `relate push`, keyed on those constraints, so an agent is told about
+edits made on another machine.
+
+Both traversals, every query, the same questions in SQL and three Relate issues found:
 [How Relate is used](https://premise.anshdawda.me/docs#how-relate-is-used).
 
 ## Setup and run
@@ -150,6 +154,7 @@ At [premise.anshdawda.me/docs](https://premise.anshdawda.me/docs), and as [`site
 - [Using it on your own repo](https://premise.anshdawda.me/docs#using-it-on-your-own-repo): hooks, commands, settings
 - [Warned before either branch is merged](https://premise.anshdawda.me/docs#warned-before-either-branch-is-merged): right after an edit changes a function, the agent is told which unmerged branches call the old version
 - [Blame for agents](https://premise.anshdawda.me/docs#blame-for-agents): `premise blame path:line` shows the edit that wrote a line, the prompt behind it and what it rested on
+- [One graph for a team](https://premise.anshdawda.me/docs#one-graph-for-a-team): `premise team <url>` merges each machine's store into a shared Relate graph with `relate push`, and tells a branch about edits made on other machines
 - [Graph queries for agents](https://premise.anshdawda.me/docs#graph-queries-for-agents): `premise mcp` serves the graph to an agent over MCP, with six saved questions
 - [Explore the graph](https://premise.anshdawda.me/graph): five examples, from one function and one caller to the demo's three agents, each drawn and walked through step by step with the Cypher behind each step, run by Relate in your browser (WebAssembly), nothing to install
 - [Which agents](https://premise.anshdawda.me/docs#which-agents): Claude Code, agy, Codex CLI

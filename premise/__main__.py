@@ -1,6 +1,7 @@
 """premise: report on this branch (`check`, the default); `blame <path>[:<line>]`
 for the recorded edit that wrote some code; `demo` for a worked example; `hook` for Claude Code;
-`mcp` serves the graph read-only to an MCP host over stdio (needs the Relate CLI)."""
+`mcp` serves the graph read-only to an MCP host over stdio (needs the Relate CLI);
+`team <url>` pushes this machine's graph into a shared one and checks this branch against every machine's edits."""
 import argparse
 import json
 import os
@@ -30,8 +31,8 @@ def main():
     if sys.argv[1:2] == ["mcp"]:  # before argparse: everything after `mcp` is for `relate serve`
         return mcp(sys.argv[2:])
     ap = argparse.ArgumentParser(prog="premise", description=__doc__)
-    ap.add_argument("command", nargs="?", default="check", choices=["check", "blame", "watch", "demo", "hook", "mcp"])
-    ap.add_argument("target", nargs="?", help="blame: <path>[:<line>]")
+    ap.add_argument("command", nargs="?", default="check", choices=["check", "blame", "watch", "demo", "hook", "mcp", "team"])
+    ap.add_argument("target", nargs="?", help="blame: <path>[:<line>]; team: URL of the shared graph (or PREMISE_TEAM)")
     ap.add_argument("--base", default="main", help="ref the branch will merge into (default: main)")
     ap.add_argument("--branch", help="branch to check (default: the one checked out here)")
     ap.add_argument("--json", action="store_true", help="check, blame: print the result as JSON")
@@ -83,6 +84,21 @@ def main():
         from . import watch
         watch.serve(cwd, args.base, args.port, not args.no_open, autoplay=args.watch)
         return 0
+
+    if args.command == "team":  # exit 0: nothing, or only body changes; 1: parameters changed or a function was removed; 2: error
+        from . import recorder, team
+        url = args.target or os.environ.get("PREMISE_TEAM")
+        if not url:
+            ap.error("team needs the URL of the shared graph, e.g. http://127.0.0.1:7474")
+        _, root, here = recorder.git_context(cwd.resolve())
+        branch = args.branch or here
+        try:
+            result = team.team(recorder.store_path(root), url, branch)
+        except (RuntimeError, OSError) as e:
+            print(f"premise team: {e}", file=sys.stderr)
+            return 2
+        print(json.dumps(result, indent=2) if args.json else team.render(result, branch))
+        return 1 if team.serious(result) else 0
 
     if args.command == "blame":  # exit 0: a recorded edit wrote it (any symbol, for a whole file); 1: none did; 2: error
         if not args.target:

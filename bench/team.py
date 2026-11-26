@@ -1,0 +1,92 @@
+"""Two machines, one shared graph: each agent records into its own Premise store,
+and `relate push` merges both stores into one Relate store served over HTTP.
+
+    .venv/bin/python bench/team.py          # needs the `relate` CLI on PATH
+
+Machine 1 has only agent A's session (it removes a parameter of convert_weights()).
+Machine 2 has only agent B's session (it writes two callers that still pass it).
+Neither store alone can connect the two. After both run `premise team`, one pattern
+on the shared graph does: an edit REPLACED the version another branch's edit RESTS_ON.
+
+Nothing here is Premise code for syncing: the merge keys are the uniqueness
+constraints the recorder already declares, and versions are keyed by a hash of
+their text, so the same function version from two machines is one node.
+
+ponytail: the shared server is a second Relate store on loopback with no auth. A
+Neo4j or Aura database takes the same `relate push --to`; that is not run here.
+"""
+import json
+import shutil
+import socket
+import subprocess
+import sys
+import tempfile
+import time
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+from premise import team  # noqa: E402
+from premise.demo import Session, new_repo, worktree  # noqa: E402
+
+def main():
+    if not shutil.which("relate"):
+        sys.exit("the relate CLI is not on PATH")
+    run = Path(tempfile.mkdtemp(prefix="premise-team-"))
+    repo, _ = new_repo(run)
+    one, two, shared = run / "machine-1-store", run / "machine-2-store", run / "shared"
+    call = 'convert_weights("cpu", layer["weights"], layer["scale"], input_dtype="bf16")'
+
+    b = Session(worktree(repo, "b"), "sess-b", two)       # machine 2
+    b.prompt("Serve 8-bit weights on the CPU path and log the width each layer is served at.")
+    b.read("kernels.py")
+    b.read("cpu.py")
+    b.edit("cpu.py", "CPU_THREADS = 8\n",
+           f"from kernels import convert_weights\n\nCPU_THREADS = 8\n\n\ndef serve_on_cpu(layer):\n    return {call}\n")
+    b.write("width_log.py", f"from kernels import convert_weights\n\n\ndef log_width(layer):\n    return {call}\n")
+    b.stop()
+
+    a = Session(worktree(repo, "a"), "sess-a", one)       # machine 1
+    a.prompt("Remove 8-bit activation support from convert_weights(); nothing uses it.")
+    a.read("kernels.py")
+    a.edit("kernels.py", "def convert_weights(backend, weights, scale, input_dtype, group_size=GROUP_SIZE):",
+           "def convert_weights(backend, weights, scale, group_size=GROUP_SIZE):")
+    a.stop()
+
+    with socket.socket() as sock:
+        sock.bind(("127.0.0.1", 0))
+        port = sock.getsockname()[1]
+    url = f"http://127.0.0.1:{port}"
+    server = subprocess.Popen(["relate", "serve", "-d", str(shared), "--http", str(port), "--auth", "none"],
+                              stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    try:
+        for _ in range(50):
+            try:
+                socket.create_connection(("127.0.0.1", port), timeout=0.2).close()
+                break
+            except OSError:
+                time.sleep(0.1)
+        first = team.team(one, url, "a")     # machine 1 pushes; machine 2 has not yet
+        second = team.team(two, url, "b")    # machine 2 pushes and is told
+        third = team.team(one, url, "a")     # machine 1 again: now it is told too, and its push adds nothing
+    finally:
+        server.terminate()
+        server.wait()
+
+    assert not first["relies"] and not first["relied_on"], first
+    assert [(r["function"], r["file"], r["branch"]) for r in second["relies"]] == [
+        ("convert_weights", "cpu.py", "a"), ("convert_weights", "width_log.py", "a")], second
+    assert second["relies"][0]["prompt"].startswith("Remove 8-bit activation support"), second
+    assert [(r["function"], r["file"], r["branch"]) for r in third["relied_on"]] == [
+        ("convert_weights", "cpu.py", "b"), ("convert_weights", "width_log.py", "b")], third
+    created = json.dumps(third["pushed"]).replace(" ", "")
+    assert '"created":0' in created and not any(f'"created":{d}' in created for d in "123456789"), created
+    print("machine 1 pushes first: nothing to report")
+    print("machine 2 pushes:\n" + team.render(second, "b"))
+    print("machine 1 again:\n" + team.render(third, "a"))
+    print("the second push from machine 1 created nothing")
+    shutil.rmtree(run, ignore_errors=True)
+
+
+if __name__ == "__main__":
+    main()
