@@ -22,13 +22,13 @@ shutil.rmtree(RUN, ignore_errors=True)
 repo, store = demo.new_repo(RUN)
 s = demo.Session(repo, "sess-lat", store)
 samples = {"Prompt": [], "Read": [], "Read(span)": [], "Edit": [], "Stop (checkpoint)": []}
-labels = ["Ship to", "Deliver to"]
+labels = ['{backend}: W', '{backend} W']  # describe() in the fixture's kernels.py, back and forth
 for i in range(CYCLES):
     if i % 10 == 0:
         samples["Prompt"].append(s.prompt(f"prompt {i}")[0])
-    samples["Read"].append(s.read("pricing.py")[0])
-    samples["Read(span)"].append(s.read("pricing.py", offset=6, limit=5)[0])
-    samples["Edit"].append(s.edit("shipping.py", labels[i % 2], labels[(i + 1) % 2])[0])
+    samples["Read"].append(s.read("kernels.py")[0])
+    samples["Read(span)"].append(s.read("kernels.py", offset=6, limit=5)[0])
+    samples["Edit"].append(s.edit("kernels.py", labels[i % 2], labels[(i + 1) % 2])[0])
     if i % 10 == 9:
         samples["Stop (checkpoint)"].append(s.stop()[0])
 

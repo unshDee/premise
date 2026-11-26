@@ -497,7 +497,7 @@ function code(S) {
       body += `<div class="ln ${sign === '+' ? 'add' : sign === '-' ? 'del' : ''}${note ? ' flag is-' + note.kind : ''}"><span class="gut"><i>${o ?? ''}</i><i>${n ?? ''}</i><i>${sign === ' ' ? '' : sign === '-' ? '−' : '+'}</i></span><span class="src">${src}</span></div>`;
       if (note && !placed.has(note)) { placed.add(note); body += ann(note, note.byName ? 'line found by name only' : ''); }
     }
-    if (b.truncated) body += `<div class="bh"><em>truncated</em><span>the store keeps the first 8000 characters of a symbol; the rest was not recorded</span></div>`;
+    if (b.truncated) body += `<div class="bh"><em>truncated</em><span>the store keeps the first 64000 characters of a function and 8000 of a class or top-level code; the rest was not recorded</span></div>`;
   }
   html += why.filter(w => !placed.has(w)).map(w => ann(w, e.code.length && w.fn ? 'no line in the recorded text names it' : '', true)).join('');
   html += e.code.length ? `<div class="lines">${body}</div>`

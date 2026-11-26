@@ -28,17 +28,23 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 from premise import team  # noqa: E402
-from premise.demo import Session, new_repo, worktree  # noqa: E402
+from premise.demo import Session, commit, new_repo, worktree  # noqa: E402
+
+PLAN = ("def plan(blocks):\n    free = blocks - 2\n    reserve = 1\n    pad = 0\n    left = free - reserve\n"
+        "    return left\n")
 
 def main():
     if not shutil.which("relate"):
         sys.exit("the relate CLI is not on PATH")
     run = Path(tempfile.mkdtemp(prefix="premise-team-"))
     repo, _ = new_repo(run)
+    (repo / "plan.py").write_text(PLAN)                   # both agents also change plan(), a few lines apart
+    commit(repo, "plan")
     one, two, shared = run / "machine-1-store", run / "machine-2-store", run / "shared"
     call = 'convert_weights("cpu", layer["weights"], layer["scale"], input_dtype="bf16")'
 
     b = Session(worktree(repo, "b"), "sess-b", two)       # machine 2
+    b.edit("plan.py", "blocks - 2", "blocks - 3")
     b.prompt("Serve 8-bit weights on the CPU path and log the width each layer is served at.")
     b.read("kernels.py")
     b.read("cpu.py")
@@ -52,6 +58,7 @@ def main():
     a.read("kernels.py")
     a.edit("kernels.py", "def convert_weights(backend, weights, scale, input_dtype, group_size=GROUP_SIZE):",
            "def convert_weights(backend, weights, scale, group_size=GROUP_SIZE):")
+    a.edit("plan.py", "return left", "return max(left, 0)")
     a.stop()
 
     with socket.socket() as sock:
@@ -82,6 +89,13 @@ def main():
     assert first == "" and repeat == "", (first, repeat)
     assert "convert_weights() in kernels.py was changed on branch a (its parameters changed); cpu.py here" in hook_b, hook_b
     assert "width_log.py on branch b still uses the old version" in hook_a, hook_a
+    # The function both changed: each agent is told, with the function as git would merge it, and only as that.
+    for hook, other in ((hook_b, "a"), (hook_a, "b")):
+        assert f"Premise: branch {other} has also changed plan() in plan.py since you both started from the same version.\n" \
+               "Git would merge the two changes without a conflict." in hook, hook
+        assert "        free = blocks - 3\n" in hook and "        return max(left, 0)\n" in hook and "plan() in plan.py was changed" not in hook, hook
+    assert [(r["symbol"], r["branch"], r["verdict"]) for r in second["overlaps"]] == [("plan.py#plan", "a", "merges")], second
+    assert team.render(second, "b").endswith("  plan() in plan.py on branch a: git would merge the two changes without a conflict\n")
     assert [(r["function"], r["file"], r["branch"]) for r in second["relies"]] == [
         ("convert_weights", "cpu.py", "a"), ("convert_weights", "width_log.py", "a")], second
     assert second["relies"][0]["prompt"].startswith("Remove 8-bit activation support"), second

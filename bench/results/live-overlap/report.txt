@@ -1,0 +1,67 @@
+what the graph says each agent was told (OVERLAPS):
+  {'told_branch': 'a', 'edit': 'toolu_01LZQWz7YtrbKWyzVHdLoCpz', 'other_branch': 'b', 'verdict': 'merges', 'function': 'convert_weights'}
+  {'told_branch': 'b', 'edit': 'toolu_014ed2HXiWZZEzeDmrEaNXSE', 'other_branch': 'a', 'verdict': 'merges', 'function': 'convert_weights'}
+
+premise check on branch a, before any merge:
+✓ Nothing on a rests on code that changed on main.
+
+! convert_weights() in kernels.py was changed on a and on branch b
+  git would merge the two changes without a conflict, into a function neither 
+branch has run
+    def convert_weights(backend, weights, scale, input_dtype,                   
+    group_size=GROUP_SIZE):                                                     
+        """Pack `weights` for `backend`. `input_dtype` selects the 8-bit        
+    ('int8') or 4-bit ('int4') activation path."""                              
+        packed = [round(w / scale) for w in weights]                            
+        packed = [max(-127, min(127, v)) for v in packed]                       
+        if input_dtype == "int8":                                               
+            packed = repack_int8(packed)                                        
+        elif input_dtype == "int4":                                             
+            packed = repack_int4(packed)                                        
+        return {"backend": backend, "group_size": group_size, "weights": packed}
+
+git merge a, git merge b into main: exit codes [0, 0]
+merged convert_weights(), run on int4 then int8 (exit 0):
+{'backend': 'cpu', 'group_size': 128, 'weights': [9, 15, 0]}
+{'backend': 'cpu', 'group_size': 128, 'weights': [129, 255, 1]}
+
+kernels.py on main after both merges:
+"""Packs quantized expert weights into the layout each kernel reads."""
+
+GROUP_SIZE = 128
+
+
+def convert_weights(backend, weights, scale, input_dtype, group_size=GROUP_SIZE):
+    """Pack `weights` for `backend`. `input_dtype` selects the 8-bit ('int8') or 4-bit ('int4') activation path."""
+    packed = [round(w / scale) for w in weights]
+    packed = [max(-127, min(127, v)) for v in packed]
+    if input_dtype == "int8":
+        packed = repack_int8(packed)
+    elif input_dtype == "int4":
+        packed = repack_int4(packed)
+    return {"backend": backend, "group_size": group_size, "weights": packed}
+
+
+def repack_int8(values):
+    """Shift signed values into the unsigned range the 8-bit path reads."""
+    return [v + 128 for v in values]
+
+
+def repack_int4(values):
+    """Shift signed values into the unsigned range the 4-bit path reads.
+
+    Values are clamped to the signed 4-bit range [-8, 7] first, so the result
+    always lies in [0, 15] regardless of any wider clamp applied upstream.
+    """
+    return [max(-8, min(7, v)) + 8 for v in values]
+
+
+def pack_factor(num_bits):
+    """How many weights fit in one 32-bit word."""
+    return 32 // num_bits
+
+
+def describe(backend, num_bits):
+    """Name of the path a layer is served by, for the load-time log."""
+    return f"{backend}: W{num_bits}A16"
+

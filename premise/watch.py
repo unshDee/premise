@@ -25,7 +25,7 @@ AGENTS = {"toolu_": "Claude Code", "exec-": "Codex", "call_": "agy", "sess-": "d
 WHAT = {"signature": "changed its signature", "body": "changed its body", "removed": "was removed", "file": "changed"}
 CODE = """
 MATCH (t:ToolCall)-[r:WROTE|REPLACED]->(v:SymbolVersion) WHERE t.id IN $ids
-RETURN t.id AS id, type(r) AS rel, v.name AS name, v.start AS start, v.text AS text
+RETURN t.id AS id, type(r) AS rel, v.name AS name, v.start AS start, v.text AS text, v.hash AS hash
 """
 
 
@@ -43,8 +43,8 @@ def code(cwd, ids):
             if any(name.startswith(n + ".") for n in names):
                 continue  # inside a class this edit also rewrote: the class's diff shows it
             old, new = v.get("REPLACED"), v.get("WROTE")
-            # ponytail: a text of exactly the cap counts as cut; store a flag in the recorder if that matters.
-            cut = [bool(x) and len(x["text"] or "") >= recorder.TEXT_CAP for x in (old, new)]
+            # A text the recorder cut no longer hashes to its version.
+            cut = [bool(x and x["text"]) and recorder.sha(x["text"].encode()) != x["hash"] for x in (old, new)]
             # A cut text ends mid-line, at a different place on each side: leave that line out of the diff.
             a, b = ((x["text"] or "").splitlines()[:-1 if c else None] if x else [] for x, c in zip((old, new), cut))
             if not a and not b:

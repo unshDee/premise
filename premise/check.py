@@ -389,7 +389,8 @@ def check(cwd, branch=None, base="main", tell=False):
     root, main_root, current = recorder.git_context(Path(cwd).resolve())
     branch = branch or current
     out = {"branch": branch, "base": base, "findings": [], "resolved": [], "indirect": [], "built_on": [], "untold": [], "edits": [],
-           "breaks": [], "breaks_resolved": [], "untold_breaks": [], "error": None, "breaking": 0, "recorded": 0}
+           "breaks": [], "breaks_resolved": [], "untold_breaks": [], "overlaps": [], "untold_overlaps": [],
+           "error": None, "breaking": 0, "recorded": 0}
     base_commit = (git(root, "rev-parse", "--verify", "--quiet", f"{base}^{{commit}}") or b"").decode().strip()
     fork_commit = (git(root, "merge-base", base, branch) or b"").decode().strip()
     if not base_commit or not fork_commit:
@@ -452,7 +453,17 @@ def check(cwd, branch=None, base="main", tell=False):
         out["built_on"] = list(history.values())  # ever built on a flagged edit, fixed or not
         out["breaking"] = sum(f["verdict"] == "broken" for f in out["findings"])
         out["breaks"], out["breaks_resolved"] = breaks(conn, root, show, branch, now, fork, base_commit, fork_commit, ts)
+        # Functions another branch also changed since both started from the same version. An edit
+        # resting on the version it replaced, which the base has changed (a `touched` finding), is
+        # the same fact once that branch is merged: it is marked so the report says it once.
+        from . import overlap  # not at the top: the recorder imports this module on every edit
+        out["overlaps"] = overlap.find(conn, root, branch)
+        for f in out["findings"]:
+            f["overlap"] = f["via"] == "edit" and f["verdict"] not in BRIEFED and any(
+                o["symbol"] == f["symbol"] or o["symbol"].startswith(f["symbol"] + ".") for o in out["overlaps"])
         if tell:
+            out["untold_overlaps"] = [o for o in out["overlaps"] if not o["told"] and o["verdict"] != "unknown"]
+            overlap.record(conn, out["untold_overlaps"], ts)
             out["untold"] = [f for f in out["findings"] if f["verdict"] in BRIEFED and not f["told"]]
             conn.execute(TOLD, {"branch": branch, "ids": [f["edit"] for f in out["untold"]], "ts": ts})
             out["untold_breaks"] = [f for f in out["breaks"] if not f["told"]]

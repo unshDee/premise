@@ -45,6 +45,9 @@ merged yet, at the end of its turn:
   still call the old version.
 - If B's branch is merged first, A is told which callers on the base its change
   breaks.
+- If A and B both change the same function, before either is merged, the agent
+  is told right after its edit, with the function as git would merge the two
+  changes, or that git will report a conflict there.
 
 Each call is graded against the function's contract: its parameters, defaults,
 raised errors and returned literals. A change that no call visibly depends on
@@ -81,6 +84,7 @@ the fork point and now.
 (:ToolCall)-[:FLAGGED {severity, told}]->(:SymbolVersion)
 (:ToolCall)-[:BREAKS {callee, told}]->(:SymbolVersion)
 (:ToolCall)-[:WARNED {callee, told}]->(:SymbolVersion)
+(:ToolCall)-[:OVERLAPS {branch, verdict, told}]->(:SymbolVersion)
 ```
 
 The check is graph traversal. This is the core of
@@ -180,12 +184,19 @@ Two real Claude Code sessions, run through the hooks once in each merge order
 ([`bench/live.py`](bench/live.py)): both times the agent that had not merged was
 told, and fixed its two stale calls ([`bench/results/`](bench/results)).
 
+When two branches change the same function, Git often merges them without a
+conflict into a function neither agent has seen. Premise shows each agent that
+merged function. In one live run ([`bench/live_overlap.py`](bench/live_overlap.py)),
+one agent clamped values to the 8-bit range and another added a 4-bit path to
+the same function. Both were told; the second read the merged function, saw
+its 4-bit values would overflow, and fixed it before any merge.
+
 ## Documentation
 
 At [premise.anshdawda.me/docs](https://premise.anshdawda.me/docs), and as [`site/docs.md`](site/docs.md) here.
 
 - [How it works](https://premise.anshdawda.me/docs#how-it-works): record, link, check, grade, follow the chain, tell and track, the other direction
-- [Warned before either branch is merged](https://premise.anshdawda.me/docs#warned-before-either-branch-is-merged): right after an edit changes a function, the agent is told which unmerged branches call the old version
+- [Warned before either branch is merged](https://premise.anshdawda.me/docs#warned-before-either-branch-is-merged): right after an edit changes a function, the agent is told which unmerged branches call the old version, and which have changed the same function, with git's merge of the two
 - [On pull requests](https://premise.anshdawda.me/docs#on-pull-requests): `premise check --from-git` and a GitHub Action fail a pull request that git would merge without a conflict
 - [One graph for a team](https://premise.anshdawda.me/docs#one-graph-for-a-team): `premise team <url>` merges each machine's store into a shared Relate graph with `relate push`, and tells a branch about edits made on other machines
 - [Using it on your own repo](https://premise.anshdawda.me/docs#using-it-on-your-own-repo): hooks, commands, settings

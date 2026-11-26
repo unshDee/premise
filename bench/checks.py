@@ -439,6 +439,60 @@ b.write("refunds.py", CALLER)
 b.edit("refunds.py", "return -total(items, 0.2)", "return 0")
 assert warned(a.edit("pricing.py", *NEW)) == ""
 
+# Both branches change the same function, a few lines apart, before either is merged. A is told right
+# after its edit, with the function as git would merge it; told once; told again once B's version
+# changes. B, whose edit came first, is told at the end of its turn, once. `premise check` lists it and still exits 0.
+PLAN = ("def plan(blocks):\n    free = blocks - 2\n    reserve = 1\n    pad = 0\n    left = free - reserve\n"
+        "    return left\n\n\ndef other():\n    return 1\n")
+repo, store = scenario("overlap", {"plan.py": PLAN})
+b, a = (demo.Session(demo.worktree(repo, x), f"s-{x}", store) for x in "ba")
+assert warned(b.edit("plan.py", "blocks - 2", "blocks - 3")) == ""
+said = warned(a.edit("plan.py", "return left", "return max(left, 0)"))
+assert said.startswith("Premise: branch b has also changed plan() in plan.py since you both started from the same version.\n"
+                       "Git would merge the two changes without a conflict."), said
+assert "    def plan(blocks):\n        free = blocks - 3\n" in said and "        return max(left, 0)\n" in said, said
+assert warned(a.edit("plan.py", "pad = 0", "pad = 1")) == ""                       # told once
+out = b.stop()[1].stdout
+assert "Premise: branch a has also changed plan() in plan.py" in json.loads(out)["reason"], out
+assert b.stop()[1].stdout == ""                                                     # once
+assert warned(b.edit("plan.py", "blocks - 3", "blocks - 5")) == ""                # B had been told about that version of A's
+said = warned(a.edit("plan.py", "pad = 1", "pad = 2"))
+assert "        free = blocks - 5\n" in said and "        pad = 2\n" in said, said   # B's version changed: said again
+r = check.check(a.cwd)
+assert [(o["symbol"], o["branch"], o["verdict"]) for o in r["overlaps"]] == [("plan.py#plan", "b", "merges")], r["overlaps"]
+assert "plan() in plan.py was changed on a and on branch b" in "\n".join(
+    x.plain for x in report.render(r).renderables if hasattr(x, "plain")), report.render(r)
+assert subprocess.run([sys.executable, "-m", "premise", "check"], cwd=a.cwd, capture_output=True,
+                      env={**os.environ, "PYTHONPATH": str(ROOT)}).returncode == 0
+# The same line changed two ways: git will report a conflict; A is shown B's version.
+repo, store = scenario("overlap-conflict", {"plan.py": PLAN})
+b, a = (demo.Session(demo.worktree(repo, x), f"s-{x}", store) for x in "ba")
+b.edit("plan.py", "blocks - 2", "blocks - 3")
+said = warned(a.edit("plan.py", "blocks - 2", "blocks - 4"))
+assert "Git will report a conflict in this function when the two branches are merged. plan() as branch b has it now:\n" \
+       "    def plan(blocks):\n        free = blocks - 3\n" in said, said
+# Both changed plan(), then git merged B into A's branch by hand (no hook saw the merge): B's version is
+# already in A's branch, so `premise check` on A lists nothing. Before B commits, it is still listed.
+repo, store = scenario("overlap-git-merged", {"plan.py": PLAN})
+b, a = (demo.Session(demo.worktree(repo, x), f"s-{x}", store) for x in "ba")
+b.edit("plan.py", "blocks - 2", "blocks - 3")
+a.edit("plan.py", "return left", "return max(left, 0)")
+assert [o["branch"] for o in check.check(a.cwd)["overlaps"]] == ["b"]
+demo.commit(b.cwd, "b"), demo.commit(a.cwd, "a")
+assert demo.git("merge", "--no-edit", "b", cwd=a.cwd).returncode == 0
+assert check.check(a.cwd)["overlaps"] == []
+# A forked after B was merged, so A started from B's version: nothing to say. Nor for another function in the file.
+repo, store = scenario("overlap-merged", {"plan.py": PLAN})
+b = demo.Session(demo.worktree(repo, "b"), "s-b", store)
+b.edit("plan.py", "blocks - 2", "blocks - 3")
+demo.commit(b.cwd, "b")
+assert demo.git("merge", "--no-edit", "b", cwd=repo).returncode == 0
+a = demo.Session(demo.worktree(repo, "a"), "s-a", store)
+assert warned(a.edit("plan.py", "return left", "return max(left, 0)")) == ""
+c = demo.Session(demo.worktree(repo, "c"), "s-c", store)
+assert warned(c.edit("plan.py", "return 1", "return 2")) == ""
+assert c.stop()[1].stdout == "" and check.check(a.cwd)["overlaps"] == []
+
 # `premise blame`: the recorded edit that wrote a line, its prompt and its callee;
 # a line outside any function is the file's top-level code; after a change no
 # hook saw, no recorded edit wrote the code on disk (exit 1), and the last one that did is named.

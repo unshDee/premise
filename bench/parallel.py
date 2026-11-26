@@ -93,6 +93,8 @@ from replay import sh  # noqa: E402
 RUN, RESULTS = HERE / "run" / "parallel", HERE / "results"
 SINCE, N, MODEL = "2026-11-12T00:00:00Z", 8, "sonnet"
 BUDGET, AT_ONCE, STOP, CAP, WORST = 1, 4, 8, 10, 1.25  # WORST: one agent's budget plus one call past it
+VERDICT = {"merges": "merges the two changes without a conflict", "conflicts": "reports a conflict",
+           "unknown": "cannot be previewed"}
 PREFACE = "This directory is a checkout of {repo}. Make the change this pull request describes. Do not commit."
 
 
@@ -276,6 +278,41 @@ def measure(repo, wts, runs):
     return fork, untouched, pairs
 
 
+def overlaps(run, out):
+    """Re-score a finished run: for each pair, the functions both branches changed (overlap.py, on a
+    copy of the run's store) and what git would do with the two changes. The store keeps at most
+    8,000 characters of a function's text if it was recorded before that cap was raised; such a text
+    is taken from the branch's file in the run instead, and only if it hashes to the recorded version."""
+    import relate
+    from premise import overlap, recorder
+    store = Path(tempfile.mkdtemp(prefix="premise-parallel-")) / "store"
+    shutil.copytree(run / "repo" / ".premise" / "store", store)   # never open the run's own store
+    conn = relate.connect(str(store), read_only=True)
+
+    def whole(text, digest, where, path):
+        if text is None or recorder.sha(text.encode()) == digest:
+            return text, "graph"
+        e = next((e for e in recorder.parse((run / where / path).read_bytes(), ".py", path)[0] if e["hash"] == digest), None)
+        return (e["text"], "files") if e else (text, "graph")
+
+    found = {}
+    for b in out["runs"]:
+        rows = [dict(r) for r in conn.execute(overlap.BY_BRANCH + overlap.QUERY, {"branch": b})]
+        for r in rows:
+            got = [whole(t, h, where, r["file"]) for t, h, where in
+                   zip((r["base"], r["mine"], r["theirs"]), r["hashes"], ("repo", f"wt-{b}", f"wt-{r['branch']}"))]
+            (r["base"], r["mine"], r["theirs"]) = [t for t, _ in got]
+            r["texts"] = "files" if any(w == "files" for _, w in got) else "graph"
+        for o in overlap.judge(rows):
+            found.setdefault(tuple(sorted((b, o["branch"]))), {})[o["symbol"]] = {
+                "symbol": o["symbol"], "verdict": o["verdict"], "texts": o["texts"], "merged": o["text"],
+                "conflicts": o["conflicts"]}
+    conn.close()
+    for x in out["pairs"]:
+        x["overlaps"] = list(found.get(tuple(x["pair"]), {}).values())
+    return out
+
+
 def report(out):
     """parallel.md from parallel.json."""
     url = f"https://github.com/{out['repo']}"
@@ -299,8 +336,20 @@ def report(out):
           f"{len(out['pairs'])} pairs: " + ", ".join(f"{k} {v}" for k, v in sorted(cls.items())) + ".",
           f"Premise's graph flagged {out['premise_flagged']}.", "",
           "\"x on y\" is `premise check` on branch x with branch y as its base. `touched` means x's recorded",
-          "edits rest on that function or class, y changed it, and its header (the parameters) did not change.", "",
-          "| Pair | Class | Premise flags it | Detail | What `premise check` reported |", "| --- | --- | --- | --- | --- |"]
+          "edits rest on that function or class, y changed it, and its header (the parameters) did not change.", ""]
+    both = [x for x in out["pairs"] if x.get("overlaps")]
+    if "overlaps" in out["pairs"][0]:
+        verdicts = Counter(o["verdict"] for x in both for o in x["overlaps"])
+        L += [f"Pairs whose branches both changed the same function (`bench/parallel.py --overlaps`, `premise/overlap.py`): "
+              f"{len(both)}, " + ", ".join(f"{v} function{'s' * (v != 1)} where git {VERDICT[k]}" for k, v in sorted(verdicts.items())) + ".",
+              "Run after the agents, on a copy of the store they recorded into. The store kept at most 8,000 characters of a",
+              "function's text then, so a text that was cut is taken from the branch's committed file, only if it hashes to the",
+              "recorded version (`texts: files` below).", ""]
+        for x in both:
+            for o in x["overlaps"]:
+                L.append(f"- {' and '.join(x['pair'])}: `{o['symbol']}`, git {VERDICT[o['verdict']]} (texts: {o['texts']})")
+        L.append("")
+    L += ["| Pair | Class | Premise flags it | Detail | What `premise check` reported |", "| --- | --- | --- | --- | --- |"]
     for x in out["pairs"]:
         said = "; ".join(f"{k}: {', '.join(f'`{s}`' for s in v['findings'] + v['breaks'])}"
                          for k, v in x["premise"].items() if v["findings"] or v["breaks"]) or "nothing"
@@ -347,9 +396,15 @@ def main():
     ap.add_argument("--dry", action="store_true", help="build everything and print the prompts; launch nothing")
     ap.add_argument("--check", action="store_true", help="offline self-test")
     ap.add_argument("--report", action="store_true", help="rewrite parallel.md from parallel.json")
+    ap.add_argument("--overlaps", nargs="?", const=RUN, type=Path, metavar="RUN",
+                    help="add to parallel.json the functions both branches of a pair changed, from the run's store; then --report")
     a = ap.parse_args()
     if a.check:
         return self_check()
+    if a.overlaps:
+        out = overlaps(a.overlaps, json.loads((RESULTS / "parallel.json").read_text()))
+        (RESULTS / "parallel.json").write_text(json.dumps(out, indent=1) + "\n")
+        return report(out)
     if a.report:
         return report(json.loads((RESULTS / "parallel.json").read_text()))
     p = plan()

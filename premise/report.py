@@ -12,7 +12,7 @@ from rich.padding import Padding
 from rich.syntax import Syntax
 from rich.text import Text
 
-from . import contract
+from . import contract, overlap
 from .check import BREAKING
 
 LANES = ["bright_white", "cyan", "magenta", "blue", "yellow"]
@@ -169,11 +169,35 @@ def render_breaks(result):
     return parts[parts[:1] == [Text("")]:]
 
 
+def render_overlaps(result):
+    """Functions this branch and another unmerged branch both changed, with what
+    git would do with the two changes. A list of renderables, empty if none."""
+    parts = []
+    for o in result.get("overlaps", []):
+        what = {"merges": "git would merge the two changes without a conflict, into a function neither branch has run",
+                "conflicts": "git will report a conflict in this function"}.get(o["verdict"]) or (
+            "a version is too long to be kept whole in the graph, so the merge cannot be previewed" if o["shared"]
+            else "the two branches started from different recorded versions, so the merge cannot be previewed")
+        parts += [Text.assemble(("! ", "bold yellow"), (o["name"] + "()", "bold"),
+                                f" in {o['file']} was changed on {result['branch']} and on branch {o['branch']}"),
+                  Text(f"  {what}", style="dim")]
+        if o["verdict"] == "merges":
+            parts.append(Padding(Syntax("\n".join(overlap.shown(o["text"])), "python", theme="ansi_dark",
+                                        background_color="default", word_wrap=True), (0, 0, 0, 4)))
+    return parts
+
+
 def render(result):
     """The whole report as one rich renderable."""
-    base, branch = result["base"], result["branch"]
     if result["error"]:
         return Text(f"! {result['error']}", style="yellow")
+    both = render_overlaps(result)
+    head = _render({**result, "findings": [f for f in result["findings"] if not f.get("overlap")]})
+    return Group(head, Text(""), *both) if both else head
+
+
+def _render(result):
+    base, branch = result["base"], result["branch"]
     mine = render_breaks(result)
     findings, resolved = result["findings"], result["resolved"]
     n, fixed, breaking = len(findings), len(resolved), result["breaking"]
@@ -304,12 +328,14 @@ def render_blame(result):
     return Group(*parts)
 
 
-def agent_message(result, findings, breaks=()):
+def agent_message(result, findings, breaks=(), overlaps=()):
     """Plain text for the agent at the end of its turn. Facts only; no stored prompt text.
     `findings` are this branch's edits that rest on code the base changed;
-    `breaks` are functions this branch changed that the base's new code calls."""
+    `breaks` are functions this branch changed that the base's new code calls;
+    `overlaps` are functions another branch has also changed (overlap.find)."""
     return "\n\n".join(filter(None, [findings and stale_message(result, findings),
-                                      breaks and breaks_message(result, breaks)]))
+                                      breaks and breaks_message(result, breaks),
+                                      overlaps and overlap.message(overlaps)]))
 
 
 def warn_message(rows):

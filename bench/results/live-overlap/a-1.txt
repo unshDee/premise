@@ -1,0 +1,26 @@
+  Grep {"pattern": "def convert_weights", "glob": "**/kernels.py", "output_mode": "content", "-A": 30}
+    -> kernels.py:6:def convert_weights(backend, weights, scale, input_dtype, group_size=GROUP_SIZE):
+kernels.py-7-    """Pack `weights` for `backend`. `input_dtype` selects the 8-bit activation path."""
+kernels.py-8-    packed = [round(w / scale) for w in weights]
+kernels.py-9-    if input_dtype == "int8":
+kernels.py-10-        packed = repack_int8(packed)
+kernels.py-11-    return {"backend": backend, "group_size": group_size, "weights": packed}
+kernels.py-12-
+kernels.py-13-
+kernels.py-14-def repack_int8(values):
+kernels.py-15-    """Shift signed values into the unsigned range the 8-bit path reads."
+  Edit {"replace_all": false, "file_path": "./wt-a/kernels.py", "old_string": "    packed = [round(w / scale) for w in weights]\n", "new_string": "    packed = [round(w / scale) for w in weights]\n    packed = [max(-127, min(127, v)) for v in packed]\n"}
+    -> The file ./wt-a/kernels.py has been updated successfully.
+
+ASSISTANT: I added the clamp in `kernels.py`, on the line right after the rounding in `convert_weights()`:
+
+```python
+packed = [round(w / scale) for w in weights]
+packed = [max(-127, min(127, v)) for v in packed]
+```
+
+The `int8` path is unaffected. `repack_int8` adds 128 to the clamped values, so they land in 1–255. I haven't run any code.
+
+The hook says branch `b` also edited `convert_weights()`. It added an `int4` path that calls `repack_int4`. Git would merge the two edits without a conflict, but the clamp would then run before `repack_int4` as well. A -127 to 127 clamp is much wider than a 4-bit range. If `repack_int4` expects values already limited to 4 bits, the merged function could pass it out-of-range values.
+
+I can't see `repack_int4` from this branch, so I haven't checked that. Before merging, look at what range it expects. If it needs 4-bit values, the clamp should apply only on the `int8` path or use a range that depends on the dtype. I can make that change if you want.

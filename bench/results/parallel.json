@@ -340,7 +340,8 @@
      "flagged": false
     }
    },
-   "premise_flagged": false
+   "premise_flagged": false,
+   "overlaps": []
   },
   {
    "pair": [
@@ -366,7 +367,8 @@
      "flagged": false
     }
    },
-   "premise_flagged": false
+   "premise_flagged": false,
+   "overlaps": []
   },
   {
    "pair": [
@@ -392,7 +394,8 @@
      "flagged": false
     }
    },
-   "premise_flagged": false
+   "premise_flagged": false,
+   "overlaps": []
   },
   {
    "pair": [
@@ -418,7 +421,8 @@
      "flagged": false
     }
    },
-   "premise_flagged": false
+   "premise_flagged": false,
+   "overlaps": []
   },
   {
    "pair": [
@@ -444,7 +448,8 @@
      "flagged": false
     }
    },
-   "premise_flagged": false
+   "premise_flagged": false,
+   "overlaps": []
   },
   {
    "pair": [
@@ -470,7 +475,8 @@
      "flagged": false
     }
    },
-   "premise_flagged": false
+   "premise_flagged": false,
+   "overlaps": []
   },
   {
    "pair": [
@@ -496,7 +502,8 @@
      "flagged": false
     }
    },
-   "premise_flagged": false
+   "premise_flagged": false,
+   "overlaps": []
   },
   {
    "pair": [
@@ -522,7 +529,8 @@
      "flagged": false
     }
    },
-   "premise_flagged": false
+   "premise_flagged": false,
+   "overlaps": []
   },
   {
    "pair": [
@@ -554,7 +562,16 @@
      "flagged": false
     }
    },
-   "premise_flagged": false
+   "premise_flagged": false,
+   "overlaps": [
+    {
+     "symbol": "vllm/v1/worker/gpu_worker.py#Worker._compile_or_warm_up_model",
+     "verdict": "merges",
+     "texts": "files",
+     "merged": "def _compile_or_warm_up_model(self) -> CompilationTimes:\n        if self.cache_config.enable_extensible_kv_cache:\n            # Track the transient peak of the warmup steps themselves; they\n            # reach shapes (spec-decode drafts, encoder batches) profiling\n            # does not, and `measure_kv_cache_blocks` keeps that peak free.\n            torch.accelerator.reset_peak_memory_stats(self.device)\n        warmup_sizes: list[int] = []\n\n        if (\n            self.vllm_config.compilation_config.mode == CompilationMode.VLLM_COMPILE\n            and has_compiled_submodule(self.model_runner.get_model())\n        ):\n            # warm up sizes that are not in cudagraph capture sizes,\n            # but users still want to compile for better performance,\n            # e.g. for the max-num-batched token size in chunked prefill.\n            compile_sizes = self.vllm_config.compilation_config.compile_sizes\n            warmup_sizes = compile_sizes.copy() if compile_sizes is not None else []  # type: ignore[assignment]\n            cg_capture_sizes: list[int] = []\n\n            if self.vllm_config.compilation_config.cudagraph_mode != CUDAGraphMode.NONE:\n                cg_sizes = self.vllm_config.compilation_config.cudagraph_capture_sizes\n                cg_capture_sizes = [] if cg_sizes is None else cg_sizes\n                warmup_sizes = [x for x in warmup_sizes if x not in cg_capture_sizes]\n\n            compile_ranges = self.vllm_config.compilation_config.get_compile_ranges()\n            # For each compile_range, if none of the batch sizes\n            # in warmup_sizes or cudagraph_capture_sizes are in the range,\n            # add the end of the range to ensure compilation/warmup.\n            all_sizes = set(cg_capture_sizes)\n            all_sizes.update([x for x in warmup_sizes if isinstance(x, int)])\n            for compile_range in compile_ranges:\n                if not any(x in compile_range for x in all_sizes):\n                    warmup_sizes.append(compile_range.end)\n\n        # We skip EPLB here since we don't want to record dummy metrics\n        for size in sorted(warmup_sizes, reverse=True):\n            logger.info(\"Compile and warming up model for size %d\", size)\n            self.model_runner._dummy_run(\n                size,\n                skip_eplb=True,\n                remove_lora=False,\n                randomize_inputs=self.randomize_dummy_inputs,\n            )\n        self.model_runner.maybe_remove_all_loras(self.model_runner.lora_config)\n\n        # Warmup and tune the kernels used during model execution before\n        # cuda graph capture.\n        kernel_warmup(self)\n\n        # An extensible KV cache is sized from the peak of these full-batch\n        # steps, so they also run when JIT warmup is off (enforce_eager).\n        if (\n            self.vllm_config.kernel_config.enable_jit_warmup\n            or self.cache_config.enable_extensible_kv_cache\n        ):\n            # A workspace resize after capture frees what the graphs point at.\n            warmup_kernels(self.model_runner, self.execute_model, self.sample_tokens)\n        if self.cache_config.enable_extensible_kv_cache:\n            run_kv_cache_sizing_warmup(\n                self.model_runner, self.execute_model, self.sample_tokens\n            )\n            # Measure before capture, whose persistent allocations would\n            # hide part of the peak from a later peak - current.\n            kv_cache = self.model_runner.extensible_kv_cache\n            assert kv_cache is not None\n            stats = torch.accelerator.memory_stats(self.device)\n            kv_cache.reserved_headroom_bytes = max(\n                kv_cache.reserved_headroom_bytes,\n                stats.get(\"allocated_bytes.all.peak\", 0)\n                - stats.get(\"allocated_bytes.all.current\", 0),\n            )\n            # Release the warmup's blocks so capture gets that memory. They\n            # hold dummy data, and capture only addresses the null block.\n            kv_cache.commit(1, shrink=True)\n\n        cuda_graph_memory_bytes = 0\n        if not self.model_config.enforce_eager:\n            with self._get_cudagraph_capture_context():\n                cuda_graph_memory_bytes = self.model_runner.capture_model()\n\n        # Compare actual vs estimated CUDA graph memory (if we did profiling)\n        if (\n            hasattr(self, \"cudagraph_memory_estimate\")\n            and self.cudagraph_memory_estimate > 0\n        ):\n            GiB = lambda b: round(b / GiB_bytes, 2)\n            diff = abs(cuda_graph_memory_bytes - self.cudagraph_memory_estimate)\n            logger.info(\n                \"CUDA graph pool memory: %s GiB (actual), %s GiB (estimated), \"\n                \"difference: %s GiB (%.1f%%).\",\n                GiB(cuda_graph_memory_bytes),\n                GiB(self.cudagraph_memory_estimate),\n                GiB(diff),\n                100 * diff / max(cuda_graph_memory_bytes, 1),\n            )\n\n        if self.cache_config.kv_cache_memory_bytes is None and hasattr(\n            self, \"peak_activation_memory\"\n        ):\n            # Suggests optimal kv cache memory size if we rely on\n            # memory_profiling to guess the kv cache memory size which\n            # provides peak_activation_memory and a few other memory\n            # consumption. `memory_profiling` does not consider\n            # CUDAGraph memory size and may not utilize all gpu memory.\n            # Users may want fine-grained control to specify kv cache\n            # memory size.\n\n            # empirically observed that the memory profiling may\n            # slightly underestimate the memory consumption.\n            # So leave a small buffer (=150MiB) to avoid OOM.\n            redundancy_buffer_memory = 150 * (1 << 20)\n\n            non_kv_cache_memory = (\n                self.total_consumed\n                + self.peak_activation_memory\n                + cuda_graph_memory_bytes\n            )\n            kv_cache_memory_bytes_to_gpu_limit = (\n                self.init_snapshot.free_memory\n                - non_kv_cache_memory\n                - redundancy_buffer_memory\n            )\n            kv_cache_memory_bytes_to_requested_limit = (\n                int(self.requested_memory)\n                - non_kv_cache_memory\n                - redundancy_buffer_memory\n            )\n\n            msg = (\n                f\"Free memory on device \"\n                f\"({format_gib(self.init_snapshot.free_memory)}/\"\n                f\"{format_gib(self.init_snapshot.total_memory)} GiB) on startup. \"\n                f\"Desired GPU memory utilization is \"\n                f\"({self.cache_config.resolved_gpu_memory_utilization}, \"\n                f\"{format_gib(self.requested_memory)} GiB). \"\n                f\"Actual usage is {format_gib(self.total_consumed)} \"\n                f\"GiB for consumed memory (weights + non-torch), \"\n                f\"{format_gib(self.peak_activation_memory)} GiB \"\n                f\"for peak activation, and {format_gib(cuda_graph_memory_bytes)} \"\n                f\"GiB for CUDAGraph memory. Replace gpu_memory_utilization \"\n                f\"config with `--kv-cache-memory=\"\n                f\"{kv_cache_memory_bytes_to_requested_limit}` \"\n                f\"({format_gib(kv_cache_memory_bytes_to_requested_limit)} GiB) to fit \"\n                f\"into requested memory, or `--kv-cache-memory=\"\n                f\"{kv_cache_memory_bytes_to_gpu_limit}` \"\n                f\"({format_gib(kv_cache_memory_bytes_to_gpu_limit)} GiB) to fully \"\n                f\"utilize gpu memory. Current kv cache memory in use is \"\n                f\"{format_gib(self.available_kv_cache_memory_bytes)} GiB.\"\n            )\n\n            logger.info(msg)\n\n            maybe_save_startup_plan(self, kv_cache_memory_bytes_to_requested_limit)\n\n        if not self.model_runner.is_pooling_model:\n            # Every PP rank runs an attention-bearing forward here, so lazily\n            # built attention state is ready before the sync check below.\n            max_num_reqs = min(\n                self.scheduler_config.max_num_seqs,\n                self.scheduler_config.max_num_batched_tokens,\n            )\n            # Take the hidden states from a dummy forward pass so they have\n            # the LM head's input size (e.g. OPT projects to a smaller size).\n            _, sample_hidden_states = self.model_runner._dummy_run(\n                num_tokens=max_num_reqs, skip_eplb=True\n            )\n            if get_pp_group().is_last_rank:\n                # Warm up the sampler and keep its max-batch buffers (e.g. the\n                # fp32 logits copy) cached after the empty_cache() in\n                # capture_model(), so later steps reuse them instead of\n                # reserving a new, larger block at each new batch size.\n                assert sample_hidden_states is not None\n                self.model_runner._dummy_sampler_run(hidden_states=sample_hidden_states)\n            del sample_hidden_states\n\n        # Reset the seed to ensure that the random state is not affected by\n        # the model initialization and profiling.\n        set_random_seed(\n            self.model_config.seed, self.parallel_config.data_parallel_index\n        )\n\n        # Eagerly trigger inductor's once-per-process lazy inits during\n        # warmup (rather than on a later compile cache-miss at runtime).\n        c_config = self.compilation_config\n        if c_config.mode != CompilationMode.NONE and c_config.backend == \"inductor\":\n            from vllm.compilation.compiler_interface import (\n                trigger_inductor_lazy_init,\n            )\n\n            trigger_inductor_lazy_init(self.device)\n\n        # All warmup is done \u2014 start monitoring for unexpected JIT\n        # compilations that would cause latency spikes during inference.\n        self._maybe_activate_jit_monitor()\n\n        # Freeze the worker heap so the GC won't scan static objects\n        # (model weights, KV caches, CUDA graphs) during inference.\n        freeze_gc_heap()\n        maybe_attach_gc_debug_callback()\n\n        # Warmup / first-compile is done \u2014 activate the `VLLM_GPU_SYNC_CHECK`\n        # gate so subsequent `execute_model` / `sample_tokens` calls enforce it.\n        enable_gpu_sync_check()\n\n        num_kv_blocks = None\n        if self.cache_config.enable_extensible_kv_cache:\n            kv_cache = self.model_runner.extensible_kv_cache\n            assert kv_cache is not None\n            # Every rank must size the KV cache identically.\n            num_kv_blocks = _min_across_ranks(\n                measure_kv_cache_blocks(\n                    kv_cache,\n                    self.vllm_config,\n                    self.device,\n                    init_free_memory=self.init_free_memory,\n                    requested_memory=int(self.requested_memory),\n                    explicit_utilization=self.cache_config.gpu_memory_utilization,\n                )\n            )\n\n        return CompilationTimes(\n            language_model=self.compilation_config.compilation_time,\n            encoder=self.compilation_config.encoder_compilation_time,\n            num_kv_blocks=num_kv_blocks,\n        )",
+     "conflicts": []
+    }
+   ]
   },
   {
    "pair": [
@@ -580,7 +597,8 @@
      "flagged": false
     }
    },
-   "premise_flagged": false
+   "premise_flagged": false,
+   "overlaps": []
   },
   {
    "pair": [
@@ -613,7 +631,16 @@
      "flagged": false
     }
    },
-   "premise_flagged": false
+   "premise_flagged": false,
+   "overlaps": [
+    {
+     "symbol": "vllm/v1/worker/gpu_worker.py#Worker._compile_or_warm_up_model",
+     "verdict": "merges",
+     "texts": "files",
+     "merged": "def _compile_or_warm_up_model(self) -> CompilationTimes:\n        if self.cache_config.enable_extensible_kv_cache:\n            # Track the transient peak of the warmup steps themselves; they\n            # reach shapes (spec-decode drafts, encoder batches) profiling\n            # does not, and `measure_kv_cache_blocks` keeps that peak free.\n            torch.accelerator.reset_peak_memory_stats(self.device)\n        warmup_sizes: list[int] = []\n\n        if (\n            self.vllm_config.compilation_config.mode == CompilationMode.VLLM_COMPILE\n            and has_compiled_submodule(self.model_runner.get_model())\n        ):\n            # warm up sizes that are not in cudagraph capture sizes,\n            # but users still want to compile for better performance,\n            # e.g. for the max-num-batched token size in chunked prefill.\n            compile_sizes = self.vllm_config.compilation_config.compile_sizes\n            warmup_sizes = compile_sizes.copy() if compile_sizes is not None else []  # type: ignore[assignment]\n            cg_capture_sizes: list[int] = []\n\n            if self.vllm_config.compilation_config.cudagraph_mode != CUDAGraphMode.NONE:\n                cg_sizes = self.vllm_config.compilation_config.cudagraph_capture_sizes\n                cg_capture_sizes = [] if cg_sizes is None else cg_sizes\n                warmup_sizes = [x for x in warmup_sizes if x not in cg_capture_sizes]\n\n            compile_ranges = self.vllm_config.compilation_config.get_compile_ranges()\n            # For each compile_range, if none of the batch sizes\n            # in warmup_sizes or cudagraph_capture_sizes are in the range,\n            # add the end of the range to ensure compilation/warmup.\n            all_sizes = set(cg_capture_sizes)\n            all_sizes.update([x for x in warmup_sizes if isinstance(x, int)])\n            for compile_range in compile_ranges:\n                if not any(x in compile_range for x in all_sizes):\n                    warmup_sizes.append(compile_range.end)\n\n        # We skip EPLB here since we don't want to record dummy metrics\n        for size in sorted(warmup_sizes, reverse=True):\n            logger.info(\"Compile and warming up model for size %d\", size)\n            self.model_runner._dummy_run(\n                size,\n                skip_eplb=True,\n                remove_lora=False,\n                randomize_inputs=self.randomize_dummy_inputs,\n            )\n        self.model_runner.maybe_remove_all_loras(self.model_runner.lora_config)\n\n        # Warmup and tune the kernels used during model execution before\n        # cuda graph capture.\n        kernel_warmup(self)\n\n        # An extensible KV cache is sized from the peak of these full-batch\n        # steps, so they also run when JIT warmup is off (enforce_eager).\n        if (\n            self.vllm_config.kernel_config.enable_jit_warmup\n            or self.cache_config.enable_extensible_kv_cache\n        ):\n            # A workspace resize after capture frees what the graphs point at.\n            warmup_kernels(self.model_runner, self.execute_model, self.sample_tokens)\n        if self.cache_config.enable_extensible_kv_cache:\n            run_kv_cache_sizing_warmup(\n                self.model_runner, self.execute_model, self.sample_tokens\n            )\n            # Measure before capture, whose persistent allocations would\n            # hide part of the peak from a later peak - current.\n            kv_cache = self.model_runner.extensible_kv_cache\n            assert kv_cache is not None\n            stats = torch.accelerator.memory_stats(self.device)\n            kv_cache.reserved_headroom_bytes = max(\n                kv_cache.reserved_headroom_bytes,\n                self._pre_autotune_transient_bytes,\n                stats.get(\"allocated_bytes.all.peak\", 0)\n                - stats.get(\"allocated_bytes.all.current\", 0),\n            )\n\n        cuda_graph_memory_bytes = 0\n        if not self.model_config.enforce_eager:\n            with self._get_cudagraph_capture_context():\n                cuda_graph_memory_bytes = self.model_runner.capture_model()\n\n        # Compare actual vs estimated CUDA graph memory (if we did profiling)\n        if (\n            hasattr(self, \"cudagraph_memory_estimate\")\n            and self.cudagraph_memory_estimate > 0\n        ):\n            GiB = lambda b: round(b / GiB_bytes, 2)\n            diff = abs(cuda_graph_memory_bytes - self.cudagraph_memory_estimate)\n            logger.info(\n                \"CUDA graph pool memory: %s GiB (actual), %s GiB (estimated), \"\n                \"difference: %s GiB (%.1f%%).\",\n                GiB(cuda_graph_memory_bytes),\n                GiB(self.cudagraph_memory_estimate),\n                GiB(diff),\n                100 * diff / max(cuda_graph_memory_bytes, 1),\n            )\n\n        if self.cache_config.kv_cache_memory_bytes is None and hasattr(\n            self, \"peak_activation_memory\"\n        ):\n            # Suggests optimal kv cache memory size if we rely on\n            # memory_profiling to guess the kv cache memory size which\n            # provides peak_activation_memory and a few other memory\n            # consumption. `memory_profiling` does not consider\n            # CUDAGraph memory size and may not utilize all gpu memory.\n            # Users may want fine-grained control to specify kv cache\n            # memory size.\n\n            # empirically observed that the memory profiling may\n            # slightly underestimate the memory consumption.\n            # So leave a small buffer (=150MiB) to avoid OOM.\n            redundancy_buffer_memory = 150 * (1 << 20)\n\n            non_kv_cache_memory = (\n                self.total_consumed\n                + self.peak_activation_memory\n                + cuda_graph_memory_bytes\n            )\n            kv_cache_memory_bytes_to_gpu_limit = (\n                self.init_snapshot.free_memory\n                - non_kv_cache_memory\n                - redundancy_buffer_memory\n            )\n            kv_cache_memory_bytes_to_requested_limit = (\n                int(self.requested_memory)\n                - non_kv_cache_memory\n                - redundancy_buffer_memory\n            )\n\n            msg = (\n                f\"Free memory on device \"\n                f\"({format_gib(self.init_snapshot.free_memory)}/\"\n                f\"{format_gib(self.init_snapshot.total_memory)} GiB) on startup. \"\n                f\"Desired GPU memory utilization is \"\n                f\"({self.cache_config.resolved_gpu_memory_utilization}, \"\n                f\"{format_gib(self.requested_memory)} GiB). \"\n                f\"Actual usage is {format_gib(self.total_consumed)} \"\n                f\"GiB for consumed memory (weights + non-torch), \"\n                f\"{format_gib(self.peak_activation_memory)} GiB \"\n                f\"for peak activation, and {format_gib(cuda_graph_memory_bytes)} \"\n                f\"GiB for CUDAGraph memory. Replace gpu_memory_utilization \"\n                f\"config with `--kv-cache-memory=\"\n                f\"{kv_cache_memory_bytes_to_requested_limit}` \"\n                f\"({format_gib(kv_cache_memory_bytes_to_requested_limit)} GiB) to fit \"\n                f\"into requested memory, or `--kv-cache-memory=\"\n                f\"{kv_cache_memory_bytes_to_gpu_limit}` \"\n                f\"({format_gib(kv_cache_memory_bytes_to_gpu_limit)} GiB) to fully \"\n                f\"utilize gpu memory. Current kv cache memory in use is \"\n                f\"{format_gib(self.available_kv_cache_memory_bytes)} GiB.\"\n            )\n\n            logger.info(msg)\n\n            maybe_save_startup_plan(self, kv_cache_memory_bytes_to_requested_limit)\n\n        if not self.model_runner.is_pooling_model:\n            # Every PP rank runs an attention-bearing forward here, so lazily\n            # built attention state is ready before the sync check below.\n            max_num_reqs = min(\n                self.scheduler_config.max_num_seqs,\n                self.scheduler_config.max_num_batched_tokens,\n            )\n            # Take the hidden states from a dummy forward pass so they have\n            # the LM head's input size (e.g. OPT projects to a smaller size).\n            _, sample_hidden_states = self.model_runner._dummy_run(\n                num_tokens=max_num_reqs, skip_eplb=True\n            )\n            if get_pp_group().is_last_rank:\n                # Warm up the sampler and keep its max-batch buffers (e.g. the\n                # fp32 logits copy) cached after the empty_cache() in\n                # capture_model(), so later steps reuse them instead of\n                # reserving a new, larger block at each new batch size.\n                assert sample_hidden_states is not None\n                self.model_runner._dummy_sampler_run(hidden_states=sample_hidden_states)\n            del sample_hidden_states\n\n        # Reset the seed to ensure that the random state is not affected by\n        # the model initialization and profiling.\n        set_random_seed(\n            self.model_config.seed, self.parallel_config.data_parallel_index\n        )\n\n        # Eagerly trigger inductor's once-per-process lazy inits during\n        # warmup (rather than on a later compile cache-miss at runtime).\n        c_config = self.compilation_config\n        if c_config.mode != CompilationMode.NONE and c_config.backend == \"inductor\":\n            from vllm.compilation.compiler_interface import (\n                trigger_inductor_lazy_init,\n            )\n\n            trigger_inductor_lazy_init(self.device)\n\n        # All warmup is done \u2014 start monitoring for unexpected JIT\n        # compilations that would cause latency spikes during inference.\n        self._maybe_activate_jit_monitor()\n\n        # Freeze the worker heap so the GC won't scan static objects\n        # (model weights, KV caches, CUDA graphs) during inference.\n        freeze_gc_heap()\n        maybe_attach_gc_debug_callback()\n\n        # Warmup / first-compile is done \u2014 activate the `VLLM_GPU_SYNC_CHECK`\n        # gate so subsequent `execute_model` / `sample_tokens` calls enforce it.\n        enable_gpu_sync_check()\n\n        num_kv_blocks = None\n        if self.cache_config.enable_extensible_kv_cache:\n            kv_cache = self.model_runner.extensible_kv_cache\n            assert kv_cache is not None\n            # Every rank must size the KV cache identically.\n            num_kv_blocks = _min_across_ranks(\n                measure_kv_cache_blocks(\n                    kv_cache,\n                    self.vllm_config,\n                    self.device,\n                    init_free_memory=self.init_free_memory,\n                    requested_memory=int(self.requested_memory),\n                    explicit_utilization=self.cache_config.gpu_memory_utilization,\n                )\n            )\n\n        return CompilationTimes(\n            language_model=self.compilation_config.compilation_time,\n            encoder=self.compilation_config.encoder_compilation_time,\n            num_kv_blocks=num_kv_blocks,\n        )",
+     "conflicts": []
+    }
+   ]
   },
   {
    "pair": [
@@ -639,7 +666,8 @@
      "flagged": false
     }
    },
-   "premise_flagged": false
+   "premise_flagged": false,
+   "overlaps": []
   },
   {
    "pair": [
@@ -665,7 +693,8 @@
      "flagged": false
     }
    },
-   "premise_flagged": false
+   "premise_flagged": false,
+   "overlaps": []
   },
   {
    "pair": [
@@ -691,7 +720,8 @@
      "flagged": false
     }
    },
-   "premise_flagged": false
+   "premise_flagged": false,
+   "overlaps": []
   },
   {
    "pair": [
@@ -717,7 +747,8 @@
      "flagged": false
     }
    },
-   "premise_flagged": false
+   "premise_flagged": false,
+   "overlaps": []
   },
   {
    "pair": [
@@ -743,7 +774,8 @@
      "flagged": false
     }
    },
-   "premise_flagged": false
+   "premise_flagged": false,
+   "overlaps": []
   },
   {
    "pair": [
@@ -769,7 +801,8 @@
      "flagged": false
     }
    },
-   "premise_flagged": false
+   "premise_flagged": false,
+   "overlaps": []
   },
   {
    "pair": [
@@ -795,7 +828,8 @@
      "flagged": false
     }
    },
-   "premise_flagged": false
+   "premise_flagged": false,
+   "overlaps": []
   },
   {
    "pair": [
@@ -821,7 +855,8 @@
      "flagged": false
     }
    },
-   "premise_flagged": false
+   "premise_flagged": false,
+   "overlaps": []
   },
   {
    "pair": [
@@ -854,7 +889,16 @@
      "flagged": false
     }
    },
-   "premise_flagged": false
+   "premise_flagged": false,
+   "overlaps": [
+    {
+     "symbol": "vllm/v1/worker/gpu_worker.py#Worker._compile_or_warm_up_model",
+     "verdict": "merges",
+     "texts": "files",
+     "merged": "def _compile_or_warm_up_model(self) -> CompilationTimes:\n        if self.cache_config.enable_extensible_kv_cache:\n            # Track the transient peak of the warmup steps themselves; they\n            # reach shapes (spec-decode drafts, encoder batches) profiling\n            # does not, and `measure_kv_cache_blocks` keeps that peak free.\n            torch.accelerator.reset_peak_memory_stats(self.device)\n        warmup_sizes: list[int] = []\n\n        if (\n            self.vllm_config.compilation_config.mode == CompilationMode.VLLM_COMPILE\n            and has_compiled_submodule(self.model_runner.get_model())\n        ):\n            # warm up sizes that are not in cudagraph capture sizes,\n            # but users still want to compile for better performance,\n            # e.g. for the max-num-batched token size in chunked prefill.\n            compile_sizes = self.vllm_config.compilation_config.compile_sizes\n            warmup_sizes = compile_sizes.copy() if compile_sizes is not None else []  # type: ignore[assignment]\n            cg_capture_sizes: list[int] = []\n\n            if self.vllm_config.compilation_config.cudagraph_mode != CUDAGraphMode.NONE:\n                cg_sizes = self.vllm_config.compilation_config.cudagraph_capture_sizes\n                cg_capture_sizes = [] if cg_sizes is None else cg_sizes\n                warmup_sizes = [x for x in warmup_sizes if x not in cg_capture_sizes]\n\n            compile_ranges = self.vllm_config.compilation_config.get_compile_ranges()\n            # For each compile_range, if none of the batch sizes\n            # in warmup_sizes or cudagraph_capture_sizes are in the range,\n            # add the end of the range to ensure compilation/warmup.\n            all_sizes = set(cg_capture_sizes)\n            all_sizes.update([x for x in warmup_sizes if isinstance(x, int)])\n            for compile_range in compile_ranges:\n                if not any(x in compile_range for x in all_sizes):\n                    warmup_sizes.append(compile_range.end)\n\n        # We skip EPLB here since we don't want to record dummy metrics\n        for size in sorted(warmup_sizes, reverse=True):\n            logger.info(\"Compile and warming up model for size %d\", size)\n            self.model_runner._dummy_run(\n                size,\n                skip_eplb=True,\n                remove_lora=False,\n                randomize_inputs=self.randomize_dummy_inputs,\n            )\n        self.model_runner.maybe_remove_all_loras(self.model_runner.lora_config)\n\n        # Warmup and tune the kernels used during model execution before\n        # cuda graph capture.\n        kernel_warmup(self)\n\n        # An extensible KV cache is sized from the peak of these full-batch\n        # steps, so they also run when JIT warmup is off (enforce_eager).\n        if (\n            self.vllm_config.kernel_config.enable_jit_warmup\n            or self.cache_config.enable_extensible_kv_cache\n        ):\n            # A workspace resize after capture frees what the graphs point at.\n            warmup_kernels(self.model_runner, self.execute_model, self.sample_tokens)\n        if self.cache_config.enable_extensible_kv_cache:\n            run_kv_cache_sizing_warmup(\n                self.model_runner, self.execute_model, self.sample_tokens\n            )\n            # Measure before capture, whose persistent allocations would\n            # hide part of the peak from a later peak - current.\n            kv_cache = self.model_runner.extensible_kv_cache\n            assert kv_cache is not None\n            stats = torch.accelerator.memory_stats(self.device)\n            kv_cache.reserved_headroom_bytes = max(\n                kv_cache.reserved_headroom_bytes,\n                self._pre_autotune_transient_bytes,\n                stats.get(\"allocated_bytes.all.peak\", 0)\n                - stats.get(\"allocated_bytes.all.current\", 0),\n            )\n            # Release the warmup's blocks so capture gets that memory. They\n            # hold dummy data, and capture only addresses the null block.\n            kv_cache.commit(1, shrink=True)\n\n        cuda_graph_memory_bytes = 0\n        if not self.model_config.enforce_eager:\n            with self._get_cudagraph_capture_context():\n                cuda_graph_memory_bytes = self.model_runner.capture_model()\n\n        # Compare actual vs estimated CUDA graph memory (if we did profiling)\n        if (\n            hasattr(self, \"cudagraph_memory_estimate\")\n            and self.cudagraph_memory_estimate > 0\n        ):\n            GiB = lambda b: round(b / GiB_bytes, 2)\n            diff = abs(cuda_graph_memory_bytes - self.cudagraph_memory_estimate)\n            logger.info(\n                \"CUDA graph pool memory: %s GiB (actual), %s GiB (estimated), \"\n                \"difference: %s GiB (%.1f%%).\",\n                GiB(cuda_graph_memory_bytes),\n                GiB(self.cudagraph_memory_estimate),\n                GiB(diff),\n                100 * diff / max(cuda_graph_memory_bytes, 1),\n            )\n\n        if self.cache_config.kv_cache_memory_bytes is None and hasattr(\n            self, \"peak_activation_memory\"\n        ):\n            # Suggests optimal kv cache memory size if we rely on\n            # memory_profiling to guess the kv cache memory size which\n            # provides peak_activation_memory and a few other memory\n            # consumption. `memory_profiling` does not consider\n            # CUDAGraph memory size and may not utilize all gpu memory.\n            # Users may want fine-grained control to specify kv cache\n            # memory size.\n\n            # empirically observed that the memory profiling may\n            # slightly underestimate the memory consumption.\n            # So leave a small buffer (=150MiB) to avoid OOM.\n            redundancy_buffer_memory = 150 * (1 << 20)\n\n            non_kv_cache_memory = (\n                self.total_consumed\n                + self.peak_activation_memory\n                + cuda_graph_memory_bytes\n            )\n            kv_cache_memory_bytes_to_gpu_limit = (\n                self.init_snapshot.free_memory\n                - non_kv_cache_memory\n                - redundancy_buffer_memory\n            )\n            kv_cache_memory_bytes_to_requested_limit = (\n                int(self.requested_memory)\n                - non_kv_cache_memory\n                - redundancy_buffer_memory\n            )\n\n            msg = (\n                f\"Free memory on device \"\n                f\"({format_gib(self.init_snapshot.free_memory)}/\"\n                f\"{format_gib(self.init_snapshot.total_memory)} GiB) on startup. \"\n                f\"Desired GPU memory utilization is \"\n                f\"({self.cache_config.resolved_gpu_memory_utilization}, \"\n                f\"{format_gib(self.requested_memory)} GiB). \"\n                f\"Actual usage is {format_gib(self.total_consumed)} \"\n                f\"GiB for consumed memory (weights + non-torch), \"\n                f\"{format_gib(self.peak_activation_memory)} GiB \"\n                f\"for peak activation, and {format_gib(cuda_graph_memory_bytes)} \"\n                f\"GiB for CUDAGraph memory. Replace gpu_memory_utilization \"\n                f\"config with `--kv-cache-memory=\"\n                f\"{kv_cache_memory_bytes_to_requested_limit}` \"\n                f\"({format_gib(kv_cache_memory_bytes_to_requested_limit)} GiB) to fit \"\n                f\"into requested memory, or `--kv-cache-memory=\"\n                f\"{kv_cache_memory_bytes_to_gpu_limit}` \"\n                f\"({format_gib(kv_cache_memory_bytes_to_gpu_limit)} GiB) to fully \"\n                f\"utilize gpu memory. Current kv cache memory in use is \"\n                f\"{format_gib(self.available_kv_cache_memory_bytes)} GiB.\"\n            )\n\n            logger.info(msg)\n\n            maybe_save_startup_plan(self, kv_cache_memory_bytes_to_requested_limit)\n\n        if not self.model_runner.is_pooling_model:\n            # Every PP rank runs an attention-bearing forward here, so lazily\n            # built attention state is ready before the sync check below.\n            max_num_reqs = min(\n                self.scheduler_config.max_num_seqs,\n                self.scheduler_config.max_num_batched_tokens,\n            )\n            # Take the hidden states from a dummy forward pass so they have\n            # the LM head's input size (e.g. OPT projects to a smaller size).\n            _, sample_hidden_states = self.model_runner._dummy_run(\n                num_tokens=max_num_reqs, skip_eplb=True\n            )\n            if get_pp_group().is_last_rank:\n                # Warm up the sampler and keep its max-batch buffers (e.g. the\n                # fp32 logits copy) cached after the empty_cache() in\n                # capture_model(), so later steps reuse them instead of\n                # reserving a new, larger block at each new batch size.\n                assert sample_hidden_states is not None\n                self.model_runner._dummy_sampler_run(hidden_states=sample_hidden_states)\n            del sample_hidden_states\n\n        # Reset the seed to ensure that the random state is not affected by\n        # the model initialization and profiling.\n        set_random_seed(\n            self.model_config.seed, self.parallel_config.data_parallel_index\n        )\n\n        # Eagerly trigger inductor's once-per-process lazy inits during\n        # warmup (rather than on a later compile cache-miss at runtime).\n        c_config = self.compilation_config\n        if c_config.mode != CompilationMode.NONE and c_config.backend == \"inductor\":\n            from vllm.compilation.compiler_interface import (\n                trigger_inductor_lazy_init,\n            )\n\n            trigger_inductor_lazy_init(self.device)\n\n        # All warmup is done \u2014 start monitoring for unexpected JIT\n        # compilations that would cause latency spikes during inference.\n        self._maybe_activate_jit_monitor()\n\n        # Freeze the worker heap so the GC won't scan static objects\n        # (model weights, KV caches, CUDA graphs) during inference.\n        freeze_gc_heap()\n        maybe_attach_gc_debug_callback()\n\n        # Warmup / first-compile is done \u2014 activate the `VLLM_GPU_SYNC_CHECK`\n        # gate so subsequent `execute_model` / `sample_tokens` calls enforce it.\n        enable_gpu_sync_check()\n\n        num_kv_blocks = None\n        if self.cache_config.enable_extensible_kv_cache:\n            kv_cache = self.model_runner.extensible_kv_cache\n            assert kv_cache is not None\n            # Every rank must size the KV cache identically.\n            num_kv_blocks = _min_across_ranks(\n                measure_kv_cache_blocks(\n                    kv_cache,\n                    self.vllm_config,\n                    self.device,\n                    init_free_memory=self.init_free_memory,\n                    requested_memory=int(self.requested_memory),\n                )\n            )\n\n        return CompilationTimes(\n            language_model=self.compilation_config.compilation_time,\n            encoder=self.compilation_config.encoder_compilation_time,\n            num_kv_blocks=num_kv_blocks,\n        )",
+     "conflicts": []
+    }
+   ]
   },
   {
    "pair": [
@@ -880,7 +924,8 @@
      "flagged": false
     }
    },
-   "premise_flagged": false
+   "premise_flagged": false,
+   "overlaps": []
   },
   {
    "pair": [
@@ -906,7 +951,8 @@
      "flagged": false
     }
    },
-   "premise_flagged": false
+   "premise_flagged": false,
+   "overlaps": []
   },
   {
    "pair": [
@@ -932,7 +978,8 @@
      "flagged": false
     }
    },
-   "premise_flagged": false
+   "premise_flagged": false,
+   "overlaps": []
   },
   {
    "pair": [
@@ -958,7 +1005,8 @@
      "flagged": false
     }
    },
-   "premise_flagged": false
+   "premise_flagged": false,
+   "overlaps": []
   },
   {
    "pair": [
@@ -984,7 +1032,8 @@
      "flagged": false
     }
    },
-   "premise_flagged": false
+   "premise_flagged": false,
+   "overlaps": []
   },
   {
    "pair": [
@@ -1010,7 +1059,8 @@
      "flagged": false
     }
    },
-   "premise_flagged": false
+   "premise_flagged": false,
+   "overlaps": []
   },
   {
    "pair": [
@@ -1036,7 +1086,8 @@
      "flagged": false
     }
    },
-   "premise_flagged": false
+   "premise_flagged": false,
+   "overlaps": []
   },
   {
    "pair": [
@@ -1062,7 +1113,8 @@
      "flagged": false
     }
    },
-   "premise_flagged": false
+   "premise_flagged": false,
+   "overlaps": []
   }
  ],
  "cost": 1.4039202,

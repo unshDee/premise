@@ -25,6 +25,10 @@ import relate
 T0 = time.perf_counter()
 RETRY_DEADLINE_S = 10.0
 TEXT_CAP = 8000
+# A function's text is kept up to this, so two branches' changes to it can be
+# merged from the graph (overlap.py). Classes and module code keep TEXT_CAP.
+# ponytail: a longer function is cut, and its merge preview says `unknown`.
+FUNCTION_CAP = 64000
 
 SCHEMA = [f"CREATE CONSTRAINT FOR (n:{label}) REQUIRE n.{key} IS UNIQUE" for label, key in (
     ("Session", "id"), ("Prompt", "id"), ("ToolCall", "id"), ("Symbol", "key"),
@@ -117,11 +121,11 @@ def parse(src, suffix, rel):
     src = src.replace(b"\r\n", b"\n")
     lines = src.count(b"\n") + 1
 
-    def entry(name, start, end, digest, sig, kind, calls=(), text=b""):
+    def entry(name, start, end, digest, sig, kind, calls=(), text=b"", cap=TEXT_CAP):
         return {"skey": f"{rel}#{name}", "vkey": f"{rel}#{name}@{digest}", "path": rel,
                 "name": name, "leaf": name.rsplit(".", 1)[-1], "hash": digest, "sig": sig,
                 "start": start, "end": end, "kind": kind, "calls": sorted(calls),
-                "text": text.decode(errors="replace")[:TEXT_CAP]}
+                "text": text.decode(errors="replace")[:cap]}
 
     whole_file = [entry("<file>", 1, lines, sha(src), sha(src), "file")]
     if suffix != ".py":
@@ -198,7 +202,8 @@ def parse(src, suffix, rel):
                 # Signature = decorators + header, whitespace-insensitive.
                 header = b" ".join(src[c.start_byte:body.start_byte].split())
                 e = entry(name, c.start_point[0] + 1, c.end_point[0] + 1, sha(c.text),
-                          sha(header), "symbol", scan(c, set(), imports["binds"].setdefault(name, {})), c.text)
+                          sha(header), "symbol", scan(c, set(), imports["binds"].setdefault(name, {})), c.text,
+                          FUNCTION_CAP if d.type == "function_definition" else TEXT_CAP)
                 out.append(e)
                 walk(body, name + ".")
                 if d.type == "class_definition":  # calling a class calls __init__
@@ -391,9 +396,10 @@ def statements(p, root, branch):
 
 
 def tell(root, branch, p, decision="block", since=0):
-    """At the end of a turn, hand the agent any breaking stale edit, and any
-    function it changed that new code on the base still calls the old way,
-    that it has not been told about.
+    """At the end of a turn, hand the agent any breaking stale edit, any
+    function it changed that new code on the base still calls the old way, and
+    any function it changed that another branch has changed since (git would
+    combine the two or report a conflict), that it has not been told about.
 
     A Stop hook that prints {"decision": "block", "reason": ...} keeps a Claude
     Code agent working with `reason` as feedback; agy spells it "continue".
@@ -411,11 +417,12 @@ def tell(root, branch, p, decision="block", since=0):
         said = {(r["symbol"], r["caller"]) for r in check.read(root, check.WARNED_THIS_TURN, {
             "sid": p.get("session_id"), "since": since})} if result["untold_breaks"] else set()
         breaks = [f for f in result["untold_breaks"] if (f["symbol"], f["ckey"]) not in said]
-        reason = report.agent_message(result, result["untold"], breaks) if result["untold"] or breaks else ""
+        both = result["untold_overlaps"]  # another branch changed a function this one changed, since this one's edit
+        reason = report.agent_message(result, result["untold"], breaks, both) if result["untold"] or breaks or both else ""
         if os.environ.get("PREMISE_TEAM"):  # the graph every machine pushes to; see team.py
             try:
                 from . import team
-                known = {f["symbol"] for f in [*result["untold"], *breaks]}
+                known = {f["symbol"] for f in [*result["untold"], *breaks, *both]}
                 reason = "\n\n".join(x for x in (reason, team.untold(
                     store_path(git_context(Path(root))[1]), os.environ["PREMISE_TEAM"], branch, known)) if x)
             except Exception as e:  # an unreachable shared graph must not cost the local message
@@ -428,26 +435,36 @@ def tell(root, branch, p, decision="block", since=0):
     return False
 
 
-def warn(conn, root, edits):
+def warn(conn, root, edits, branch, replaced):
     """Right after an edit, tell the agent about callers on other branches that
-    rest on what it just replaced and that the change could break (check.warn).
+    rest on what it just replaced and that the change could break (check.warn),
+    and about functions in `replaced` (symbol keys) that another branch has also
+    changed since both started from the same version (overlap.find).
 
     The edit has already happened and is recorded and committed. A PostToolUse
     hook's hookSpecificOutput.additionalContext reaches the model next to the
     tool result without blocking anything; Codex documents the same shape. Best
     effort: any failure is logged and the hook stays silent.
-    Returns what to log: the number of callers told, or the error.
+    Returns what to log: the number of callers and functions told, or the error.
     """
     try:
         from . import check
         rows = check.warn(conn, root, edits, os.environ.get("PREMISE_BASE", "main"))
-        if not rows:
+        both = []
+        if replaced:
+            from . import overlap
+            both = [r for r in overlap.find(conn, root, branch, replaced, untold=True) if r["verdict"] != "unknown"]
+        if not rows and not both:
             return 0
+        if both:
+            overlap.record(conn, both)
         conn.commit()
-        from . import report  # rich costs ~17 ms to import: only when there is something to say
-        print(json.dumps({"hookSpecificOutput": {"hookEventName": "PostToolUse",
-                                                 "additionalContext": report.warn_message(rows)}}))
-        return len(rows)
+        said = overlap.message(both) if both else ""
+        if rows:
+            from . import report  # rich costs ~17 ms to import: only when there is something to say
+            said = "\n\n".join(filter(None, [report.warn_message(rows), said]))
+        print(json.dumps({"hookSpecificOutput": {"hookEventName": "PostToolUse", "additionalContext": said}}))
+        return len(rows) + len(both)
     except Exception as e:
         print(f"premise warn: {type(e).__name__}: {e}", file=sys.stderr)
         return f"{type(e).__name__}: {e}"
@@ -661,7 +678,10 @@ def main():
             conn.commit()  # durable here: the WAL is fsync'd on commit
             warned = None
             if event == "PostToolUse" and not agy and tool != "Read" and os.environ.get("PREMISE_TELL") != "0":
-                warned = warn(conn, root, [c["tool_use_id"] for c in calls])
+                # Functions this call replaced: only then can another branch have changed the same one.
+                replaced = [y["skey"] for text, params in todo if text == LINK % "REPLACED"
+                            for y in params["syms"] if not y["name"].startswith("<")]
+                warned = warn(conn, root, [c["tool_use_id"] for c in calls], branch, replaced)
             # Skip close(): its checkpoint costs ~45 ms and holds the writer lock.
             # The Stop hook and `premise check` checkpoint instead.
             log(warned)

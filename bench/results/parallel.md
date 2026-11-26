@@ -39,6 +39,15 @@ Premise's graph flagged 0.
 "x on y" is `premise check` on branch x with branch y as its base. `touched` means x's recorded
 edits rest on that function or class, y changed it, and its header (the parameters) did not change.
 
+Pairs whose branches both changed the same function (`bench/parallel.py --overlaps`, `premise/overlap.py`): 3, 3 functions where git merges the two changes without a conflict.
+Run after the agents, on a copy of the store they recorded into. The store kept at most 8,000 characters of a
+function's text then, so a text that was cut is taken from the branch's committed file, only if it hashes to the
+recorded version (`texts: files` below).
+
+- t2 and t4: `vllm/v1/worker/gpu_worker.py#Worker._compile_or_warm_up_model`, git merges the two changes without a conflict (texts: files)
+- t2 and t6: `vllm/v1/worker/gpu_worker.py#Worker._compile_or_warm_up_model`, git merges the two changes without a conflict (texts: files)
+- t4 and t6: `vllm/v1/worker/gpu_worker.py#Worker._compile_or_warm_up_model`, git merges the two changes without a conflict (texts: files)
+
 | Pair | Class | Premise flags it | Detail | What `premise check` reported |
 | --- | --- | --- | --- | --- |
 | t1 and t2 | unrelated | no | - | nothing |

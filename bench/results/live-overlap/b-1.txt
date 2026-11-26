@@ -1,0 +1,42 @@
+  Grep {"pattern": "convert_weights|repack_", "output_mode": "content"}
+    -> kernels.py:6:def convert_weights(backend, weights, scale, input_dtype, group_size=GROUP_SIZE):
+kernels.py:10:        packed = repack_int8(packed)
+kernels.py:14:def repack_int8(values):
+loader.py:1:from kernels import convert_weights
+loader.py:5:    return convert_weights("marlin", layer["weights"], layer["scale"], input_dtype=None)
+export.py:1:from kernels import convert_weights, describe
+export.py:5:    packed = convert_weights("marlin", layer["weights"], layer["scale"], input_dtype=None)
+benchmark.py:1:from kernels import convert_weights
+benchmark.py:5:    return [convert_weights("marlin", x
+  Glob {"pattern": "**/kernels.py"}
+    -> kernels.py
+  Read {"file_path": "./wt-b/kernels.py"}
+    -> 1	"""Packs quantized expert weights into the layout each kernel reads."""
+2	
+3	GROUP_SIZE = 128
+4	
+5	
+6	def convert_weights(backend, weights, scale, input_dtype, group_size=GROUP_SIZE):
+7	    """Pack `weights` for `backend`. `input_dtype` selects the 8-bit activation path."""
+8	    packed = [round(w / scale) for w in weights]
+9	    if input_dtype == "int8":
+10	        packed = repack_int8(packed)
+11	    return {"backend": backend, "group_size": group_size, "weights": packed}
+12	
+13	
+14	def repack_int8(values):
+15	    """Shift signed values into the unsigned range the 8-bit path reads."""
+16	  
+  Edit {"replace_all": false, "file_path": "./wt-b/kernels.py", "old_string": "        packed = repack_int8(packed)\n    return", "new_string": "        packed = repack_int8(packed)\n    elif input_dtype == \"int4\":\n        packed = repack_int4(packed)\n    return"}
+    -> The file ./wt-b/kernels.py has been updated successfully. (file state is current in your context — no need to Read it back)
+  Edit {"replace_all": false, "file_path": "./wt-b/kernels.py", "old_string": "def pack_factor(", "new_string": "def repack_int4(values):\n    \"\"\"Shift signed values into the unsigned range the 4-bit path reads.\"\"\"\n    return [v + 8 for v in values]\n\n\ndef pack_factor("}
+    -> The file ./wt-b/kernels.py has been updated successfully. (file state is current in your context — no need to Read it back)
+  Edit {"replace_all": false, "file_path": "./wt-b/kernels.py", "old_string": "selects the 8-bit activation path.\"\"\"", "new_string": "selects the 8-bit ('int8') or 4-bit ('int4') activation path.\"\"\""}
+    -> The file ./wt-b/kernels.py has been updated successfully. (file state is current in your context — no need to Read it back)
+
+ASSISTANT: I added the 4-bit path to `kernels.py`. I didn't run or test it.
+
+- **`repack_int4(values)`:** this new function adds 8 to each value. It sits next to `repack_int8`.
+- **`convert_weights()`:** it now calls `repack_int4` when `input_dtype == "int4"`. I also updated its docstring to mention both paths.
+
+`repack_int4` doesn't clamp or check its input. Values outside the signed 4-bit range of -8 to 7 will land outside 0–15 after the shift. `repack_int8` has the same limitation.
