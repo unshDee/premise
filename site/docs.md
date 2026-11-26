@@ -504,6 +504,8 @@ branch is merged and the other is rebuilt.
 [`bench/team.py`](../bench/team.py) runs this with two stores standing in for
 two machines and a shared store served on loopback: the hook tells each agent
 as above, tells neither twice, and a second push creates nothing.
+The last example on the [graph page](https://premise.anshdawda.me/graph#team)
+walks through the shared store such a run makes, step by step.
 
 **Run with two real agents.** [`bench/live_team.py`](../bench/live_team.py)
 runs two real agent sessions on two separate clones, each with its own store,
@@ -716,17 +718,22 @@ relate --read-only -d examples/demo.rl --param 'branch="b"' --param 'now="now:ma
 ```
 
 **In the browser, nothing to install:** [explore the graph](https://premise.anshdawda.me/graph)
-has five examples, from one function and one caller to this demo and its
-fix. Each starts with the code the agents changed, then draws the graph step by step; each step
+has six examples, from one function and one caller to this demo and its
+fix, and last the first case again with the two agents on different machines.
+Each starts with the code the agents changed, then draws the graph step by step; each step
 lights part of the drawing and shows the Cypher query that finds it, with its
-rows. The other four stores sit next to this one (`examples/*.rl`), recorded
+rows. The other five stores sit next to this one (`examples/*.rl`), recorded
 the same way, by replaying hook payloads through the real recorder and hooks
-([`examples/build.py`](../examples/build.py)). Relate compiled to WebAssembly
+([`examples/build.py`](../examples/build.py)). The sixth, `examples/team.rl`,
+is the shared graph: each agent records into its own store, and the end-of-turn
+hook pushes both into a store served by `relate serve` (see
+[One graph for a team](#one-graph-for-a-team)). Relate compiled to WebAssembly
 (`@relate/relate-wasm` 1.0.1) runs in the page. The browser build cannot open a
 store file, so the page loads a JSON copy of each store, exported by
 [`site/graph_export.py`](graph_export.py), and runs every step's query again on
 it. `bench/checks.py` records each example again and fails if a store or its
-copy drifts. The [saved questions](#graph-queries-for-agents) and the queries
+copy drifts. Recording the sixth again needs the Relate CLI; without it the
+check only compares the store with its JSON copy. The [saved questions](#graph-queries-for-agents) and the queries
 above are one click each, and a result lights the nodes and relationships it
 names on the drawing.
 

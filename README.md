@@ -156,7 +156,7 @@ At [premise.anshdawda.me/docs](https://premise.anshdawda.me/docs), and as [`site
 - [Blame for agents](https://premise.anshdawda.me/docs#blame-for-agents): `premise blame path:line` shows the edit that wrote a line, the prompt behind it and what it rested on
 - [One graph for a team](https://premise.anshdawda.me/docs#one-graph-for-a-team): `premise team <url>` merges each machine's store into a shared Relate graph with `relate push`, and tells a branch about edits made on other machines
 - [Graph queries for agents](https://premise.anshdawda.me/docs#graph-queries-for-agents): `premise mcp` serves the graph to an agent over MCP, with six saved questions
-- [Explore the graph](https://premise.anshdawda.me/graph): five examples, from one function and one caller to the demo's three agents, each drawn and walked through step by step with the Cypher behind each step, run by Relate in your browser (WebAssembly), nothing to install
+- [Explore the graph](https://premise.anshdawda.me/graph): six examples, from one function and one caller to the demo's three agents, and the first again with the two agents on different machines sharing one graph, each drawn and walked through step by step with the Cypher behind each step, run by Relate in your browser (WebAssembly), nothing to install
 - [Which agents](https://premise.anshdawda.me/docs#which-agents): Claude Code, agy, Codex CLI
 - [Measurements](https://premise.anshdawda.me/docs#measurements): hook latency, lock conflicts, the scripted example
 - [Known limits](https://premise.anshdawda.me/docs#known-limits)
