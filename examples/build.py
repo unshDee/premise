@@ -106,6 +106,9 @@ def two_machines(run):
     import time
     repo, _ = demo.new_repo(run, {"pricing.py": OLD, "receipt.py": CALL[0]})
     one, two, shared = run / "machine-1" / "store", run / "machine-2" / "store", run / "shared"
+    for store in (one, two):   # each clone's id (premise/team.py makes a random one), fixed so a rebuild matches
+        store.parent.mkdir(parents=True)
+        store.with_name("store.team-id").write_text(store.parent.name)
     a = demo.Session(demo.worktree(repo, "a"), "sess-a", one)
     b = demo.Session(demo.worktree(repo, "b"), "sess-b", two)
     change_total(a)
@@ -187,7 +190,7 @@ CHANGE_TOTAL = ("MATCH (e:ToolCall {branch: 'a'})-[r:REPLACED|WROTE]->(v:SymbolV
                 "RETURN e.id AS edit, type(r) AS how, v.key AS version\nORDER BY how")
 TEAM_AGENTS = [SMALL_AGENTS[0] | {"machine": "machine 1"}, SMALL_AGENTS[1] | {"machine": "machine 2"}]
 # The first four lines of team.RELIES, the question the end-of-turn hook asks the shared graph, for branch b.
-RELIES_CORE = "\n".join(team.RELIES.strip().splitlines()[:4]).replace("$branch", "'b'")
+RELIES_CORE = "\n".join(team.RELIES.strip().splitlines()[:4]).replace("$branch", "'b@machine-2'")
 ASKED = {"ASKED": "the session was given this prompt"}
 EDITED = {"REPLACED": "the edit removed this version", "WROTE": "the edit wrote this version"}
 CALLED = {"WROTE": "the edit wrote this code", "CALLS": "this code calls that version"}
@@ -403,16 +406,19 @@ EXAMPLES = [
          ["After both merge", TYPE_ERROR],
      ],
      "told": {"to": "Agent B", "when": "at the end of B's turn, on machine 2"},
-     "params": {"name": "total", "symbol": "pricing.py#total", "branch": "b", "now": "now:main:b", "fork": "fork:main:b"},
+     "params": {"name": "total", "symbol": "pricing.py#total", "branch": "b@machine-2", "now": "now:main:b", "fork": "fork:main:b"},
      "steps": [
          {"title": "Machine 1 records A's change", "say": "Machine 1 records into its own store: A's session, A's prompt "
                                                          "and A's edit, which replaced total(price), version 1, with "
                                                          "total(price, tax), version 2. Nothing of B's. The query picks "
-                                                         "out A's session in the shared graph.",
+                                                         "out A's session in the shared graph, which has the prompt's "
+                                                         "id but not its text: that stays on machine 1. The branch is "
+                                                         "named after the clone it was recorded in: a@machine-1.",
           "terms": ASKED | EDITED,
           "cypher": "MATCH (s:Session {id: 'sess-a'})-[:ASKED]->(p:Prompt)\n"
                     "MATCH (s)-[:MADE]->(e:ToolCall)-[r:REPLACED|WROTE]->(v:SymbolVersion {name: 'total'})\n"
-                    "RETURN s.id AS session, p.text AS asked, e.id AS edit, type(r) AS how, v.key AS version\nORDER BY how"},
+                    "RETURN s.id AS session, p.id AS prompt, e.id AS edit, e.branch AS branch, type(r) AS how, "
+                    "v.key AS version\nORDER BY how"},
          {"title": "Machine 2 records B's call", "say": "Machine 2 records into a second store. B's edit wrote print_receipt(), "
                                                        "which calls total(price). From machine 2's copy of pricing.py the "
                                                        "recorder stored total(price), version 1, and linked B's edit to it.",
@@ -434,12 +440,12 @@ EXAMPLES = [
                     "RETURN v.key AS version, COUNT { (x:SymbolVersion {key: v.key}) } AS nodes_with_this_key,\n"
                     "       a.id AS replaced_by, b.id AS rests_on_it, [s1.id, s2.id] AS sessions"},
          {"title": "At the end of B's turn, the hook asks the shared graph",
-          "say": "After the push from machine 2, the hook asks the shared graph: does an edit on branch b rest on a "
+          "say": "After the push from machine 2, the hook asks the shared graph: does an edit on branch b@machine-2 rest on a "
                  "version that an edit on another branch replaced? These are the first lines of that query in "
                  "premise/team.py. It returns B's edit, the version it rests on, and A's edit, which replaced it.",
           "terms": {},
           "cypher": RELIES_CORE + "\nRETURN mine.id AS edit, mine.path AS file, old.key AS rests_on, other.id AS changed_by, "
-                                  "other.branch AS branch, why.text AS prompt"},
+                                  "other.branch AS branch, why.id AS prompt"},
      ]},
 ]
 STORE = {"demo": "demo.rl"}  # the demo race keeps the name the docs and the README use
