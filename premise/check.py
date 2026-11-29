@@ -259,7 +259,7 @@ def could_brief(was, sig, new):
     if not old or not now:  # a class or a cut span: grade() goes by the signature
         return new["sig"] != sig
     bind = lambda c: (c["params"], c["kwonly"], sorted(c["defaults"]), c["vararg"], c["kwarg"])
-    return bind(old) != bind(now) or bool(contract.diff(old, now))
+    return bind(old) != bind(now) or bool(contract.diff(old, now) or contract.deps(old, now))
 
 
 def breaks(conn, root, show, branch, now, fork, base_commit, fork_commit, ts):

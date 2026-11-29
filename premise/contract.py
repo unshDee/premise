@@ -72,7 +72,26 @@ def of(text):
     if not isinstance(fn, (ast.FunctionDef, ast.AsyncFunctionDef)):
         return None
     returns, raises, gen = set(), set(), False
-    for n in _own(fn):
+    a = fn.args
+    params = {p.arg for p in a.posonlyargs + a.args + a.kwonlyargs} - {"self", "cls"}
+    passes, unpacks, derived = {}, {}, {p: {p} for p in params}  # derived: local name -> params it was computed from
+    own = list(_own(fn))
+    # `request = q.get()`: what `request` holds was read from parameter q.
+    # ponytail: three passes over the body, so a chain of up to three names.
+    for n in own * 3:
+        if isinstance(n, ast.Assign) and len(n.targets) == 1 and isinstance(n.targets[0], ast.Name):
+            got = {p for m in ast.walk(n.value) if isinstance(m, ast.Name) for p in derived.get(m.id, ())}
+            if got:
+                derived.setdefault(n.targets[0].id, set()).update(got)
+    for n in (m for s in fn.body for m in ast.walk(s)):  # nested defs too: a helper inside it makes the call
+        if isinstance(n, ast.Call) and _leaf(n.func):
+            passes.setdefault(_leaf(n.func), set()).add(_shape(n))
+    for n in own:
+        pair =(n.targets[0], n.value) if isinstance(n, ast.Assign) and len(n.targets) == 1 else (
+            (n.target, n.iter) if isinstance(n, (ast.For, ast.AsyncFor)) else (None, None))
+        if isinstance(pair[0], (ast.Tuple, ast.List)) and not any(isinstance(e, ast.Starred) for e in pair[0].elts):
+            for p in {p for m in ast.walk(pair[1]) if isinstance(m, ast.Name) for p in derived.get(m.id, ())}:
+                unpacks.setdefault(p, set()).add(len(pair[0].elts))
         if isinstance(n, ast.Return):
             vals = [n.value]
             while vals:  # `a if c else None` and `a or None` can each return either side
@@ -89,7 +108,6 @@ def of(text):
                 raises.add(name)
         elif isinstance(n, (ast.Yield, ast.YieldFrom)):
             gen = True
-    a = fn.args
     pos = [p.arg for p in a.posonlyargs + a.args]
     defaults = dict(zip(pos[len(pos) - len(a.defaults):], map(ast.unparse, a.defaults)))
     defaults.update({p.arg: ast.unparse(d) for p, d in zip(a.kwonlyargs, a.kw_defaults) if d})
@@ -98,6 +116,7 @@ def of(text):
     return {"returns": sorted(returns), "raises": sorted(raises), "defaults": defaults,
             "params": pos, "kwonly": [p.arg for p in a.kwonlyargs],
             "vararg": bool(a.vararg), "kwarg": bool(a.kwarg), "generator": gen,
+            "passes": passes, "unpacks": unpacks,
             "shape": ast.dump(fn)}
 
 
@@ -121,6 +140,36 @@ def diff(old, new):
             out[-1]["index"] = old["params"].index(p) if p in old["params"] else None
     if old["generator"] != new["generator"]:
         add("generator", "", "changed", "is now a generator" if new["generator"] else "is no longer a generator")
+    return out
+
+
+def _n(arities):
+    return " or ".join(map(str, sorted(arities)))
+
+
+def deps(old, new):
+    """Changes a caller can depend on only in ways the grading checks one by
+    one, so they are named only when one does (see uses): which keyword
+    arguments the function passes to each function it calls (a test asserts
+    on them through a mock), and how many values it unpacks from what it reads
+    out of a parameter (a caller fills that parameter with tuples)."""
+    out = []
+    for g in sorted(set(old["passes"]) | set(new["passes"])):
+        was, now = old["passes"].get(g, set()), new["passes"].get(g, set())
+        if was == now or None in was | now:  # *args or **kwargs in a call: cannot tell
+            continue
+        kw_was, kw_now = {k for s in was for k in s[1]}, {k for s in now for k in s[1]}
+        text = "; ".join([f"now passes `{k}` to `{g}`" for k in sorted(kw_now - kw_was)]
+                         + [f"no longer passes `{k}` to `{g}`" for k in sorted(kw_was - kw_now)]) or (
+            f"no longer calls `{g}`" if not now else f"now calls `{g}`" if not was
+            else f"now calls `{g}` with {_n({s[0] for s in now})} positional arguments, not {_n({s[0] for s in was})}")
+        out.append({"part": "passes", "name": g, "change": "changed", "text": text, "old": was, "new": now})
+    for p in sorted(set(old["unpacks"]) | set(new["unpacks"])):
+        was, now = old["unpacks"].get(p, set()), new["unpacks"].get(p, set())
+        if was and now and was != now:
+            out.append({"part": "unpacks", "name": p, "change": "changed", "old": was, "new": now,
+                        "index": old["params"].index(p) if p in old["params"] else None,
+                        "text": f"now unpacks what it reads from `{p}` into {_n(now)} values, not {_n(was)}"})
     return out
 
 
@@ -157,6 +206,66 @@ def shifted(call, old, new):
     return any(a != b and (a in w or b in o) for a, b in list(zip(o, w))[:len(call.args)])
 
 
+ASSERTS = {"assert_called_once_with", "assert_called_with", "assert_any_call"}
+FILLS = {"put", "put_nowait", "append", "appendleft", "add"}
+
+
+def _shape(call):
+    if any(isinstance(a, ast.Starred) for a in call.args) or any(k.arg is None for k in call.keywords):
+        return None
+    return len(call.args), tuple(sorted(k.arg for k in call.keywords))
+
+
+def _mock_of(tree, v, g):
+    """Does expression `v` (what `.assert_called_once_with` is called on) stand
+    for function `g`? By name (`spinup.assert_...` for `spinup`), or as the
+    mock a patch call naming `g` set or returned: `monkeypatch.setattr(m, "g", v)`,
+    `v = mocker.patch("pkg.g")`, `with patch("pkg.g") as v`."""
+    if _leaf(v) == g:
+        return True
+    if not isinstance(v, ast.Name):
+        return False
+
+    def names_g(c):
+        return isinstance(c, ast.Call) and any(isinstance(a, ast.Constant) and isinstance(a.value, str)
+                                               and (a.value == g or a.value.endswith("." + g)) for a in c.args)
+    for n in ast.walk(tree):
+        if names_g(n) and any(isinstance(a, ast.Name) and a.id == v.id for a in n.args + [k.value for k in n.keywords]):
+            return True
+        if isinstance(n, ast.Assign) and names_g(n.value) and any(isinstance(t, ast.Name) and t.id == v.id for t in n.targets):
+            return True
+        if isinstance(n, ast.withitem) and names_g(n.context_expr) and isinstance(n.optional_vars, ast.Name) \
+                and n.optional_vars.id == v.id:
+            return True
+    return False
+
+
+def _filled(tree, call, ch):
+    """Lengths of the tuple literals `call` hands over for parameter ch["name"]:
+    in a list or tuple literal passed directly, or put into the variable passed
+    (`q.put((a, b))`, `items.append((a, b))`, `items = [(a, b)]`)."""
+    i = ch["index"]
+    arg = call.args[i] if i is not None and len(call.args) > i and not any(
+        isinstance(a, ast.Starred) for a in call.args[:i + 1]) else next(
+        (k.value for k in call.keywords if k.arg == ch["name"]), None)
+
+    def tuples(e):
+        return [len(t.elts) for t in getattr(e, "elts", []) if isinstance(t, ast.Tuple)
+                and not any(isinstance(x, ast.Starred) for x in t.elts)]
+    if isinstance(arg, (ast.List, ast.Tuple, ast.Set)):
+        return tuples(arg)
+    if not isinstance(arg, ast.Name):
+        return []
+    out = []
+    for n in ast.walk(tree):
+        if isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute) and isinstance(n.func.value, ast.Name) \
+                and n.func.value.id == arg.id and n.args:
+            out += tuples(ast.Tuple([n.args[0]])) if n.func.attr in FILLS else tuples(n.args[0]) if n.func.attr == "extend" else []
+        elif isinstance(n, ast.Assign) and any(isinstance(t, ast.Name) and t.id == arg.id for t in n.targets):
+            out += tuples(n.value) if isinstance(n.value, (ast.List, ast.Tuple)) else []
+    return out
+
+
 def uses(tree, leaf, ch):
     """Does the caller visibly deal with the part of the contract that changed?"""
     calls = _calls(tree, leaf)
@@ -174,11 +283,15 @@ def uses(tree, leaf, ch):
             if inside and ch["name"] in caught:
                 return True
         return False
+    if ch["part"] == "passes" and calls:  # asserts the old arguments on a mock standing in for that function
+        return any(_shape(n) in ch["old"] - ch["new"] for n in ast.walk(tree) if isinstance(n, ast.Call)
+                   and _leaf(n.func) in ASSERTS and _mock_of(tree, n.func.value, ch["name"]))
+    if ch["part"] == "unpacks":  # fills that parameter with tuples of a length it no longer unpacks
+        return any(k in ch["old"] - ch["new"] for c in calls for k in _filled(tree, c, ch))
     # returns: the result is compared with that literal, truth-tested, or
     # (for a new None) dereferenced with no None check in sight.
     bound = {t.id for n in ast.walk(tree) if isinstance(n, (ast.Assign, ast.AnnAssign, ast.NamedExpr))
-             and getattr(n, "value", None) in calls or isinstance(getattr(n, "value", None), ast.Await)
-             and n.value.value in calls
+             and (n.value in calls or isinstance(n.value, ast.Await) and n.value.value in calls)
              for t in (n.targets if isinstance(n, ast.Assign) else [n.target]) if isinstance(t, ast.Name)}
 
     def result(e):
@@ -205,7 +318,8 @@ def verdict(old_text, new_text, callers, leaf):
 
     broken             removed, or a recorded call no longer fits its parameters,
                        or still fits but a positional argument lands on another one
-    changed            contract changed and a caller visibly deals with that part
+    changed            contract changed and a caller visibly deals with that part,
+                       or a caller visibly depends on a change deps() names
     changed elsewhere  contract changed; no caller visibly touches that part
     touched            body changed, no contract change Premise can name
     unknown            not one parseable function on both sides
@@ -226,10 +340,10 @@ def verdict(old_text, new_text, callers, leaf):
         return "broken", [{"part": "params", "name": leaf, "change": "changed",
                            "text": text or "takes its arguments differently"}]
     changes = diff(old, new)
-    if not changes:
-        return "touched", []
-    hit = [ch for ch in changes if any(uses(t, leaf, ch) for t in trees)]
-    return ("changed", hit) if hit else ("changed elsewhere", changes)
+    hit = [ch for ch in changes + deps(old, new) if any(uses(t, leaf, ch) for t in trees)]
+    if hit:
+        return "changed", hit
+    return ("changed elsewhere", changes) if changes else ("touched", [])
 
 
 def demo():
@@ -268,6 +382,27 @@ def demo():
     # found on a real PR: None moved out of a conditional expression; nothing changed
     assert verdict("def f(p):\n    return p.read() if p.ok else None\n",
                    "def f(p):\n    if not p.ok:\n        return None\n    return p.read()\n", [derefs], "f")[0] == "touched"
+    # found on jentic #1746: a bare `await f()` statement crashed the grading of return changes
+    assert verdict(old, new, ["async def ingest(d):\n    await classify(d)\n"], "classify")[0] == "changed elsewhere"
+    # NeMo RL #3668 against #3391: setup now passes `tokenizer` to the function a test mocks and asserts on
+    was = "def setup(cfg, tok):\n    actor = spinup(env=cfg.env, name=cfg.name)\n    return actor\n"
+    now = was.replace("name=cfg.name)", "name=cfg.name, tokenizer=tok)")
+    mocked = "def test_setup(monkeypatch):\n    gym = MagicMock()\n    monkeypatch.setattr(mod, 'spinup', gym)\n    setup(cfg, tok)\n    gym.assert_called_once_with(env=cfg.env, name=cfg.name)\n"
+    v, ch = verdict(was, now, [mocked], "setup")
+    assert (v, [c["text"] for c in ch]) == ("changed", ["now passes `tokenizer` to `spinup`"])
+    assert verdict(was, now, ["def t():\n    with patch('pkg.mod.spinup') as m:\n        setup(1, 2)\n    m.assert_called_with(env=1, name=2)\n"], "setup")[0] == "changed"
+    assert verdict(was, now, [mocked.replace("name=cfg.name)", "name=cfg.name, tokenizer=tok)")], "setup")[0] == "touched"  # asserts the new call
+    assert verdict(was, now, [mocked.replace("gym.assert", "other.assert")], "setup")[0] == "touched"  # a mock of something else
+    assert verdict(was, now, ["def f(c):\n    return setup(c, None)\n"], "setup")[0] == "touched"  # no mock: nothing to tell
+    # LitServe #730 against #758: prefill unpacks 5 values from its queue; the test still puts 4-tuples in it
+    was = "async def prefill(self, pending, api, q):\n    request = await asyncio.to_thread(self.get_request, q)\n    rid, uid, ts, x = request\n    return pending\n"
+    now = was.replace("ts, x =", "ts, x, _ =")
+    fills = "async def test(t):\n    q = Queue()\n    q.put((0, 'u', 1.0, 'Hello'))\n    await loop.prefill([], api, q)\n"
+    v, ch = verdict(was, now, [fills], "prefill")
+    assert (v, [c["text"] for c in ch]) == ("changed", ["now unpacks what it reads from `q` into 5 values, not 4"])
+    assert verdict(was, now, [fills.replace("'Hello')", "'Hello', {})")], "prefill")[0] == "touched"
+    assert verdict(was, now, ["async def f(q):\n    await loop.prefill([], api, q=q)\n"], "prefill")[0] == "touched"
+    assert verdict(was, now, ["def f(api):\n    loop.prefill([(0, 'u', 1.0, 'x')], api, [])\n"], "prefill")[0] == "touched"  # 4-tuples, other parameter
     assert verdict("class A:\n    pass\n", "class A:\n    x = 1\n", [], "A")[0] == "unknown"
     assert header("@cache\nasync def f(\n    a,  # first\n    b=(1, 2),\n) -> int:\n    return a\n") == "async def f(a, b=(1, 2)) -> int:"
     print("contract checks passed")

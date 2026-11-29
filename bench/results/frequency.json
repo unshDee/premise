@@ -171,30 +171,59 @@
    }
   },
   "jentic/jentic-one": {
-   "added_call_elsewhere": 2,
-   "added_resolved_call": 2,
-   "base_moved": 2,
+   "added_call_elsewhere": 3,
+   "added_resolved_call": 3,
+   "base_moved": 3,
    "binding_broken_before_merge": 0,
-   "callee_changed_either": 1,
-   "callee_changed_on_base": 1,
+   "callee_changed_either": 2,
+   "callee_changed_on_base": 2,
    "callee_changed_unreadable_only": 0,
-   "calls_added": 194,
-   "calls_resolved": 80,
+   "calls_added": 609,
+   "calls_resolved": 293,
    "default_branch": "main",
-   "events": [],
-   "pairs": 0,
-   "prs": 2,
-   "prs_with_event": 0,
-   "reverse_binding_broken_before_merge": 0,
-   "reverse_callee_changed": 0,
+   "events": [
+    {
+     "both_edited_f": false,
+     "call": "run_execution(ctx_req, body=b'{}', headers={'content-type': 'application/json'}, session=session, timeout=5.0, broker=default_broker(HttpRunner(upstream_client)), execution_id=execution_id, actor_id='agnt_transport_test', actor_type='agent')",
+     "callee": "src/jentic_one/broker/services/execution/service.py#run_execution",
+     "caller": {
+      "commit": "4321d6fa97a8556602c49e8a22ed89ca5e41b954",
+      "pr": 1742
+     },
+     "changer": {
+      "commit": "60e25b30990108f4993fa8e0df23828f64c4557c",
+      "pr": 1746
+     },
+     "direction": "changer merged last",
+     "file": "tests/integration/broker/test_buffered_transport_error.py",
+     "fix": {
+      "commit": "83cb63162da0868d332819cbf780cf75d0337ccf",
+      "commits": 1,
+      "hours": 0.9,
+      "pr": 1899,
+      "unclear": false
+     },
+     "line": 102,
+     "new": "async def run_execution(ctx_req: ExecuteRequestContext, *, body: bytes | None, headers: dict[str, str] | None, admin_db: TransactionalDatabase, timeout: float = 30.0, broker: Broker, execution_id: str | None = None, actor_id: str, actor_type: str, origin: str | None = None, security_config: SecurityConfig | None = None, signing: SigV4Material | None = None, has_idempotency_key: bool = False) -> ExecutionOutcome:",
+     "old": "async def run_execution(ctx_req: ExecuteRequestContext, *, body: bytes | None, headers: dict[str, str] | None, session: Any, timeout: float = 30.0, broker: Broker, execution_id: str | None = None, actor_id: str, actor_type: str, origin: str | None = None, security_config: SecurityConfig | None = None, signing: SigV4Material | None = None, has_idempotency_key: bool = False) -> ExecutionOutcome:",
+     "pr": 1746,
+     "test": true
+    }
+   ],
+   "pairs": 1,
+   "prs": 3,
+   "prs_with_event": 1,
+   "reverse_binding_broken_before_merge": 1,
+   "reverse_callee_changed": 1,
    "status": {
-    "usable": 2
+    "usable": 3
    },
-   "tip": "fae3b2a7490f5885a0b8d82a177e448e6801eedc",
-   "usable": 2,
+   "tip": "cf9a5a02a5c70261682f37a422a621126d7745d3",
+   "usable": 3,
    "window": {
     "prs": [
      1742,
+     1746,
      1869
     ]
    }

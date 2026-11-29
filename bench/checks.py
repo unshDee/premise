@@ -26,8 +26,9 @@ def scenario(name, files):
     return repo, store
 
 
-def race(name, files, on_b, on_a):
-    """B and A fork from the same base; A lands on main; return check(B)."""
+def race(name, files, on_b, on_a, full=False):
+    """B and A fork from the same base; A lands on main; return check(B)
+    findings as (symbol, severity), or with `full` as (symbol, verdict, changes)."""
     repo, store = scenario(name, files)
     b, a = (demo.Session(demo.worktree(repo, x), f"s-{x}", store) for x in "ba")
     on_b(b)
@@ -37,6 +38,8 @@ def race(name, files, on_b, on_a):
     assert demo.git("merge", "--no-edit", "a", cwd=repo).returncode == 0
     result = check.check(b.cwd)
     assert not result["error"], result["error"]
+    if full:
+        return [(f["symbol"], f["verdict"], f["changes"]) for f in result["findings"]]
     return [(f["symbol"], f["severity"]) for f in result["findings"]]
 
 
@@ -89,6 +92,16 @@ assert race("method", meter,
             lambda b: b.write("app/kit/use.py", "from kit.meter import meter\n\n\ndef use(n):\n    meter.record(n)\n"),
             lambda a: (a.read("app/kit/meter.py"), [a.edit("app/kit/meter.py", f"class {c}:\n    def record(self, n):", f"class {c}:\n    def record(self, n, who):") for c in ("Meter", "Other")])) \
     == [("app/kit/meter.py#Meter.record", "signature")]
+# An inherited method, and a body change a caller visibly depends on (LitServe
+# #730 against #758): prefill now unpacks 3 values from its queue, and B's new
+# test puts 2-tuples in it. Same signature, so the check finds it as a body
+# change, and grades it `changed`.
+loops = {"loops.py": "class Loop:\n    def prefill(self, q):\n        rid, x = q.get()\n        return x\n\n\nclass Default(Loop):\n    pass\n"}
+assert race("inherited", loops,
+            lambda b: b.write("test_loops.py", "from queue import Queue\n\nfrom loops import Default\n\n\n"
+                              "def test_prefill():\n    q = Queue()\n    q.put((0, 'hi'))\n    loop = Default()\n    assert loop.prefill(q) == 'hi'\n"),
+            lambda a: (a.read("loops.py"), a.edit("loops.py", "rid, x = q.get()", "rid, x, headers = q.get()")), full=True) \
+    == [("loops.py#Loop.prefill", "changed", ["now unpacks what it reads from `q` into 3 values, not 2"])]
 
 
 # A caller changed through Bash (sed, a script) is found by snapshotting the

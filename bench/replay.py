@@ -111,12 +111,13 @@ def side(root, git, show, sync, mine, theirs):
 
     # Upper bound: base changes with a nameable contract change (or a removal),
     # matched to the PR's calls by bare name, so method calls count too.
-    named = {}
+    named, nameable = {}, 0
     for (f, name), (old, new) in moved.items():
         co, cn = contract.of(old["full"]), new and contract.of(new["full"])
-        if new is None or (co and cn and contract.diff(co, cn)):
+        nameable += bool(new is None or (co and cn and contract.diff(co, cn)))
+        if new is None or (co and cn and (contract.diff(co, cn) or contract.deps(co, cn))):
             named.setdefault(old["leaf"], []).append((f, name, old, new))
-    row["base_contract_changes"] = sum(map(len, named.values()))
+    row["base_contract_changes"] = nameable
     row["loose"] = []
 
     # What the PR's new code calls, resolved in the PR's own tree.
@@ -125,10 +126,11 @@ def side(root, git, show, sync, mine, theirs):
     for f in pr_files:
         here, imports = symbols((root / f).read_bytes(), f)
         before = symbols(show(sync, f), f)[0]
-        # Leaf spans only: a class span would re-count every call in its methods,
-        # including ones this PR did not write.
+        # No class with methods: its span would re-count every call in its methods,
+        # including ones this PR did not write. A function with nested defs counts,
+        # as it does in the recorder (a test that defines stub classes inside it).
         written = [e for name, e in here.items() if (name not in before or before[name]["hash"] != e["hash"])
-                   and not any(o.startswith(name + ".") for o in here)]
+                   and not (contract.header(e["full"]).startswith("class ") and any(o.startswith(name + ".") for o in here))]
         for w in written:
             for leaf in {c.rsplit(".", 1)[-1] for c in w["calls"]} & set(named):
                 for cf, cname, old, new in named[leaf]:

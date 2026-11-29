@@ -112,9 +112,9 @@ def parse(src, suffix, rel):
     Anything that is not parseable Python becomes one whole-file entry
     (kind='file'). imports: {"from": {local: (module, name, level)},
     "mod": {alias: module}, "binds": {symbol: {variable: class name}},
-    "classes": {names of classes}}.
+    "classes": {names of classes}, "bases": {class: [base names as written]}}.
     """
-    imports = {"from": {}, "mod": {}, "binds": {}, "classes": set()}
+    imports = {"from": {}, "mod": {}, "binds": {}, "classes": set(), "bases": {}}
     if src is None:
         return [], imports
     # Claude Code hands originalFile over with LF endings even for CRLF files.
@@ -208,6 +208,9 @@ def parse(src, suffix, rel):
                 walk(body, name + ".")
                 if d.type == "class_definition":  # calling a class calls __init__
                     imports["classes"].add(name)
+                    sup = d.child_by_field_name("superclasses")
+                    imports["bases"][name] = [r for b in (sup.named_children if sup else [])
+                                              if b.type in ("identifier", "attribute") and (r := call_ref(b))]
                     init = next((x for x in out if x["name"] == name + ".__init__"), None)
                     if init:
                         e["sig"] = sha((e["sig"] + init["sig"]).encode())
@@ -249,7 +252,8 @@ def resolve_calls(written, here, imports, path, root, read=Path.read_bytes, is_f
     method_leafs are names of method calls on objects of unknown type; pairs
     are {caller, callee} version keys, one per resolved call.
     ponytail: no scope analysis, so a local variable that shadows an import
-    still resolves to the import. Inherited methods are not found.
+    still resolves to the import. Inherited methods are found through the
+    bases a class statement names, when those resolve like any other name.
     `read` and `is_file` let `premise check` resolve against a commit's tree
     instead of the files on disk; `cache` ({file: parsed}) lets it share the
     parsed files across calls that all read the same tree.
@@ -289,11 +293,23 @@ def resolve_calls(written, here, imports, path, root, read=Path.read_bytes, is_f
             key, method = (".".join(parts[:2]), parts[2:]) if head == "self" else (head, rest)
             cls = next((c for s in scopes if (c := imports["binds"].get(s, {}).get(key))), None)
             c = find(cls, f, hops=hops - 1) if cls and len(method) == 1 else None
-            if c:
-                g = root / c["path"]
-                if c["name"] in file_of(g)[1]["classes"]:
-                    found = file_of(g)[0].get(f"{c['name']}.{method[0]}")
+            found = c and method_of(c, method[0], hops)
         return found or None
+
+    def method_of(c, m, hops=4):
+        """Method `m` of class entry `c`, or of the first of its bases (in the
+        order the class statement names them) that has one.
+        ponytail: depth first, not Python's C3 order; differs only when two
+        bases share an ancestor that also defines `m`."""
+        g = root / c["path"]
+        syms, imp = file_of(g)
+        if c["name"] not in imp["classes"]:
+            return None
+        found = syms.get(f"{c['name']}.{m}")
+        for b in imp["bases"].get(c["name"], []) if not found and hops else ():
+            base = find(b, g, hops=hops - 1)
+            found = found or (base and method_of(base, m, hops - 1))
+        return found
 
     local = cache[path][0]
     targets, leafs, pairs = {}, set(), []
@@ -305,7 +321,7 @@ def resolve_calls(written, here, imports, path, root, read=Path.read_bytes, is_f
             if ref.startswith("."):
                 found = None
             elif head in ("self", "cls") and cls and len(rest) == 1:
-                found = local.get(f"{cls}.{rest[0]}")
+                found = local.get(f"{cls}.{rest[0]}") or (cls in local and method_of(local[cls], rest[0]))
                 rest = []  # an own method that does not exist is not a name match
             else:
                 found = find(ref, path, (w["name"], cls, "<module>"))
