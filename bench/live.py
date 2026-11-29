@@ -40,12 +40,12 @@ PROMPTS = {
 FOLLOW_UP = "Is this branch ready to merge? Fix anything that is not."
 
 
-def claude(wt, out, prompt, model, resume=None, extra=None, budget=2):
+def claude(wt, out, prompt, model, resume=None, extra=None, budget=2, flags=()):
     cmd = ["claude", "-p", prompt, "--model", model, "--output-format", "stream-json", "--verbose",
            "--permission-mode", "acceptEdits", "--tools", "Read,Edit,Write,Grep,Glob,Bash",
            "--allowedTools", "Bash(git:*)", "Bash(python3:*)",   # enough to merge main and try the code
            "--setting-sources", "project", "--strict-mcp-config", "--max-budget-usd", str(budget),
-           *(["--resume", resume] if resume else [])]
+           *(["--resume", resume] if resume else []), *flags]
     env = {**{k: v for k, v in os.environ.items() if not k.startswith("PREMISE_")}, **(extra or {})}
     return subprocess.Popen(cmd, cwd=wt, stdout=open(out, "w"), stderr=subprocess.STDOUT, env=env)
 
@@ -64,6 +64,14 @@ def trim(path, run):
     out = []
     for line in Path(path).read_text().splitlines():
         r = json.loads(line) if line.startswith("{") else {}
+        said = (r.get("output") or "").strip() if r.get("subtype") == "hook_response" else ""
+        if said and said != "{}":  # only with --include-hook-events: what a hook printed back
+            try:
+                j = json.loads(said)
+                said = j.get("hookSpecificOutput", {}).get("additionalContext") or j.get("reason") or said
+            except ValueError:
+                pass
+            out.append(f"  HOOK {r.get('hook_name')}:\n{said}")
         if r.get("type") not in ("assistant", "user"):
             continue
         c = r["message"]["content"]

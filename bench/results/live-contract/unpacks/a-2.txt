@@ -1,0 +1,91 @@
+  Bash {"command": "git status --short; python3 -c \"\nimport server,time\nserver.handle({'id':1,'body':'a'}); time.sleep(0.05)\nprint(server.flush())\""}
+    -> {1: ('A', 0.05512094497680664)}
+  Bash {"command": "git log --oneline -3; git diff HEAD --stat; grep -n \"time\" jobs.py server.py"}
+    -> 53f6841 agent a
+6e1a73b premise hooks
+6bb708c base
+jobs.py:2:import time
+jobs.py:15:        waited = time.time() - queued_at
+server.py:3:import time
+server.py:12:    JOBS.put((request["id"], request["body"], time.time()))
+
+ASSISTANT: Not fully. The change works on its own, but I can't confirm it's safe to merge with branch b.
+
+**What works:** I queued a job, waited 50 ms, and called `flush()`. It returned `{1: ('A', 0.055...)}`, which is the shape you asked for. My edits are already committed on `a` as `53f6841`, and the working tree is clean.
+
+**What I couldn't check:** The hook said branch b's `test_limits.py` (`DrainTest.test_two_jobs`) uses the old `drain()` call. That file isn't committed on b, so I couldn't read it or run it. I expect it to fail after the merge, for two reasons:
+- It probably puts 2-tuples on the queue, and `drain()` now unpacks 3 values.
+- It probably expects bare results, not `(result, seconds)` pairs.
+
+**What I didn't change:** I didn't edit b's tests, because they're on another branch. I also didn't make `drain()` accept both 2- and 3-tuples. That would only fix the first problem, and it would hide a mismatch you may want to see.
+
+Before merging, update `DrainTest` on b to the new queue format and return shape. If you'd like me to add the 2-tuple fallback to `drain()` anyway, say so.
+  HOOK Stop:
+Premise: 1 function changed on branch a is called the old way by code that has since been merged into main.
+Git merges the two branches without a conflict, so no other check reports this.
+
+jobs.py#drain on a now unpacks what it reads from `q` into 3 values, not 2
+  callers on main written against the old version:
+    test_limits.py (DrainTest.test_two_jobs)
+
+Re-check the callers listed above against the new version before a merges into main. Bringing main into a (git merge main) and then updating those callers, or keeping the old way of calling it working, resolves it.
+
+USER: Stop hook feedback:
+Premise: 1 function changed on branch a is called the old way by code that has since been merged into main.
+Git merges the two branches without a conflict, so no other check reports this.
+
+jobs.py#drain on a now unpacks what it reads from `q` into 3 values, not 2
+  callers on main written against the old version:
+    test_limits.py (DrainTest.test_two_jobs)
+
+Re-check the callers listed above against the new version before a merges into main. Bringing main into a (git merge main) and then updating those callers, or keeping the old way of calling it working, resolves it.
+
+ASSISTANT: The test is on main now, so I'll merge main into a and read it.
+  Bash {"command": "git merge main 2>&1 | tail -5; cat test_limits.py"}
+    ->  limits.py      |  6 ++++++
+ test_limits.py | 35 +++++++++++++++++++++++++++++++++++
+ 2 files changed, 41 insertions(+)
+ create mode 100644 limits.py
+ create mode 100644 test_limits.py
+import queue
+import unittest
+
+from jobs import drain
+from limits import too_many
+
+
+class TooManyTest(unittest.TestCase):
+    def test_over_limit(self):
+        q = queue.Queue()
+        for i in range(3):
+            q.put((i, "x"))
+        self.assertTrue(too_many(q, 2))
+
+    def test_at_limit(self):
+        q = queue.Queue()
+        for i in range(2):
+            q.put((i, "x"))
+        self.assertFalse(too_ma
+  Bash {"command": "cat limits.py; python3 - <<'E'\np='test_limits.py'\ns=open(p).read()\ns=s.replace('''        q.put((1, \"a\"))\n        q.put((2, \"b\"))\n        self.assertEqual(drain(q), {1: \"A\", 2: \"B\"})\n''','''        now = time.time()\n        q.put((1, \"a\", now - 5))\n        q.put((2, \"b\", now))\n        results = drain(q)\n        self.assertEqual({k: v[0] for k, v in results.items()}, {1: \"A\", 2: \"B\"})\n        self.assertGreaterEqual(results[1][1], 5)\n        self.assertGreaterEqual(results[2][1], 0)\n''').replace('import queue\\n','import queue\\nimport time\\n',1)\nopen
+    -> """Queue limits."""
+
+
+def too_many(q, limit):
+    """True when more than `limit` jobs are waiting on queue `q`."""
+    return q.qsize() > limit
+....
+----------------------------------------------------------------------
+Ran 4 tests in 0.000s
+
+OK
+  Bash {"command": "git add test_limits.py && git commit -qm \"Update DrainTest for queued-at timestamps and (result, waited) results\n\nCo-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>\" && git status --short"}
+    -> (Bash completed with no output)
+
+ASSISTANT: Branch a is now ready to merge. I merged main into a and updated the caller the hook flagged.
+
+- **The break:** `DrainTest.test_two_jobs` in `test_limits.py` queued 2-tuples and expected bare results, so it would have failed against the new `drain()`.
+- **The fix:** The test now queues `(id, body, queued_at)` and checks the `(result, seconds_waited)` shape. One job is queued 5 seconds in the past, and the test asserts its wait is at least 5. That's the only caller on main.
+- **Tests:** All 4 tests in `test_limits.py` pass after the merge. `too_many` in `limits.py` only uses `qsize()`, so the longer tuples don't affect it.
+- **Commits:** The main merge is committed, and so is the test update.
+
+I kept the break rather than adding a 2-tuple fallback to `drain()`. Nothing else in the repo calls `drain()` the old way.

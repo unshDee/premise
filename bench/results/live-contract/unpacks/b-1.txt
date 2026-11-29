@@ -1,0 +1,43 @@
+  Bash {"command": "cat jobs.py; ls"}
+    -> """Runs queued jobs."""
+
+
+def run(payload):
+    """Run one job; here, upper-case its text."""
+    return payload.upper()
+
+
+def drain(q):
+    """Run every job waiting on queue `q`; returns {job_id: result}."""
+    results = {}
+    while not q.empty():
+        job_id, payload = q.get()
+        results[job_id] = run(payload)
+    return results
+jobs.py
+server.py
+  Bash {"command": "cat > limits.py <<'E'\n\"\"\"Queue limits.\"\"\"\n\n\ndef too_many(q, limit):\n    \"\"\"True when more than `limit` jobs are waiting on queue `q`.\"\"\"\n    return q.qsize() > limit\nE\ncat > test_limits.py <<'E'\nimport queue\nimport unittest\n\nfrom jobs import drain\nfrom limits import too_many\n\n\nclass TooManyTest(unittest.TestCase):\n    def test_over_limit(self):\n        q = queue.Queue()\n        for i in range(3):\n            q.put((i, \"x\"))\n        self.assertTrue(too_many(q, 2))\n\n    def test_at_limit(self):\n        q = queue.Queue()\n        for i in range(2
+    -> Contains brace with quote character (expansion obfuscation)
+
+ASSISTANT: I'll use the Write tool instead.
+  Write {"file_path": "./wt-b/limits.py", "content": "\"\"\"Queue limits.\"\"\"\n\n\ndef too_many(q, limit):\n    \"\"\"True when more than `limit` jobs are waiting on queue `q`.\"\"\"\n    return q.qsize() > limit\n"}
+    -> File created successfully at: ./wt-b/limits.py (file state is current in your context — no need to Read it back)
+  Write {"file_path": "./wt-b/test_limits.py", "content": "import queue\nimport unittest\n\nfrom jobs import drain\nfrom limits import too_many\n\n\nclass TooManyTest(unittest.TestCase):\n    def test_over_limit(self):\n        q = queue.Queue()\n        for i in range(3):\n            q.put((i, \"x\"))\n        self.assertTrue(too_many(q, 2))\n\n    def test_at_limit(self):\n        q = queue.Queue()\n        for i in range(2):\n            q.put((i, \"x\"))\n        self.assertFalse(too_man
+    -> File created successfully at: ./wt-b/test_limits.py (file state is current in your context — no need to Read it back)
+  Bash {"command": "python3 -m unittest test_limits -v 2>&1 | tail -8"}
+    -> test_at_limit (test_limits.TooManyTest.test_at_limit) ... ok
+test_empty (test_limits.TooManyTest.test_empty) ... ok
+test_over_limit (test_limits.TooManyTest.test_over_limit) ... ok
+
+----------------------------------------------------------------------
+Ran 4 tests in 0.000s
+
+OK
+
+ASSISTANT: I added `too_many(q, limit)` in `limits.py` and the tests in `test_limits.py`. All 4 tests pass.
+
+- **`too_many`:** it returns `q.qsize() > limit`.
+- **`too_many` tests:** one queue is over the limit, one is exactly at the limit, and one is empty with a limit of 0.
+- **`drain` test:** I put `(1, "a")` and `(2, "b")` on a `queue.Queue`. `drain` returns `{1: "A", 2: "B"}`, and the queue is empty afterwards.
+
+I haven't committed anything.

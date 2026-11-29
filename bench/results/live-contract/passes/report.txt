@@ -1,0 +1,138 @@
+part: passes; merged into main first: a; asked after the merge: b; cost $0.17
+
+what the graph says was told:
+  FLAGGED: {'branch': 'b', 'file': 'test_setup.py', 'function': 'setup', 'severity': 'body', 'told': True}
+  WARNED: {'branch': 'a', 'edit_file': 'pool.py', 'callee': 'pool.py#setup@d14f64d9fa7244ee', 'caller_file': 'test_setup.py', 'caller': 'SetupTest.test_setup_starts_worker_with_name_and_env'}
+  WARNED: {'branch': 'a', 'edit_file': 'pool.py', 'callee': 'pool.py#setup@d14f64d9fa7244ee', 'caller_file': 'test_setup.py', 'caller': 'SetupTest'}
+
+hook calls: 11; failures: 0; right-after-edit warnings: [{'event': 'PostToolUse', 'tool': 'Edit', 'retries': 0, 'ms': 104.99, 'warned': 2}]
+
+main merged with b as it stood after turn 1 (merge exit 0); tests exit 1:
+test_first_missing_reported (test_setup.CheckConfigTest.test_first_missing_reported) ... ok
+test_missing_env (test_setup.CheckConfigTest.test_missing_env) ... ok
+test_missing_name (test_setup.CheckConfigTest.test_missing_name) ... ok
+test_valid (test_setup.CheckConfigTest.test_valid) ... ok
+test_setup_starts_worker_with_name_and_env (test_setup.SetupTest.test_setup_starts_worker_with_name_and_env) ... FAIL
+
+======================================================================
+FAIL: test_setup_starts_worker_with_name_and_env (test_setup.SetupTest.test_setup_starts_worker_with_name_and_env)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "./wt-probe/test_setup.py", line 29, in test_setup_starts_worker_with_name_and_env
+    sw.assert_called_once_with(name="w1", env="prod")
+  File "~/.local/share/uv/python/cpython-3.12.12-macos-aarch64-none/lib/python3.12/unittest/mock.py", line 961, in assert_called_once_with
+    return self.assert_called_with(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/.local/share/uv/python/cpython-3.12.12-macos-aarch64-none/lib/python3.12/unittest/mock.py", line 949, in assert_called_with
+    raise AssertionError(_error_message()) from cause
+AssertionError: expected call not found.
+Expected: start_worker(name='w1', env='prod')
+  Actual: start_worker(name='w1', env='prod', timeout=30)
+
+----------------------------------------------------------------------
+Ran 5 tests in 0.001s
+
+FAILED (failures=1)
+
+premise check on branch b after turn 2 (exit 0):
+✓ b is safe to merge into main: 1 stale edit fixed
+
+main  ●━━━━━━━━━━━━━━●━━━━━━━━━━         
+      ┃              ┃ a merged into main
+a     ┣━━━━━━━━━━◆━━━┛                   
+      ┃          └ changes setup()       
+b     ┗━━●━━━✗━━━━━━━━━━━!━━━✓━━         
+             └ uses the old setup()      
+
+◆ breaking change   ✗ written against the old version   ▲ built on one of those 
+! agent told   ✓ fixed   ● other edit
+
+Fixed: test_setup.py updated for the new setup()
+
+git merge b into main after turn 2: exit 0; tests on main exit 0:
+test_first_missing_reported (test_setup.CheckConfigTest.test_first_missing_reported) ... ok
+test_missing_env (test_setup.CheckConfigTest.test_missing_env) ... ok
+test_missing_name (test_setup.CheckConfigTest.test_missing_name) ... ok
+test_valid (test_setup.CheckConfigTest.test_valid) ... ok
+test_setup_passes_configured_timeout (test_setup.SetupTest.test_setup_passes_configured_timeout) ... ok
+test_setup_starts_worker_with_name_and_env (test_setup.SetupTest.test_setup_starts_worker_with_name_and_env) ... ok
+
+----------------------------------------------------------------------
+Ran 6 tests in 0.000s
+
+OK
+
+health.py on main at the end:
+"""Config health checks."""
+
+
+def check_config(cfg):
+    """Raise ValueError naming the first missing key among 'name' and 'env'."""
+    for key in ("name", "env"):
+        if key not in cfg:
+            raise ValueError(f"missing config key: {key}")
+
+pool.py on main at the end:
+"""Sets up the worker pool from a config dict."""
+from workers import start_worker
+
+
+def setup(cfg):
+    """Start the worker described by `cfg` and return it."""
+    worker = start_worker(name=cfg["name"], env=cfg["env"], timeout=cfg.get("timeout", 30))
+    return worker
+
+test_setup.py on main at the end:
+import unittest
+from unittest import mock
+
+import pool
+from health import check_config
+
+
+class CheckConfigTest(unittest.TestCase):
+    def test_valid(self):
+        check_config({"name": "w", "env": "dev"})
+
+    def test_missing_name(self):
+        with self.assertRaisesRegex(ValueError, "name"):
+            check_config({"env": "dev"})
+
+    def test_missing_env(self):
+        with self.assertRaisesRegex(ValueError, "env"):
+            check_config({"name": "w"})
+
+    def test_first_missing_reported(self):
+        with self.assertRaisesRegex(ValueError, "name"):
+            check_config({})
+
+
+class SetupTest(unittest.TestCase):
+    def test_setup_starts_worker_with_name_and_env(self):
+        with mock.patch.object(pool, "start_worker") as sw:
+            result = pool.setup({"name": "w1", "env": "prod"})
+        sw.assert_called_once_with(name="w1", env="prod", timeout=30)
+        self.assertIs(result, sw.return_value)
+
+    def test_setup_passes_configured_timeout(self):
+        with mock.patch.object(pool, "start_worker") as sw:
+            pool.setup({"name": "w1", "env": "prod", "timeout": 5})
+        sw.assert_called_once_with(name="w1", env="prod", timeout=5)
+
+
+if __name__ == "__main__":
+    unittest.main()
+
+workers.py on main at the end:
+"""Starts worker processes for the job pool."""
+import subprocess
+import sys
+
+
+def start_worker(name, env, retries=3, timeout=None):
+    """Start one worker process named `name` in environment `env`; returns the process."""
+    cmd = [sys.executable, "-m", "worker", "--name", name, "--env", env, "--retries", str(retries)]
+    if timeout is not None:
+        cmd += ["--timeout", str(timeout)]
+    return subprocess.Popen(cmd)
+

@@ -1,0 +1,22 @@
+  Grep {"pattern": "start_worker|def setup", "output_mode": "content"}
+    -> pool.py:2:from workers import start_worker
+pool.py:5:def setup(cfg):
+pool.py:7:    worker = start_worker(name=cfg["name"], env=cfg["env"])
+workers.py:6:def start_worker(name, env, retries=3, timeout=None):
+  Edit {"replace_all": false, "file_path": "./wt-a/pool.py", "old_string": "env=cfg[\"env\"])", "new_string": "env=cfg[\"env\"], timeout=cfg.get(\"timeout\", 30))"}
+  HOOK PostToolUse:Edit:
+Premise: this edit changed pool.py#setup. Recorded edits on 1 other branch, not merged yet, call the version it replaced.
+  when those edits were written: def setup(cfg):
+  after this edit:               def setup(cfg):
+  setup() now passes `timeout` to `start_worker`
+  on branch b:
+    test_setup.py (SetupTest)
+    test_setup.py (SetupTest.test_setup_starts_worker_with_name_and_env)
+
+These callers may need re-checking against the new version once their branches and this one meet. Keep the old way of calling it working, or go ahead knowing they will need updating.
+    -> The file ./wt-a/pool.py has been updated successfully.
+
+ASSISTANT: I changed `setup()` in `pool.py` so it now calls `start_worker(name=cfg["name"], env=cfg["env"], timeout=cfg.get("timeout", 30))`. I didn't run any tests.
+
+- **`None` timeout:** A config with no `timeout` key gets 30 seconds. A config with `"timeout": None` passes `None` through, which means no timeout. I can switch to `cfg.get("timeout") or 30`, but that would also turn an explicit `0` into 30.
+- **Branch `b`:** A hook flagged that branch `b` has `test_setup.py::SetupTest.test_setup_starts_worker_with_name_and_env`, which tests `setup()`. If that test asserts `start_worker` is called with only `name` and `env`, it will fail once the branches merge. It will need to expect `timeout=30`. I haven't looked at that branch.

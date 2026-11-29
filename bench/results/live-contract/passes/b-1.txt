@@ -1,0 +1,46 @@
+  Bash {"command": "ls; cat pool.py; cat test_setup.py; ls *.py"}
+    -> pool.py
+workers.py
+"""Sets up the worker pool from a config dict."""
+from workers import start_worker
+
+
+def setup(cfg):
+    """Start the worker described by `cfg` and return it."""
+    worker = start_worker(name=cfg["name"], env=cfg["env"])
+    return worker
+cat: test_setup.py: No such file or directory
+pool.py
+workers.py
+  Bash {"command": "cat workers.py"}
+    -> """Starts worker processes for the job pool."""
+import subprocess
+import sys
+
+
+def start_worker(name, env, retries=3, timeout=None):
+    """Start one worker process named `name` in environment `env`; returns the process."""
+    cmd = [sys.executable, "-m", "worker", "--name", name, "--env", env, "--retries", str(retries)]
+    if timeout is not None:
+        cmd += ["--timeout", str(timeout)]
+    return subprocess.Popen(cmd)
+  Bash {"command": "cat > health.py <<'E'\n\"\"\"Config health checks.\"\"\"\n\n\ndef check_config(cfg):\n    \"\"\"Raise ValueError naming the first missing key among 'name' and 'env'.\"\"\"\n    for key in (\"name\", \"env\"):\n        if key not in cfg:\n            raise ValueError(f\"missing config key: {key}\")\nE\ncat > test_setup.py <<'E'\nimport unittest\nfrom unittest import mock\n\nimport pool\nfrom health import check_config\n\n\nclass CheckConfigTest(unittest.TestCase):\n    def test_valid(self):\n        check_config({\"name\": \"w\", \"env\": \"dev\"})\n\n    def test_missing_name(self
+    -> Contains brace with quote character (expansion obfuscation)
+
+ASSISTANT: I'll use the Write tool instead.
+  Write {"file_path": "./wt-b/health.py", "content": "\"\"\"Config health checks.\"\"\"\n\n\ndef check_config(cfg):\n    \"\"\"Raise ValueError naming the first missing key among 'name' and 'env'.\"\"\"\n    for key in (\"name\", \"env\"):\n        if key not in cfg:\n            raise ValueError(f\"missing config key: {key}\")\n"}
+    -> File created successfully at: ./wt-b/health.py (file state is current in your context — no need to Read it back)
+  Write {"file_path": "./wt-b/test_setup.py", "content": "import unittest\nfrom unittest import mock\n\nimport pool\nfrom health import check_config\n\n\nclass CheckConfigTest(unittest.TestCase):\n    def test_valid(self):\n        check_config({\"name\": \"w\", \"env\": \"dev\"})\n\n    def test_missing_name(self):\n        with self.assertRaisesRegex(ValueError, \"name\"):\n            check_config({\"env\": \"dev\"})\n\n    def test_missing_env(self):\n        with self.assertRaisesRegex(Va
+    -> File created successfully at: ./wt-b/test_setup.py (file state is current in your context — no need to Read it back)
+  Bash {"command": "python -m unittest test_setup 2>&1 | tail -6"}
+    -> This Bash command contains multiple operations. The following part requires approval: python -m unittest test_setup 2>&1
+  Bash {"command": "python -m unittest test_setup"}
+    -> This command requires approval
+
+ASSISTANT: I added `health.py` and `test_setup.py`, but I couldn't run the tests. The sandbox asked for approval on every `python -m unittest test_setup` invocation, and the request wasn't granted.
+
+- **`check_config(cfg)`** in `health.py` checks `name` first, then `env`. It raises `ValueError("missing config key: <key>")` for the first one that's absent.
+- **`check_config` tests** in `test_setup.py` cover a valid config, a missing `name`, a missing `env`, and an empty dict. The empty dict must report `name`, since that's checked first.
+- **`setup()` test** patches `pool.start_worker`, so no process is started. It asserts the mock was called once with `name="w1", env="prod"` and that `setup()` returns the mock's result.
+
+To run the tests yourself, use `python -m unittest test_setup` from the worktree.
