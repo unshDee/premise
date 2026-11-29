@@ -7,6 +7,11 @@ inputs:
   strict:
     description: Also fail when only a function's body changed
     default: "false"
+  comment:
+    description: >-
+      Post the report as a comment on the pull request when the check fails.
+      The job needs `pull-requests: write`; without it the step only prints a warning.
+    default: "true"
 runs:
   using: composite
   steps:
@@ -31,7 +36,36 @@ runs:
         set -e
         cat "$RUNNER_TEMP/premise.txt"
         { echo '```'; cat "$RUNNER_TEMP/premise.txt"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+        echo $code > "$RUNNER_TEMP/premise.code"
         exit $code
+    - name: Comment on the pull request
+      if: always() && inputs.comment == 'true' && github.event.pull_request.number
+      shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+        PR: ${{ github.event.pull_request.number }}
+      run: |
+        # Exit 1 is a call that breaks: post the report, in place of this Action's earlier comment
+        # (found by its first line). Exit 0 after an earlier failure: say so there. Else: no comment.
+        code=$(cat "$RUNNER_TEMP/premise.code" 2>/dev/null || echo 2)
+        api="repos/$GITHUB_REPOSITORY/issues"
+        old=$(gh api "$api/$PR/comments" --paginate \
+          --jq '.[] | select(.body | startswith("<!-- premise -->")) | .id' 2>/dev/null | tail -1)
+        if [ "$code" = 1 ]; then
+          { echo "<!-- premise -->"
+            echo "**Premise:** git merges this branch into \`$GITHUB_BASE_REF\` without a conflict, and these calls break after the merge."
+            echo; echo '```'; cat "$RUNNER_TEMP/premise.txt"; echo '```'; } > "$RUNNER_TEMP/premise-comment.md"
+        elif [ "$code" = 0 ] && [ -n "$old" ]; then
+          { echo "<!-- premise -->"
+            echo "**Premise:** no call on this branch breaks against \`$GITHUB_BASE_REF\` now."; } > "$RUNNER_TEMP/premise-comment.md"
+        else
+          exit 0
+        fi
+        if [ -n "$old" ]; then
+          gh api -X PATCH "$api/comments/$old" -F body=@"$RUNNER_TEMP/premise-comment.md" > /dev/null
+        else
+          gh api -X POST "$api/$PR/comments" -F body=@"$RUNNER_TEMP/premise-comment.md" > /dev/null
+        fi || echo "::warning::Premise could not comment on the pull request. Give the job 'pull-requests: write'."
     - name: Upload the Relate graph
       if: always()
       uses: actions/upload-artifact@v4
