@@ -15,7 +15,8 @@ Prompt text is not pushed unless PREMISE_TEAM_SEND_PROMPTS=1, and two clones wit
 a branch of the same name stay two branches on the shared graph (same_name()).
 
 ponytail: the shared server is a second Relate store on loopback with no auth. A
-Neo4j or Aura database is reached at its https:// Query API address; that is not run here.
+Neo4j or Aura database is reached at its https:// Query API address; this file does
+not run that (it needs an account). One run by hand: bench/results/aura-team.md.
 """
 import contextlib
 import json

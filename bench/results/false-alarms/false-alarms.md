@@ -1,0 +1,65 @@
+# False alarms on merged pull requests
+
+Written by hand on 2026-11-29 from two runs of `bench/false_alarms.py` on the
+same PR lists (`lists/`, 1,950 merged PRs from 13 repositories). "Before" is
+the code at commit 12627ad; "after" is the code at 5093736, which adds the two
+contract parts (arguments a function passes on, values it unpacks), inherited
+method lookup and functions with nested defs as callers. The per-PR rows are
+not committed (3 MB, regenerable with the script).
+
+Every PR here was merged with its checks passing, so each notice counts as one
+about code that worked.
+
+| | Before (12627ad) | After (5093736) |
+| --- | --- | --- |
+| PRs looked at | 1,950 | 1,950 |
+| Usable (Python added, base moved since last sync) | 576 | 583 |
+| Replay errors | 7 (all BerriAI/litellm, a crash on a bare `await f()` statement) | 0 |
+| Notices (`broken` or `changed`) | 0 | 1 |
+| `changed` from the two new contract parts | n/a | 0 |
+| Calls resolved to a function in the repository | 13,656 of 33,118 (41%) | 16,174 of 40,964 (39%) |
+
+The one notice after: pydantic-ai #14700, `_process` "now requires
+`launch_plugins`", against the PR's own `create_shell`. Git's merge resolved
+it (the merged file passes `launch_plugins`). It appears because a function
+that contains nested defs now counts as a caller, as the live recorder already
+counted it.
+
+Not separated: how much of the rise in resolved calls comes from inherited
+methods and how much from functions with nested defs.
+
+## Before
+
+```
+repositories: 13   PRs looked at: 1950
+status: {'base-unmoved': 492, 'usable': 576, 'no-commits': 12, 'no-python': 863, 'error': 7}
+usable PRs (Python added, base moved since last sync): 576
+  base changed a function the PR calls (any verdict): 39 (6.8%)
+  briefed (broken or changed):                        0 (0.0%)
+  briefed, caller is not a test file:                 0 (0.0%)
+  base had any nameable contract change in the window:  306 (53.1%)
+  upper bound, briefed by bare-name match (any name match): 38 (6.6%)
+  upper bound, briefed by bare-name match (unique name): 33 (5.7%)
+  upper bound, briefed by bare-name match (unique name, not a test): 22 (3.8%)
+findings by verdict: {'unknown': 36, 'touched': 49}
+calls in new code (builtins excluded): 33118, resolved to a function in the repository: 13656 (41%)
+control: format-only changes are never briefed by construction (contracts are read from the syntax tree)
+```
+
+## After
+
+```
+repositories: 13   PRs looked at: 1950
+status: {'base-unmoved': 492, 'usable': 583, 'no-commits': 12, 'no-python': 863}
+usable PRs (Python added, base moved since last sync): 583
+  base changed a function the PR calls (any verdict): 49 (8.4%)
+  briefed (broken or changed):                        1 (0.2%)
+  briefed, caller is not a test file:                 1 (0.2%)
+  base had any nameable contract change in the window:  313 (53.7%)
+  upper bound, briefed by bare-name match (any name match): 42 (7.2%)
+  upper bound, briefed by bare-name match (unique name): 34 (5.8%)
+  upper bound, briefed by bare-name match (unique name, not a test): 21 (3.6%)
+findings by verdict: {'unknown': 49, 'touched': 65, 'broken': 1}
+calls in new code (builtins excluded): 40964, resolved to a function in the repository: 16174 (39%)
+control: format-only changes are never briefed by construction (contracts are read from the syntax tree)
+```

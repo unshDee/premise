@@ -11,8 +11,9 @@ and which functions this branch and another both changed (overlap.py).
 
 The shared graph is anything that speaks the Neo4j HTTP Query API v2, given by
 its http(s) address: `relate serve -d <dir> --http <port>` on a machine everyone
-can reach, or a Neo4j or Aura database (not run here; a Bolt neo4j+s:// address is
-refused with the http(s) one to use). Credentials come from NEO4J_USERNAME /
+can reach, or a Neo4j or Aura database (run once against Aura, see
+bench/results/aura-team.md; a Bolt neo4j+s:// address is refused with the http(s)
+one to use). Credentials come from NEO4J_USERNAME /
 NEO4J_PASSWORD, the database name from NEO4J_DATABASE (default neo4j).
 
 ponytail: no call-by-call grading here. A row says whether the function's
