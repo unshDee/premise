@@ -3,11 +3,9 @@
 GROUP_SIZE = 128
 
 
-def convert_weights(backend, weights, scale, input_dtype, group_size=GROUP_SIZE):
+def convert_weights(backend, weights, scale, group_size=GROUP_SIZE):
     """Pack `weights` for `backend`. `input_dtype` selects the 8-bit activation path."""
     packed = [round(w / scale) for w in weights]
-    if input_dtype == "int8":
-        packed = repack_int8(packed)
     return {"backend": backend, "group_size": group_size, "weights": packed}
 
 
