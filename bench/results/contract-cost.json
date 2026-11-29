@@ -1,0 +1,148 @@
+{
+  "rounds": 10,
+  "calls_per_round": 2,
+  "verdict_reps": 200,
+  "repos": {
+    "demo-b": {
+      "with": {
+        "first": {
+          "n": 10,
+          "median_ms": 267.4,
+          "max_ms": 297.1
+        },
+        "later": {
+          "n": 10,
+          "median_ms": 276.6,
+          "max_ms": 305.1
+        }
+      },
+      "without": {
+        "first": {
+          "n": 10,
+          "median_ms": 282.7,
+          "max_ms": 388.1
+        },
+        "later": {
+          "n": 10,
+          "median_ms": 276.3,
+          "max_ms": 314.5
+        }
+      },
+      "first_stop_tells": {
+        "with": "Premise: 3 edits on branch b rest on code that has since changed on main.\nGit merges the two branches without a conflict, so no other check reports this.\n\nkernels.py#convert_weights on main no longer takes `input_dtype`\n  when the edits were written: def convert_weights(backend, weights, scale, input_dtype, group_size=GROUP_SIZE):\n  on main now:                 def convert_weights(backend, weights, scale, group_size=GROUP_SIZE):\n  edits written against the old version:\n    cpu.py (serve_on_cpu)\n    width_log.py (log_width)\n    test_cpu.py (test_cpu_conversion_keeps_every_weight)\n\nCode on this branch that calls the edits above, and so depends on the old version too:\n    warmup.py (warm_up, through log_width)\n\nThe code listed above will be wrong once b merges into main. Bringing main into b (git merge main) and then updating those call sites resolves it.",
+        "without": "Premise: 3 edits on branch b rest on code that has since changed on main.\nGit merges the two branches without a conflict, so no other check reports this.\n\nkernels.py#convert_weights on main no longer takes `input_dtype`\n  when the edits were written: def convert_weights(backend, weights, scale, input_dtype, group_size=GROUP_SIZE):\n  on main now:                 def convert_weights(backend, weights, scale, group_size=GROUP_SIZE):\n  edits written against the old version:\n    cpu.py (serve_on_cpu)\n    width_log.py (log_width)\n    test_cpu.py (test_cpu_conversion_keeps_every_weight)\n\nCode on this branch that calls the edits above, and so depends on the old version too:\n    warmup.py (warm_up, through log_width)\n\nThe code listed above will be wrong once b merges into main. Bringing main into b (git merge main) and then updating those call sites resolves it."
+      },
+      "verdict_calls_per_check": 3,
+      "verdict_ms_per_check": {
+        "with": 0.9468,
+        "without": 0.6083
+      }
+    },
+    "demo-a": {
+      "with": {
+        "first": {
+          "n": 10,
+          "median_ms": 372.8,
+          "max_ms": 445.6
+        },
+        "later": {
+          "n": 10,
+          "median_ms": 369.9,
+          "max_ms": 494.3
+        }
+      },
+      "without": {
+        "first": {
+          "n": 10,
+          "median_ms": 371.4,
+          "max_ms": 440.2
+        },
+        "later": {
+          "n": 10,
+          "median_ms": 372.3,
+          "max_ms": 438.7
+        }
+      },
+      "first_stop_tells": {
+        "with": "Premise: 1 function changed on branch a is called the old way by code that has since been merged into main.\nGit merges the two branches without a conflict, so no other check reports this.\n\nkernels.py#convert_weights on a no longer takes `input_dtype`\n  on main, as its callers were written: def convert_weights(backend, weights, scale, input_dtype, group_size=GROUP_SIZE):\n  on a now: def convert_weights(backend, weights, scale, group_size=GROUP_SIZE):\n  callers on main written against the old version:\n    cpu.py (serve_on_cpu)\n    test_cpu.py (test_cpu_conversion_keeps_every_weight)\n    width_log.py (log_width)\n\nThe callers listed above will be wrong once a merges into main. Bringing main into a (git merge main) and then updating those callers, or keeping the old way of calling it working, resolves it.",
+        "without": "Premise: 1 function changed on branch a is called the old way by code that has since been merged into main.\nGit merges the two branches without a conflict, so no other check reports this.\n\nkernels.py#convert_weights on a no longer takes `input_dtype`\n  on main, as its callers were written: def convert_weights(backend, weights, scale, input_dtype, group_size=GROUP_SIZE):\n  on a now: def convert_weights(backend, weights, scale, group_size=GROUP_SIZE):\n  callers on main written against the old version:\n    cpu.py (serve_on_cpu)\n    test_cpu.py (test_cpu_conversion_keeps_every_weight)\n    width_log.py (log_width)\n\nThe callers listed above will be wrong once a merges into main. Bringing main into a (git merge main) and then updating those callers, or keeping the old way of calling it working, resolves it."
+      },
+      "verdict_calls_per_check": 6,
+      "verdict_ms_per_check": {
+        "with": 1.9585,
+        "without": 2.2058
+      }
+    },
+    "nemo-rl-3391": {
+      "with": {
+        "first": {
+          "n": 10,
+          "median_ms": 5904.2,
+          "max_ms": 6757.2
+        },
+        "later": {
+          "n": 10,
+          "median_ms": 6020.1,
+          "max_ms": 6383.0
+        }
+      },
+      "without": {
+        "first": {
+          "n": 10,
+          "median_ms": 5721.7,
+          "max_ms": 6293.4
+        },
+        "later": {
+          "n": 10,
+          "median_ms": 5966.6,
+          "max_ms": 8889.3
+        }
+      },
+      "first_stop_tells": {
+        "with": "Premise: 4 edits on branch task rest on code that has since changed on main.\nGit merges the two branches without a conflict, so no other check reports this.\n\nnemo_rl/environments/nemo_gym.py#spinup_nemo_gym_actor on main now requires `tokenizer`\n  when the edits were written: def spinup_nemo_gym_actor(env_configs: dict[str, Any], base_urls: list[str], model_name: str, *, enable_router_replay: bool, routed_experts_dtype: str, use_fastokens: bool) -> Any:\n  on main now:                 def spinup_nemo_gym_actor(env_configs: dict[str, Any], base_urls: list[str], model_name: str, *, tokenizer: PreTrainedTokenizerBase, enable_router_replay: bool, routed_experts_dtype: str, use_fastokens: bool) -> Any:\n  edits written against the old version:\n    nemo_rl/algorithms/grpo.py (setup)\n\nnemo_rl/models/policy/interfaces.py#ColocatablePolicyInterface.prepare_for_lp_inference on main: signature changed\n  when the edits were written: def prepare_for_lp_inference(self) -> None:\n  on main now:                 def prepare_for_lp_inference(self, keep_train_buffers: bool = False) -> None:\n  edits written against the old version:\n    nemo_rl/algorithms/grpo.py (grpo_train, async_grpo_train)\n    nemo_rl/algorithms/grpo_sync.py (grpo_train_sync)\n\nnemo_rl/algorithms/grpo.py#setup on main now passes `tokenizer` to `spinup_nemo_gym_actor`\n  edits written against the old version:\n    tests/unit/algorithms/test_grpo.py (test_dynamo_rejects_colocated_inference_before_setup_side_effects, test_setup_initializes_noncolocated_dynamo_with_nemo_gym, test_setup_starts_nemo_gym_for_trtllm)\n\nCode on this branch that calls the edits above, and so depends on the old version too:\n    tests/unit/algorithms/test_grpo.py (test_initial_refit_completes_before_async_collection_starts, through async_grpo_train)\n    tests/unit/algorithms/test_grpo.py (test_async_grpo_awaits_resume_after_refit_failure, through async_grpo_train)\n\nRe-check the code listed above against the new version before task merges into main. Bringing main into task (git merge main) and then updating those call sites resolves it.",
+        "without": "Premise: 3 edits on branch task rest on code that has since changed on main.\nGit merges the two branches without a conflict, so no other check reports this.\n\nnemo_rl/environments/nemo_gym.py#spinup_nemo_gym_actor on main now requires `tokenizer`\n  when the edits were written: def spinup_nemo_gym_actor(env_configs: dict[str, Any], base_urls: list[str], model_name: str, *, enable_router_replay: bool, routed_experts_dtype: str, use_fastokens: bool) -> Any:\n  on main now:                 def spinup_nemo_gym_actor(env_configs: dict[str, Any], base_urls: list[str], model_name: str, *, tokenizer: PreTrainedTokenizerBase, enable_router_replay: bool, routed_experts_dtype: str, use_fastokens: bool) -> Any:\n  edits written against the old version:\n    nemo_rl/algorithms/grpo.py (setup)\n\nnemo_rl/models/policy/interfaces.py#ColocatablePolicyInterface.prepare_for_lp_inference on main: signature changed\n  when the edits were written: def prepare_for_lp_inference(self) -> None:\n  on main now:                 def prepare_for_lp_inference(self, keep_train_buffers: bool = False) -> None:\n  edits written against the old version:\n    nemo_rl/algorithms/grpo.py (grpo_train, async_grpo_train)\n    nemo_rl/algorithms/grpo_sync.py (grpo_train_sync)\n\nCode on this branch that calls the edits above, and so depends on the old version too:\n    tests/unit/algorithms/test_grpo.py (test_initial_refit_completes_before_async_collection_starts, through async_grpo_train)\n    tests/unit/algorithms/test_grpo.py (test_async_grpo_awaits_resume_after_refit_failure, through async_grpo_train)\n\nThe code listed above will be wrong once task merges into main. Bringing main into task (git merge main) and then updating those call sites resolves it."
+      },
+      "verdict_calls_per_check": 38,
+      "verdict_ms_per_check": {
+        "with": 244.9494,
+        "without": 203.0428
+      }
+    },
+    "litserve-730": {
+      "with": {
+        "first": {
+          "n": 10,
+          "median_ms": 1077.8,
+          "max_ms": 1383.5
+        },
+        "later": {
+          "n": 10,
+          "median_ms": 1124.6,
+          "max_ms": 1332.7
+        }
+      },
+      "without": {
+        "first": {
+          "n": 10,
+          "median_ms": 1026.4,
+          "max_ms": 1281.7
+        },
+        "later": {
+          "n": 10,
+          "median_ms": 976.8,
+          "max_ms": 1087.7
+        }
+      },
+      "first_stop_tells": {
+        "with": "Premise: 1 function changed on branch task is called the old way by code that has since been merged into main.\nGit merges the two branches without a conflict, so no other check reports this.\n\nsrc/litserve/loops/continuous_batching_loop.py#ContinuousBatchingLoop.prefill on task now unpacks what it reads from `request_queue` into 5 values, not 4\n  callers on main written against the old version:\n    tests/unit/test_loops.py (test_default_continuous_batching_prefill)\n\nRe-check the callers listed above against the new version before task merges into main. Bringing main into task (git merge main) and then updating those callers, or keeping the old way of calling it working, resolves it.",
+        "without": null
+      },
+      "verdict_calls_per_check": 19,
+      "verdict_ms_per_check": {
+        "with": 20.2659,
+        "without": 16.0734
+      }
+    }
+  },
+  "code": "e8fcca3-dirty"
+}
