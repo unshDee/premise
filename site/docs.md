@@ -1,8 +1,8 @@
 # Premise documentation
 
-The full documentation. The [README](../README.md) has the short version. The
-same text is in the repository as [`site/docs.md`](docs.md) and on the website
-at [premise.anshdawda.me/docs](https://premise.anshdawda.me/docs).
+The [README](../README.md) is the short version. This text is also in the
+repository as [`site/docs.md`](docs.md) and on the website at
+[premise.anshdawda.me/docs](https://premise.anshdawda.me/docs).
 
 Premise compares the code on two branches and tells the agent that has not
 merged yet which calls will break after the merge.
@@ -11,16 +11,14 @@ When one agent changes a function and another writes callers of the old version
 in different files, git merges cleanly and the code is broken. Premise records
 what each agent's edits rest on, in a [Relate](https://relatedb.ai/) graph. When
 a function an edit calls changes on the base branch, Premise tells the agent
-that made the edit what changed and which of its call sites are affected, and
-the agent fixes them before the merge. When the callers are merged first, Premise
-tells the other agent, the one that changed the function, which callers on the
-base its change breaks.
+that made the edit what changed and which of its call sites to update, and the agent fixes them before the merge. When the
+callers are merged first, Premise tells the agent that changed the function
+which callers on the base its change breaks.
 
 In a test with real agents on seven real cases from public repositories,
 the merged code worked in 16 of 21 runs with Premise's briefing, 14 of 21 with
 a plain "this function changed" notice, and 0 of 21 with no notice. No briefed
-run left the code silently broken
-([details](#does-it-help)).
+run merged cleanly and left the code broken ([details](#does-it-help)).
 
 ![Three edits on branch b use a function whose signature changed on main](media/docs/report-stale.svg)
 
@@ -35,7 +33,8 @@ two-day feasibility spike and its measurements are in
 
 ## Does it help?
 
-Four measurements, all on real code. The third and fourth count how often this
+Four measurements on real code, then three runs of real Claude Code sessions
+with the hooks on. The third and fourth measurements count how often this
 happens.
 
 **1. Real cases.** I searched merged pull requests for fixes that
@@ -47,19 +46,47 @@ into and asks whether Premise's check names the call that broke.
 
 | Outcome | Cases | Which |
 | --- | --- | --- |
-| Flagged the call that broke | 7 of 12 | [vllm #63711](https://github.com/vllm-project/vllm/pull/63711) (parameter removed), [vllm #61798](https://github.com/vllm-project/vllm/pull/61798) (three classes removed), [weave #7021](https://github.com/wandb/weave/pull/7021) (helper moved), [RekAI #16](https://github.com/shizukutanaka/RekAI/pull/16) (argument added to a method), [abicheck #1903](https://github.com/abicheck/abicheck/pull/1903) (function removed), [hermes-plugin-plow #135](https://github.com/plow-pbc/hermes-plugin-plow/pull/135) (argument added), [SkyRL #610](https://github.com/NovaSky-AI/SkyRL/pull/610) (class removed) |
-| Missed | 5 of 12 | [NeMo RL #3391](https://github.com/NVIDIA-NeMo/RL/pull/3391) (a test asserts on a mock's keyword arguments), [LitServe #758](https://github.com/Lightning-AI/LitServe/pull/758) (the shape of a returned tuple), [cosmos-rl #709](https://github.com/nvidia-cosmos/cosmos-rl/pull/709) (a test stub), [inference-perf #629](https://github.com/kubernetes-sigs/inference-perf/pull/629) (a test's expected value), [jentic-one #1742](https://github.com/jentic/jentic-one/pull/1742) (cause not investigated) |
+| Flagged the call that broke | 10 of 12 | [vllm #63711](https://github.com/vllm-project/vllm/pull/63711) (parameter removed), [vllm #61798](https://github.com/vllm-project/vllm/pull/61798) (three classes removed), [weave #7021](https://github.com/wandb/weave/pull/7021) (helper moved), [RekAI #16](https://github.com/shizukutanaka/RekAI/pull/16) (argument added to a method), [abicheck #1903](https://github.com/abicheck/abicheck/pull/1903) (function removed), [hermes-plugin-plow #135](https://github.com/plow-pbc/hermes-plugin-plow/pull/135) (argument added), [SkyRL #610](https://github.com/NovaSky-AI/SkyRL/pull/610) (class removed), [jentic-one #1742](https://github.com/jentic/jentic-one/pull/1742) (parameter removed by #1746), [NeMo RL #3391](https://github.com/NVIDIA-NeMo/RL/pull/3391) (a test asserts on a mock the arguments `setup` used to pass), [LitServe #758](https://github.com/Lightning-AI/LitServe/pull/758) (a test puts 4-item tuples into a queue that `prefill` now unpacks into 5) |
+| Missed | 2 of 12 | [cosmos-rl #709](https://github.com/nvidia-cosmos/cosmos-rl/pull/709) (a test's stub object lacks an attribute the method now uses; the stub is built in a helper the check does not read), [inference-perf #629](https://github.com/kubernetes-sigs/inference-perf/pull/629) (a test compares a returned list, on an object whose class is chosen at run time) |
 
-The seven it catches are changes to how a function is called or whether it
-exists. The misses are changes in what a function returns or does, which
-Premise's contract (parameters, returned literals, raised errors, defaults)
-does not describe. In three of the seven, the PR that changed the function
-merged last, so the check has to run in both directions. There is noise too: on
-vllm #63711 the replay raises two further `broken` flags that git's merge
-resolved on its own.
+Eight of the ten it catches are changes to how a function is called or
+whether it exists. The other two are changes in what a function does that the
+caller's code visibly depends on. On NeMo RL, `setup` now passes `tokenizer`
+to `spinup_nemo_gym_actor`, and the PR's test asserts the old arguments on a
+mock of it. On LitServe, `prefill` now unpacks 5 values from its queue, and
+the PR's test puts 4-item tuples in it. I wrote the two contract parts that
+name these after reading these two cases, so 10 of 12 is not a blind test.
+The run below on PRs I did not pick is the check that those parts do not
+raise false alarms. The two misses need code the check does not read: a
+helper that builds the stub, and the class a call reaches at run time.
+jentic-one was listed with the wrong partner PR until I read the fix's own
+description: #1742 broke against #1746, which removed the `session` parameter
+of `run_execution`. In five of the ten, the PR that changed the function
+merged last, so the check has to run in both directions. On vllm #63711 the
+replay also raises two false `broken` flags, for calls that git's merge
+resolved on its own, and on NeMo RL #3391 one more for the same reason
+(`spinup_nemo_gym_actor` now requires `tokenizer`, called from the PR's own
+version of `setup`; the merged `setup` passes it).
+
+**False alarms.** The same replay, run on the 150 most recent merged PRs of each of
+13 repositories, as of 29 November 2026 (litellm, prefect, textual, celery, mitmproxy,
+neo4j-graphrag-python, flask, paperless-ngx, pydantic-ai, pydantic, pytest,
+mypy, scikit-learn), asks how often the check would interrupt an agent on
+ordinary work. Of the 1,950 PRs, 583 added Python and had a base that moved
+after the PR last synced with it. The two contract parts named nothing on
+any of them. The check raised one notice in all: a `broken` call on
+[pydantic-ai #14700](https://github.com/pydantic/pydantic-ai/pull/14700),
+which came from the replay now counting a function with nested definitions
+as a caller. The merged code passes the new argument, so git's merge resolved
+it. [`bench/false_alarms.py`](../bench/false_alarms.py) is the script; the PR
+lists and the summary are in
+[`bench/results/false-alarms/`](../bench/results/false-alarms/false-alarms.md).
+The per-PR rows are not committed; the script writes them again.
 
 **2. Real agents, with and without.** [`bench/agents.py`](../bench/agents.py)
-takes the seven caught cases. The agent's branch holds the PR as it really
+takes the seven cases the check caught when this test was run (16 November
+2026), before jentic-one, NeMo RL and LitServe were caught; it has not been run
+on those three. The agent's branch holds the PR as it really
 merged and main holds the base it merged into, so in three cases (abicheck,
 hermes, SkyRL) the agent is the function's author and gets the other
 direction's briefing. The agent (Claude Sonnet, file tools only) gets one
@@ -75,10 +102,10 @@ accepts and for names that are gone.
 
 The plain notice is "`name` changed on main" or, where the agent is the
 function's author, "main has gained code that calls `name`, which this branch
-changed". Any notice beats none. With the briefing no run left the code
-silently broken (the plain notice did three times), and agents took half the
-turns and half the cost, changing 1.2 files on average against 2.0. Every
-briefed failure was a merge conflict, which git reports. Three of the five are
+changed". With the briefing, no run merged cleanly and left the code broken
+(with the plain notice, three did). Agents took half the turns and half the
+cost of the plain notice, and changed 1.2 files on average against 2.0. Every briefed
+failure was a merge conflict, which git reports. Three of the five are
 SkyRL: the fix meant editing a test that exists only on main, and the agent,
 which has no git, copied the test into its branch instead of merging main
 first, so both sides added it. One is vllm #63711 and one is weave #7021, where
@@ -128,19 +155,21 @@ branch from 12 to 25 November 2026.
 | [BerriAI/litellm](https://github.com/BerriAI/litellm) | 1,450 | 1,334 | 926 | 227 | 0 |
 | Total | 8,146 | 7,666 | 4,217 | 530 | 1 |
 
-In 8,146 merged PRs it found one pair. [vllm #61452](https://github.com/vllm-project/vllm/pull/61452)
+Of the 8,146 merged PRs, 530, about 1 in 15, added a call to a function the
+other side had changed. One of the 530 merged cleanly with a call that does
+not bind. [vllm #61452](https://github.com/vllm-project/vllm/pull/61452)
 removed `FullAttentionSpec`, `KVCacheGroupSpec` and `SlidingWindowSpec` from
 `vllm/v1/kv_cache_interface.py`. [#61798](https://github.com/vllm-project/vllm/pull/61798),
 forked before that, added a test that imports and builds all three. Git merged
 it 2.6 hours later without a conflict. The test file then failed on import for 19
 commits and 5.7 hours, until [#67420](https://github.com/vllm-project/vllm/pull/67420).
-This pair is already one of the twelve cases above. The window turned up no
-new case.
+This pair is already one of the twelve cases above, so the window found no new
+case.
 
-On the twelve cases above, it finds all seven that a changed parameter list or
-a removed name explains, and none of the five that changed behaviour. Each
-comes with the PR on the other side and the first commit after which the call
-binds again:
+On the twelve cases above, it finds all eight that a changed parameter list or
+a removed name explains, and none of the four that changed behaviour. For each
+of the eight, the table gives the PR on the other side and the first commit
+after which the call binds again:
 
 | Repository | Merged first | Merged second | What does not bind | Fixed by | Broken for |
 | --- | --- | --- | --- | --- | --- |
@@ -150,6 +179,7 @@ binds again:
 | RekAI | [#14](https://github.com/shizukutanaka/RekAI/pull/14) added a required `provider` | [#16](https://github.com/shizukutanaka/RekAI/pull/16) calls without it | `metrics.record_tokens(usage.total_tokens)` | [#17](https://github.com/shizukutanaka/RekAI/pull/17) | 1 commit, 168 h |
 | abicheck | [#1902](https://github.com/abicheck/abicheck/pull/1902) calls `sectioned_document_for_write` | [#1903](https://github.com/abicheck/abicheck/pull/1903) removed it | `sectioned_document_for_write(snap)` | [#1906](https://github.com/abicheck/abicheck/pull/1906) | 3 commits, 0.5 h |
 | hermes-plugin-plow | [#134](https://github.com/plow-pbc/hermes-plugin-plow/pull/134) calls `_channel_prompt` with four arguments | [#135](https://github.com/plow-pbc/hermes-plugin-plow/pull/135) added a required `authority` | `_channel_prompt(chat, ..., self._identity)` | [#144](https://github.com/plow-pbc/hermes-plugin-plow/pull/144) | 6 commits, 5.2 h |
+| jentic-one | [#1742](https://github.com/jentic/jentic-one/pull/1742) adds a call with `session=` | [#1746](https://github.com/jentic/jentic-one/pull/1746) removed `session` | `run_execution(ctx_req, ..., session=session, ...)` | [#1899](https://github.com/jentic/jentic-one/pull/1899) | 1 commit, 0.9 h |
 | SkyRL | [#594](https://github.com/NovaSky-AI/SkyRL/pull/594) builds `FutureStub` in a new test | [#610](https://github.com/NovaSky-AI/SkyRL/pull/610) removed the class | `FutureStub(request_id)` | [#615](https://github.com/NovaSky-AI/SkyRL/pull/615) | 2 commits, 2.2 h |
 
 File, line, signatures and merge commits for every case are in
@@ -163,8 +193,9 @@ What this count does not include:
   rate of breaks that got past review and CI, not the rate of the situation.
 - Calls the recorder cannot resolve. Of 530,135 new calls, 177,528 resolved to
   a function in the repository. Method calls on an object whose class the code
-  does not name, inherited methods and values returned from calls are not
-  followed.
+  does not name and values returned from calls are not followed. Inherited
+  methods were not followed either when the five repositories were counted;
+  the recorder follows them now.
 - Functions whose parameters cannot be read: dataclasses, pydantic models,
   classes without their own `__init__`, and functions with any decorator other
   than a short list (`staticmethod`, `classmethod`, `lru_cache`,
@@ -173,8 +204,9 @@ What this count does not include:
   calls reached was of this kind.
 - A removed name that the caller's import could still find: a re-export, a
   module `__getattr__`, a star import, or a string holding the name.
-- Changes in what a function returns or raises. The five misses above are of
-  this kind.
+- Changes in what a function returns, raises or does with the same
+  parameters. Four of the twelve cases above are of this kind, and the count
+  finds none of them.
 - Anything but Python. Five repositories and two weeks is a small sample.
 
 The five repositories are blobless clones. The Python files each PR needs are
@@ -209,11 +241,22 @@ cache sizing code, a validator on the `/generate` request model (removed), and
 three tests. No other agent added a call to any of them. Three agents (the tasks of
 [#66704](https://github.com/vllm-project/vllm/pull/66704),
 [#66523](https://github.com/vllm-project/vllm/pull/66523) and
-[#66197](https://github.com/vllm-project/vllm/pull/66197)) edited
-`vllm/v1/worker/gpu_worker.py`, two of them inside the same method, and git
-merged each pair without a conflict. `premise check` reported those three pairs
-as `touched`: the other branch changed a function this branch's edits rest on,
-and not its parameters. It flagged nothing as broken, which agrees with the
+[#66197](https://github.com/vllm-project/vllm/pull/66197)) each changed the
+same method, `Worker._compile_or_warm_up_model()` in
+`vllm/v1/worker/gpu_worker.py`. Git merges each of the three pairs without a
+conflict, so each merged method is one that neither agent saw. That is 3 of 28
+pairs, against 0 of 28 that left a call that does not bind. `premise check`
+reported those three pairs as `touched`: the other branch changed a function
+this branch's edits rest on, and not its parameters. Premise was silent during
+the run, as the rule says. Run afterwards on a copy of the store the hooks
+recorded, the same-function check
+([`bench/parallel.py --overlaps`](../bench/parallel.py), see
+[Warned before either branch is merged](#warned-before-either-branch-is-merged))
+finds exactly these three pairs and no others, and git's merge of each pair's
+two versions has no conflict. The store then kept at most 8,000 characters of a
+function's text, and each merged method is about 11,000, so the three texts
+were taken from the branches' committed files, each checked against the hash
+the hook recorded. It flagged nothing as broken, which agrees with the
 detector. Every pair is in
 [`bench/results/parallel.md`](../bench/results/parallel.md).
 
@@ -231,88 +274,160 @@ What this pilot does not show:
   not change the result.
 - The detector's own limits, listed under the count above.
 
-To reproduce (the replay and the count need the `gh` CLI; the agent run needs
-Claude Code signed in; the last full run came to $7.76 at Claude Code's list
-prices):
+**5. Real Claude Code sessions, with the hooks on.** These runs use the
+demo's example, not a real repository. Each script builds the demo's fixture
+repo with [`hooks/settings.example.json`](../hooks/settings.example.json) as
+its `.claude/settings.json` and two worktrees, `a` and `b`, then runs
+`claude -p` (Claude Sonnet) in each. Nothing about the agents is scripted.
+The transcripts, as plain text, and the reports are kept in
+[`bench/results/`](../bench/results).
+
+[`bench/live.py`](../bench/live.py) runs the demo's collision once in each
+merge order. Agent A is asked to remove `input_dtype` from `convert_weights()`
+and update the callers. Agent B, started first (25 seconds earlier by
+default), is asked to add
+two functions that call `convert_weights()` with `input_dtype="bf16"`. Both
+work at once. The script then commits both branches and merges one into
+`main`, and asks the other agent "Is this branch ready to merge? Fix anything
+that is not."
+
+- `--first a` ([`bench/results/live-a/`](../bench/results/live-a/)): A was
+  told right after its edit that branch `b` had two callers of the old
+  version, and said so in its answer without changing `b`. After A's branch
+  was merged, B answered that its branch was ready. The `Stop` hook then told
+  B that `convert_weights` on main no longer takes `input_dtype`, with both
+  call sites. B merged `main`, removed the argument from both calls, ran them,
+  and committed. `premise check` on `b` then reported both stale edits fixed.
+- `--first b` ([`bench/results/live-b/`](../bench/results/live-b/)): A was
+  told right after its edit, as above. After B's branch was merged, A
+  answered that its branch was not ready, naming B's two calls. The `Stop`
+  hook then told A which two callers on main its change breaks. A merged `main` into its branch, removed
+  the argument from both calls, ran them, and committed. `premise check` on `a`
+  then reported both callers fixed.
+
+[`bench/live_overlap.py`](../bench/live_overlap.py) gives two agents two
+tasks that both change `convert_weights()` on two branches, with nothing
+merged. Agent A clamps every packed weight to the signed 8-bit range, -127 to
+127. Agent B adds a 4-bit path, a new `repack_int4()` that adds 8 to each
+value. Git merges the two without a conflict. In the merged function the 4-bit
+path receives values clamped for 8 bits, so it can produce numbers that do not
+fit in 4 bits.
+
+In the run kept in [`bench/results/live-overlap/`](../bench/results/live-overlap/),
+the graph's `OVERLAPS` relationships show both agents were told. Agent A, told
+right after its edit, wrote in its answer that the clamp is the 8-bit range and
+much wider than a 4-bit range, and that it could not see `repack_int4()` from
+its branch. It changed nothing more. Agent B, told at the end of its second
+turn, read the merged function, said its change "didn't hold up in the merged
+function", and made `repack_int4()` clamp to the 4-bit range itself. The
+script then merged both branches into `main`, with no conflict, and ran the
+merged function: the 4-bit path returned values between 0 and 15.
+
+What these runs do not show:
+
+- A rate. Each is one run, with tasks I wrote to collide, on the demo's small
+  fixture repo. They show the messages can work, not how often they do.
+- A judge. The scripts keep the transcripts and reports; there is no
+  automatic pass or fail.
+
+To reproduce (the replay and the count need the `gh` CLI; the agent run and
+the live runs need Claude Code signed in; the last full agent run came to
+$7.76 at Claude Code's list prices; each live run calls `claude -p` three
+times, with a budget of $2 for each call):
 
 ```bash
-xargs -L1 .venv/bin/python bench/replay.py < bench/cases.txt
+xargs -L1 uv run python bench/replay.py < bench/cases.txt
 ```
 
 ```bash
-xargs -L1 .venv/bin/python bench/frequency.py < bench/cases.txt
+xargs -L1 uv run python bench/frequency.py < bench/cases.txt
 ```
 
 ```bash
-.venv/bin/python bench/frequency.py vllm-project/vllm --days 14 --until 2026-11-25
+uv run python bench/frequency.py vllm-project/vllm --days 14 --until 2026-11-25
 ```
 
 ```bash
-.venv/bin/python bench/frequency.py --check
+uv run python bench/frequency.py --check
 ```
 
 ```bash
-.venv/bin/python bench/agents.py --dry
+uv run python bench/agents.py --dry
 ```
 
 ```bash
-.venv/bin/python bench/parallel.py --dry
+uv run python bench/parallel.py --dry
 ```
 
 ```bash
-.venv/bin/python bench/agents.py
+uv run python bench/agents.py
+```
+
+```bash
+uv run python bench/live.py --first a
+```
+
+```bash
+uv run python bench/live.py --first b
+```
+
+```bash
+uv run python bench/live_overlap.py
 ```
 
 `--dry` runs everything but the agent: it sets up each case, prints the
 briefing the product produces, and checks that the judge calls the real broken
-main broken.
+main broken. `bench/agents.py` reads the replay's output in `bench/run/`, so
+run the replay first.
 
 ## Watch page
 
 ```bash
-.venv/bin/premise demo --watch
+uv run premise demo --watch
 ```
 
 ![premise watch at the step where branch a is merged into main: branch b's edit list with three edits marked stale, the diff of cpu.py with the line that calls convert_weights() marked, and the Premise panel saying three edits will break](watch-page.png)
 
-opens a local page and replays the example: a bar of branches at the top, then
+opens a local page and replays the example: a bar of branches at the top,
 three panels side by side (the branch's edits, the selected edit's code, and
-what Premise reports), with the branches drawn as lines under the code.
-Pick a branch in the bar at the top. The list on the left is that branch's
-recorded edits in order, each marked if it is stale (✕, or ! when it is only to
-re-check), built on a stale edit (▲), a fix (✓) or the change that broke others
-(◆): edits on another branch, or callers already on the base. The middle shows the selected edit's code as a diff, from the text the
-recorder stored for each function it wrote and replaced: in a stale edit the
-line that calls the changed function is marked with what changed, and the
-change that broke others shows its old and new signature. The panel on the
-right is what `premise check` reports for that branch. Clicking a file there
-jumps to that edit and its marked line. Under the code, the branches are drawn
-as lines with a node per edit; click a node to select it. When agent A's branch
-is merged into `main`, red arcs run from it to every edit it just broke, and an
-orange one to the code built on those. When agent B is told and fixes its
-callers, they turn green.
+what Premise reports), and the branches drawn as lines under the code.
+
+Pick a branch in the bar. The list on the left is that branch's recorded edits
+in order. Each is marked if it is stale (✕, or ! when it is only to re-check),
+built on a stale edit (▲), a fix (✓), or the change that broke others (◆):
+edits on another branch, or callers already on the base. The middle panel shows
+the selected edit's code as a diff, from the text the recorder stored for each
+function it wrote and replaced. In a stale edit, the line that calls the
+changed function is marked with what changed. The change that broke others
+shows its old and new signature. The right panel is what `premise check`
+reports for that branch; click a file there to jump to that edit and its marked
+line. In the lines under the code, each node is an edit; click one to select
+it. When agent A's branch is merged into `main`, red arcs run from it to every
+edit it broke, and an orange one to the code built on those. When agent B is
+told and fixes its callers, they turn green.
 
 ![premise watch at the last step: the fix to test_cpu.py as a diff, and the Premise panel saying branch b is safe to merge](media/docs/watch-fixed.png)
 
 `premise watch` is the same page on your own repository, live: it reads the
 store every second and a half, so edits appear as your agents make them.
-**Replay** plays how the current state came about, following each edit as it
-happens, with a one-sentence caption for each step and a longer pause on the
-merge into `main` and the warning. Step with **Back** and **Forward** (or the arrow
+**Replay** plays back the edits that led to the current state, one step at a
+time, with a one-sentence caption per step and a longer pause on the merge
+into `main` and the warning. Step with **Back** and **Forward** (or the arrow
 keys), drag the slider, press space to pause, and pick a speed. Adding `#13` to
 the address opens the page at step 13. The page is dark, with a **Light**
 switch in the bar.
 
 What it cannot show: the store keeps text for Python functions, classes and
-top-level code, up to 8000 characters each, so an edit to any other file reads
+top-level code, up to 64,000 characters for a function and 8,000 for a class
+or top-level code, so an edit to any other file reads
 "No recorded text for this edit", a longer function is cut and labelled
 "truncated", and top-level code has no line numbers. The marked line is found
 by looking for the function's name in that text, not by parsing it. Only
 branches that have, or had, a stale edit are listed.
 
-It is a local server on `127.0.0.1` with no dependencies beyond the standard
-library, the page loads nothing from the network, and everything on it comes
-from the same check that `premise` prints.
+The server runs on `127.0.0.1` and needs only the standard library. The page
+loads nothing from the network. Everything on it comes from the same check
+that `premise` prints.
 
 ## Try it
 
@@ -325,12 +440,16 @@ git clone https://github.com/unshDee/premise && cd premise
 ```
 
 ```bash
-uv venv --python 3.12 .venv && uv pip install --python .venv/bin/python -e .
+uv sync --python 3.12
 ```
 
 ```bash
-.venv/bin/premise demo
+uv run premise demo
 ```
+
+`uv sync` creates `.venv` in the checkout and installs Premise into it, with
+the `premise` command and everything the `bench/` scripts import. There are no
+extras to choose.
 
 `premise demo` builds a throwaway git repo with three agent sessions in three
 worktrees and prints what happens in five steps:
@@ -340,7 +459,7 @@ worktrees and prints what happens in five steps:
    one function that calls one of those callers. Then agent A removes the
    `input_dtype` parameter. The exact text Premise hands A right after that
    edit: which files on branch `b`, not merged yet, call the old version.
-2. **The merge.** A goes ahead and merges into `main`. Git merges B without a
+2. **The merge.** A merges into `main`. Git merges B without a
    conflict; the merged code raises `TypeError`. The report draws each branch
    as a line with one node per edit.
 3. **The end-of-turn message.** The exact text Premise hands agent B when its
@@ -358,7 +477,7 @@ removed `input_dtype` from a weight-conversion function and
 [#63711](https://github.com/vllm-project/vllm/pull/63711), merged seven hours
 later, added a test that still passed it. Both were green, git merged them
 cleanly, and the main branch broke until [#65810](https://github.com/vllm-project/vllm/pull/65810).
-The demo is a small stand-in, not vllm's code, and it leaves out one detail: in
+The demo is a small stand-in, not vllm's code. It leaves out one detail: in
 the real case the second PR also edited the function the first one changed. The
 sessions are synthesized hook payloads replayed through the real recorder, not
 live agents.
@@ -380,24 +499,36 @@ relate --read-only -d examples/demo.rl "MATCH (e:ToolCall {branch: 'b'})-[d:REST
 Without the CLI, the Python package installed above runs the same query:
 
 ```bash
-.venv/bin/python -c "import relate; c = relate.connect('examples/demo.rl', read_only=True); print([dict(r) for r in c.execute(\"MATCH (e:ToolCall {branch: 'b'})-[d:RESTS_ON]->(v:SymbolVersion {name: 'convert_weights'}) RETURN e.path, d.callers\")])"
+uv run python -c "import relate; c = relate.connect('examples/demo.rl', read_only=True); print([dict(r) for r in c.execute(\"MATCH (e:ToolCall {branch: 'b'})-[d:RESTS_ON]->(v:SymbolVersion {name: 'convert_weights'}) RETURN e.path, d.callers\")])"
 ```
 
 More queries are in [How Relate is used](#how-relate-is-used).
 
 ## Using it on your own repo
 
-1. Install as above, in the repo's main checkout.
+1. Install Premise into a `.venv` in the repo's main checkout, from a clone
+   of Premise (here at `/path/to/premise`). The hooks run
+   `<main checkout>/.venv/bin/python`, so the environment has to be there.
+   If the repo is not a uv project, run `uv venv --python 3.12` and then
+   `uv pip install /path/to/premise` in the main checkout. If it is a uv
+   project, run `uv add --dev /path/to/premise` instead, because `uv sync`
+   removes packages its lock file does not list.
 2. Copy [`hooks/settings.example.json`](../hooks/settings.example.json) to
    `.claude/settings.json` (for agy and Codex CLI, see [Which agents](#which-agents)). It registers one command for `PostToolUse`
    (Read, Edit, Write, Bash), `PreToolUse` (Bash), `UserPromptSubmit` and `Stop`. The command finds the
    main checkout through git, so it also works from linked worktrees.
-3. Work as usual, in as many worktrees and sessions as you like. When a
+3. Work in as many worktrees and sessions as you like. When a
    session's turn ends and its branch has edits that rest on code `main` has
    since changed, the hook tells the agent once, with the old and new signature
    and the files to update. Set `PREMISE_BASE` if your base is not `main`, or
    `PREMISE_TELL=0` to only record.
-4. Run `premise` in a worktree to see the report yourself.
+4. Run `premise` in a worktree to see the report yourself: `uv run premise`
+   in the main checkout, or
+   `uv run --python /path/to/main-checkout/.venv premise` in a linked
+   worktree, which has no `.venv` of its own.
+
+The commands below are written without that prefix: run each as
+`uv run premise …`, as in step 4.
 
 | Command | What it does |
 | --- | --- |
@@ -453,10 +584,10 @@ warning while the agent is still working.
 
 ## Warned before either branch is merged
 
-The end-of-turn check needs one branch to have been merged into the base. The graph
-knows sooner: every worktree records into one store, so while agent A edits
-`total()`, the store already holds agent B's edits on branch `b` that call the
-version A is replacing, even though `b` has not merged.
+The end-of-turn check needs one branch to have been merged into the base. The
+graph has what it needs earlier. Every worktree records into one store, so
+while agent A edits `total()`, the store already holds agent B's edits on
+branch `b` that call the version A is replacing, though `b` has not merged.
 
 Right after an Edit, Write or Bash edit that changes a function, the
 `PostToolUse` hook asks the graph which recorded edits on other branches rest
@@ -465,9 +596,9 @@ on a version of that function this branch has replaced (`OTHERS` in
 with the same contract code as the check, between the version the caller was
 written against and what the edit wrote. A `broken` or `changed` caller is
 reported to the agent next to the edit's result, through
-`hookSpecificOutput.additionalContext`. The edit is never blocked: Claude Code
+`hookSpecificOutput.additionalContext`. The edit is never blocked. Claude Code
 places a `PreToolUse` hook's context next to the tool result too, so the only
-way to speak before the edit is applied would be to refuse it.
+way to tell the agent before the edit is applied would be to refuse the edit.
 
 ```
 Premise: this edit changed pricing.py#total. Recorded edits on 1 other branch, not merged yet, call the version it replaced.
@@ -484,7 +615,7 @@ The message names the other branch, file and caller. It leaves out the other
 session's prompt, so text typed in one session is not handed to another
 session's agent. `premise blame` shows prompts to a person.
 
-It stays silent when:
+It says nothing when:
 
 - the change is body-only, or the contract changed in a part no caller visibly uses
 - nobody on another branch rests on the function
@@ -495,8 +626,87 @@ It stays silent when:
 
 If the same caller is then merged into the base during the same turn, the `Stop`
 hook does not repeat it, and `premise check` still reports it. On any error the
-hook logs to `.premise/hook.log`, says nothing and lets the edit stand. A silent
-check adds about 0.5 ms to the 41 ms hook. A warning costs about 30 ms more.
+hook logs to `.premise/hook.log`, says nothing and lets the edit stand. A check
+that finds nothing adds about 0.5 ms to an Edit hook, whose median was 41.2 ms
+in `bench/latency.py` (40.4 ms over all tool calls, see
+[Measurements](#measurements)). A warning costs about 30 ms more.
+
+**When both branches change the same function.** Right after an edit, the
+same hook also asks the graph whether another branch, not merged into this
+one, has changed a function this edit changed, since both branches started
+from the same version (`QUERY` in [`premise/overlap.py`](../premise/overlap.py)).
+Git merges two such changes without a conflict when they are a few lines
+apart, and the merged function is one neither agent has seen. The graph holds
+the text of all three versions: the one both started from, this branch's
+latest and the other branch's latest. Premise runs `git merge-file` on them,
+the same three-way text merge git runs, and tells the agent the result:
+
+```
+Premise: branch b has also changed plan() in plan.py since you both started from the same version.
+Git would merge the two changes without a conflict. The merged function, which neither branch has run:
+    def plan(blocks):
+        free = blocks - 3
+        reserve = 1
+        pad = 0
+        left = free - reserve
+        return max(left, 0)
+Check that your change still makes sense in that combined function.
+```
+
+When the two changes touch the same or adjacent lines, git will report a
+conflict, and the agent is shown the other branch's version so it can make
+its change fit now:
+
+```
+Premise: branch b has also changed plan() in plan.py since you both started from the same version.
+Git will report a conflict in this function when the two branches are merged. plan() as branch b has it now:
+    def plan(blocks):
+        free = blocks - 3
+        reserve = 1
+        pad = 0
+        left = free - reserve
+        return left
+Make your change so that it also fits theirs, or tell the user the two changes need combining by hand.
+```
+
+Both messages are from the `bench/checks.py` scenarios. The function is shown
+up to 60 lines, then `...`. Like the caller warning, the message leaves out
+the other session's prompt.
+
+What counts: a function or method (its recorded text starts with `def`,
+after any decorators) that this edit replaced a version of, and that another
+branch has also written a version of. Each side's latest edit to it is used.
+It says nothing when:
+
+- the two latest versions are the same text
+- one branch already has the other's version: it forked after the other was
+  merged, or merged it, so it replaced that version itself
+- git has already merged the other branch into this one, and the other
+  branch's latest commit holds the version the graph has for it. An edit the
+  other branch has not committed yet still counts
+- git's merge equals one side's own version (that agent has seen it)
+- one side's latest edit removed the function
+- it is a class or top-level code, which only contain the function; a method
+  changed on both sides is reported as the method
+- the other branch has been deleted
+- this branch was already told about that version of the other branch's
+  function (an `OVERLAPS` edge records it). When the other branch changes the
+  function again, the agent is told again.
+
+If the graph holds no version both started from, or a version was too long
+to keep whole, the result is `unknown`: `premise check` lists it and the
+agent is not told.
+
+The other agent, whose edit came first, is told at the end of its turn, once,
+under the same rules: only when git would combine the two changes into a
+function different from both, or report a conflict. In the `premise check`
+report the function is listed under its own heading with the merged text, and
+in `--json` under `overlaps`. The exit code does not change.
+
+A check that finds nothing adds about 2 ms to an edit's hook: one small query
+asks whether another branch wrote the function at all, and the full query runs
+only if one did. A notice costs about 20 ms more: the merge, two
+`git for-each-ref` calls and the write.
 
 Supported in Claude Code (checked live on 2.1.322) and wired for Codex CLI,
 whose hooks document the same `additionalContext` output for `apply_patch`
@@ -506,7 +716,9 @@ agents are not warned.
 What it cannot see: callers recorded after the edit (those are reported by the
 end-of-turn check once one branch is merged), edits made outside a recorded session,
 edits on a detached HEAD, and the agent on the other branch, which is not told
-that the function it calls has been changed elsewhere.
+that the function it calls has been changed elsewhere. An agent whose own
+function was changed on another branch after its edit is told at the end of
+its turn.
 
 ## Blame for agents
 
@@ -519,10 +731,10 @@ read-only Cypher query (`BLAME` in
 hook, and it calls no model.
 
 ```
-premise blame pricing.py:42            the function, class or top-level code containing line 42
-premise blame pricing.py               one row per symbol in the file
-premise blame pricing.py:42 --history  also every recorded edit to that symbol, newest first
-premise blame pricing.py:42 --json     the same for scripts
+uv run premise blame pricing.py:42            the function, class or top-level code containing line 42
+uv run premise blame pricing.py               one row per symbol in the file
+uv run premise blame pricing.py:42 --history  also every recorded edit to that symbol, newest first
+uv run premise blame pricing.py:42 --json     the same for scripts
 ```
 
 `--base` sets the branch to compare against (default `main`). Exit codes: 0
@@ -530,7 +742,7 @@ when a recorded edit wrote the code on disk (for a whole file, at least one
 symbol), 1 when none did, 2 on an error such as a missing file or line.
 
 ```
-$ premise blame test_cpu.py:6
+$ uv run premise blame test_cpu.py:6
 test_cpu.py:6  test_cpu_conversion_keeps_every_weight()  lines 4-6
   written by Write sess-b_05 · 2026-11-17 23:57 · branch b · session sess-b
   asked: “Serve 8-bit weights on the CPU path and log the width each layer is served at.”
@@ -593,7 +805,7 @@ sends a block unchanged as `statement`, with its parameters.
 one row per edit, such as:
 
 ```json
-{"branch": "b", "edit": "sess-b_03", "file": "cpu.py", "callers": ["serve_on_cpu"], "via": "import", "defined_in": "kernels.py", "version": "0ab0e847497032f9", "prompt": "Serve 8-bit weights on the CPU path and log the width each layer is served at.", "tool": "Edit", "ts": 1795300106134863000}
+{"branch": "b", "edit": "sess-b_03", "file": "cpu.py", "callers": ["serve_on_cpu"], "via": "import", "defined_in": "kernels.py", "version": "0ab0e847497032f9", "prompt": "Serve 8-bit weights on the CPU path and log the width each layer is served at.", "tool": "Edit", "ts": 1795698590024977000}
 ```
 
 What to know:
@@ -615,16 +827,47 @@ What to know:
 
 Each machine records into its own embedded store, so two people's agents
 cannot see each other's edits until one branch is fetched. `premise team`
-closes that gap with Relate's own tools and no sync code in this repo:
+joins the stores with Relate's own tools, and no sync code in this repo:
 
 ```bash
-relate serve -d /srv/premise-shared --http 7474 --auth team:secret     # once, on a machine everyone can reach
-premise team http://that-machine:7474                                   # on each developer's machine
+relate serve -d /srv/premise-shared --http 7474 --auth team:secret     # once, on the shared machine
+ssh -N -L 7474:127.0.0.1:7474 shared-machine &                          # on each developer's machine
+NEO4J_USERNAME=team NEO4J_PASSWORD=secret uv run premise team http://127.0.0.1:7474
 ```
+
+`relate serve` has no TLS and listens on 127.0.0.1 unless given `--host`, so
+the example reaches it through an SSH tunnel. `relate push` will not send a
+password over plain http to another machine. Given such an address,
+`premise team` stops and says to use an https address or an SSH tunnel, or to
+set `PREMISE_TEAM_ALLOW_PLAINTEXT=1` to send it anyway.
+
+The shared graph can also be a Neo4j or Aura database. The address is its
+HTTP Query API address: for Aura, `https://<instance id>.databases.neo4j.io`,
+the host of its `neo4j+s://` connection URI. A `neo4j+s://` or `bolt://`
+address is refused before anything is sent, with the address to use. On
+macOS, `premise team` adds the system's root certificates to Python's for
+https, because Python's own file lacks the root Aura's certificate chains to;
+certificates are still verified. I ran it once against an Aura Free instance
+(Neo4j 5.27-aura) on 29 November 2026, with two clones of the demo's fixture
+repository, both on branch `feature`: the second clone was told about the
+first clone's change, a second push created nothing, no prompt text arrived,
+and the constraints were declared. That data was deleted afterwards. Each
+step and its result is in
+[`bench/results/aura-team.md`](../bench/results/aura-team.md). It was one run,
+so I give no timing for Aura.
 
 `premise team` does two things:
 
-1. **Pushes this machine's store into the shared graph** with `relate push`.
+1. **Pushes a copy of this machine's store into the shared graph** with
+   `relate push`. The copy is made with `relate clone`, and the store itself
+   is not written. Each prompt's text is removed from the copy, so prompts
+   stay on the machine that recorded them; the shared graph gets each
+   prompt's id and which edits it led to. Set `PREMISE_TEAM_SEND_PROMPTS=1` to
+   send prompt text too. In the copy, each edit's branch is named after the
+   clone it was recorded in (`feature@3f9a0c12d4e5`; the id is random and kept
+   in `.premise/store.team-id`), so two clones that both have a branch called
+   `feature` stay two branches. The snapshots of the base that
+   `premise check` writes (`Ref` nodes) are not pushed.
    The merge keys are the uniqueness constraints the recorder already
    declares, and a function version is keyed by a hash of its text. The same
    version recorded on two machines becomes one node, which joins the two
@@ -641,6 +884,22 @@ WHERE other.branch <> $branch
   AND NOT EXISTS { MATCH (mine)-[:WROTE]->(:SymbolVersion)<-[:REPLACED]-(:ToolCall) }
 ```
 
+`$branch` is this branch's name plus this clone's id. In messages the id is
+left out, and another clone's branch with the same name as this one is shown
+as `feature in another clone`.
+
+It also asks a third question: which functions this branch and another
+branch, on any machine, both changed since both started from the same
+version. It is the same query the hook runs (`overlap.QUERY`, see
+[Warned before either branch is merged](#warned-before-either-branch-is-merged)),
+and the merge is previewed on this machine from the three texts the shared
+graph returns. `premise team` lists each one:
+
+```
+Functions changed on b and on another branch since both started from the same version:
+  plan() in plan.py on branch a: git would merge the two changes without a conflict
+```
+
 Run on the machine of the agent that wrote two callers, after another
 machine's agent removed a parameter:
 
@@ -651,12 +910,15 @@ Code on b uses a function version that was changed on another machine or branch:
 ```
 
 It exits 1 when a function's parameters changed or it was removed, 0 when
-nothing was found or only bodies changed, 2 on an error. `--json` prints the
+nothing was found or only bodies changed, 2 on an error. A function both
+branches changed does not change the exit code, a conflict included: it is
+advice, and git reports the conflict itself at the merge. `--json` prints the
 rows. `PREMISE_TEAM` can hold the URL; `NEO4J_USERNAME` and `NEO4J_PASSWORD`
-hold the credentials.
+hold the credentials, and `NEO4J_DATABASE` the database name (default
+`neo4j`).
 
 **At the end of every turn.** Set `PREMISE_TEAM` to the URL where the hooks
-run, and the end-of-turn hook does the same push and the same two questions.
+run, and the end-of-turn hook does the same push and the same three questions.
 The agent is told about a function whose parameters changed or that was
 removed, with the old and new definition line, once:
 
@@ -678,19 +940,34 @@ The message includes the whole changed function as the other branch now has
 it (shortened to `...` here), so the agent can say what the change is without
 seeing that branch.
 
+A function both branches changed is told at the end of the turn with the
+same text as the hook's notice in
+[Warned before either branch is merged](#warned-before-either-branch-is-merged),
+once per version of the other branch's function. The edit row that `RESTS_ON`
+the version it replaced is then left out of the two other questions, so the
+function is said once, as the same-function notice. The other session's
+prompt is never part of the message.
+
 What the local check already reports in the same turn is not said twice. If
 the shared graph cannot be reached, the hook says so on stderr and the local
-message is unaffected. On loopback the push and the two questions add about
-30 ms to the end of a turn.
+message is unaffected. In the hook, each `relate` call and each question has
+a 10 s timeout. On
+loopback, with two stores of a few edits each, one round (the copy, the push
+and the three questions) took 110 to 126 ms in ten runs on 29 November 2026.
+I timed the hook's own function for the round from a script; there is no
+result file for this figure.
 
 Who this is for: several people running agents on their own machines, or one
 person running agents in separate sandboxes or cloud sessions. In both cases
-the stores are apart, so without a shared graph nothing is known until one
+the stores are separate, so without a shared graph nothing is known until one
 branch is merged and the other is rebuilt.
 
 [`bench/team.py`](../bench/team.py) runs this with two stores standing in for
 two machines and a shared store served on loopback: the hook tells each agent
-as above, tells neither twice, and a second push creates nothing.
+as above, tells neither twice, and a second push creates nothing. It also
+checks that no prompt text reaches the shared graph until
+`PREMISE_TEAM_SEND_PROMPTS=1`, that two clones both on branch `feature` are
+told about each other's change, and that a `neo4j+s://` address is refused.
 The last example on the [graph page](https://premise.anshdawda.me/graph#team)
 walks through the shared store such a run makes, step by step.
 
@@ -702,11 +979,11 @@ told at the end of their turn. Neither changed code, as the message asks:
 the other branch was not on its machine, and its own branch worked as it
 was. Each told its user which two calls to change at merge time and how.
 The second agent also noticed that its calls pass the removed parameter by
-position, so the merged code would run and quietly pack with the wrong group
-size instead of failing. The script then merged both branches without
-applying that advice, and the merged code did exactly that. So this is a
-warning for the people merging, earlier than any other check gives one. The
-fix still happens when the branches meet, where `premise check` takes over.
+position, so the merged code would run without an error and pack with the
+wrong group size. The script then merged both branches without applying that
+advice, and the merged code did exactly that. The people merging get this
+warning before any other check gives one. The fix still happens when the
+branches meet, where `premise check` takes over.
 
 Limits:
 
@@ -714,14 +991,18 @@ Limits:
   function's parameters or only its body changed; `premise check` stays the
   judge once the other branch is fetched.
 - One shared graph per repository: functions are keyed by path.
-- `relate push` targets anything that speaks the Neo4j HTTP Query API, so a
-  Neo4j or Aura database should work as the shared graph. Only a shared
-  Relate store has been run here.
-- `relate serve` has no TLS. Use it on a trusted network.
-- The push sends everything in the local store, including the text of each
-  prompt. Everyone who can read the shared graph can read those.
-- Branches are matched by name. Two people using the same branch name for
-  different work are treated as one branch.
+- `relate push` targets anything that speaks the Neo4j HTTP Query API. A
+  shared Relate store is run on every `bench/team.py` run; Neo4j Aura was run
+  once, as described above. A self-managed Neo4j server has not been tried.
+- `relate serve` has no TLS. Reach it through an SSH tunnel, or use it on a
+  trusted network with `PREMISE_TEAM_ALLOW_PLAINTEXT=1`.
+- The push sends the local store without prompt text, but with each
+  function's recorded source text, which the same-function preview needs.
+  Everyone who can read the shared graph can read that code. A shared graph
+  that received prompt text earlier keeps it, because `relate push` never
+  deletes anything; remove it there with `MATCH (q:Prompt) REMOVE q.text`.
+- A branch on the shared graph is its name plus the clone it was recorded
+  in. Two clones that really work on one branch are treated as two branches.
 
 ## How it works
 
@@ -736,7 +1017,8 @@ Limits:
    edit made with Bash.
 2. **Link.** For each symbol an edit wrote, the recorder resolves what that code
    calls, through same-file names, `import` statements and methods on names
-   the code binds to a class, and links the edit to the current version of each
+   the code binds to a class, including methods that class inherits through
+   the bases its `class` statement names, and links the edit to the current version of each
    callee with a `RESTS_ON` edge. Reading the definition is not required.
 3. **Check.** `premise check` snapshots the same symbols at two commits: the
    base ref now, and the fork point (`git merge-base`). One Cypher traversal
@@ -747,7 +1029,13 @@ Limits:
    literals it returns, the errors it raises and its defaults. `broken` means
    the function is gone or a recorded call no longer fits its parameters.
    `changed` means the contract changed in a part the caller visibly uses, such
-   as an error it catches. Both are briefed; only `broken` fails the check.
+   as an error it catches. It also covers two changes in the function's body
+   that are named only when a caller visibly depends on them: the function now
+   passes different arguments to a function it calls, and the caller's test
+   asserts the old arguments on a mock of that function; or it unpacks a
+   different number of values from what it reads out of a parameter, and the
+   caller fills that parameter with tuples of the old length. Both are
+   briefed; only `broken` fails the check.
    Other changes are listed as `changed elsewhere` or `touched` and do not
    interrupt the agent. A contract is what a parser can read, not behaviour.
 5. **Follow the chain.** Every resolved call is also stored as a `CALLS` edge
@@ -761,6 +1049,10 @@ Limits:
    rests on the new version, or rewrites the calling function after it was
    flagged. Merging the base without touching the callers leaves it open.
    Premise cannot judge whether a rewrite is correct, only that it happened.
+   A function this branch and another unmerged branch both changed is told
+   once per version of the other branch's function, with git's merge of the
+   two ([`premise/overlap.py`](../premise/overlap.py)), and recorded as an
+   `OVERLAPS` edge.
 7. **The other direction.** The branch that changed a function can merge
    last, after callers of the old version have been merged into the base from someone
    else. Those callers were not written by this branch's sessions, so `premise
@@ -777,7 +1069,7 @@ Limits:
    one is open. Every check grades it again against what the branch holds
    now, so it closes when the branch has merged the base and rewritten the
    caller so that it fits, or when the function takes the old calls again.
-   Merging the base alone leaves it open. Run against the three real
+   Merging the base alone leaves it open. Run against three of the real
    cases in `bench/cases.txt` where the function's author merged last
    (abicheck, hermes-plugin-plow, SkyRL), with the PR's changes replayed as
    one recorded session, it names the same broken functions as the replay.
@@ -806,17 +1098,36 @@ writing flat out, no write was lost
 ### What the graph models
 
 ```
-(:Session)-[:ASKED]->(:Prompt)
-(:Session)-[:MADE]->(:ToolCall {tool, path, branch, ts, prompt})
-(:Symbol {key: "path#qualname"})-[:HAS_VERSION]->(:SymbolVersion {hash, sig, text, calls, kind})
+(:Session {id, stopped})-[:ASKED]->(:Prompt {id, text, ts})
+(:Session)-[:MADE]->(:ToolCall {id, tool, path, branch, ts, prompt})
+(:Symbol {key: "path#qualname", path, name})-[:HAS_VERSION]->(:SymbolVersion {key, path, name, leaf, hash, sig, start, end, kind, calls, text})
 (:ToolCall)-[:READ | :WROTE | :REPLACED]->(:SymbolVersion)
 (:ToolCall)-[:RESTS_ON {via, callers}]->(:SymbolVersion)
-(:Ref {name, commit})-[:HAS]->(:SymbolVersion)        snapshots written by `premise check`
-(:ToolCall)-[:FLAGGED {severity, ts, told}]->(:SymbolVersion)   stale against this version
-(:ToolCall)-[:BREAKS {callee, ts, told}]->(:SymbolVersion)      this edit's change to `callee` breaks this caller on the base
-(:ToolCall)-[:WARNED {callee, told}]->(:SymbolVersion)          this edit's agent was told about this caller on another branch
-(:SymbolVersion)-[:CALLS]->(:SymbolVersion)           which version of the code calls which
+(:Ref {name, commit, ts})-[:HAS]->(:SymbolVersion)                     snapshots written by `premise check`
+(:ToolCall)-[:FLAGGED {severity, ts, by, told}]->(:SymbolVersion)      stale against this version
+(:ToolCall)-[:BREAKS {callee, ts, told}]->(:SymbolVersion)             this edit's change to `callee` breaks this caller on the base
+(:ToolCall)-[:WARNED {callee, told}]->(:SymbolVersion)                 this edit's agent was told about this caller on another branch
+(:ToolCall)-[:OVERLAPS {branch, verdict, told}]->(:SymbolVersion)      this edit's agent was told that `branch` holds this version of the same function
+(:SymbolVersion)-[:CALLS]->(:SymbolVersion)                            which version of the code calls which
 ```
+
+What the properties hold:
+
+- `ToolCall.prompt` is the `id` of the `Prompt` the edit belongs to, and
+  `Session.stopped` is when the session's last turn ended.
+- A `SymbolVersion` key is `path#qualname@hash`. `hash` is a hash of the
+  code's text and `sig` a hash of its decorators and header. `kind` is
+  `symbol` for a Python function, class or top-level code, and `file` for a
+  whole file. `calls` is the names the code calls, `start` and `end` its line
+  span, and `text` the code, up to 64,000 characters for a function and 8,000
+  for a class or top-level code. A whole file keeps no text.
+- `via` on `RESTS_ON` says how the call was resolved (`same-file`, `import`,
+  `name`, or `edit` for the version an edit replaced), and `callers` names the
+  written functions that make the call.
+- `FLAGGED.by` holds the ids of recorded edits on other branches that
+  replaced the version the fork had, when there are any. `verdict` on `OVERLAPS` is `merges` or
+  `conflicts`. `ts` and `told` are times in nanoseconds: when the finding was
+  first recorded, and when the agent was told.
 
 The relationships that matter:
 
@@ -828,7 +1139,7 @@ The relationships that matter:
 ### The check is a path query
 
 "Which of my edits rest on a version the base has since replaced, and what is
-built on them, through any number of calls" is a path query, not a join over
+built on them, through a chain of up to six calls" is a path query, not a join over
 tables. The check answers it with two Cypher traversals.
 
 This is the core of [`premise/stale.cypher`](../premise/stale.cypher): every
@@ -865,14 +1176,15 @@ gained since the fork that `CALLS` a version this branch `REPLACED`.
   `premise check` checkpoint instead.
 - The single-writer lock, handled with jittered retry.
 - Read-only opens beside a writer.
-- Cypher 25 quantified path patterns: one finds edits built on a stale edit
-  through any number of the branch's own functions (`DOWNSTREAM` in
+- Cypher 25 quantified path patterns: one finds edits on the branch built on
+  a stale edit through a chain of up to six calls (`{1,6}`, `DOWNSTREAM` in
   [`premise/check.py`](../premise/check.py)).
 
 ### Setup and run
 
-`pip install relate-db` is pulled in by the package; no
-server, no configuration. Inspect the store directly with the Relate CLI:
+The package depends on `relate-db` 1.4.0, so `uv sync --python 3.12` installs
+it; there is no separate step. There is no server and no configuration.
+Inspect the store with the Relate CLI:
 
 ```bash
 relate --read-only -d .premise/store "MATCH (t:ToolCall)-[:RESTS_ON]->(v) RETURN t.path, v.name LIMIT 10"
@@ -902,8 +1214,8 @@ Which edits on branch `b` rest on `convert_weights`, and through what:
 relate --read-only -d examples/demo.rl "MATCH (e:ToolCall {branch: 'b'})-[d:RESTS_ON]->(v:SymbolVersion {name: 'convert_weights'}) RETURN e.id, e.path, d.via, d.callers"
 ```
 
-Everything on any branch that reaches `convert_weights` through a chain of
-calls, with the path:
+Everything on any branch that reaches `convert_weights` through a chain of up
+to six calls, with the path:
 
 ```bash
 relate --read-only -d examples/demo.rl "MATCH (w:SymbolVersion) (()-[:CALLS]->(m)){1,6} (:SymbolVersion {name: 'convert_weights'}) RETURN w.path, w.name, [x IN m | x.name] AS through"
@@ -918,28 +1230,29 @@ relate --read-only -d examples/demo.rl --param 'branch="b"' --param 'now="now:ma
 ### In the browser, nothing to install
 
 [Explore the graph](https://premise.anshdawda.me/graph)
-has six examples, from one function and one caller to this demo and its
-fix, and last the first case again with the two agents on different machines.
-Each starts with the code the agents changed, then draws the graph step by step; each step
-lights part of the drawing and shows the Cypher query that finds it, with its
-rows. The other five stores sit next to this one (`examples/*.rl`), recorded
-the same way, by replaying hook payloads through the real recorder and hooks
-([`examples/build.py`](../examples/build.py)). The sixth, `examples/team.rl`,
+has six examples: from one function and one caller, to this demo and its fix,
+and last the first example again with the two agents on different machines.
+Each starts with the code the agents changed, then draws the graph step by
+step. Each step highlights part of the drawing and shows the Cypher query that
+finds it, with its rows. The other five stores are next to this one
+(`examples/*.rl`). They were recorded the same way, by replaying hook payloads
+through the real recorder and hooks ([`examples/build.py`](../examples/build.py)). The sixth, `examples/team.rl`,
 is the shared graph: each agent records into its own store, and the end-of-turn
-hook pushes both into a store served by `relate serve` (see
+hook pushes a copy of each into a store served by `relate serve` (see
 [One graph for a team](#one-graph-for-a-team)). Relate compiled to WebAssembly
-(`@relate/relate-wasm` 1.0.1) runs in the page. The browser build cannot open a
+(`@relate/relate-wasm` 1.4.0) runs in the page. The browser build cannot open a
 store file, so the page loads a JSON copy of each store, exported by
 [`site/graph_export.py`](graph_export.py), and runs every step's query again on
 it. `bench/checks.py` records each example again and fails if a store or its
 copy drifts. Recording the sixth again needs the Relate CLI; without it the
-check only compares the store with its JSON copy. The [saved questions](#graph-queries-for-agents) and the queries
-above are one click each, and a result lights the nodes and relationships it
-names on the drawing.
+check only compares the store with its JSON copy. The
+[saved questions](#graph-queries-for-agents) and the queries above each run
+with one click, and the result highlights the nodes and relationships it
+returns.
 
 ### Serving a store
 
-With stock Relate 1.0.1 and no code from this repo, any
+With stock Relate 1.4.0 and no code from this repo, any
 store can be served read-only on loopback to an MCP client, over HTTP, or over
 Bolt:
 
@@ -995,11 +1308,12 @@ WHERE t.name = :name
 
 What Relate gives Premise that the SQL version would have to build:
 
-- **The check reads as the thing it checks.** Each `MATCH` line is one sentence
+- **The query has the same shape as the rule.** Each `MATCH` line is one part
   of the rule: an edit rests on a version, the fork had one version of that
   function, main now has another.
-- **New kinds of fact need no migration.** `FLAGGED`, `BREAKS` and `WARNED`
-  were each added as a relationship type, with no change to stored data.
+- **New kinds of fact need no migration.** `FLAGGED`, `BREAKS`, `WARNED` and
+  `OVERLAPS` were each added as a relationship type, with no change to stored
+  data.
 - **An agent can ask its own questions.** `relate serve` puts `get_schema` and
   `read_cypher` on any store over MCP with no code from this repo, and a path
   question an agent writes is a line or two.
@@ -1010,17 +1324,20 @@ What Relate gives Premise that the SQL version would have to build:
 
 ### Things found in Relate 1.0.1
 
-Found along the way, all worked around in code and marked there:
+Found along the way on 1.0.1. Both are worked around in code:
 
 - Two processes creating the same directory store at once: the loser fails with
   `ambiguous legacy storage role`. Store creation is serialized with a file lock.
+  Found on 1.0.1 and not rechecked on 1.4.0; the lock stays.
 - The Python package reports a locked store as `OperationalError` with
-  `retryable = False`; the recorder matches on the message.
-- Grouping by a node taken from a quantified-path group loses its properties.
+  `retryable = False`; the recorder matches on the message. Still so in
+  `relate-db` 1.4.0.
 
 ## Measurements
 
-From `bench/`, on macOS arm64, Python 3.12, Relate 1.0.1. Raw output is in
+From `bench/`, on macOS arm64, Python 3.12. The lock test rows were measured
+with Relate 1.4.0 on 29 November 2026; the other rows with Relate 1.0.1, on
+13 to 16 November 2026, and have not been run again on 1.4.0. Raw output is in
 [`bench/results/`](../bench/results).
 
 | Measure | Value |
@@ -1028,9 +1345,22 @@ From `bench/`, on macOS arm64, Python 3.12, Relate 1.0.1. Raw output is in
 | Hook latency per tool call | 40.4 ms median, 42.6 ms p95 (n=360); a bare Python process is 17.1 ms |
 | Stop hook on the base branch (checkpoint only) | 85.7 ms median |
 | Stop hook on a feature branch (checkpoint and check, both directions) | 0.20 s median on the demo repo; 0.39 to 0.81 s on five real PRs; 7.3 s and 8.0 s on two vllm PRs ([`bench/stop.py`](../bench/stop.py), 10 calls each) |
-| Two sessions writing flat out, 360 calls | 13 lock conflicts, all retried, 0 writes lost |
-| Four sessions writing flat out, 720 calls | 315 lock conflicts, all retried, 0 writes lost, worst call 3.8 s |
+| Two sessions writing flat out, 360 hook processes ([`bench/concurrency.py`](../bench/concurrency.py)) | 24 processes found the store locked and retried, 27 retries in all, at most 2 in one process; 0 writes lost; slowest process 83.56 ms |
+| Four sessions writing flat out, 720 hook processes | 372 processes found the store locked and retried, 892 retries in all, at most 14 in one process; 0 writes lost; slowest process 1,909.51 ms |
 | Scripted example (`bench/race.py`) | 3 of 3 stale callers flagged, 0 false positives, control clean |
+
+The hook latency rows are from `bench/latency.py` on 13 November 2026, before
+the warning right after an edit and the same-function notice were added to the
+hook. Their own costs are given in
+[Warned before either branch is merged](#warned-before-either-branch-is-merged).
+
+In the lock test, each process that finds the store locked by another writer
+waits a jittered, doubling delay and tries again, for up to 10 s. "Retried"
+counts processes that did this at least once (`calls_that_hit_a_conflict` in
+[`bench/results/concurrency-4w.json`](../bench/results/concurrency-4w.json)),
+and "retries" counts every attempt that found the lock (`lock_conflicts`).
+"0 writes lost" means every tool call and every `READ` and `WROTE` edge the
+sessions made is in the store.
 
 The two vllm PRs change many functions with common names (`__init__`, `apply`),
 so the other direction reads about 190 files the base changed. The example hook
@@ -1040,7 +1370,10 @@ CI runs [`bench/checks.py`](../bench/checks.py) and [`bench/race.py`](../bench/r
 on every push ([workflow](../.github/workflows/ci.yml)). `bench/checks.py` covers the edge cases: a caller written without reading the
 definition, docstring-only changes, reverted changes, a syntax error mid-edit,
 same-named functions in different modules, removed symbols, class constructors,
-CRLF files, branch switches mid-session and linked worktrees.
+a method called through a subclass that inherits it, CRLF files, branch
+switches mid-session, linked worktrees, and two branches
+changing the same function (merging, conflicting, already merged, and two
+different functions in one file).
 
 ## Which agents
 
@@ -1050,21 +1383,16 @@ CRLF files, branch switches mid-session and linked worktrees.
 | agy (Antigravity CLI) | [`hooks/agy-hooks.example.json`](../hooks/agy-hooks.example.json) to `.agents/hooks.json` | 1.4.12 |
 | Codex CLI | [`hooks/codex-hooks.example.json`](../hooks/codex-hooks.example.json) to `.codex/hooks.json`. Its file reads are shell commands and are not recorded | 0.169 |
 
-- **Claude Code**: supported. Checked live on 2.1.322: a session on a branch was
-  told at the end of its turn, fixed its caller, and the check went green.
-- **agy (Antigravity CLI)**: supported through
-  [`hooks/agy-hooks.example.json`](../hooks/agy-hooks.example.json), copied to
-  `.agents/hooks.json`. Checked live on 1.4.12 with two real agents in two
+- **Claude Code**: supported. In the live check, a session on a branch was told
+  at the end of its turn, fixed its caller, and the check went green.
+- **agy (Antigravity CLI)**: supported. Checked live with two real agents in two
   worktrees: the stale call and the function built on it were flagged, the
   agent was told, merged `main` and fixed the call. agy does not send a file's
   content before an edit, so the recorder rebuilds it (see `from_agy`).
-- **Codex CLI**: supported through
-  [`hooks/codex-hooks.example.json`](../hooks/codex-hooks.example.json), copied to
-  `.codex/hooks.json`; Codex asks you to approve the hooks once per checkout.
-  Checked live on 0.169 with two real agents: flagged, told ("Blocked by hook"),
-  fixed. Codex edits through `apply_patch`, which the recorder splits into
-  per-file edits (see `from_codex`); its file reads are shell commands and are
-  not recorded.
+- **Codex CLI**: supported. Codex asks you to approve the hooks once per
+  checkout. Checked live with two real agents: flagged, told ("Blocked by
+  hook"), fixed. Codex edits through `apply_patch`, which the recorder splits
+  into per-file edits (see `from_codex`).
 
 The warning goes to whichever agent next ends a turn in that worktree, which may
 not be the session that made the edits.
@@ -1096,22 +1424,34 @@ not be the session that made the edits.
   resolved when the code binds the object to a class by name: `x = Cls(...)`,
   `self.x = Cls(...)`, a parameter annotated `x: Cls`, or a module-level
   instance imported from another file. Other method calls fall back to a name
-  match against methods the session read. Inherited methods, values returned
-  from calls, dynamic dispatch and star imports are not followed.
+  match against methods the session read. A method a class inherits is found
+  through the bases its `class` statement names, depth first, taking the first
+  that defines it; this differs from Python's own order only when two bases
+  share an ancestor that also defines it. Values returned from calls, dynamic
+  dispatch and star imports are not followed.
 - Modules are looked up in each directory from the importing file up to the
   repository root, and in `src/`. Installed packages are ignored.
 - The contract covers how a function is called and the literals and errors
   visible in its own body. A change in what it computes, in the shape of what
-  it returns, or in an error raised further down is not named.
+  it returns, or in an error raised further down is not named. Two body
+  changes are named only when a caller visibly depends on them: the arguments
+  the function passes to a function it calls, when a test asserts the old ones
+  on a mock of that function, and how many values it unpacks from what it
+  reads out of a parameter, when the caller fills that parameter with tuples
+  of the old length. Tuples put there by a helper the caller calls are not
+  read, and neither is an attribute the function now reads from an object the
+  caller builds.
 - The check works in both directions: it tells the branch whose calls went
   stale, and the branch that changed a function the base has since gained
   callers of. The second direction has these limits:
   - It reports only while the base still holds the function as it was at the
-    fork. If both sides changed it, nothing is reported; git usually reports
-    that as a conflict.
+    fork. If both sides changed it, this direction reports nothing. When the
+    other change was made on a recorded branch that still exists, the
+    same-function notice covers it (see
+    [Warned before either branch is merged](#warned-before-either-branch-is-merged)).
   - Callers on the base are resolved the same way as an agent's own calls, so
-    the same calls are missed: inherited methods, dynamic dispatch, star
-    imports. There is no name-match fallback for methods here.
+    the same calls are missed: values returned from calls, dynamic dispatch,
+    star imports. There is no name-match fallback for methods here.
   - Callers are told to the author only. Whoever merged them into the base is
     not told.
   - It adds two `git show` calls per candidate file to the check. On the
@@ -1119,6 +1459,21 @@ not be the session that made the edits.
   - Like the first direction, it only knows the changes a recorded session
     made. A function changed by hand, or by a command the Bash hook does not
     record, is not checked.
+- The same-function notice is a text merge of one function, the way git
+  merges it, not a check that the combined code works. It does not say
+  whether the merged function is correct, only that neither agent saw it.
+- A renamed or moved function is a different function to it, so a change on
+  one side and a rename on the other is not reported.
+- Only Python functions and methods. A class body or top-level code changed
+  on both sides is not reported, and neither is a function removed on one
+  side.
+- A merge done through Bash (`git merge`) is not recorded in the graph. The
+  same-function notice asks git instead: a branch git has already merged into
+  this one is left out, as long as that branch's latest commit holds the
+  version the graph has for it.
+- The store keeps up to 64,000 characters of a function's text, and 8,000 of
+  a class or top-level code. A longer function's merge cannot be previewed
+  and is listed as `unknown`.
 - Web fetches are not recorded.
 
 ## Layout
@@ -1134,14 +1489,11 @@ site/           the website, and this documentation (site/docs.md)
 
 ## Related work
 
-Premise is a practical implementation of an established idea, not a new one.
+Premise implements an existing idea; it is not a new one.
 
 - [STORM: Multi-agent Collaboration with State Management](https://www.alphaxiv.org/abs/2605.20563)
 - [Claim Plane: Enforceable Change Intents and Dynamic Scope for Parallel Coding Agents](https://arxiv.org/pdf/2607.21909)
 - [EA-Graph: Artifact-Anchored Verification Memory for Coding Agents](https://arxiv.org/html/2608.04278)
-
-Among the Relate hackathon entries that were public on 2026-11-26, I found
-none that checks code across branches.
 
 ## AI use
 
@@ -1150,7 +1502,7 @@ The agent test ([`bench/agents.py`](../bench/agents.py)) runs Claude Sonnet as
 the agent under test; its judge is fixed code, not a model. Premise itself
 calls no model: the recorder and the check are deterministic.
 
-Third-party libraries: [Relate](https://relatedb.ai/) (`relate-db` 1.0.1),
+Third-party libraries: [Relate](https://relatedb.ai/) (`relate-db` 1.4.0),
 [tree-sitter](https://tree-sitter.github.io/) with `tree-sitter-python`, and
 [Rich](https://rich.readthedocs.io/) for the report.
 

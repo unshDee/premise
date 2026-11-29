@@ -14,6 +14,10 @@ read from the store, what Git and the merge do, and what the hook told the agent
 relationship types each adds in plain words, and the query) with the rows Relate returns for each,
 the saved questions from premise/questions.cypher with this example's parameters, and, for the demo race, the
 read-only queries the docs give for examples/demo.rl.
+
+A shared graph that premise team pushed (the two-machine example) holds each prompt's id but not its text, and no
+snapshots of main (Ref): both stay on each machine. There each agent's prompt comes from its "asked" in
+examples/build.py, and a saved question that reads either carries a one-line note saying so.
 """
 import json
 import re
@@ -31,15 +35,26 @@ RETURN type(r) AS how, v.text AS text, v.path AS path
 """
 
 
-def questions(params):
+# On a shared graph: what a saved question reads that premise team keeps on each machine, and the note it carries.
+LOCAL = {":Ref": "On this shared graph it returns no rows: it reads the snapshots of main (Ref nodes) that premise "
+                 "check writes into each machine's own store, and premise team does not push them.",
+         "q.text": "Here prompt is null: the shared graph holds each prompt's id, not its text, which stays on the "
+                   "machine where the agent was asked.",
+         ":FLAGGED": "On a shared graph it lists what each machine's own check and edit hook recorded. What premise "
+                     "team tells an agent is not recorded in the graph: it is kept in team-told.json beside that "
+                     "machine's store."}
+
+
+def questions(params, shared=False):
     out = []
     for block in re.split(r"(?m)^// ## ", (ROOT / "premise" / "questions.cypher").read_text())[1:]:
         name, rest = block.split("\n", 1)
         ask = re.search(r"(?ms)^// Ask this when: (.*?)\n// Parameters:", block)[1]
         documented = json.loads(re.search(r"(?m)^// Parameters: (\{.*?\})", block)[1])
+        note = " ".join(n for k, n in LOCAL.items() if shared and k in block)
         out.append({"name": name, "ask": re.sub(r"\s*\n//\s*", " ", ask).strip(),
                     "statement": ("// ## " + block).rstrip("\n") + "\n",
-                    "parameters": {k: params[k] for k in documented}})
+                    "parameters": {k: params[k] for k in documented}} | ({"note": note} if note else {}))
     return out
 
 
@@ -63,6 +78,8 @@ def export(ex, store, told):
     cons = sorted(({"name": r["name"], "label": r["labelsOrTypes"][0], "property": r["properties"][0]}
                    for r in q("SHOW CONSTRAINTS") if r["type"] == "NODE_PROPERTY_UNIQUENESS"), key=lambda c: c["name"])
     asked = {r["s"]: r["text"] for r in q("MATCH (s:Session)-[:ASKED]->(p:Prompt) RETURN s.id AS s, p.text AS text")}
+    shared = any("machine" in a for a in ex["agents"])   # pushed by premise team: no prompt text, no Ref
+    assert not shared or not any(asked.values()), (ex["name"], "the shared graph holds prompt text")
     agents = []
     for a in ex["agents"]:  # before: what code["edit"] replaced; after: what code["last"] (default: the same edit) wrote
         c = a["code"]
@@ -70,7 +87,7 @@ def export(ex, store, told):
             r["how"]: r for r in q(CODE, {"edit": c.get("last", c["edit"]), "name": c["name"]}) if r["how"] == "WROTE"}
         assert "WROTE" in code, (ex["name"], a)
         agents.append({k: a[k] for k in ("session", "name", "machine", "branch", "did", "aside") if k in a} | {
-            "asked": asked[a["session"]], "path": code["WROTE"]["path"], "edit": a["code"]["edit"],
+            "asked": a["asked"] if shared else asked[a["session"]], "path": code["WROTE"]["path"], "edit": a["code"]["edit"],
             "before": code["REPLACED"]["text"] if "REPLACED" in code else None, "after": code["WROTE"]["text"]})
     steps = []
     for s in ex["steps"]:
@@ -85,7 +102,7 @@ def export(ex, store, told):
     story = {k: ex[k] for k in ("name", "tab", "sub", "title", "callee", "outcome")} | {
         "source": str(Path(store).resolve().relative_to(ROOT)), "agents": agents, "told": ex["told"] | {"text": told}}
     parts = {"story": line(story), "constraints": cons, "nodes": nodes, "relationships": rels, "steps": steps,
-             "questions": questions(ex["params"]), "start": start() if ex["name"] == "demo" else []}
+             "questions": questions(ex["params"], shared), "start": start() if ex["name"] == "demo" else []}
     body = ",\n".join(f'"{k}":' + (v if isinstance(v, str) else "[\n" + ",\n".join(map(line, v)) + ("\n]" if v else "]"))
                       for k, v in parts.items())
     return "{\n" + body + "\n}\n"

@@ -1,14 +1,14 @@
 // The graph page. Each example (graph-data/<name>.json, written by examples/build.py from examples/<name>.rl) is told as
 // a guided story: first the code the agents changed, then the graph Premise recorded, drawn one step at a time with the
 // query behind each step, then what the agent was told. Relate compiled to WebAssembly (relate/, @relate/relate-wasm
-// 1.0.1) loads the same graph, runs each step's query again and any Cypher typed here.
+// 1.4.0) loads the same graph, runs each step's query again and any Cypher typed here.
 const $ = (id) => document.getElementById(id);
 const SVGNS = 'http://www.w3.org/2000/svg';
-const WASM_BYTES = 6932319;   // relate/relate_bg.wasm, unpacked; the progress total when the response is compressed
+const WASM_BYTES = 7166602;   // relate/relate_bg.wasm, unpacked; the progress total when the response is compressed
 const REDUCED = matchMedia('(prefers-reduced-motion: reduce)');
 // The page loads graph.js?v=<hash of this script and the data> (site/graph_export.py stamps it). Ask for the data with
 // the same version, so a browser never pairs this script with data it cached for another one.
-const BUILD = '96fb23fc82b3';   // stamped by site/graph_export.py with the same version the page asks for
+const BUILD = '286cc80b4225';   // stamped by site/graph_export.py with the same version the page asks for
 const V = new URL(import.meta.url).searchParams.get('v');
 // A page from one deploy and this script from another: say so instead of failing halfway.
 const MISMATCH = Boolean(V && BUILD && V !== BUILD);
@@ -29,6 +29,15 @@ function h(tag, attrs, kids) {
   for (const c of [].concat(kids || [])) if (c != null) e.append(c);
   return e;
 }
+// A scroll box with class cue fades the edge past which more is hidden (graph.html styles .more-l, -r, -t, -b).
+function edges(b) {
+  const c = b.classList, x = Math.abs(b.scrollLeft), y = b.scrollTop;
+  c.toggle('more-l', x > 1); c.toggle('more-r', x + b.clientWidth < b.scrollWidth - 1);
+  c.toggle('more-t', y > 1); c.toggle('more-b', y + b.clientHeight < b.scrollHeight - 1);
+}
+let cuing = 0;
+const recue = () => { cancelAnimationFrame(cuing); cuing = requestAnimationFrame(() => document.querySelectorAll('.cue').forEach(edges)); };
+document.addEventListener('scroll', (e) => { if (e.target.classList && e.target.classList.contains('cue')) edges(e.target); }, { capture: true, passive: true });
 function el(tag, attrs, parent) {
   const e = document.createElementNS(SVGNS, tag);
   for (const [k, v] of Object.entries(attrs || {})) e.setAttribute(k, v);
@@ -44,24 +53,45 @@ const KIND = {   // [what the key calls it, what it is, swatch class]
   Symbol: ['Function', 'a function across all its versions', 'sym'],
   Ref: ['Snapshot of main', 'what main held when the check ran', 'ref'],
 };
+// Colours are CSS variables (graph.html), so they follow the light and dark theme without a redraw.
 const REL = {
-  ASKED: ['#7a7e85', 'the session was given this prompt'],
-  MADE: ['#7a7e85', 'the agent made this edit or read'],
-  READ: ['#6b6f76', 'the read saw this version'],
-  WROTE: ['#6aab73', 'the edit wrote this version'],
-  REPLACED: ['#f75464', 'the edit removed this version'],
-  RESTS_ON: ['#f2c55c', 'the edit relies on this version'],
-  CALLS: ['#56a8f5', 'this code calls that version'],
-  HAS_VERSION: ['#9da0a8', 'the function and each of its versions'],
-  HAS: ['#8a8e96', 'this snapshot of main holds this version'],
-  FLAGGED: ['#f0705a', 'the edit relies on code main has changed; it points at main\'s version'],
-  BREAKS: ['#e0559b', 'this edit\'s change breaks this caller on main'],
-  WARNED: ['#c792ea', 'the agent was told about this caller on another branch'],
+  ASKED: ['var(--rel-asked)', 'the session was given this prompt'],
+  MADE: ['var(--rel-made)', 'the agent made this edit or read'],
+  READ: ['var(--rel-read)', 'the read saw this version'],
+  WROTE: ['var(--rel-wrote)', 'the edit wrote this version'],
+  REPLACED: ['var(--rel-replaced)', 'the edit removed this version'],
+  RESTS_ON: ['var(--rel-rests-on)', 'the edit relies on this version'],
+  CALLS: ['var(--rel-calls)', 'this code calls that version'],
+  HAS_VERSION: ['var(--rel-has-version)', 'the function and each of its versions'],
+  HAS: ['var(--rel-has)', 'this snapshot of main holds this version'],
+  FLAGGED: ['var(--rel-flagged)', 'the edit relies on code main has changed; it points at main\'s version'],
+  BREAKS: ['var(--rel-breaks)', 'this edit\'s change breaks this caller on main'],
+  WARNED: ['var(--rel-warned)', 'the agent was told about this caller on another branch'],
 };
 const TOLD = new Set(['FLAGGED', 'BREAKS', 'WARNED']);   // drawn dashed: Premise told an agent
+// What Premise does in a step, shown with its mark: on the caption, in the steps list, above the drawing.
+const ROLE = { records: 'Premise records', checks: 'Premise checks', tells: 'Premise tells the agent', shares: 'Premise shares the graph' };
+const ACTS = new Set(['FLAGGED', 'BREAKS', 'WARNED', 'OVERLAPS']);   // relationships the check writes: their names carry the mark
+function role(st) {   // from the relationships the step names; a step can say its own with "role"
+  if (st.kind === 'situation') return '';
+  if (st.kind === 'told') return 'tells';
+  const s = G.data.steps[st.j], t = Object.keys(s.terms || {});
+  if (s.role) return s.role;
+  if (t.includes('WARNED')) return 'tells';
+  if (t.some((x) => ACTS.has(x) || x === 'HAS')) return 'checks';   // HAS: the snapshots of main the check takes
+  if (!t.length) return s.cmd ? 'shares' : 'checks';                // a command: premise team; else the hook asking the graph
+  return 'records';
+}
+function pmTag(r, text, cls) {   // the leaf, then the words; the steps where Premise acts (not only records) are filled
+  const e = h('span', { class: 'pmtag ' + (r === 'records' ? '' : 'acts ') + (cls || '') });
+  e.innerHTML = '<svg viewBox="0 0 32 32" aria-hidden="true"><use href="#leaf"/></svg>';
+  e.append(h('span', { text }));
+  return e;
+}
 const CONTEXT = new Set(['MADE', 'ASKED']);              // drawn whenever both ends are: who made what
 const ORDER = Object.keys(REL);
-const BRANCH = { a: '#56a8f5', b: '#b189f5', c: '#4fbfb0' };
+const BRANCH = { a: 'var(--br-a)', b: 'var(--br-b)', c: 'var(--br-c)' };
+const GREY = 'var(--rel-other)';   // a type or branch with no colour of its own
 const VERB = { Read: 'reads', Edit: 'edits', Write: 'writes', Bash: 'runs a command on', apply_patch: 'patches' };
 const AGAIN = ['', ' again', ' a third time', ' a fourth time'];
 
@@ -114,6 +144,8 @@ const sessionOf = (n) => (n.label === 'Session' ? n.key : n.label === 'ToolCall'
 const agentOf = (n) => { const sid = sessionOf(n); return G.agent[sid] || (sid ? { name: sid, branch: '' } : null); };
 const byBranch = (b) => Object.values(G.agent).find((a) => a.branch === b);
 const isRead = (n) => n.label === 'ToolCall' && n.p.tool === 'Read';
+// The branch as the graph names it: on a shared graph premise team adds the clone, as in a@machine-1.
+const branchOf = (n) => (n.label === 'Session' ? nbrs(n.i, 'MADE').map((i) => G.N[i].p.branch).find(Boolean) || (G.agent[n.key] || {}).branch : n.p.branch);
 
 // ---- names on the drawing: plain words, the same in every step --------------------------------------------------
 const clip = (s, n) => (s.length > n ? s.slice(0, n - 1) + '…' : s);
@@ -163,7 +195,7 @@ function names() {
   const nows = N.filter((n) => n.label === 'Ref' && String(n.key).startsWith('now:')).length;
   N.forEach((n) => {
     if (n.label === 'Session') { const a = G.agent[n.key] || {}; G.name.set(n.i, a.machine ? `${a.name}, ${a.machine}` : a.name || n.key); }
-    else if (n.label === 'Prompt') G.name.set(n.i, '“' + (n.p.text || '') + '”');
+    else if (n.label === 'Prompt') G.name.set(n.i, n.p.text != null ? '“' + n.p.text + '”' : `prompt, text on ${(agentOf(n) || {}).machine || 'its machine'}`);
     else if (n.label === 'Symbol') G.name.set(n.i, n.p.name === '<module>' ? 'top-level code' : clip((n.p.name || n.key).split('.').pop(), 40) + '()');
     else if (n.label === 'Ref') {
       const [kind, , branch] = String(n.key).split(':'), who = byBranch(branch) ? short(byBranch(branch).name) : branch;
@@ -181,7 +213,7 @@ const NH = 24, PITCH = 30, TOP = 40, GAP = 150;
 let measure = null;
 function tw(s, mono) {
   if (!measure) measure = document.createElement('canvas').getContext('2d');
-  measure.font = mono ? '12px "JetBrains Mono", ui-monospace, Menlo, monospace' : '500 12px Inter, system-ui, -apple-system, sans-serif';
+  measure.font = mono ? '12px "Geist Mono", ui-monospace, Menlo, monospace' : '500 12px Geist, system-ui, -apple-system, sans-serif';
   return Math.ceil(measure.measureText(s).width) + 20;
 }
 const mono = (n) => n.label === 'SymbolVersion' || n.label === 'Symbol';
@@ -279,7 +311,7 @@ function draw() {
   const defs = el('defs', {}, svg);
   for (const [t, [c]] of Object.entries(REL)) {
     const m = el('marker', { id: 'm-' + t, viewBox: '0 0 8 8', refX: 7, refY: 4, markerWidth: 6, markerHeight: 6, orient: 'auto' }, defs);
-    el('path', { d: 'M0,0 L8,4 L0,8 z', fill: c }, m);
+    el('path', { d: 'M0,0 L8,4 L0,8 z', style: `fill:${c}` }, m);
   }
   G.heads = labels.filter((l) => l.vs);   // a heading over versions shows once one of them does
   for (const l of labels) (l.el = el('text', { x: l.x, y: l.y, class: l.cls }, svg)).textContent = l.t;
@@ -292,8 +324,8 @@ function draw() {
     const k = Math.min(r.s, r.e) + ',' + Math.max(r.s, r.e); (par.get(k) || par.set(k, []).get(k)).push(r.j);
   });
   for (const group of par.values()) group.forEach((j, k) => {
-    const r = R[j], c = (REL[r.type] || ['#9da0a8'])[0];
-    r.el = el('path', { d: edgePath(r, k, group.length), class: 'e', stroke: c, 'marker-end': REL[r.type] ? `url(#m-${r.type})` : '' }, eg);
+    const r = R[j], c = (REL[r.type] || [GREY])[0];
+    r.el = el('path', { d: edgePath(r, k, group.length), pathLength: 1, class: 'e', style: `stroke:${c}`, 'marker-end': REL[r.type] ? `url(#m-${r.type})` : '' }, eg);
     if (TOLD.has(r.type)) r.el.setAttribute('stroke-dasharray', r.type === 'WARNED' ? '2 3' : '6 3');
   });
   // Nodes go into the DOM in reading order (column, row), which is also the Tab order.
@@ -302,11 +334,11 @@ function draw() {
     const p = pos[n.i];
     const g = n.el = el('g', { class: `n k-${n.label}`, transform: `translate(${p.x},${p.y})`, tabindex: 0, role: 'button', 'aria-label': plain(n) }, ng);
     el('title', {}, g).textContent = plain(n);
-    el('rect', { width: p.w, height: NH, rx: n.label === 'Session' ? 12 : 6 }, g);
+    el('rect', { width: p.w, height: NH, rx: n.label === 'Session' ? 12 : 2 }, g);
     let tx = 10;
     if (dotted(n)) {
-      const b = n.label === 'Session' ? (G.agent[n.key] || {}).branch : n.p.branch;
-      el('circle', { cx: 12, cy: NH / 2, r: n.label === 'Session' ? 5 : 3.5, fill: BRANCH[b] || '#9da0a8' }, g);
+      const b = String(branchOf(n)).split('@')[0];   // a@machine-1 takes branch a's colour
+      el('circle', { cx: 12, cy: NH / 2, r: n.label === 'Session' ? 5 : 3.5, style: `fill:${BRANCH[b] || GREY}` }, g);
       tx = 24;
     }
     el('text', { x: tx, y: 16 }, g).textContent = p.t;
@@ -319,8 +351,8 @@ function draw() {
 function plain(n) {   // one line, for the node's accessible name and tooltip
   const a = agentOf(n);
   switch (n.label) {
-    case 'Session': return `${nm(n.i)}, on branch ${a ? a.branch : '?'}`;
-    case 'Prompt': return `What ${a ? a.name : 'the agent'} was asked: “${n.p.text}”`;
+    case 'Session': return `${nm(n.i)}, on branch ${branchOf(n) || '?'}`;
+    case 'Prompt': return n.p.text != null ? `What ${a ? a.name : 'the agent'} was asked: “${n.p.text}”` : `${a ? a.name : 'The agent'}'s prompt; its text stays on ${a && a.machine ? a.machine : 'its machine'}`;
     case 'ToolCall': return `${nm(n.i)}, on branch ${n.p.branch}`;
     case 'SymbolVersion': return `${nm(n.i)}, in ${n.p.path}`;
     case 'Symbol': return `${nm(n.i)}, in ${n.p.path}, across its versions`;
@@ -331,8 +363,9 @@ function plain(n) {   // one line, for the node's accessible name and tooltip
 function sentence(n) {   // what the node is, in words, for the details panel
   const a = agentOf(n), who = a ? a.name : 'an agent';
   switch (n.label) {
-    case 'Session': return `${who}'s session, on branch ${a ? a.branch : '?'}${a && a.machine ? `, recorded on ${a.machine}` : ''}. It was asked one thing and made ${nbrs(n.i, 'MADE').length} tool calls, reads included.`;
-    case 'Prompt': return `What ${who} was asked: “${n.p.text}”`;
+    case 'Session': return `${who}'s session, on branch ${branchOf(n) || '?'}${a && a.machine ? `, recorded on ${a.machine}` : ''}. It was asked one thing and made ${nbrs(n.i, 'MADE').length} tool calls, reads included.`;
+    case 'Prompt': return n.p.text != null ? `What ${who} was asked: “${n.p.text}”` :
+      `${who}'s prompt. The shared graph holds its id and time, not its text. The text stays on ${a && a.machine ? a.machine : 'its machine'}, where ${who} was asked: “${a ? a.asked : ''}”`;
     case 'ToolCall': {
       const wrote = nbrs(n.i, 'WROTE').map(nm), rests = G.adj[n.i].filter((j) => G.R[j].type === 'RESTS_ON' && G.R[j].s === n.i).map((j) => nm(G.R[j].e));
       return `${isRead(n) ? 'A read' : 'An edit'} by ${who} on branch ${n.p.branch}, in ${n.p.path}.` +
@@ -373,11 +406,12 @@ function inspect() {
   box.append(ul);
   const q = h('button', { class: 'btn quiet', type: 'button', text: 'Query its relationships', title: 'Run a query for this node and its relationships' });
   q.addEventListener('click', () => {
-    bottom('console', true);
+    bottom('console', true); into($('bottom'));
     fill(`MATCH (n:${ident(n.label)} {${ident(G.KEY[n.label])}: $key})-[r]-(m)\nRETURN type(r) AS type, r, m\nORDER BY type, id(m)`, stringify({ key: n.key }), '');
     run();
   });
   box.append(q);
+  recue();
 }
 function closeNode() { const was = state.sel; select(-1); const e = G.N[was] && G.N[was].el; if (e) e.focus(); }
 
@@ -470,19 +504,54 @@ function paint(scroll = true) {
     if (!n.el) return;
     const c = n.el.classList;
     c.toggle('hide', !on(n.i)); c.toggle('now', lit.has(n.i)); c.toggle('sel', n.i === state.sel);
-    c.toggle('fresh', !all && state.mode === 'tour' && G.firstN.get(n.i) === j && !REDUCED.matches);
   });
   G.R.forEach((r) => {
     if (!r.el) return;
     const shown = on(r.s) && on(r.e) && (all || CONTEXT.has(r.type) || G.firstR.get(r.j) <= j);
     r.el.classList.toggle('hide', !shown); r.el.classList.toggle('now', litR.has(r.j));
+    r.shown = shown;
   });
+  sequence(j, lit, litR, !all && state.mode === 'tour' && !REDUCED.matches);
+  const r = all ? '' : role(cur());   // above the drawing: what Premise does in this step, and the step's name
+  $('gbadge').hidden = !r;
+  if (r) $('gbadge').replaceChildren(pmTag(r, ROLE[r]), h('span', { class: 'gb-t', text: cur().title }));
+  $('svg').classList.toggle('still', state.mode !== 'tour' || G.painted === state.step);   // names fade in only when the step changes
+  G.painted = state.step;
   for (const l of G.heads) l.el.classList.toggle('hide', !l.vs.some(on));
   $('svg').classList.toggle('lit', lit.size > 0);
   edgeLabels(litR);
   if (state.mode === 'result') resultNote(lit, litR);
   if (state.sel < 0) inspect();
   if (scroll && lit.size) reveal(lit);
+}
+// Within a step, what it adds appears one thing after another, in the order the graph reads: a new box, then each
+// relationship leaving a box already there, then the box it reaches. Each gets its place in line as an animation delay.
+function sequence(j, lit, litR, moving) {
+  const fresh = new Set(), edges = [], placed = new Set(), seq = [];
+  if (moving) {
+    G.N.forEach((n) => { if (n.el && G.firstN.get(n.i) === j) fresh.add(n.i); });
+    const before = (r) => G.firstN.get(r.s) < j && G.firstN.get(r.e) < j && (CONTEXT.has(r.type) || G.firstR.get(r.j) < j);
+    G.R.forEach((r) => { if (r.el && r.shown && (litR.has(r.j) || !before(r))) edges.push(r); });
+  }
+  const into = new Set(edges.map((r) => r.e));
+  const put = (i) => { if (fresh.has(i) && !placed.has(i)) { placed.add(i); seq.push(G.N[i]); } };
+  const left = new Set(edges);
+  const flow = () => {   // every relationship whose start is there, then the box it reaches, until nothing more follows
+    for (let moved = true; moved && left.size;) {
+      moved = false;
+      for (const r of left) {
+        if (fresh.has(r.s) && !placed.has(r.s)) continue;   // its start is not there yet
+        left.delete(r); seq.push(r); put(r.e); moved = true;
+      }
+    }
+  };
+  flow();   // from the boxes already drawn
+  [...fresh].filter((i) => !into.has(i)).forEach((i) => { put(i); flow(); });   // then each new box nothing leads to, and what follows from it
+  fresh.forEach(put); left.forEach((r) => seq.push(r));
+  const gap = Math.min(0.24, 2.2 / Math.max(seq.length, 1));   // a long step still ends in about two seconds
+  const at = new Map(seq.map((x, k) => [x, k * gap]));
+  G.N.forEach((n) => { if (!n.el) return; n.el.classList.toggle('fresh', at.has(n)); n.el.style.animationDelay = at.has(n) ? at.get(n) + 's' : ''; });
+  G.R.forEach((r) => { if (!r.el) return; r.el.classList.toggle('draw', at.has(r)); r.el.style.animationDelay = at.has(r) ? at.get(r) + 's' : ''; r.at = at.get(r); });
 }
 // The type of each lit relationship, written at its middle; a name that would cover another one moves along its path,
 // or is left out.
@@ -495,14 +564,23 @@ function edgeLabels(litR) {
     if (!r.el || r.el.classList.contains('hide') || CONTEXT.has(r.type)) continue;
     let len = 0;
     try { len = r.el.getTotalLength(); } catch (e) { continue; }
-    const w = tw(r.type, true) - 8, hh = 16;
+    const pm = ACTS.has(r.type), w = tw(r.type, true) - 8 + (pm ? 15 : 0), hh = pm ? 18 : 16;
     for (const t of [0.5, 0.36, 0.64, 0.25, 0.75]) {
       const p = r.el.getPointAtLength(len * t), b = { x: p.x - w / 2, y: p.y - hh / 2, w, h: hh };
       if (hit(b)) continue;
       boxes.push(b);
       const lg = el('g', { class: 'elab', transform: `translate(${b.x},${b.y})` }, g);
-      el('rect', { width: w, height: hh, rx: 4, stroke: REL[r.type] ? REL[r.type][0] : '#9da0a8' }, lg);
-      el('text', { x: w / 2, y: 11.5, 'text-anchor': 'middle', fill: REL[r.type] ? REL[r.type][0] : '#9da0a8' }, lg).textContent = r.type;
+      if (r.at != null) lg.style.animationDelay = (r.at + 0.35) + 's';   // the name follows its line
+      const c = REL[r.type] ? REL[r.type][0] : GREY;
+      if (pm) {   // written by Premise's check: a filled name with the mark
+        lg.classList.add('pm');
+        el('rect', { width: w, height: hh, rx: 0, style: `fill:${c}` }, lg);
+        el('use', { href: '#leaf', x: 4, y: 2.5, width: 13, height: 13 }, lg);
+        el('text', { x: 19 + (w - 23) / 2, y: 12.5, 'text-anchor': 'middle' }, lg).textContent = r.type;
+      } else {
+        el('rect', { width: w, height: hh, rx: 0, style: `stroke:${c}` }, lg);
+        el('text', { x: w / 2, y: 11.5, 'text-anchor': 'middle', style: `fill:${c}` }, lg).textContent = r.type;
+      }
       break;
     }
   }
@@ -525,9 +603,9 @@ function setWhole(on) {
 }
 
 // ---- zoom: fit the drawing by default, text between 11 and 15px; buttons, Ctrl or pinch with the wheel, drag to pan --
-const FONT = 12, FIT_MIN = 11 / FONT, FIT_MAX = 15 / FONT;
+const FONT = 12, FIT_MIN = 10 / FONT, FIT_MAX = 15 / FONT;
 function fitScale() {
-  const c = $('canvas'), w = c.clientWidth - 16, hh = c.clientHeight - 8;
+  const c = $('canvas'), w = c.clientWidth - 16, hh = c.clientHeight - 16;   // inside the canvas's padding
   if (w <= 0) return 1;
   // Fit the width and the height; a graph too big for that at the smallest text size scrolls.
   const s = innerWidth < 900 ? w / G.W : Math.min(w / G.W, hh / G.H);
@@ -539,6 +617,7 @@ function applyZoom() {
   svg.setAttribute('width', Math.round(G.W * s)); svg.setAttribute('height', Math.round(G.H * s));
   $('zoom-l').textContent = Math.round(s * 100) + '%';
   $('zoom-fit').setAttribute('aria-pressed', String(G.zoom === 'fit'));
+  recue();
 }
 function zoomTo(s, cx, cy) {   // keep the point (cx, cy) of the window where it is
   const c = $('canvas'), r = c.getBoundingClientRect();
@@ -574,7 +653,17 @@ function zoomable() {
   if (window.ResizeObserver) new ResizeObserver(() => { if (G && G.zoom === 'fit') applyZoom(); }).observe(c);
   else window.addEventListener('resize', () => { if (G && G.zoom === 'fit') applyZoom(); });
 }
-function select(i) { state.sel = i; paint(false); inspect(); }
+function select(i) { state.sel = i; paint(false); inspect(); if (i >= 0) into($('inspector')); }
+// On wide screens the right column scrolls by itself: bring one of its panels into view there, not by scrolling the page.
+function into(e) {
+  const col = $('side');
+  requestAnimationFrame(() => {   // after the panel has its new content
+    if (col.scrollHeight <= col.clientHeight + 1) return;   // not a scroll box: narrow screens stack the panels
+    const r = e.getBoundingClientRect(), c = col.getBoundingClientRect();
+    const d = r.top < c.top ? r.top - c.top : r.bottom > c.bottom ? Math.min(r.bottom - c.bottom, r.top - c.top) : 0;
+    if (d) col.scrollBy({ top: d, behavior: REDUCED.matches ? 'auto' : 'smooth' });
+  });
+}
 
 // ---- the story: the code first, then the graph, then what the agent was told -----------------------------------
 function diff(before, after) {   // a line diff (longest common subsequence): rows of [sign, text]
@@ -618,16 +707,16 @@ function situation() {
     const c = h('article', { class: 'card', 'aria-label': `${a.name}, branch ${a.branch}` }, [
       h('header', {}, [h('i', { class: 'c' }), h('b', { text: a.machine ? `${a.name}, ${a.machine}` : a.name }), h('span', { class: 'br', text: 'branch ' + a.branch }),
         h('span', { class: 'chip', text: ['edits first', 'edits second', 'edits third'][k] || '' })]),
-      h('p', { class: 'asked' }, ['Asked: ', h('q', { text: a.asked })]),
+      h('p', { class: 'asked' }, [a.machine ? `Asked on ${a.machine}: ` : 'Asked: ', h('q', { text: a.asked })]),
       h('p', { class: 'did', text: a.did }), code(a, s.callee)]);
-    c.style.setProperty('--c', BRANCH[a.branch] || '#9da0a8');
+    c.style.setProperty('--c', BRANCH[a.branch] || GREY);
     return c;
   };
   const out = h('dl', { class: 'outcome', 'aria-label': 'What happens' });
   s.outcome.forEach(([t, d], k) => out.append(h('div', { class: k === s.outcome.length - 1 ? 'last' : '' }, [h('dt', { text: t }), h('dd', { text: d })])));
   box.replaceChildren(h('div', { class: 'cards' }, main.map(card)), ...aside.map((a) => {
     const d = h('details', { class: 'aside' }, [h('summary', {}, [h('b', { text: `Also, ${a.name}` }), ` on branch ${a.branch} was asked `, h('q', { text: a.asked }), ' ' + a.did]), code(a, s.callee)]);
-    d.style.setProperty('--c', BRANCH[a.branch] || '#9da0a8');
+    d.style.setProperty('--c', BRANCH[a.branch] || GREY);
     return d;
   }), out);
 }
@@ -644,18 +733,24 @@ function tint(q) {   // a little colour for a Cypher statement: keywords, labels
   let at = 0;
   for (const m of q.matchAll(re)) {
     out.append(q.slice(at, m.index));
-    const [cls, txt] = m[1] ? ['str', m[1]] : m[2] ? ['rel', m[2]] : m[3] ? ['lab', m[3]] : ['kw', m[4]];
-    out.append(h('span', { class: cls, text: txt }));
+    if (m[2]) {   // [r:WROTE|REPLACED: each type in its colour in the drawing and the key
+      const [pre, types] = m[2].split(':');
+      out.append(pre + ':');
+      types.split('|').forEach((t, i) => { const e = h('span', { class: 'rel', text: t }); e.style.color = (REL[t] || [GREY])[0]; out.append(i ? '|' : '', e); });
+    } else {
+      const [cls, txt] = m[1] ? ['str', m[1]] : m[3] ? ['lab', m[3]] : ['kw', m[4]];
+      out.append(h('span', { class: cls, text: txt }));
+    }
     at = m.index + m[0].length;
   }
   out.append(q.slice(at));
   return out;
 }
 function table(cols, rows, label) {
-  const box = h('div', { class: 'grid', tabindex: 0, role: 'region', 'aria-label': label });
+  const box = h('div', { class: 'grid cue', tabindex: 0, role: 'region', 'aria-label': label });
   const t = h('table'), hr = t.createTHead().insertRow(), tb = t.createTBody();
   for (const c of cols) hr.append(h('th', { scope: 'col', text: c }));
-  for (const row of rows) { const tr = tb.insertRow(); row.forEach((v) => { const d = h('div', { class: 'v' + (v == null ? ' null' : ''), text: fmt(v) }); tr.insertCell().append(d); }); }
+  for (const row of rows) { const tr = tb.insertRow(); row.forEach((v, k) => { const d = h('div', { class: 'v' + (v == null ? ' null' : ''), text: fmt(v) }), td = tr.insertCell(); td.dataset.c = cols[k]; td.append(d); }); }
   t.append(tb); box.append(t);
   return box;
 }
@@ -672,18 +767,21 @@ function captionHeight() {
 function caption(k, res) {
   const st = G.steps[k], n = G.steps.length;
   $('count').textContent = res ? 'Your own question' : `Step ${k + 1} of ${n}`;
+  const r = res ? '' : role(st);
+  if (r) $('count').append(pmTag(r, ROLE[r]));
   const terms = $('terms');
   terms.replaceChildren();
   let title, say, cmd = '';
   if (res) { title = 'Your question, on the whole graph'; say = 'The drawing lights what its rows name. Press Back or Next to return to the steps.'; }
-  else if (st.kind === 'situation') { title = G.story.title; say = 'What each agent was asked and the code it changed, each on its own branch. The graph comes next.'; }
+  else if (st.kind === 'situation') { title = G.story.title; say = 'What each agent was asked and the code it changed, each on its own branch. The graph comes next.' +
+    (G.story.agents.some((a) => a.machine) ? ' Each prompt\'s text stays on the machine where it was typed: the shared graph gets only its id.' : ''); }
   else if (st.kind === 'told') { const t = G.story.told; title = st.title; say = `The result: the exact text Premise handed ${t.to}, ${t.when}.` + (t.note ? ' ' + t.note : ''); }
   else {
     const s = G.data.steps[st.j];
     title = s.title; say = s.say; cmd = s.cmd || '';
     for (const [t, words] of Object.entries(s.terms || {})) {
       const d = h('div', {}, [h('dt', { text: t }), h('dd', { text: words })]);
-      d.style.setProperty('--c', (REL[t] || ['#9da0a8'])[0]);
+      d.style.setProperty('--c', (REL[t] || [GREY])[0]);
       terms.append(d);
     }
   }
@@ -703,7 +801,7 @@ function render(focus) {
   const ol = $('steps');
   ol.replaceChildren(...G.steps.map((s, k) => {
     const on = !res && k === state.step;
-    const b = h('button', { type: 'button', tabindex: k === state.step ? 0 : -1 }, [h('span', { class: 'n', text: String(k + 1), 'aria-hidden': 'true' }), h('span', { text: s.title })]);
+    const b = h('button', { type: 'button', tabindex: k === state.step ? 0 : -1 }, [h('span', { class: 'n', text: String(k + 1), 'aria-hidden': 'true' }), h('span', { class: 'st', text: s.title }), role(s) ? pmTag(role(s), role(s), 'mini') : null]);
     b.setAttribute('aria-label', `Step ${k + 1} of ${n}${on ? ', current' : ''}: ${s.title}`);
     b.addEventListener('click', () => go(k, true));
     b.addEventListener('keydown', (e) => {   // up and down move between steps, as in a list
@@ -716,38 +814,18 @@ function render(focus) {
   $('walk-pos').textContent = `${n} steps`;
   stepPanel(st.kind === 'graph' ? st.j : -1);
   if (focus) { const c = ol.querySelector('[aria-current] button'); if (c) c.focus(); }
+  recue();
 }
 function stepPanel(j) {   // query step j's statement, rows and check in the bottom panel; j < 0: this step has no query
-  const b = $('bottom');
-  b.classList.toggle('none', j < 0);
-  $('bt-step-n').textContent = j < 0 ? 'none at this step' : '';
+  $('noq').hidden = j >= 0; $('step-split').hidden = j < 0;
   const k = j < 0 ? 0 : j, s = G.data.steps[k], v = j >= 0 && G.verified ? G.verified[k] : null;
-  if (j >= 0 && G.tallest == null && innerWidth >= 900 && $('bottom').dataset.tab === 'step') {   // each query's height, once
-    const panel = $('bp-step');
-    G.tallest = 0;
-    for (const t of G.data.steps) {
-      $('step-q').replaceChildren(tint(t.cypher)); $('step-rows').replaceChildren(table(t.columns, t.rows, ''));
-      G.tallest = Math.max(G.tallest, panel.lastElementChild.offsetHeight + 14);   // the query, its rows and the note under them
-    }
-  }
   $('step-q').replaceChildren(tint(s.cypher));
   $('step-rows').replaceChildren(table(s.columns, s.rows, `Rows of this step's query`));
   const note = $('verified');
   note.className = 'note' + (v ? (v.same ? ' ok' : ' bad') : '');
   note.textContent = `${s.rows.length} ${s.rows.length === 1 ? 'row' : 'rows'}. ` + (v ? v.text : 'These rows came from the store when this page was built; Relate in this tab runs the query again once it has started.');
   $('cmd-step').textContent = `relate --read-only -d ${G.story.source} "${s.cypher.replace(/\n/g, ' ').replace(/"/g, '\\"')}"`;
-  fitBottom();
-}
-// The bottom panel is as tall as this example's tallest query, within limits, so the drawing does not change size from
-// step to step. On a step with no query only its tabs show. The console gets more.
-function fitBottom() {
-  const b = $('bottom');
-  if (!G || innerWidth < 900) { b.style.flexBasis = ''; return; }
-  const tab = b.dataset.tab || 'step';
-  if (tab === 'step' && b.classList.contains('none')) { b.style.flexBasis = ''; return; }
-  const col = b.parentElement.clientHeight;
-  const want = (tab === 'console' ? col * 0.55 : G.tallest || 0) + b.querySelector('.btabs').offsetHeight;
-  b.style.flexBasis = Math.round(Math.max(120, Math.min(col * (tab === 'console' ? 0.6 : 0.32), want))) + 'px';
+  recue();
 }
 function go(k, focus) {   // focus: move focus to the step's own button (when it was pressed, and has been redrawn)
   const from = document.activeElement;
@@ -797,6 +875,7 @@ function showError(text, where = 'The engine returned an error.') {
   $('meta').hidden = false; $('meta').textContent = where;
   $('result').replaceChildren(h('pre', { class: 'err', role: 'alert', text }));
   state.rows = []; state.row = -1; $('lit').hidden = true;
+  recue(); into($('out'));
 }
 function stripComments(q) { return q.replace(/("(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*')|\/\/[^\n]*|\/\*[\s\S]*?\*\//g, (m, s) => s || ' '); }
 function exec(stmt, ptext) {   // the raw envelope, parsed
@@ -835,12 +914,13 @@ function run() {
     if (rows.length > 1000) out.push(h('p', { class: 'hint', text: `Showing the first 1000 of ${rows.length} rows.` }));
   }
   $('result').replaceChildren(...out);
+  recue();
   const body = stripComments(stmt), types = typesIn(stmt);
   const lits = [...body.matchAll(/'((?:[^'\\]|\\.)*)'|"((?:[^"\\]|\\.)*)"/g)].map((m) => m[1] ?? m[2]);
   const pvals = [];
   (function walk(v) { if (typeof v === 'string') pvals.push(v); else if (v && typeof v === 'object') Object.values(v).forEach(walk); })(params);
   Object.assign(state, { mode: 'result', rows, ctx: [...lits, ...pvals], allowed: types.size ? types : null, row: -1 });
-  result();
+  result(); into($('out'));
 }
 function fill(stmt, params, about) { $('q').value = stmt; $('p').value = params; $('about').textContent = about; }
 const body = (statement) => statement.replace(/^(\s*\/\/[^\n]*\n)+/, '');   // the statement without its comment header
@@ -852,11 +932,12 @@ function questions() {
     return b;
   };
   $('saved').replaceChildren(h('h3', { text: 'Saved questions an agent can ask' })); $('start').replaceChildren();
-  for (const q of G.data.questions) mk('saved', q.name, 'When ' + q.ask, () => fill(body(q.statement), stringify(q.parameters), 'Ask this when ' + q.ask));
+  const about = (q) => 'Ask this when ' + q.ask + (q.note ? ' ' + q.note : '');   // note: why it reads what this graph lacks
+  for (const q of G.data.questions) mk('saved', q.name, 'When ' + q.ask, () => fill(body(q.statement), stringify(q.parameters), about(q)));
   if (G.data.start.length) $('start').append(h('h3', { text: 'Queries from the docs, for this store' }));
   for (const s of G.data.start) mk('start', s.title, '', () => fill(s.statement, '', ''));
   const q = G.data.questions.find((x) => x.name === 'rests_on') || G.data.questions[0];
-  fill(body(q.statement), stringify(q.parameters), 'Ask this when ' + q.ask);
+  fill(body(q.statement), stringify(q.parameters), about(q));
   $('saved').querySelector('button').setAttribute('aria-pressed', 'true');
   $('meta').hidden = true; $('lit').hidden = true; $('result').replaceChildren();
 }
@@ -873,11 +954,11 @@ async function engine() {
     return;
   }
   const t0 = performance.now(), bar = $('engine-bar');
-  const res = await fetch('relate/relate_bg.wasm');
+  const res = await fetch('relate/relate_bg.wasm?v=1.4.0');
   if (!res.ok) throw new Error(`relate/relate_bg.wasm: HTTP ${res.status}`);
   const total = (!res.headers.get('content-encoding') && Number(res.headers.get('content-length'))) || WASM_BYTES;
   bar.hidden = false; bar.max = total;
-  const say = (got) => status(`Loading Relate 1.0.1 in WebAssembly: ${mb(got)} of ${mb(total)} MB`);
+  const say = (got) => status(`Loading Relate 1.4.0 in WebAssembly: ${mb(got)} of ${mb(total)} MB`);
   say(0);
   let bytes;
   if (res.body && res.body.getReader) {
@@ -889,8 +970,8 @@ async function engine() {
     for (const c of chunks) { bytes.set(c, o); o += c.length; }
   } else bytes = new Uint8Array(await res.arrayBuffer());
   status('Starting Relate.');
-  mod = await import('./relate/relate.js');
-  ({ isWasmTrap: isTrap } = await import('./relate/trap.js'));
+  mod = await import('./relate/relate.js?v=1.4.0');
+  ({ isWasmTrap: isTrap } = await import('./relate/trap.js?v=1.4.0'));
   await mod.default({ module_or_path: bytes });
   bar.hidden = true;
   window.premiseTiming = { engineMs: performance.now() - t0, wasmBytes: bytes.length };
@@ -932,7 +1013,7 @@ function attach() {
   $('run').disabled = false;
   const ok = g.verified.every((v) => v.same);
   const tStart = window.premiseTiming ? window.premiseTiming.engineMs : 0;
-  status(`Relate 1.0.1 in WebAssembly: started in ${tStart < 1000 ? Math.round(tStart) + " ms" : (tStart / 1000).toFixed(1) + " s"}, loaded this graph in ${Math.round(tLoad)} ms` + (ok ? ', every step checked' : ', some steps differ'), ok ? 'ok' : 'bad');
+  status(`Relate 1.4.0 in WebAssembly: started in ${tStart < 1000 ? Math.round(tStart) + " ms" : (tStart / 1000).toFixed(1) + " s"}, loaded this graph in ${Math.round(tLoad)} ms` + (ok ? ', every step checked' : ', some steps differ'), ok ? 'ok' : 'bad');
   const st = cur();
   stepPanel(st.kind === 'graph' ? st.j : -1);
 }
@@ -942,7 +1023,7 @@ const BT = ['step', 'console'];
 function bottom(name) {   // select a bottom tab
   $('bottom').dataset.tab = name;
   BT.forEach((b) => { const on = b === name; $('bt-' + b).setAttribute('aria-selected', String(on)); $('bt-' + b).tabIndex = on ? 0 : -1; $('bp-' + b).hidden = !on; });
-  fitBottom();
+  recue();
 }
 function frame() {
   BT.forEach((b, k) => {
@@ -988,7 +1069,8 @@ async function show(name, focusTab) {
   bottom('step');
   draw(); go(0);
   $('canvas').scrollTo(0, 0);
-  if (location.hash.slice(1) !== name) history.replaceState(null, '', '#' + name);
+  const hash = name === order[0].name ? '' : '#' + name;   // the first example is the page itself: no #name in the address
+  if (location.hash !== hash) history.replaceState(null, '', location.pathname + location.search + hash);
   if (mod) { $('run').disabled = true; try { attach(); } catch (e) { status('Relate did not load this example: ' + (e && e.message || e), 'bad'); } }
 }
 
@@ -1009,7 +1091,7 @@ async function show(name, focusTab) {
   const tabs = $('tabs');
   order.forEach((e, k) => {
     const t = h('button', { class: 'tab', type: 'button', role: 'tab', id: 'tab-' + e.name, 'aria-controls': 'stage', 'aria-selected': 'false', tabindex: -1, title: e.title },
-      [h('span', { class: 't', text: `${k + 1} · ${e.tab}` }), h('span', { class: 's', text: e.sub })]);
+      [h('span', { class: 'h' }, [h('span', { class: 'no', text: String(k + 1).padStart(2, '0') }), h('span', { class: 't', text: e.tab })]), h('span', { class: 's', text: e.sub })]);
     t.dataset.name = e.name;
     t.addEventListener('click', () => show(e.name));
     tabs.append(t);
@@ -1029,7 +1111,7 @@ async function show(name, focusTab) {
   $('insp-close').addEventListener('click', closeNode);
   frame(); zoomable();
   let pending = 0;
-  window.addEventListener('resize', () => { cancelAnimationFrame(pending); pending = requestAnimationFrame(() => { if (G) { G.tallest = null; captionHeight(); render(); stepPanel(cur().kind === 'graph' ? cur().j : -1); } }); });
+  window.addEventListener('resize', () => { cancelAnimationFrame(pending); pending = requestAnimationFrame(() => { if (G) { captionHeight(); render(); } recue(); }); });
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') {
       if (!$('how-pop').hidden) { $('how-pop').hidden = true; $('how').setAttribute('aria-expanded', 'false'); $('how').focus(); }

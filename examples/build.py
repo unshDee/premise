@@ -188,7 +188,10 @@ SESSIONS = ("MATCH (s:Session)-[:ASKED]->(p:Prompt)\n"
             "RETURN s.id AS session, p.text AS asked\nORDER BY session")
 CHANGE_TOTAL = ("MATCH (e:ToolCall {branch: 'a'})-[r:REPLACED|WROTE]->(v:SymbolVersion {name: 'total'})\n"
                 "RETURN e.id AS edit, type(r) AS how, v.key AS version\nORDER BY how")
-TEAM_AGENTS = [SMALL_AGENTS[0] | {"machine": "machine 1"}, SMALL_AGENTS[1] | {"machine": "machine 2"}]
+# The shared graph holds each prompt's id but not its text (premise/team.py keeps that on each machine), so the
+# page takes what each agent was asked from here, the prompts each machine's agent was given.
+TEAM_AGENTS = [SMALL_AGENTS[0] | {"machine": "machine 1", "asked": ASK_A},
+               SMALL_AGENTS[1] | {"machine": "machine 2", "asked": ASK_B}]
 # The first four lines of team.RELIES, the question the end-of-turn hook asks the shared graph, for branch b.
 RELIES_CORE = "\n".join(team.RELIES.strip().splitlines()[:4]).replace("$branch", "'b@machine-2'")
 ASKED = {"ASKED": "the session was given this prompt"}
@@ -421,18 +424,23 @@ EXAMPLES = [
                     "v.key AS version\nORDER BY how"},
          {"title": "Machine 2 records B's call", "say": "Machine 2 records into a second store. B's edit wrote print_receipt(), "
                                                        "which calls total(price). From machine 2's copy of pricing.py the "
-                                                       "recorder stored total(price), version 1, and linked B's edit to it.",
+                                                       "recorder stored total(price), version 1, and linked B's edit to it. "
+                                                       "In the shared graph B's branch is named b@machine-2: its name plus an id for machine 2's clone.",
           "terms": CALLED | {"RESTS_ON": "B's edit relies on this version of total()"},
           "cypher": "MATCH (s:Session {id: 'sess-b'})-[:ASKED]->(p:Prompt)\n"
                     "MATCH (s)-[:MADE]->(e:ToolCall)-[:WROTE]->(c:SymbolVersion)-[:CALLS]->(v:SymbolVersion {name: 'total'})\n"
                     "MATCH (e)-[:RESTS_ON]->(v)\n"
-                    "RETURN s.id AS session, p.text AS asked, e.id AS edit, c.key AS wrote, v.key AS rests_on"},
-         {"title": "Both stores are pushed into one graph", "say": "At the end of each turn, the hook runs relate push, which "
-                                                                  "merges nodes on their unique keys. A code version's key is "
-                                                                  "its file, name and a hash of its text, so total(price), "
-                                                                  "version 1, from both machines is one node in the shared "
-                                                                  "graph. It joins A's edit to B's edit.",
-          "cmd": "relate push --to $PREMISE_TEAM -d .premise/store --json",
+                    "RETURN s.id AS session, p.id AS prompt, e.id AS edit, e.branch AS branch, c.key AS wrote, "
+                    "v.key AS rests_on"},
+         {"title": "Both stores are pushed into one graph", "say": "At the end of each turn, the hook copies the machine's "
+                                                                  "store, takes the prompt text out of the copy, names each "
+                                                                  "branch after its clone and pushes the copy with relate push. "
+                                                                  "Snapshots of main (Ref) are not pushed. relate push merges "
+                                                                  "nodes on their unique keys. A code version's key is its "
+                                                                  "file, name and a hash of its text, so total(price), version "
+                                                                  "1, from both machines is one node in the shared graph. It "
+                                                                  "joins A's edit to B's edit.",
+          "cmd": f"relate push --to $PREMISE_TEAM -d <copy of .premise/store> --labels {team.LABELS} --json",
           "terms": {},
           "cypher": "MATCH (s1:Session)-[:MADE]->(a:ToolCall)-[:REPLACED]->(v:SymbolVersion {name: 'total'})\n"
                     "MATCH (s2:Session)-[:MADE]->(b:ToolCall)-[:RESTS_ON]->(v)\n"

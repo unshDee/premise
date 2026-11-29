@@ -5,113 +5,240 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Premise: documentation</title>
 <meta name="description" content="The full documentation for Premise: how it was measured and what that does not show, how it works, every Relate query, setup on your own repository, and its known limits.">
-<meta name="theme-color" content="#faf8f5">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23060c0e'/%3E%3Cg transform='translate(5 5) scale(.6875)' fill='%23faf8f5'%3E%3Ccircle cx='16' cy='8' r='5.5'/%3E%3Ccircle cx='6.5' cy='24' r='5.5'/%3E%3Ccircle cx='25.5' cy='24' r='4.3' fill='none' stroke='%23faf8f5' stroke-width='2.4'/%3E%3C/g%3E%3C/svg%3E">
+<meta name="theme-color" content="#151515">
+<script>try{var t=localStorage.getItem('theme');if(t==='light'||(!t&&matchMedia('(prefers-color-scheme: light)').matches))document.documentElement.classList.add('light')}catch(e){}</script>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23060c0e'/%3E%3Cg transform='translate(5 5) scale(.6875)' fill='%23faf8f5'%3E%3Cg transform='scale(.5)' fill='%23faf8f5'%3E%3Cpath d='M32 44C32 50 29.5 55 24.5 58.5' fill='none' stroke='%23faf8f5' stroke-width='5' stroke-linecap='round'/%3E%3Cellipse transform='rotate(-72 32 45)' cx='32' cy='33' rx='6' ry='13'/%3E%3Cellipse transform='rotate(-29 32 45)' cx='32' cy='28.5' rx='6.8' ry='17.5'/%3E%3Cellipse transform='rotate(13 32 45)' cx='32' cy='30.5' rx='6.5' ry='15.5'/%3E%3Cellipse transform='rotate(55 32 45)' cx='32' cy='35' rx='5.4' ry='11'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Serif&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&family=Manrope:wght@500;600&display=swap">
+<link rel="stylesheet" href="site.css?v=10">
+<script src="site.js?v=8" defer></script>
+<script src="grain.js?v=3" defer></script>
+<script src="theme.js?v=2" defer></script>
 <style>
-  :root {
-    --night: #060c0e; --bg: #faf8f5; --bg-2: #edeae4; --ink: #10262e; --ink-2: rgba(16, 38, 46, .74); --line: rgba(16, 38, 46, .16);
-    --snow: #faf8f5; --teal: #0f6b6f; --gold: #ffd9b0; --code: #10191d;
-    --serif: "Instrument Serif", "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
-    --sans: Inter, system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-    --mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  /* The docs page: docs.md, rendered by md.js, in a reading column with the contents beside it. */
+  :root { --doc-fg: color-mix(in srgb, var(--fg) 84%, var(--bg)); --measure: 720px; }
+
+  /* header band: a short grain gradient behind the title only */
+  .doc-band { border-radius: 0; padding: calc(var(--head-h) + 72px) 0 56px; }
+  .doc-band .grain { -webkit-mask-image: linear-gradient(to bottom, #000 45%, transparent 100%); mask-image: linear-gradient(to bottom, #000 45%, transparent 100%); }
+  .doc-band::after { content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+    background: linear-gradient(180deg, rgba(var(--scrim-rgb), .45), transparent 40%, rgba(var(--bg-rgb), .6)); }
+  .doc-band h1 { font-size: clamp(40px, 5.4vw, 76px); max-width: 12em; text-shadow: 0 2px 24px var(--text-shadow); }
+
+  /* contents and text together fill the shared .wrap, so the page is as wide as the landing page */
+  .layout { display: grid; grid-template-columns: 232px minmax(0, 1fr); gap: 72px; padding-top: var(--s-5); }
+
+  /* contents: sticky beside the text on wide screens, a list that opens and closes on narrow ones */
+  .toc { position: sticky; top: calc(var(--head-h) + 24px); align-self: start; max-height: calc(100vh - var(--head-h) - 48px); overflow-y: auto; border: 0; font-size: 14px; scrollbar-width: thin; }
+  .toc:last-of-type { border-bottom: 0; }
+  .toc > summary { min-height: 0; padding: 4px 0 14px; font: 500 var(--t-label)/1.4 var(--sans); letter-spacing: .16em; text-transform: uppercase; color: var(--fg); }
+  .toc > :not(summary) { padding-bottom: 0; }
+  .toc ol { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--hair); }
+  .toc a { display: block; padding: 6px 0; border-bottom: 1px solid var(--hair); color: var(--fg-3); text-decoration: none; line-height: 1.35; transition: color .2s; }
+  .toc a:hover { color: var(--fg); }
+  .toc a[aria-current] { color: var(--fg); font-weight: 500; }
+  @media (min-width: 1024px) {
+    .toc > summary { pointer-events: none; cursor: default; }
+    .toc > summary::after { display: none; }
   }
-  * { box-sizing: border-box; }
-  html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
-  body { margin: 0; background: var(--bg); color: var(--ink); font: 17px/1.65 var(--sans); -webkit-font-smoothing: antialiased; }
-  a { color: var(--teal); text-underline-offset: 3px; }
-  :focus-visible { outline: 2px solid var(--teal); outline-offset: 3px; border-radius: 4px; }
-  .skip { position: absolute; left: -999px; } .skip:focus { left: 12px; top: 12px; z-index: 40; background: #fff; color: #000; padding: 8px 12px; border-radius: 8px; }
 
-  .top { display: flex; align-items: center; justify-content: space-between; gap: 16px; max-width: 1056px; margin: 0 auto; padding: 22px 32px; }
-  .brand { display: inline-flex; align-items: center; gap: 10px; font: 400 30px/1 var(--serif); letter-spacing: -.01em; color: var(--ink); text-decoration: none; }
-  .brand svg { width: .8em; height: .8em; }
-  .top nav { display: flex; gap: 22px; font-size: 15px; font-weight: 500; }
-  .top nav a { color: var(--ink-2); text-decoration: none; } .top nav a:hover { color: var(--ink); text-decoration: underline; }
+  /* the text */
+  .doc { color: var(--doc-fg); font-size: 17px; line-height: 1.72; min-width: 0; }
+  .doc h2 { font-size: clamp(28px, 2.7vw, 38px); line-height: 1.08; letter-spacing: -.04em; margin: 104px 0 22px; padding-top: 28px; border-top: 1px solid var(--hair); }
+  .doc h3 { font-size: clamp(19px, 1.5vw, 22px); line-height: 1.25; letter-spacing: -.025em; margin: 52px 0 12px; }
+  .doc h2 + h3 { margin-top: 28px; }
+  .doc > :first-child, .doc > p:first-of-type { margin-top: 0; }
+  .doc p, .doc ul, .doc ol { margin: 0 0 20px; }
+  .doc ul, .doc ol { padding-left: 1.35em; }
+  .doc li { margin-bottom: 8px; padding-left: .2em; }
+  .doc li::marker { color: var(--fg-3); }
+  .doc ol > li::marker { font: 500 .85em var(--mono); }
+  .doc li > ul, .doc li > ol { margin: 8px 0 0; }
+  .doc strong { font-weight: 600; color: var(--fg); }
+  .doc a { color: var(--fg); }
+  .doc code { font-feature-settings: "liga" 0, "calt" 0; font-variant-ligatures: none; }   /* keep -> and <> as typed */
+  .doc :not(pre) > code { color: var(--fg); }
+  .doc pre { margin: 0 0 24px; padding: 16px 20px; white-space: pre; overflow-wrap: normal; overflow-x: auto; font-size: 13px; line-height: 1.65; }
+  .doc pre code { font: inherit; }
+  .doc img { width: auto; max-width: 100%; height: auto; margin: 32px 0; border: 1px solid var(--hair); background: var(--bg-2); }
+  .doc p > img:only-child { margin: 12px 0; }
 
-  .layout { display: grid; grid-template-columns: 220px minmax(0, 700px); gap: 72px; justify-content: center; max-width: 1056px; margin: 0 auto; padding: 24px 32px 96px; }
-  .toc { position: sticky; top: 24px; align-self: start; max-height: calc(100vh - 48px); overflow-y: auto; font-size: 14.5px; }
-  .toc summary { font: 12px/1.5 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--ink-2); list-style: none; padding: 4px 0 10px; }
-  .toc summary::-webkit-details-marker { display: none; }
-  .toc ol { list-style: none; margin: 0; padding: 0; border-left: 1px solid var(--line); }
-  .toc a { display: block; padding: 5px 0 5px 14px; margin-left: -1px; border-left: 2px solid transparent; color: var(--ink-2); text-decoration: none; line-height: 1.35; }
-  .toc a:hover { color: var(--ink); }
-  .toc a[aria-current] { color: var(--ink); font-weight: 600; }
+  /* tables: open, part of the text. No panel or outer border; a stronger hairline under the header, hairlines between
+     rows, the first column on the paragraph's left edge. A table that is wider than the column scrolls inside it. The
+     script below wraps each in .tbl > .tbl-box, marks number and prose columns, and sets .over (wider than its box),
+     .fade-l / .fade-r (content hidden on that side), .tall (taller than the screen) and Premise's side of a
+     comparison (.pm-cell, .best). */
+  :root { --pm-tint: color-mix(in srgb, var(--fg) 5%, var(--bg)); --row-hover: color-mix(in srgb, var(--fg) 3%, var(--bg)); }
+  .doc .tbl { margin: 32px 0 36px; }
+  .doc p.to-table { margin-bottom: 12px; }
+  .doc .tbl.after-colon { margin-top: 0; }
+  .doc h3 + .tbl { margin-top: 16px; }
+  .tbl-box, .code-box { position: relative; }
+  /* the sideways cue: a fade on each edge with more to see, the left one beside the fixed first column */
+  .tbl-box::before, .tbl-box::after, .code-box::before, .code-box::after { content: ""; position: absolute; top: 0; bottom: 0; width: 48px; z-index: 4; pointer-events: none; opacity: 0; transition: opacity .2s; }
+  .tbl-box::before { left: var(--c1, 0px); background: linear-gradient(to right, var(--bg), transparent); }
+  .tbl-box::after { right: 0; background: linear-gradient(to left, var(--bg), transparent); }
+  .tbl.fade-l .tbl-box::before, .tbl.fade-r .tbl-box::after, .code-box.fade-l::before, .code-box.fade-r::after { opacity: 1; }
+  .tbl-note { margin: 8px 0 0; font-size: 13px; line-height: 1.4; color: var(--fg-3); }
+  .doc .table { margin: 0; overflow-x: auto; scrollbar-width: thin; }
+  .doc .table:focus-visible { outline: 2px solid var(--fg); outline-offset: 4px; }
+  .doc pre:focus-visible { outline-offset: 2px; }
+  .doc table { width: auto; font-size: 14.5px; line-height: 1.55; border-collapse: separate; border-spacing: 0; }
+  .doc th, .doc td { min-width: 7em; padding: 13px 0 13px 24px; border-bottom: 1px solid var(--hair); vertical-align: top; text-align: left; }
+  .doc th:first-child, .doc td:first-child { padding-left: 0; }
+  .doc th { padding-top: 0; padding-bottom: 10px; font: 500 var(--t-label)/1.45 var(--sans); letter-spacing: .12em; text-transform: uppercase; color: var(--fg-2); border-bottom-color: var(--hair-2); vertical-align: bottom; }
+  .doc td { color: var(--doc-fg); }
+  .doc td:first-child { color: var(--fg); }
+  .doc tbody tr:last-child > td { border-bottom: 0; }
+  .doc tbody tr:hover > td { background: var(--row-hover); }
+  .doc th.prose, .doc td.prose { min-width: 15em; }
+  .doc .is-num { min-width: 4.5em; text-align: right; font-variant-numeric: tabular-nums; }
+  .doc td.is-num { white-space: nowrap; }
+  .doc th.is-num { min-width: 7.5em; }   /* number columns are narrow; their labels are not */
+  .doc th.long-head { min-width: 9em; }
+  .doc tr.total > td { color: var(--fg); font-weight: 500; }
+  .doc tr:has(+ tr.total) > td { border-bottom-color: var(--hair-2); }
+  /* code breaks at the <wbr> the script puts after / _ ( , so a path never sets a column's width; break-word rather
+     than anywhere so a short name such as `authority` is not split mid-word to make a column narrower */
+  @media (min-width: 761px) { .doc .tbl:not(.loose) td.one-line, .doc .tbl:not(.loose) td.one-line code { white-space: nowrap; } .doc .tbl:not(.loose) td.one-line wbr { display: none; } }
+  .doc .table code { font-size: 12.5px; white-space: normal; overflow-wrap: break-word; }
+  /* the first column stays put while the rest scrolls under it, on the page's own background */
+  .doc th:first-child, .doc td:first-child { position: sticky; left: 0; z-index: 1; background: var(--bg); }
+  .doc tbody tr:hover > td:first-child { background: var(--row-hover); }
+  /* a table taller than the screen keeps its header row in view: under the page header if it fits sideways, otherwise
+     it scrolls inside its own box (both ways) under its header row */
+  .tbl.tall.over .table { max-height: calc(100svh - var(--head-h) - 40px); overflow-y: auto; }
+  .tbl.tall:not(.over) .table { overflow: visible; }
+  .tbl.tall thead th { position: sticky; top: 0; z-index: 2; background: var(--bg); padding-top: 8px; }
+  .tbl.tall:not(.over) thead th { top: var(--head-h); }
+  .tbl.tall thead th:first-child { z-index: 3; }
+  /* comparisons: Premise's row or column in full text colour and weight, the leaf before its label, a tint so faint it
+     only groups the cells and fades out at its ends, and a tick on its best figures; the other sides in secondary text */
+  .doc .cmp-row td, .doc .cmp-col td:not(:first-child) { color: var(--fg-2); }
+  .doc .cmp td.pm-cell, .doc .cmp th.pm-cell { color: var(--fg); font-weight: 500; background: var(--pm-tint); }
+  .doc .cmp-row td.pm-cell:first-child { background: linear-gradient(to right, var(--bg), var(--pm-tint) 40px); }
+  .doc .cmp-row td.pm-cell:last-child { padding-right: 12px; background: linear-gradient(to left, var(--bg), var(--pm-tint) 40px); }
+  .doc .cmp-col .pm-cell { padding-left: 16px; padding-right: 16px; }
+  .doc .cmp-col th.pm-cell { padding-top: 14px; background: linear-gradient(to bottom, var(--bg), var(--pm-tint) 28px); }
+  .doc .cmp-col tbody tr:last-child > td.pm-cell { background: linear-gradient(to top, var(--bg), var(--pm-tint) 28px); }
+  .doc .pm-cell .pm { display: inline-block; width: 1.15em; height: 1.15em; margin: 0 .4em 0 0; vertical-align: -.22em; }
+  .doc .pm-cell.best { font-weight: 600; }
+  .doc .best .tick { display: inline-block; width: .95em; height: .95em; margin: 0 .4em 0 0; vertical-align: -.12em; color: var(--good); }
 
-  article h1 { font: 400 clamp(44px, 6vw, 64px)/1 var(--serif); letter-spacing: -.02em; margin: 8px 0 28px; }
-  article h2 { font: 400 clamp(32px, 4vw, 40px)/1.1 var(--serif); letter-spacing: -.01em; margin: 72px 0 18px; padding-top: 24px; border-top: 1px solid var(--line); }
-  article h3 { font: 600 18px/1.4 var(--sans); margin: 36px 0 10px; }
-  article h1, article h2, article h3 { scroll-margin-top: 20px; }
-  article p, article ul, article ol { margin: 0 0 18px; }
-  article ul, article ol { padding-left: 24px; } article li { margin-bottom: 6px; } article li > ul { margin: 6px 0 0; }
-  article strong { font-weight: 600; }
-  article img { display: block; max-width: 100%; height: auto; margin: 28px 0; border-radius: 10px; box-shadow: 0 1px 2px rgba(16, 38, 46, .08), 0 16px 40px rgba(16, 38, 46, .12); }
-  article :not(pre) > code { font: .86em var(--mono); background: rgba(16, 38, 46, .07); padding: 2px 5px; border-radius: 5px; overflow-wrap: anywhere; }
-  article pre { margin: 0 0 18px; padding: 16px 18px; overflow-x: auto; background: var(--code); color: var(--snow); border-radius: 10px; font: 13.5px/1.6 var(--mono); }
-  article pre code { font: inherit; }
-  article pre, article code { font-feature-settings: "liga" 0, "calt" 0; }   /* keep -> and <> as typed */
-  .table { overflow-x: auto; margin: 0 0 22px; }
-  .table code { overflow-wrap: normal; }
-  table { border-collapse: collapse; width: 100%; font-size: 15px; line-height: 1.5; }
-  th, td { text-align: left; vertical-align: top; padding: 9px 14px 9px 0; border-bottom: 1px solid var(--line); }
-  th { font-weight: 600; border-bottom-color: rgba(16, 38, 46, .4); }
-  td + td, th + th { padding-left: 14px; }
-  .note { color: var(--ink-2); }
-
-  footer { border-top: 1px solid var(--line); background: var(--bg-2); color: var(--ink-2); font-size: 15px; }
-  footer div { max-width: 1056px; margin: 0 auto; padding: 32px; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px 32px; }
-  footer p { margin: 0; } footer ul { list-style: none; display: flex; flex-wrap: wrap; gap: 6px 22px; margin: 0; padding: 0; }
+  /* code blocks: hl.js colours them; a long line scrolls inside the block with the same edge fades; commands get Copy */
+  .doc .code-box { margin: 0 0 24px; }
+  .doc .code-box > pre { margin: 0; }
+  .code-box::before { left: 1px; top: 1px; bottom: 1px; background: linear-gradient(to right, var(--bg-2), transparent); }
+  .code-box::after { right: 1px; top: 1px; bottom: 1px; background: linear-gradient(to left, var(--bg-2), transparent); }
+  /* a command block: the button in its own column inside the block's border, so it never covers the command */
+  .doc .code-box.has-copy { display: grid; grid-template-columns: minmax(0, 1fr) 48px; align-items: start; background: var(--bg-2); border: 1px solid var(--hair); border-radius: var(--radius); }
+  .doc .code-box.has-copy > pre { border: 0; background: none; padding-right: 8px; }
+  .code-box.has-copy::after { right: 48px; }
+  .code-box .copy { justify-self: end; margin: 2px 2px 2px 0; }
+  @media (prefers-reduced-motion: reduce) { .tbl-box::before, .tbl-box::after, .code-box::before, .code-box::after { transition: none; } }
+  .status { color: var(--fg-2); }
 
   @media (max-width: 1023px) {
-    .layout { grid-template-columns: minmax(0, 1fr); gap: 0; padding: 8px 16px 72px; }
-    .top { padding: 18px 16px; } footer div { padding: 28px 16px; }
-    .brand { font-size: 26px; }
-    .toc { position: static; max-height: none; overflow: visible; border: 1px solid var(--line); border-radius: 10px; padding: 4px 16px; margin-bottom: 12px; background: #fff; }
-    .toc summary { cursor: pointer; padding: 10px 0; }
-    .toc summary::after { content: "+"; float: right; font: 300 20px/1 var(--sans); }
-    .toc[open] summary::after { content: "\2212"; }
-    .toc ol { margin-bottom: 12px; }
-    article h2 { margin-top: 56px; }
-    table { font-size: 14px; } th, td { padding-right: 10px; } td + td, th + th { padding-left: 10px; }
+    .layout { grid-template-columns: minmax(0, 1fr); gap: 0; padding-top: var(--s-4); }
+    .toc { position: static; max-height: none; overflow: visible; margin-bottom: var(--s-4); border-top: 1px solid var(--hair-2); border-bottom: 1px solid var(--hair-2); }
+    .toc:last-of-type { border-bottom: 1px solid var(--hair-2); }
+    .toc > summary { min-height: 56px; padding: 0; cursor: pointer; }
+    .toc[open] > summary { border-bottom: 0; }
+    .toc ol { margin-bottom: 16px; }
+    .toc a { min-height: 44px; display: flex; align-items: center; padding: 8px 0; font-size: 15px; }
+    .doc h2 { margin-top: 80px; }
   }
-  @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+  @media (prefers-reduced-motion: reduce) { .toc a { transition: none; } }
+  @media (max-width: 760px) {
+    .doc-band { padding: calc(var(--head-h) + 48px) 0 40px; }
+    .doc { font-size: 16.5px; }
+    .doc pre { padding: 14px 16px; font-size: 12.5px; }
+    .doc table { font-size: 14px; }
+    .doc .tbl { margin: 28px 0 32px; }
+    .doc th, .doc td { min-width: 6.5em; padding: 11px 0 11px 16px; }
+    .doc th { padding-top: 0; padding-bottom: 9px; }
+    .doc th.prose, .doc td.prose { min-width: 10em; }
+    .doc .is-num { min-width: 4.5em; }
+    .doc th.is-num { min-width: 5em; }
+    .doc th.long-head { min-width: 8em; }
+    /* the fixed first column takes at most about 40% of a phone's width */
+    .doc th:first-child, .doc td:first-child { min-width: min(8em, 36vw); max-width: 40vw; overflow-wrap: break-word; }
+  }
 </style>
 </head>
-<body>
+<body data-ambient>
 <a class="skip" href="#doc">Skip to content</a>
-<header class="top">
-  <a class="brand" href="./"><svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="8" r="5.5" fill="currentColor"/><circle cx="6.5" cy="24" r="5.5" fill="currentColor"/><circle cx="25.5" cy="24" r="4.3" fill="none" stroke="currentColor" stroke-width="2.4"/></svg>premise</a>
-  <nav aria-label="Site"><a href="./">Home</a><a href="https://github.com/unshDee/premise">GitHub</a></nav>
+<svg width="0" height="0" style="position: absolute" aria-hidden="true" focusable="false">
+  <symbol id="leaf" viewBox="0 0 32 32"><g transform="scale(.5)" fill="currentColor"><path d="M32 44C32 50 29.5 55 24.5 58.5" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round"/><ellipse transform="rotate(-72 32 45)" cx="32" cy="33" rx="6" ry="13"/><ellipse transform="rotate(-29 32 45)" cx="32" cy="28.5" rx="6.8" ry="17.5"/><ellipse transform="rotate(13 32 45)" cx="32" cy="30.5" rx="6.5" ry="15.5"/><ellipse transform="rotate(55 32 45)" cx="32" cy="35" rx="5.4" ry="11"/></g></symbol>
+</svg>
+<header class="site-head">
+  <div class="wrap">
+    <a class="brand" href="./" aria-label="Premise, home"><svg class="pm" aria-hidden="true"><use href="#leaf"/></svg>premise</a>
+    <nav class="site-nav" aria-label="Site">
+      <a class="pg" href="docs.html" aria-current="page">Docs</a>
+      <a class="pg" href="graph.html">Graph</a>
+      <a class="pg" href="https://github.com/unshDee/premise">GitHub</a>
+    </nav>
+    <button class="theme-toggle" type="button" role="switch" aria-checked="false" aria-label="Switch to light theme" title="Switch to light theme"><span class="knob"><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5" fill="currentColor"/><path stroke="currentColor" stroke-width="2.4" stroke-linecap="round" d="M12 1.8v2.4M12 19.8v2.4M1.8 12h2.4M19.8 12h2.4M4.8 4.8l1.7 1.7M17.5 17.5l1.7 1.7M4.8 19.2l1.7-1.7M17.5 6.5l1.7-1.7"/></svg></span></button>
+  </div>
 </header>
 
-<div class="layout">
+<div class="doc-band surface" id="top">
+  <div class="grain g-slate" aria-hidden="true"></div>
+  <div class="wrap">
+    <h1 id="title">Premise documentation</h1>
+  </div>
+</div>
+
+<div class="wrap layout">
   <details class="toc" id="toc" open hidden>
     <summary>Contents</summary>
     <nav aria-label="Contents"><ol id="toc-list"></ol></nav>
   </details>
-  <main id="doc">
+  <main id="doc" class="doc">
     <article id="article">
-      <h1>Premise documentation</h1>
       <noscript><p>This page renders its text with JavaScript. The same text is a plain Markdown file: <a href="docs.md">docs.md</a>, also <a href="https://github.com/unshDee/premise/blob/main/site/docs.md">on GitHub</a>.</p></noscript>
-      <p class="note" id="status" hidden></p>
+      <p class="status" id="status" hidden></p>
     </article>
   </main>
 </div>
 
-<footer>
-  <div>
-    <p>Built for the <a href="https://relate.devpost.com/">Relate by Neo4j Hackathon</a>. Co-written with Claude Code, directed and reviewed by <a href="https://github.com/unshDee">me</a>.</p>
-    <ul>
-      <li><a href="./">Home</a></li>
-      <li><a href="docs.md">This page as Markdown</a></li>
-      <li><a href="https://github.com/unshDee/premise/blob/main/LICENSE">MIT license</a></li>
-    </ul>
+<footer class="site-foot">
+  <div class="wrap foot">
+    <div>
+      <p>Built for the <a href="https://relate.devpost.com/">Relate by Neo4j Hackathon</a>. Co-written with Claude Code, directed and reviewed by <a href="https://github.com/unshDee">me</a>.</p>
+    </div>
+    <div>
+      <h2>Project</h2>
+      <ul>
+        <li><a href="https://github.com/unshDee/premise">GitHub</a></li>
+        <li><a href="docs.html">Docs</a></li>
+        <li><a href="graph.html">Explore the graph</a></li>
+        <li><a href="https://github.com/unshDee/premise/blob/main/LICENSE">MIT license</a></li>
+      </ul>
+    </div>
+    <div>
+      <h2>Built with</h2>
+      <ul>
+        <li><a href="https://relatedb.ai/">Relate</a></li>
+        <li><a href="https://tree-sitter.github.io/">tree-sitter</a></li>
+        <li><a href="https://rich.readthedocs.io/">Rich</a></li>
+      </ul>
+    </div>
+    <div>
+      <h2>This page</h2>
+      <ul>
+        <li><a href="docs.md">This page as Markdown</a></li>
+        <li><a href="#top">Back to top</a></li>
+      </ul>
+    </div>
   </div>
+  <div class="giant" aria-hidden="true"><svg class="pm"><use href="#leaf"/></svg>premise.</div>
 </footer>
 
 <script src="md.js"></script>
+<script src="hl.js?v=1"></script>
 <script>
 (function () {
   var $ = function (id) { return document.getElementById(id); };
@@ -122,11 +249,15 @@
   fetch('docs.md').then(function (r) { if (!r.ok) throw new Error(r.status); return r.text(); }).then(function (md) {
     var out = renderMarkdown(md, { url: url });
     $('article').innerHTML = out.html;
+    // The document's title goes into the band above the text, with its id.
+    var h1 = $('article').querySelector('h1');
+    if (h1) $('title').replaceWith(h1);
     var h2 = out.headings.filter(function (h) { return h.level === 2; });
     $('toc-list').innerHTML = h2.map(function (h) {
       return '<li><a href="#' + h.id + '">' + h.text.replace(/[`*]/g, '').replace(/&/g, '&amp;').replace(/</g, '&lt;') + '</a></li>';
     }).join('');
     $('toc').hidden = false;
+    tables();
     setup(h2.map(function (h) { return $(h.id); }));
     // The browser looked for the #anchor before the text existed. Go there now, and again once the images
     // above it have their size.
@@ -141,10 +272,155 @@
     s.innerHTML = 'The documentation did not load. Read it as Markdown: <a href="docs.md">docs.md</a>, also <a href="https://github.com/unshDee/premise/blob/main/site/docs.md">on GitHub</a>.';
   });
 
+  // Comparisons: tables where one row or column is Premise's side, matched by their header cells. `better` names the
+  // columns (for a row) or says for every row (for a column) whether a higher (1) or lower (-1) figure is better; a
+  // column with no better or worse is left out. Premise's figure gets a tick only if it is strictly the best one.
+  var CMP = [
+    // Merge conflicts are reported by git, and the agent told nothing has none because it changed nothing; fewer turns
+    // and a lower cost are not better on their own. Working runs get no tick either: 16 of 21 against 14 of 21 is
+    // too small a gap to mark as a win. So only clean but broken merges (fewer).
+    { head: 'What the agent is told|Works after the merge|Merge conflict|Merges cleanly, broken|Turns|Cost per run',
+      row: "Premise's briefing", better: { 'Merges cleanly, broken': -1 } },
+    // Each row is the size of what has to be written for one question: fewer lines, or no schema at all, is better.
+    { head: 'Question|Cypher on Relate|SQL on SQLite', col: 'Cypher on Relate', better: -1 }
+  ];
+  var NUM = /^(\$?\d[\d,]*(\.\d+)?\s*(%|ms|s|h|x)?|\d[\d,]* of \d[\d,]*)$/;
+  var LEAF = '<svg class="pm" aria-hidden="true"><use href="#leaf"/></svg>';
+  var TICK = '<svg class="tick" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 8.5l3.5 3.5 7.5-8" fill="none" stroke="currentColor" stroke-width="2.2"/></svg>';
+  var figure = function (t) { return /^none$/i.test(t) ? 0 : parseFloat(((/\d[\d,]*(\.\d+)?/.exec(t) || ['NaN'])[0]).replace(/,/g, '')); };
+
+  function tables() {
+    var art = $('article'), figs = [], under = {};
+    [].forEach.call(art.querySelectorAll('.table'), function (box) {
+      var t = box.querySelector('table'), hrow = t.tHead.rows[0], rows = [].slice.call(t.tBodies[0].rows);
+      var head = [].map.call(hrow.cells, function (c) { return c.textContent.trim(); });
+      // number columns (right aligned) and prose columns (a wider minimum), from what the cells hold
+      head.forEach(function (_, c) {
+        var cells = rows.map(function (r) { return r.cells[c]; }).filter(Boolean);
+        var txt = cells.map(function (x) { return x.textContent.trim(); });
+        var cls = txt.length && txt.every(function (s) { return NUM.test(s); }) ? 'is-num'
+          : txt.join('').length / txt.length > 30 ? 'prose' : '';
+        if (cls) [hrow.cells[c]].concat(cells).forEach(function (x) { x.classList.add(cls); });
+        if (head[c].length > 24) hrow.cells[c].classList.add('long-head');   // a long label gets room to wrap to a few lines, not ten
+        // short row labels stay on one line on a wide screen
+        if (!c && !cls && Math.max.apply(null, txt.map(function (s) { return s.length; })) <= 26) cells.forEach(function (x) { x.classList.add('one-line'); });
+      });
+      // let code and link text (no markup inside) break after / _ ( , rather than mid-word
+      [].forEach.call(t.querySelectorAll('code, a'), function (k) { if (!k.children.length) k.innerHTML = k.innerHTML.replace(/([\/_(,])(?=\S)/g, '$1<wbr>'); });
+      comparison(t, head, rows);
+      var last = rows[rows.length - 1];
+      if (rows.length > 2 && /^total$/i.test(last.cells[0].textContent.trim())) last.classList.add('total');
+
+      var f = document.createElement('div'), wrap = document.createElement('div'), note = document.createElement('p');
+      f.className = 'tbl'; wrap.className = 'tbl-box'; note.className = 'tbl-note'; note.hidden = true;
+      note.textContent = 'Scroll sideways: ' + head.length + ' columns';
+      box.before(f); f.append(wrap, note); wrap.append(box);
+      var prev = f.previousElementSibling;
+      if (prev && prev.tagName === 'P' && /:\s*$/.test(prev.textContent)) { prev.classList.add('to-table'); f.classList.add('after-colon'); }
+      var h = f.previousElementSibling;
+      while (h && !/^H[1-6]$/.test(h.tagName)) h = h.previousElementSibling;
+      var name = h ? h.textContent.trim() : 'Table';
+      (under[name] = under[name] || []).push(box);
+      f.box = box; f.note = note; f.first = hrow.cells[0]; f.head = t.tHead;
+      box.addEventListener('scroll', function () { edges(f); }, { passive: true });
+      figs.push(f);
+    });
+    // code blocks: colour (hl.js), wrap for the sideways fade, and a Copy button on blocks fenced as bash
+    var codes = [].map.call(art.querySelectorAll('pre'), function (pre) {
+      var code = pre.querySelector('code'), lang = code && (/language-(\w+)/.exec(code.className) || [])[1];
+      if (code && window.hl) hl.block(code);
+      var box = document.createElement('div'); box.className = 'code-box';
+      pre.before(box); box.append(pre); box.box = pre;
+      if (lang === 'bash' && code) {
+        var btn = document.createElement('button');
+        btn.className = 'copy'; btn.type = 'button'; btn.textContent = 'Copy'; btn.title = 'Copy the command';
+        btn.addEventListener('click', function () {   // as site.js's .copy: the code's own text, then "Copied" for a moment
+          if (!navigator.clipboard) return;
+          navigator.clipboard.writeText(code.textContent).then(function () { btn.classList.add('done'); btn.textContent = 'Copied'; setTimeout(function () { btn.classList.remove('done'); btn.textContent = 'Copy'; }, 1600); });
+        });
+        box.classList.add('has-copy'); box.append(btn);
+      }
+      pre.addEventListener('scroll', function () { edges(box); }, { passive: true });
+      return box;
+    });
+    Object.keys(under).forEach(function (name) {
+      under[name].forEach(function (box, i, all) { box.setAttribute('aria-label', 'Table under ' + name + (all.length > 1 ? ', ' + (i + 1) + ' of ' + all.length : '')); });
+    });
+
+    function edges(f) {
+      var b = f.box, over = f.classList.contains('tbl') ? f.classList.contains('over') : b.scrollWidth > b.clientWidth + 1;
+      f.classList.toggle('fade-l', over && b.scrollLeft > 1);
+      f.classList.toggle('fade-r', over && b.scrollLeft + b.clientWidth < b.scrollWidth - 1);
+    }
+    // Wider than its box: on a wide screen first take the room right of the reading column (never the contents column),
+    // then scroll, with the cue. Measured again whenever the window or the fonts change.
+    // A table stays inside the reading column. One that is wider first lets its short row labels wrap; if it is still
+    // wider by at most 120px and the room right of the column (never the contents column) takes it whole, it reaches
+    // that far; otherwise it scrolls sideways with the cue. Measured again whenever the window or the fonts change.
+    function fit() {
+      var lay = art.closest('.layout'), room = Math.min(120, Math.max(0, lay.getBoundingClientRect().right - parseFloat(getComputedStyle(lay).paddingRight) - art.getBoundingClientRect().right));
+      figs.forEach(function (f) {
+        var b = f.box, over = function () { return b.scrollWidth > b.clientWidth + 1; };
+        var reach = function () {   // widen by what it lacks, if that is within the room and makes it fit
+          var need = b.scrollWidth - b.clientWidth;
+          if (need > 0 && need <= room) { f.style.marginRight = -need + 'px'; if (over()) f.style.marginRight = ''; }
+        };
+        f.style.marginRight = ''; f.classList.remove('tall', 'loose');
+        if (over()) reach();
+        if (over() && f.querySelector('.one-line')) { f.classList.add('loose'); reach(); }
+        var o = over();
+        f.classList.toggle('over', o);
+        f.note.hidden = !o;
+        if (o) b.tabIndex = 0; else b.removeAttribute('tabindex');
+        f.classList.toggle('tall', b.offsetHeight > innerHeight - 104);
+        f.style.setProperty('--c1', f.first.offsetWidth + 'px');
+        edges(f);
+      });
+      codes.forEach(edges);
+    }
+    var queued = false;
+    addEventListener('resize', function () { if (!queued) { queued = true; requestAnimationFrame(function () { queued = false; fit(); }); } });
+    fit();
+    if (document.fonts) document.fonts.ready.then(fit);
+  }
+
+  function comparison(t, head, rows) {
+    var rule = CMP.filter(function (r) { return r.head === head.join('|'); })[0];
+    if (!rule) return;
+    var mark = function (cells, pm, dir) {   // tick Premise's cell if its figure beats every other one in this comparison
+      var v = figure(pm.textContent), others = cells.filter(function (c) { return c !== pm; }).map(function (c) { return figure(c.textContent); });
+      if (!isNaN(v) && others.length && others.every(function (o) { return !isNaN(o) && (dir > 0 ? v > o : v < o); })) {
+        pm.classList.add('best');
+        pm.insertAdjacentHTML('afterbegin', TICK + '<span class="sr">Best: </span>');
+        pm.title = 'Best figure in this comparison';
+      }
+    };
+    t.classList.add('cmp');
+    if (rule.row) {
+      var r = rows.filter(function (x) { return x.cells[0].textContent.trim() === rule.row; })[0];
+      if (!r) return;
+      t.classList.add('cmp-row');
+      [].forEach.call(r.cells, function (c) { c.classList.add('pm-cell'); });
+      r.cells[0].insertAdjacentHTML('afterbegin', LEAF);
+      Object.keys(rule.better).forEach(function (name) {
+        var c = head.indexOf(name);
+        if (c > 0) mark(rows.map(function (x) { return x.cells[c]; }), r.cells[c], rule.better[name]);
+      });
+    } else {
+      var c = head.indexOf(rule.col);
+      if (c < 1) return;
+      t.classList.add('cmp-col');
+      [t.tHead.rows[0]].concat(rows).forEach(function (x) { x.cells[c].classList.add('pm-cell'); });
+      t.tHead.rows[0].cells[c].insertAdjacentHTML('afterbegin', LEAF);
+      if (rule.better) rows.forEach(function (x) { mark([].slice.call(x.cells, 1), x.cells[c], rule.better); });
+    }
+  }
+
   function setup(heads) {
     var toc = $('toc'), links = toc.querySelectorAll('a'), wide = matchMedia('(min-width: 1024px)');
     var fit = function () { toc.open = wide.matches; };
     fit(); wide.addEventListener('change', fit);
+    toc.addEventListener('toggle', function () { if (wide.matches && !toc.open) toc.open = true; });   // always open beside the text
     links.forEach(function (a) { a.addEventListener('click', function () { if (!wide.matches) toc.open = false; }); });
 
     // Mark the section being read: the last h2 whose top has passed a line a third of the way down the screen.

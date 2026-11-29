@@ -27,9 +27,10 @@ A screenshot of Premise's own watch page (`premise demo --watch`), also used by 
 
 ## relate/ (the graph explorer's engine)
 
-- What: Relate compiled to WebAssembly, the npm package `@relate/relate-wasm` 1.0.1, used by `graph.html`.
-- Source: https://registry.npmjs.org/@relate/relate-wasm/-/relate-wasm-1.0.1.tgz (repository https://github.com/relatedb/relate). Tarball sha1 5aa60971245626ccc6340013e7804f320d55091a, as `npm view @relate/relate-wasm@1.0.1 dist.shasum` gives. `relate_bg.wasm` sha256 c1fc8f46906129c7981ec8a2d1a181c0bf6dca4174fdf38d5ac89f3c04b95a46, 6,932,319 bytes.
+- What: Relate compiled to WebAssembly, the npm package `@relate/relate-wasm` 1.4.0, used by `graph.html` and the landing page's "Run with Relate".
+- Source: https://registry.npmjs.org/@relate/relate-wasm/-/relate-wasm-1.4.0.tgz (repository https://github.com/relatedb/relate). Tarball sha1 39ece5f382f2f20a39525ca62149de0dfcd3fe51 and sha512 integrity `sha512-lpnuS2iPzUaQPXNw8TRU1d53BJ122KiiOx8RTQSPAoWQvbqUqHm1xRxWpFn1tHl79azYOh+Gsje4oDHzIOV9rw==`, both as `npm view @relate/relate-wasm@1.4.0 dist` gives. `relate_bg.wasm` sha256 ea63227921a9db5d9aea7a1491a0ce2ceaef23b4a70b3e47299835d591e30eaa, 7,166,602 bytes.
 - Licence: Apache-2.0. The tarball has no licence file, so `relate/LICENSE.txt` is the one in the `relate-db` 1.0.1 Python wheel from the same project.
-- Date fetched: 2026-11-21. Unpacked by hand, no install scripts run.
-- Files kept, unchanged and unrenamed: `relate.js`, `relate_bg.wasm`, `trap.js`, `package.json`, `snippets/relate-wasm-1db7a39dcbf9937d/js/opfs.js`. Left out: the TypeScript declarations, the README and a duplicate `opfs.js`.
-- Why 1.0.1: the CLI and Python package the docs name are 1.0.1, so the page runs the same Cypher engine. The page loads exported JSON, not the store file, so store-format compatibility does not decide it.
+- Date fetched: 2026-11-29. Unpacked by hand, no install scripts run.
+- Files kept, unchanged and unrenamed: `relate.js`, `relate_bg.wasm`, `trap.js`, `package.json`, `snippets/relate-wasm-99c3792ca9f5496c/js/opfs.js`. Left out: the TypeScript declarations, the README and a duplicate `opfs.js`.
+- Version: the page loads exported JSON, not the store file, so store-format compatibility does not decide it. The CLI and Python package the docs name are still 1.0.1. Every step's query on the six examples returns the same rows in 1.4.0 as the store gives with `relate-db` 1.0.1, and the page checks this again on every load.
+- Before 1.4.0 the page ran 1.0.1 (tarball sha1 5aa60971245626ccc6340013e7804f320d55091a, `relate_bg.wasm` 6,932,319 bytes, fetched 2026-11-21).
