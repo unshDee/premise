@@ -1,7 +1,7 @@
 """N sessions writing to one store at once, flat out (no think time).
 Run: .venv/bin/python bench/concurrency.py [writers=2]
 
-Each worker replays 150 Reads and 30 Writes = 180 recorder processes.
+Each worker replays 150 Reads of cpu.py and 30 Writes = 180 recorder processes.
 Loss check: every ToolCall and every READ/WROTE edge must be in the store.
 """
 import json
@@ -13,7 +13,7 @@ from pathlib import Path
 
 import relate
 
-from premise import demo
+from premise import demo, recorder
 
 BENCH = Path(__file__).resolve().parent
 RUN = BENCH / "run" / "concurrency"
@@ -23,7 +23,7 @@ READS, WRITES = 150, 30
 if sys.argv[1:2] == ["worker"]:
     s, failures = demo.Session(REPO, sys.argv[2], STORE), 0
     for i in range(READS):
-        failures += s.read("pricing.py")[1].returncode != 0
+        failures += s.read("cpu.py")[1].returncode != 0
         if i % (READS // WRITES) == 0:
             body = f"def scratch_{i}():\n    return {i}\n"
             failures += s.write(f"scratch_{s.sid}.py", body)[1].returncode != 0
@@ -52,9 +52,11 @@ got = {"tool_calls": one("MATCH (t:ToolCall) RETURN count(t) AS n"),
        "wrote_edges": one("MATCH (:ToolCall)-[r:WROTE]->() RETURN count(r) AS n"),
        "sessions": one("MATCH (s:Session) RETURN count(s) AS n")}
 conn.close()
-# pricing.py has 4 functions + <module> = 5 symbols per Read; each Write creates
-# one new function version (the <module> version is unchanged after the first).
-want = {"tool_calls": writers * (READS + WRITES), "read_edges": writers * READS * 5,
+# Each Read links every symbol of cpu.py; each Write creates one new function
+# version (the <module> version is unchanged after the first).
+per_read = len(recorder.parse((REPO / "cpu.py").read_bytes(), ".py", "cpu.py")[0])
+assert per_read, "cpu.py has no symbols: the fixture changed"
+want = {"tool_calls": writers * (READS + WRITES), "read_edges": writers * READS * per_read,
         "wrote_edges": writers * (WRITES + 1), "sessions": writers}
 dropped = RUN / "dropped.jsonl"
 result = {

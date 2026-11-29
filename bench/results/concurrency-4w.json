@@ -1,25 +1,25 @@
 {
   "writers": 4,
   "hook_processes": 720,
-  "lock_conflicts": 315,
-  "calls_that_hit_a_conflict": 156,
-  "max_retries_one_call": 23,
-  "max_hook_ms": 3756.19,
+  "lock_conflicts": 892,
+  "calls_that_hit_a_conflict": 372,
+  "max_retries_one_call": 14,
+  "max_hook_ms": 1909.51,
   "hook_failures": 0,
   "dropped_payloads": 0,
   "expected": {
     "tool_calls": 720,
-    "read_edges": 3000,
+    "read_edges": 1800,
     "wrote_edges": 124,
     "sessions": 4
   },
   "stored": {
     "tool_calls": 720,
-    "read_edges": 3000,
+    "read_edges": 1800,
     "wrote_edges": 124,
     "sessions": 4
   },
   "writes_lost": false,
   "deadlock": false,
-  "wall_s": 15.7
+  "wall_s": 29.1
 }

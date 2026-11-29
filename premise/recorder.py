@@ -321,7 +321,7 @@ def resolve_calls(written, here, imports, path, root, read=Path.read_bytes, is_f
 def init_store(store):
     """Create the store and its constraints exactly once, under an OS file lock.
     Two processes creating the same directory store at once is not safe in Relate
-    1.0.1: the loser fails with "ambiguous legacy storage role ... migration required"."""
+    1.0.1 (not rechecked on 1.4.0): the loser fails with "ambiguous legacy storage role ... migration required"."""
     import fcntl
     ready = store.with_name(store.name + ".ready")
     if ready.exists() and store.exists():
