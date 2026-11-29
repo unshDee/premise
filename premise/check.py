@@ -18,6 +18,11 @@ STALE = Path(__file__).with_name("stale.cypher").read_text()
 BREAKING = ("signature", "removed", "file")
 BRIEFED = ("broken", "changed")  # verdicts the agent is told about at the end of its turn
 CALLERS = "MATCH (:ToolCall {id: $edit})-[:WROTE]->(v:SymbolVersion) WHERE v.name IN $names RETURN v.text AS text"
+# Functions in the same file that those callers call: a test's helper that builds the stub it passes.
+HELPERS = """
+MATCH (:ToolCall {id: $edit})-[:WROTE]->(v:SymbolVersion)-[:CALLS]->(h:SymbolVersion)
+WHERE v.name IN $names AND h.path = v.path RETURN DISTINCT h.text AS text
+"""
 
 SNAPSHOT_RESET = """
 MERGE (r:Ref {name: $name}) SET r.commit = $commit, r.ts = $ts
@@ -232,13 +237,14 @@ def snapshot(conn, name, commit, show, paths):
     conn.execute(SNAPSHOT, {"name": name, "syms": syms})
 
 
-def grade(severity, symbol, old, new, texts):
+def grade(severity, symbol, old, new, texts, helpers=()):
     """(verdict, [what changed]) for `symbol` going from source `old` to `new`
-    under callers with source `texts`; see contract.verdict."""
+    under callers with source `texts`, which call the functions with source
+    `helpers`; see contract.verdict."""
     if severity in ("removed", "file"):
         return "broken", []
     leaf = symbol.rsplit("#", 1)[-1].rsplit(".", 1)[-1]
-    v, changes = contract.verdict(old or "", new, texts, leaf)
+    v, changes = contract.verdict(old or "", new, texts, leaf, helpers)
     if v == "unknown" and new:  # a span too long to store whole: the header still says how it is called
         stub = [contract.header(t) + "\n    pass\n" for t in (old or "", new)]
         if contract.verdict(*stub, texts, leaf)[0] == "broken":
@@ -426,8 +432,9 @@ def check(cwd, branch=None, base="main", tell=False):
             f.pop("rewrote", None)
             f["now"] = None if removed else f["now"]
             cur = f.pop("cur")
-            texts = [r["text"] for r in conn.execute(CALLERS, {"edit": f["edit"], "names": f["callers"] or []})]
-            f["verdict"], f["changes"] = grade(f["severity"], f["symbol"], f["rested_on"], f["now"], texts)
+            texts, helpers = ([r["text"] for r in conn.execute(q, {"edit": f["edit"], "names": f["callers"] or []})]
+                              for q in (CALLERS, HELPERS))
+            f["verdict"], f["changes"] = grade(f["severity"], f["symbol"], f["rested_on"], f["now"], texts, helpers)
             if f["verdict"] is None:  # only formatting or comments changed
                 continue
             # Still open while the base holds what it was flagged against (or still lacks the symbol).

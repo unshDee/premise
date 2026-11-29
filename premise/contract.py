@@ -111,13 +111,42 @@ def of(text):
     pos = [p.arg for p in a.posonlyargs + a.args]
     defaults = dict(zip(pos[len(pos) - len(a.defaults):], map(ast.unparse, a.defaults)))
     defaults.update({p.arg: ast.unparse(d) for p, d in zip(a.kwonlyargs, a.kw_defaults) if d})
+    bound = pos[:1] == ["self"]
     if pos[:1] in (["self"], ["cls"]):
         pos = pos[1:]
     return {"returns": sorted(returns), "raises": sorted(raises), "defaults": defaults,
             "params": pos, "kwonly": [p.arg for p in a.kwonlyargs],
             "vararg": bool(a.vararg), "kwarg": bool(a.kwarg), "generator": gen,
-            "passes": passes, "unpacks": unpacks,
+            "passes": passes, "unpacks": unpacks, "self": bound,
+            "reads": _reads(own, params | ({"self"} if bound else set())),
             "shape": ast.dump(fn)}
+
+
+def _reads(own, params):
+    """{parameter: attributes the body reads from it}: `self.x` and `cfg.x`,
+    leaving out an attribute the body sets on it, one it tests with hasattr(),
+    a read inside a `try` that catches AttributeError (or Exception, or all),
+    dunder names, and a parameter the body binds to something else."""
+    store, guard, safe, rebound = set(), set(), set(), set()
+    for n in own:
+        if isinstance(n, ast.Attribute) and isinstance(n.value, ast.Name) and not isinstance(n.ctx, ast.Load):
+            store.add((n.value.id, n.attr))
+        elif isinstance(n, ast.Name) and not isinstance(n.ctx, ast.Load):
+            rebound.add(n.id)
+        elif isinstance(n, ast.Call) and _leaf(n.func) == "hasattr" and len(n.args) == 2 \
+                and isinstance(n.args[0], ast.Name) and isinstance(n.args[1], ast.Constant):
+            guard.add((n.args[0].id, n.args[1].value))
+        elif isinstance(n, (ast.Try, ast.TryStar)) and any(
+                h.type is None or {_leaf(e) for e in (h.type.elts if isinstance(h.type, ast.Tuple) else [h.type])}
+                & {"AttributeError", "Exception", "BaseException"} for h in n.handlers):
+            safe |= {id(m) for s in n.body for m in ast.walk(s)}
+    out = {}
+    for n in own:
+        if isinstance(n, ast.Attribute) and isinstance(n.ctx, ast.Load) and isinstance(n.value, ast.Name) \
+                and n.value.id in params - rebound and (n.value.id, n.attr) not in store | guard \
+                and id(n) not in safe and not n.attr.startswith("__"):
+            out.setdefault(n.value.id, set()).add(n.attr)
+    return out
 
 
 def diff(old, new):
@@ -171,6 +200,17 @@ def deps(old, new):
                         "index": old["params"].index(p) if p in old["params"] else None,
                         "text": f"now unpacks what it reads from `{p}` into {_n(now)} values, not {_n(was)}"})
     return out
+
+
+def reads(old, new):
+    """Attributes the function now reads from a parameter that it did not read
+    before (`self.x`, `cfg.x`). Kept apart from deps() because nearly every
+    body change reads something new: it is named only when a caller passes
+    that parameter an object whose attributes it lists in full, without that
+    one (see uses), and check.could_brief does not search the base for it."""
+    return [{"part": "reads", "name": p, "attr": x, "change": "added", "self": new["self"],
+             "index": new["params"].index(p) if p in new["params"] else None, "text": f"now reads `{p}.{x}`"}
+            for p in sorted(new["reads"]) for x in sorted(new["reads"][p] - old["reads"].get(p, set()))]
 
 
 def _calls(tree, leaf):
@@ -240,14 +280,58 @@ def _mock_of(tree, v, g):
     return False
 
 
+def _arg(call, ch):
+    """The expression `call` passes for parameter ch["name"], or None. For
+    `self`, only the first argument of a call through the class
+    (`Worker.shutdown(stub)`); such a call also moves every other argument
+    one place right."""
+    through_class = (_leaf(call.func.value) or "")[:1].isupper() if isinstance(call.func, ast.Attribute) else False
+    if ch["name"] == "self":
+        return call.args[0] if through_class and call.args and not isinstance(call.args[0], ast.Starred) else None
+    i = ch["index"] if ch["index"] is None or not (ch.get("self") and through_class) else ch["index"] + 1
+    return call.args[i] if i is not None and len(call.args) > i and not any(
+        isinstance(a, ast.Starred) for a in call.args[:i + 1]) else next(
+        (k.value for k in call.keywords if k.arg == ch["name"]), None)
+
+
+def _attrs(tree, e, defs, leaf, hops=2):
+    """The attribute names of the object expression `e` (in function `tree`)
+    stands for, when the code lists them in full, else None. Listed in full:
+    `SimpleNamespace(a=1, b=2)`; a name assigned one of those once, plus what
+    `name.c = ...` sets on it; or a call to a function in `defs` (a helper in
+    the caller's file) whose every return is one of those. A name used any
+    other way than reading or setting its attributes, passing it to `leaf` or
+    returning it (handed to another function, aliased, its __dict__ read) is
+    not listed in full."""
+    if isinstance(e, ast.Call) and _leaf(e.func) == "SimpleNamespace":
+        return None if e.args or any(k.arg is None for k in e.keywords) else {k.arg for k in e.keywords}
+    if isinstance(e, ast.Call) and _leaf(e.func) in defs and hops:
+        fn = defs[_leaf(e.func)]
+        got = [_attrs(fn, r.value, defs, leaf, hops - 1) for r in _own(fn) if isinstance(r, ast.Return)]
+        return set().union(*got) if got and None not in got else None
+    if not isinstance(e, ast.Name):
+        return None
+    nodes = list(ast.walk(tree))
+    if any(isinstance(n, ast.arg) and n.arg == e.id for n in nodes):
+        return None
+    bound = [n.value for n in nodes if isinstance(n, ast.Assign) and len(n.targets) == 1
+             and isinstance(n.targets[0], ast.Name) and n.targets[0].id == e.id]
+    if len(bound) != 1 or sum(isinstance(n, ast.Name) and n.id == e.id and not isinstance(n.ctx, ast.Load) for n in nodes) != 1:
+        return None
+    ok = {id(n.value) for n in nodes if isinstance(n, (ast.Attribute, ast.Return)) and getattr(n, "attr", "") != "__dict__"} \
+        | {id(a) for c in _calls(tree, leaf) for a in c.args + [k.value for k in c.keywords]}
+    if any(isinstance(n, ast.Name) and n.id == e.id and isinstance(n.ctx, ast.Load) and id(n) not in ok for n in nodes):
+        return None
+    have = _attrs(tree, bound[0], defs, leaf, hops)
+    return None if have is None else have | {n.attr for n in nodes if isinstance(n, ast.Attribute) and isinstance(
+        n.ctx, ast.Store) and isinstance(n.value, ast.Name) and n.value.id == e.id}
+
+
 def _filled(tree, call, ch):
     """Lengths of the tuple literals `call` hands over for parameter ch["name"]:
     in a list or tuple literal passed directly, or put into the variable passed
     (`q.put((a, b))`, `items.append((a, b))`, `items = [(a, b)]`)."""
-    i = ch["index"]
-    arg = call.args[i] if i is not None and len(call.args) > i and not any(
-        isinstance(a, ast.Starred) for a in call.args[:i + 1]) else next(
-        (k.value for k in call.keywords if k.arg == ch["name"]), None)
+    arg = _arg(call, ch)
 
     def tuples(e):
         return [len(t.elts) for t in getattr(e, "elts", []) if isinstance(t, ast.Tuple)
@@ -266,9 +350,14 @@ def _filled(tree, call, ch):
     return out
 
 
-def uses(tree, leaf, ch):
-    """Does the caller visibly deal with the part of the contract that changed?"""
+def uses(tree, leaf, ch, defs=None):
+    """Does the caller visibly deal with the part of the contract that changed?
+    `defs` ({name: def}) are functions in the caller's file it may build
+    arguments with."""
     calls = _calls(tree, leaf)
+    if ch["part"] == "reads":  # passes that parameter an object listed in full, without the attribute
+        return any(ch["attr"] not in have for c in calls
+                   if (have := _attrs(tree, _arg(c, ch), defs or {}, leaf)) is not None)
     if ch["part"] == "generator":
         return bool(calls)
     if ch["part"] == "defaults":  # relies on the default: does not pass the parameter
@@ -312,9 +401,11 @@ def uses(tree, leaf, ch):
     return deref and ch["name"] == "None" and ch["change"] == "added"
 
 
-def verdict(old_text, new_text, callers, leaf):
+def verdict(old_text, new_text, callers, leaf, helpers=()):
     """(verdict, changes) for a callee that went from old_text to new_text
     (None = removed) under code in `callers` (source texts) that calls `leaf`.
+    `helpers` are source texts of functions in the callers' files that they
+    call (a test's helper that builds a stub object); they are read only for that.
 
     broken             removed, or a recorded call no longer fits its parameters,
                        or still fits but a positional argument lands on another one
@@ -340,7 +431,13 @@ def verdict(old_text, new_text, callers, leaf):
         return "broken", [{"part": "params", "name": leaf, "change": "changed",
                            "text": text or "takes its arguments differently"}]
     changes = diff(old, new)
-    hit = [ch for ch in changes + deps(old, new) if any(uses(t, leaf, ch) for t in trees)]
+    found = [n for t in trees + [t for t in map(_tree, helpers) if t] for n in ast.walk(t)
+             if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))]
+    seen = {}  # a name defined twice, differently, is not followed: cannot tell which one runs
+    for n in found:
+        seen.setdefault(n.name, set()).add(ast.dump(n))
+    defs = {n.name: n for n in found if len(seen[n.name]) == 1}
+    hit = [ch for ch in changes + deps(old, new) + reads(old, new) if any(uses(t, leaf, ch, defs) for t in trees)]
     if hit:
         return "changed", hit
     return ("changed elsewhere", changes) if changes else ("touched", [])
@@ -403,6 +500,30 @@ def demo():
     assert verdict(was, now, [fills.replace("'Hello')", "'Hello', {})")], "prefill")[0] == "touched"
     assert verdict(was, now, ["async def f(q):\n    await loop.prefill([], api, q=q)\n"], "prefill")[0] == "touched"
     assert verdict(was, now, ["def f(api):\n    loop.prefill([(0, 'u', 1.0, 'x')], api, [])\n"], "prefill")[0] == "touched"  # 4-tuples, other parameter
+    # cosmos-rl #707 against #709: shutdown now calls self.release_packers(); the
+    # test calls it through the class on a SimpleNamespace built by a helper, without one
+    was = "def shutdown(self):\n    self.signal.set()\n    self.unregister()\n"
+    now = was.replace("    self.signal", "    self.release_packers()\n    self.signal")
+    helper = "@staticmethod\ndef _worker(order):\n    return SimpleNamespace(signal=Event(), unregister=lambda: order.append('u'))\n"
+    test = "def test_order(self):\n    order = []\n    worker = self._worker(order)\n    Worker.shutdown(worker)\n    assert order == ['u']\n"
+    v, ch = verdict(was, now, [test], "shutdown", [helper])
+    assert (v, [c["text"] for c in ch]) == ("changed", ["now reads `self.release_packers`"])
+    assert verdict(was, now, [test], "shutdown")[0] == "touched"  # the helper is not read
+    assert verdict(was, now, [test], "shutdown", [helper.replace("signal=", "release_packers=print, signal=")])[0] == "touched"
+    assert verdict(was, now, [test.replace("    Worker.", "    worker.release_packers = print\n    Worker.")], "shutdown", [helper])[0] == "touched"
+    assert verdict(was, now, [test.replace("    Worker.", "    configure(worker)\n    Worker.")], "shutdown", [helper])[0] == "touched"  # handed on: could gain it
+    assert verdict(was, now, [test.replace("self._worker(order)", "MagicMock()")], "shutdown", [helper])[0] == "touched"
+    assert verdict(was, now, [test.replace("self._worker(order)", "SimpleNamespace(signal=Event(), unregister=print)")], "shutdown")[0] == "changed"
+    assert verdict(was, now, ["def f(w):\n    w.shutdown()\n"], "shutdown")[0] == "touched"  # a real object
+    assert verdict(was, was.replace("    self.signal", "    if hasattr(self, 'release_packers'):\n        self.release_packers()\n    self.signal"),
+                   [test], "shutdown", [helper])[0] == "touched"
+    assert verdict(was, was.replace("    self.signal", "    try:\n        self.release_packers()\n    except Exception:\n        pass\n    self.signal"),
+                   [test], "shutdown", [helper])[0] == "touched"
+    # any parameter, not only self; a method called through the class moves the others one place
+    was, now = "def run(self, cfg):\n    return cfg.a\n", "def run(self, cfg):\n    return cfg.a + cfg.b\n"
+    assert verdict(was, now, ["def t():\n    Job.run(job, SimpleNamespace(a=1))\n"], "run")[0] == "changed"
+    assert verdict(was, now, ["def t(job):\n    job.run(SimpleNamespace(a=1))\n"], "run")[0] == "changed"
+    assert verdict(was, now, ["def t(job):\n    job.run(cfg=SimpleNamespace(a=1, b=2))\n"], "run")[0] == "touched"
     assert verdict("class A:\n    pass\n", "class A:\n    x = 1\n", [], "A")[0] == "unknown"
     assert header("@cache\nasync def f(\n    a,  # first\n    b=(1, 2),\n) -> int:\n    return a\n") == "async def f(a, b=(1, 2)) -> int:"
     print("contract checks passed")

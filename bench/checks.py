@@ -102,6 +102,18 @@ assert race("inherited", loops,
                               "def test_prefill():\n    q = Queue()\n    q.put((0, 'hi'))\n    loop = Default()\n    assert loop.prefill(q) == 'hi'\n"),
             lambda a: (a.read("loops.py"), a.edit("loops.py", "rid, x = q.get()", "rid, x, headers = q.get()")), full=True) \
     == [("loops.py#Loop.prefill", "changed", ["now unpacks what it reads from `q` into 3 values, not 2"])]
+# A body change a caller visibly depends on through a helper (cosmos-rl #709
+# against #707): shutdown now calls self.release(), and B's new test calls it
+# through the class on a SimpleNamespace that a helper in the same file builds
+# without one. The helper is read through its CALLS edge.
+workers = {"worker.py": "class Worker:\n    def shutdown(self):\n        self.signal.set()\n"}
+stub_test = ("from types import SimpleNamespace\nfrom threading import Event\n\nfrom worker import Worker\n\n\n"
+             "class TestShutdown:\n    @staticmethod\n    def _worker():\n        return SimpleNamespace(signal=Event())\n\n"
+             "    def test_sets_signal(self):\n        w = self._worker()\n        Worker.shutdown(w)\n        assert w.signal.is_set()\n")
+assert race("stub", workers, lambda b: b.write("test_worker.py", stub_test),
+            lambda a: (a.read("worker.py"), a.edit("worker.py", "        self.signal.set()", "        self.release()\n        self.signal.set()")),
+            full=True) \
+    == [("worker.py#Worker.shutdown", "changed", ["now reads `self.release`"])]
 
 
 # A caller changed through Bash (sed, a script) is found by snapshotting the

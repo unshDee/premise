@@ -149,7 +149,10 @@ def side(root, git, show, sync, mine, theirs):
                 continue
             old, new = hit
             callers = [here[c]["full"] for c in t["callers"]]
-            v, changes = contract.verdict(old["full"], new and new["full"], callers, t["leaf"])
+            # Functions in the same file that those callers call, as check.HELPERS reads them.
+            helpers = [here[h["name"]]["full"] for h in targets
+                       if h["path"] == f and h["name"] in here and set(h["callers"]) & set(t["callers"])]
+            v, changes = contract.verdict(old["full"], new and new["full"], callers, t["leaf"], helpers)
             row["findings"].append({
                 "callee": f"{t['path']}#{t['name']}", "caller_file": f, "callers": t["callers"],
                 "verdict": v or "format-only", "changes": [c["text"] for c in changes],
