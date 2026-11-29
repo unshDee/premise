@@ -4,7 +4,7 @@ CPU_THREADS = 8
 
 
 def serve_on_cpu(layer):
-    return convert_weights("cpu", layer["weights"], layer["scale"], input_dtype="bf16")
+    return convert_weights("cpu", layer["weights"], layer["scale"])
 
 
 def cpu_supported(num_bits):
