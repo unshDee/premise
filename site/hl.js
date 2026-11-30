@@ -9,8 +9,8 @@
 // Token classes and colours are in site.css ("syntax colour"): hl-k keyword, hl-s string, hl-n number, hl-c comment,
 // hl-f function or command, hl-l label, hl-p property, parameter or flag, hl-o operator, hl-r relationship type.
 // The Cypher rules follow graph.js's tint() (labels in full text colour, each relationship type in its colour from the
-// graph page's --rel-* tokens) and the Python rules are demo.js's tokens(); both are copied here, not shared, so those
-// two pages are unchanged.
+// graph page's --rel-* tokens) and the Python rules are a small tokenizer of its own; the Cypher rules are copied here, not shared, so the
+// graph page is unchanged.
 (function () {
   var REL = ['ASKED', 'MADE', 'READ', 'WROTE', 'REPLACED', 'RESTS_ON', 'CALLS', 'HAS_VERSION', 'HAS', 'FLAGGED', 'BREAKS', 'WARNED'];
 

@@ -25,7 +25,6 @@ Things to know before citing it:
 
 ## Try it
 
-- [Interactive demo](demo.html): a browser simulation of the example that `premise demo` builds; nothing runs on the visitor's machine
 - [Graph explorer](graph.html): six examples (examples/*.rl), from one function and one caller to the demo's three agents, and last the first example again with the two agents on different machines and the shared graph their stores were pushed into. Each shows the code the agents changed and what breaks after the merge, then draws the graph a few nodes at a time with the Cypher query behind each step, then shows the exact message the agent was given. Relate compiled to WebAssembly runs every query, and the saved questions an agent asks, on a JSON copy of each store in the browser
 - [Source](https://github.com/unshDee/premise): `git clone`, `uv sync --python 3.12`, then `uv run premise demo --watch` replays it on a local page
 
