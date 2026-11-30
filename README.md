@@ -13,23 +13,30 @@
 </p>
 
 I ran real agents on seven real cases from public repositories, three runs
-each. When the agent was told nothing, 21 of 21 runs merged without a conflict
-and the code was broken. With Premise's message, 0 of 21 were left broken that
-way: 16 worked, and 5 ended in a merge conflict, which git reports
+each. Told only which function had changed, 3 of 21 runs merged without a
+conflict and left the code broken. Told by Premise which calls to fix, 0 of 21
+did: 16 worked, and 5 ended in a merge conflict, which git reports. Told
+nothing, all 21 were left broken; that agent has no reason to look at the main
+branch, so this is the starting point and not a result
 ([details](#does-it-help)).
 
 ## Where to look first
 
 1. Open the [graph page](https://premise.anshdawda.me/graph): six examples, each
    drawn step by step, with each step's query run again by Relate in your browser.
-2. Query the demo's graph yourself. It is one file in this repository,
+2. Open the two example pull requests in this repository. On
+   [#1](https://github.com/unshDee/premise/pull/1), git reports no conflict
+   and the Premise GitHub Action fails the check, with a comment naming the
+   three calls that break. On [#2](https://github.com/unshDee/premise/pull/2),
+   the next commit fixes the calls and the check passes.
+3. Query the demo's graph yourself. It is one file in this repository,
    [`examples/demo.rl`](examples/demo.rl), and the two queries are in
    [step 4 of Setup and run](#setup-and-run). This needs a clone and the
    Relate CLI.
-3. Run `uv run premise demo` after steps 1 and 2 of
+4. Run `uv run premise demo` after steps 1 and 2 of
    [Setup and run](#setup-and-run). It replays one example in both merge
    orders and prints what each agent is told.
-4. Where Relate does the work, in the docs:
+5. Where Relate does the work, in the docs:
    [the check is a path query](https://premise.anshdawda.me/docs#the-check-is-a-path-query);
    [stores from several machines merged with `relate push`](https://premise.anshdawda.me/docs#one-graph-for-a-team) (`premise team`);
    [read-only readers beside a recording writer](https://premise.anshdawda.me/docs#storage-mode-a-directory-store);

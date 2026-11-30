@@ -16,7 +16,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&family=Manrope:wght@500;600&display=swap">
 <link rel="stylesheet" href="site.css?v=10">
-<link rel="stylesheet" href="home.css?v=6">
+<link rel="stylesheet" href="home.css?v=7">
 <script src="site.js?v=8" defer></script>
 <script src="grain.js?v=3" defer></script>
 <script src="theme.js?v=2" defer></script>
@@ -49,6 +49,7 @@
     <nav class="glass" aria-label="Sections">
       <a href="#top">Top</a>
       <a href="#watch">Video</a>
+      <a href="#pr">Pull request</a>
       <a href="#evidence">Results</a>
       <a href="#relate">Relate</a>
       <a href="#how">How it works</a>
@@ -66,7 +67,7 @@
   <div class="wrap hero-in">
     <h1 id="h1">A clean merge can still break the&nbsp;code</h1>
     <p class="hero-sub">Premise compares the code on two branches and tells the agent that has not merged yet which calls will break after the merge.</p>
-    <a class="btn" href="https://github.com/unshDee/premise">View on GitHub</a>
+    <p class="hero-cta"><a class="btn" href="graph.html">Step through an example</a><a class="btn ghost" href="https://github.com/unshDee/premise">View on GitHub</a></p>
   </div>
 </section>
 
@@ -81,17 +82,50 @@
   </div>
 </section>
 
+<section class="sec" id="pr" aria-labelledby="pr-h">
+  <div class="wrap">
+    <div class="sec-head rv"><span class="label">On a pull request</span><span class="note">The GitHub Action, run on GitHub</span></div>
+    <h2 id="pr-h" class="rv">Git says the branch merges. Premise's comment names the three calls that&nbsp;break.</h2>
+    <p class="lead rv">The base branch removed the <code>input_dtype</code> parameter of <code>convert_weights()</code>. The pull request adds three calls that still pass it, in files the base never touched. GitHub shows no conflict. The Action builds a Relate graph from the two branches, fails the check and posts this comment.</p>
+    <div class="stage told surface rv">
+      <div class="grain g-teal" aria-hidden="true"></div>
+      <div class="msg glass">
+        <p class="label">Comment from the Action on <a href="https://github.com/unshDee/premise/pull/1">pull request #1</a>, shortened</p>
+        <pre class="bare" data-lang="text"><span class="del">✗ 3 edits on action-demo-b will break when it merges into origin/action-demo-main, and 1 more edit is built on them</span>
+  Git sees no conflict, so nothing else will catch this.
+
+convert_weights() in kernels.py changed: it no longer takes `input_dtype`
+  <span class="del">-def convert_weights(backend, weights, scale, input_dtype, group_size=GROUP_SIZE):</span>
+  <span class="add">+def convert_weights(backend, weights, scale, group_size=GROUP_SIZE):</span>
+  written against the old version on action-demo-b:
+    cpu.py  serve_on_cpu()
+    test_cpu.py  test_cpu_conversion_keeps_every_weight()
+    width_log.py  log_width()
+
+Built on those edits, so broken with them:
+    warmup.py  warm_up() → log_width() → old convert_weights()</pre>
+      </div>
+    </div>
+    <div class="cols dirs rv" style="--cols: 3">
+      <div><h3>The last line is a path query</h3><p><code>warmup.py</code> never calls <code>convert_weights()</code>. Relate finds it by following <code>CALLS</code> relationships back from a stale call.</p></div>
+      <div><h3>After the fix</h3><p>On <a href="https://github.com/unshDee/premise/pull/2">pull request #2</a> the next commit merges the base and removes the argument. The check passes and the comment is replaced with one line saying nothing breaks now.</p></div>
+      <div><h3>The graph is kept</h3><p>Each run uploads the Relate store it built. I downloaded it and queried it with the Relate CLI; it returned the three edits.</p></div>
+    </div>
+    <p class="small after rv">The repository is private until the submission, so the two links open only then. <a href="docs.html#on-pull-requests">Workflow file and details, in the docs</a></p>
+  </div>
+</section>
+
 <section class="sec has-glow" id="evidence" aria-labelledby="evidence-h">
   <div class="glow" style="--glow-x: 70%; --glow-y: 30%" aria-hidden="true"></div>
   <div class="wrap">
     <div class="sec-head rv"><span class="label">Agent test</span><span class="note">Claude Sonnet, 7 real cases, 3 runs each</span></div>
-    <h2 id="evidence-h" class="rv">Without Premise, 21 of 21 runs merged broken code. With&nbsp;Premise, 0&nbsp;of&nbsp;21.</h2>
-    <p class="lead rv">Agents worked on seven real cases from public repositories, each three times for each kind of message. Every run ended one of three ways: the merged code worked, git reported a merge conflict, or git merged without a conflict and the code was broken.<sup class="fn"><a href="#fn1" id="fnref1" aria-label="Footnote 1: what this test does not show">1</a></sup></p>
+    <h2 id="evidence-h" class="rv">Told only which name changed, 3 of 21 runs merged broken code. Told by&nbsp;Premise, 0&nbsp;of&nbsp;21.</h2>
+    <p class="lead rv">Agents worked on seven real cases from public repositories, each three times for each kind of message. Every run ended one of three ways: the merged code worked, git reported a merge conflict, or git merged without a conflict and the code was broken. The agent told nothing has no reason to look at main, so its 21 of 21 is the starting point, not a result.<sup class="fn"><a href="#fn1" id="fnref1" aria-label="Footnote 1: what this test does not show">1</a></sup></p>
 
     <div class="results">
       <article class="result surface rv">
         <div class="grain g-red" data-density=".4" data-alpha=".45" data-ink=".3" data-clump=".3" aria-hidden="true"></div>
-        <h3>Told nothing</h3>
+        <h3>Told nothing, the starting point</h3>
         <p class="big"><span class="n">21</span><span class="of">of 21<br>broken</span></p>
         <div class="glass">
           <div class="runs" role="img" aria-label="21 runs broken"><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i></div>

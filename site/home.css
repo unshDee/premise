@@ -21,6 +21,7 @@
 @keyframes hero-recede { to { filter: brightness(.15); translate: 0 38svh; scale: .94; } }
 .hero h1 { max-width: 11.5em; margin: 0 auto; }
 .hero-sub { max-width: 31em; margin: 30px auto 40px; font: 500 clamp(17px, 1.4vw, 19px)/1.5 var(--sans); color: var(--fg); }
+.hero-cta { display: flex; justify-content: center; flex-wrap: wrap; gap: 14px; margin: 0; }
 
 /* video */
 #watch .statement { margin-bottom: var(--s-5); }
@@ -30,7 +31,7 @@
 
 /* agent test */
 #evidence h2 { max-width: 16em; }
-#evidence .lead { margin-top: var(--s-3); }
+#evidence .lead, #pr .lead { margin-top: var(--s-3); }
 .fn a { display: inline-block; padding: 8px 6px; margin: -8px -2px; font: 600 .62em/1 var(--sans); text-decoration: none; vertical-align: super; color: var(--fg); }
 .results { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-top: var(--s-5); }
 .result { display: flex; flex-direction: column; min-height: 540px; padding: 26px; }
