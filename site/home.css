@@ -33,7 +33,7 @@
 #evidence h2 { max-width: 16em; }
 #evidence .lead, #pr .lead { margin-top: var(--s-3); }
 .fn a { display: inline-block; padding: 8px 6px; margin: -8px -2px; font: 600 .62em/1 var(--sans); text-decoration: none; vertical-align: super; color: var(--fg); }
-.results { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-top: var(--s-5); }
+.results { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: var(--s-5); }
 .result { display: flex; flex-direction: column; min-height: 540px; padding: 26px; }
 .result h3 { font: 500 15px/1.4 var(--sans); letter-spacing: 0; white-space: nowrap; }
 .by-premise { display: inline-flex; align-items: center; gap: 5px; margin-left: 3px; font: 600 21px/1 var(--head); letter-spacing: -.04em; vertical-align: -2px; }

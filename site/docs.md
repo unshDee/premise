@@ -119,7 +119,10 @@ accepts and for names that are gone.
 | Only which name changed | 17 of 27 | 7 | 3 | 24.6 | $0.21 |
 | Premise's briefing | 19 of 27 | 7 | 1 | 12.7 | $0.11 |
 
-The plain notice is "`name` changed on main" or, where the agent is the
+I wrote the plain notice by hand for each case; nothing sends such a notice
+today, and to send one something would still have to detect the change, so
+it measures how much the detail in Premise's message adds, not a tool that
+exists. It is "`name` changed on main" or, where the agent is the
 function's author, "main has gained code that calls `name`, which this branch
 changed". With the briefing, one run merged cleanly and left the code broken
 (with the plain notice, three did). Agents took half the turns and half the

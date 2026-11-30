@@ -16,7 +16,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&family=Manrope:wght@500;600&display=swap">
 <link rel="stylesheet" href="site.css?v=11">
-<link rel="stylesheet" href="home.css?v=9">
+<link rel="stylesheet" href="home.css?v=10">
 <script src="site.js?v=8" defer></script>
 <script src="grain.js?v=3" defer></script>
 <script src="theme.js?v=2" defer></script>
@@ -120,7 +120,7 @@ Built on those edits, so broken with them:
   <div class="wrap">
     <div class="sec-head rv"><span class="label">Agent test</span><span class="note">Claude Sonnet, 9 real cases, 3 runs each</span></div>
     <h2 id="evidence-h" class="rv">Told nothing, all 27 runs merged broken code. Told by&nbsp;Premise, 26&nbsp;of&nbsp;27 did&nbsp;not.</h2>
-    <p class="lead rv">Agents worked on nine real cases from public repositories, each three times for each kind of message. Every run ended one of three ways: the merged code worked, git reported a merge conflict, or git merged without a conflict and the code was broken. A merge conflict counts as not merging broken code, because git reports it. The agent told nothing has no reason to look at main, so its 0 of 27 is the starting point, not a result.<sup class="fn"><a href="#fn1" id="fnref1" aria-label="Footnote 1: what this test does not show">1</a></sup></p>
+    <p class="lead rv">Agents worked on nine real cases from public repositories, each three times with no notice and three times with Premise's message. Every run ended one of three ways: the merged code worked, git reported a merge conflict, or git merged without a conflict and the code was broken. A merge conflict counts as not merging broken code, because git reports it. The agent told nothing has no reason to look at main, so its 0 of 27 is the starting point, not a result.<sup class="fn"><a href="#fn1" id="fnref1" aria-label="Footnote 1: what this test does not show">1</a></sup></p>
 
     <div class="results">
       <article class="result surface rv">
@@ -130,15 +130,6 @@ Built on those edits, so broken with them:
         <div class="glass">
           <div class="runs" role="img" aria-label="27 runs broken"><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i></div>
           <p>All 27 merged without a conflict, and the merged code was broken.</p>
-        </div>
-      </article>
-      <article class="result surface rv">
-        <div class="grain g-amber" data-density=".4" data-alpha=".45" data-ink=".3" data-clump=".3" aria-hidden="true"></div>
-        <h3>Told only which name changed</h3>
-        <p class="big"><span class="n">24</span><span class="of">of 27 did not<br>merge broken code</span></p>
-        <div class="glass">
-          <div class="runs" role="img" aria-label="17 runs worked, 7 ended in a merge conflict, 3 broken"><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="conf"></i><i class="conf"></i><i class="conf"></i><i class="conf"></i><i class="conf"></i><i class="conf"></i><i class="conf"></i><i class="no"></i><i class="no"></i><i class="no"></i></div>
-          <p>17 worked and 7 ended in a merge conflict, which git reports. 3 merged broken.</p>
         </div>
       </article>
       <article class="result best surface rv">
@@ -152,7 +143,7 @@ Built on those edits, so broken with them:
       </article>
     </div>
     <p class="key rv" aria-hidden="true"><span><i class="sq ok"></i>merged code works</span><span><i class="sq conf"></i>merge conflict</span><span><i class="sq no"></i>merged without a conflict, broken</span></p>
-    <p class="small after rv">With Premise's message a run took about half the turns and half the cost of the plain notice: 12.7 turns and $0.11, against 24.6 turns and $0.21.</p>
+    <p class="small after rv">Given only the name of the function that changed, 24 of 27 runs did not merge broken code: 17 worked, 7 ended in a merge conflict, 3 merged broken. Those runs took about twice the turns and cost: 24.6 turns and $0.21 a run, against 12.7 and $0.11 with Premise's message. I wrote that notice by hand for each case; to send it, something would still have to detect the change.</p>
   </div>
 </section>
 

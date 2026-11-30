@@ -17,8 +17,9 @@ each. Told nothing, all 27 runs merged without a conflict and left the code
 broken; that agent has no reason to look at the main branch, so this is the
 starting point and not a result. Told by Premise which calls to fix, 26 of 27
 did not merge broken code: 19 worked, and 7 ended in a merge conflict, which
-git reports. Told only which function had changed, 24 of 27 did not, at about
-twice the turns and cost per run ([details](#does-it-help)).
+git reports. Told only which function had changed, in a notice I wrote by
+hand for each case, 24 of 27 did not, at about twice the turns and cost per
+run ([details](#does-it-help)).
 
 ## Where to look first
 
@@ -185,7 +186,7 @@ Sonnet). The table shows whether the code worked after the merge.
 | What the agent is told | Works | Merge conflict | Merges cleanly, broken | Cost per run |
 | --- | --- | --- | --- | --- |
 | Nothing | 0 of 27 | 0 | 27 | $0.02 |
-| Only which name changed | 17 of 27 | 7 | 3 | $0.21 |
+| Only which name changed (written by hand) | 17 of 27 | 7 | 3 | $0.21 |
 | Premise's briefing | 19 of 27 | 7 | 1 | $0.11 |
 
 The one briefed run that merged broken changed nothing: its agent has no
