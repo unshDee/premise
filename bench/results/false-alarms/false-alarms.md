@@ -111,3 +111,32 @@ findings by verdict: {'unknown': 49, 'touched': 66}
 calls in new code (builtins excluded): 40964, resolved to a function in the repository: 16174 (39%)
 control: format-only changes are never briefed by construction (contracts are read from the syntax tree)
 ```
+
+## 1 December 2026: tuples put on a queue through a helper
+
+Two more runs of `bench/false_alarms.py` on the same lists, side by side: at
+8ba5530, and at 26c753f, which lets the `unpacks` part follow a call to a
+function in the caller's own file that puts its arguments into what it
+returns (`q = make_queue((1, "a"), (2, "b"))`, where `make_queue(*items)`
+puts each item on a new `queue.Queue` and returns it). Each run used its own
+local clones of the 13 repositories, made from the replay's clones and then
+fetched from GitHub. Both print the same summary below: 1,950 PRs, 583
+usable, 0 notices. All 1,950 rows hold the same findings in both runs (the
+same verdict, function, caller and named changes, in both directions), so
+the new rule named nothing on these PRs.
+
+```
+repositories: 13   PRs looked at: 1950
+status: {'base-unmoved': 499, 'usable': 583, 'no-python': 867, 'no-commits': 1}
+usable PRs (Python added, base moved since last sync): 583
+  base changed a function the PR calls (any verdict): 49 (8.4%)
+  briefed (broken or changed):                        0 (0.0%)
+  briefed, caller is not a test file:                 0 (0.0%)
+  base had any nameable contract change in the window:  313 (53.7%)
+  upper bound, briefed by bare-name match (any name match): 42 (7.2%)
+  upper bound, briefed by bare-name match (unique name): 34 (5.8%)
+  upper bound, briefed by bare-name match (unique name, not a test): 21 (3.6%)
+findings by verdict: {'unknown': 49, 'touched': 66}
+calls in new code (builtins excluded): 40964, resolved to a function in the repository: 16174 (39%)
+control: format-only changes are never briefed by construction (contracts are read from the syntax tree)
+```
