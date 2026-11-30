@@ -16,7 +16,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&family=Manrope:wght@500;600&display=swap">
 <link rel="stylesheet" href="site.css?v=11">
-<link rel="stylesheet" href="home.css?v=10">
+<link rel="stylesheet" href="home.css?v=11">
 <script src="site.js?v=8" defer></script>
 <script src="grain.js?v=3" defer></script>
 <script src="theme.js?v=2" defer></script>
@@ -119,14 +119,14 @@ Built on those edits, so broken with them:
   <div class="glow" style="--glow-x: 70%; --glow-y: 30%" aria-hidden="true"></div>
   <div class="wrap">
     <div class="sec-head rv"><span class="label">Agent test</span><span class="note">Claude Sonnet, 9 real cases, 3 runs each</span></div>
-    <h2 id="evidence-h" class="rv">Told nothing, all 27 runs merged broken code. Told by&nbsp;Premise, 26&nbsp;of&nbsp;27 did&nbsp;not.</h2>
-    <p class="lead rv">Agents worked on nine real cases from public repositories, each three times with no notice and three times with Premise's message. Every run ended one of three ways: the merged code worked, git reported a merge conflict, or git merged without a conflict and the code was broken. A merge conflict counts as not merging broken code, because git reports it. The agent told nothing has no reason to look at main, so its 0 of 27 is the starting point, not a result.<sup class="fn"><a href="#fn1" id="fnref1" aria-label="Footnote 1: what this test does not show">1</a></sup></p>
+    <h2 id="evidence-h" class="rv">Told nothing, all 27 runs merged broken code. Told by&nbsp;Premise, all&nbsp;27&nbsp;worked.</h2>
+    <p class="lead rv">Agents worked on nine real cases from public repositories, each three times with no notice and three times with Premise's message. The agents had file tools and git. A run could end three ways: the merged code worked, git reported a merge conflict, or git merged without a conflict and the code was broken. The agent told nothing has no reason to look at main, so its 0 of 27 is the starting point, not a result.<sup class="fn"><a href="#fn1" id="fnref1" aria-label="Footnote 1: what this test does not show">1</a></sup></p>
 
     <div class="results">
       <article class="result surface rv">
         <div class="grain g-red" data-density=".4" data-alpha=".45" data-ink=".3" data-clump=".3" aria-hidden="true"></div>
         <h3>Told nothing, the starting point</h3>
-        <p class="big"><span class="n">0</span><span class="of">of 27 did not<br>merge broken code</span></p>
+        <p class="big"><span class="n">0</span><span class="of">of 27 worked<br>after the merge</span></p>
         <div class="glass">
           <div class="runs" role="img" aria-label="27 runs broken"><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i></div>
           <p>All 27 merged without a conflict, and the merged code was broken.</p>
@@ -135,15 +135,15 @@ Built on those edits, so broken with them:
       <article class="result best surface rv">
         <div class="grain g-good" data-density=".4" data-alpha=".45" data-ink=".3" data-clump=".3" aria-hidden="true"></div>
         <h3>Told by <span class="by-premise"><svg class="pm" aria-hidden="true"><use href="#leaf"/></svg>Premise</span></h3>
-        <p class="big"><span class="n">26</span><span class="of">of 27 did not<br>merge broken code</span></p>
+        <p class="big"><span class="n">27</span><span class="of">of 27 worked<br>after the merge</span></p>
         <div class="glass">
-          <div class="runs" role="img" aria-label="19 runs worked, 7 ended in a merge conflict, 1 broken"><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="conf"></i><i class="conf"></i><i class="conf"></i><i class="conf"></i><i class="conf"></i><i class="conf"></i><i class="conf"></i><i class="no"></i></div>
-          <p>19 worked and 7 ended in a merge conflict, which git reports. 1 merged broken.</p>
+          <div class="runs" role="img" aria-label="27 runs worked"><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i></div>
+          <p>In all 27 the agent merged main into its branch and changed the code that needed it.</p>
         </div>
       </article>
     </div>
-    <p class="key rv" aria-hidden="true"><span><i class="sq ok"></i>merged code works</span><span><i class="sq conf"></i>merge conflict</span><span><i class="sq no"></i>merged without a conflict, broken</span></p>
-    <p class="small after rv">Given only the name of the function that changed, 24 of 27 runs did not merge broken code: 17 worked, 7 ended in a merge conflict, 3 merged broken. Those runs took about twice the turns and cost: 24.6 turns and $0.21 a run, against 12.7 and $0.11 with Premise's message. I wrote that notice by hand for each case; to send it, something would still have to detect the change.</p>
+    <p class="key rv" aria-hidden="true"><span><i class="sq ok"></i>merged code works</span><span><i class="sq no"></i>merged without a conflict, broken</span></p>
+    <p class="small after rv">Given only the name of the function that changed, all 27 runs also worked, in 15.6 turns and $0.12 a run, against 10.4 turns and $0.07 with Premise's message. I wrote that notice by hand for each case; to send it, something would still have to detect the change. In an earlier test where the agents could not run git, 19 of 27 runs told by Premise worked, 7 ended in a merge conflict and 1 merged broken. <a href="docs.html#does-it-help">How the test was run, the nine cases and every run</a></p>
   </div>
 </section>
 
@@ -285,7 +285,7 @@ RETURN w.path AS file, w.name AS function, [x IN m | x.name] AS through</code></
           <span class="num">07</span>
           <h4><button class="feat-tab" type="button" id="feat-tab-07" aria-expanded="false" aria-controls="feat-07"><span class="t-full"><code>relate push</code></span></button></h4>
           <div class="feat-body glass" id="feat-07">
-            <p><code>premise team</code> pushes a copy of each machine's store, without prompt text, into one shared graph, merged on the recorder's uniqueness constraints. A function version is keyed by a hash of its text, so the same version from two machines is one node.</p>
+            <p><code>premise team</code> pushes a copy of each machine's store, without prompt text, into one shared graph, merged on the recorder's uniqueness constraints. A function version is keyed by a hash of its text, so the same version from two machines is one node. One query on that graph returns each caller with the version it was written against and the version the other machine wrote, and each call is graded from those texts, without the other machine's files.</p>
             <p class="stat"><b>2 machines</b> <span>agent B was told of A's change before either branch was merged</span></p>
             <p class="src"><a href="docs.html#one-graph-for-a-team">One graph for a team</a></p>
           </div>
@@ -424,7 +424,7 @@ edits written against the old version:
 <section class="notes" id="notes" aria-label="Footnotes">
   <div class="wrap">
     <ol>
-      <li id="fn1"><b>What the agent test does not show.</b> The judge checks that calls bind and removed names are gone; in one case (LitServe) it also runs the repository's tests, and in the others it does not check behaviour. Three runs per cell, one model (Claude Sonnet), nine cases (nine of the eleven the check names; the other two need torch and ray to judge): too few to rank the two messages by how often the code works. With Premise's message, runs took half the turns and half the cost. The agents have file tools only, no git: in two cases (SkyRL, jentic-one) the fix meant editing a test that exists only on main. Five of the six runs told by Premise copied it over instead of merging, which ended in a merge conflict; the sixth changed nothing, said the fix needs a merge first, and is the one run counted as broken. The agent told nothing has no reason to look at main, so its result is the baseline, not a finding. The agent's earlier work is replayed into the graph, not recorded from a live session. <a href="#fnref1" aria-label="Back to the text">↩</a></li>
+      <li id="fn1"><b>What the agent test does not show.</b> It does not show that Premise's message makes the merged code work more often than a plain notice: with git, both did in all 27 runs, and the difference measured is turns and cost. The judge checks that calls bind and removed names are gone; in one case (LitServe) it also runs the repository's tests, and in the others it does not check behaviour. Three runs per cell, one model (Claude Sonnet), nine cases (nine of the eleven the check names; the other two need torch and ray to judge). The agents cannot run tests. The agent told nothing has no reason to look at main, so its result is the baseline, not a finding. The agent's earlier work is replayed into the graph, not recorded from a live session. <a href="#fnref1" aria-label="Back to the text">↩</a></li>
       <li id="fn2"><b>What it does not follow.</b> It follows calls through imports and same-file names, and method calls where the code ties the object to a class by name, including methods that class inherits through the bases its <code>class</code> statement names. Values returned from calls, dynamic dispatch and star imports are not followed yet. <a href="docs.html#known-limits">Known limits</a> <a href="#fnref2" aria-label="Back to the text">↩</a></li>
       <li>Relate, Neo4j and their logos are trademarks of Neo4j, Inc., used here only to identify the product. Premise is an independent hackathon entry and is not endorsed by Neo4j.</li>
     </ol>

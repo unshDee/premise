@@ -17,10 +17,10 @@ which callers on the base its change breaks.
 
 In a test with real agents on nine real cases from public repositories,
 all 27 runs with no notice merged without a conflict and left the code
-broken. With Premise's briefing, 26 of 27 did not merge broken code: 19
-worked and 7 ended in a merge conflict, which git reports. With a plain "this
-function changed" notice, 24 of 27 did not: 17 worked and 7 ended in a
-conflict ([details](#does-it-help)).
+broken. With Premise's briefing, the merged code worked in all 27. With a
+plain "this function changed" notice that I wrote by hand it also worked in
+all 27, in half again as many turns and at 1.7 times the cost
+([details](#does-it-help)).
 
 ![Three edits on branch b use a function whose signature changed on main](media/docs/report-stale.svg)
 
@@ -99,59 +99,78 @@ lists and the summary are in
 The per-PR rows are not committed; the script writes them again.
 
 **2. Real agents, with and without.** [`bench/agents.py`](../bench/agents.py)
-takes nine of the eleven cases the check catches: the seven it caught when
-this test was first run (16 November 2026), and jentic-one and LitServe, run
-on 30 November 2026. NeMo RL and cosmos-rl are left out: in both, every call
-still fits and a test breaks on what the function does inside, so judging a
-run means running that repository's tests, which need torch and ray. LitServe
-is the same kind of case with light dependencies, and there the judge also
-runs the repository's own loop tests on the merged code. The agent's branch
-holds the PR as it really merged and main holds the base it merged into, so
-in five cases (abicheck, hermes, SkyRL, jentic-one, LitServe) the agent is
-the function's author and gets the other direction's briefing. The agent (Claude Sonnet, file tools only) gets one
+takes nine of the eleven cases the check catches. NeMo RL and cosmos-rl are
+left out: in both, every call still fits and a test breaks on what the
+function does inside, so judging a run means running that repository's
+tests, which need torch and ray. The agent's branch holds the PR as it really
+merged and main holds the base it merged into, so in five cases (abicheck,
+hermes, SkyRL, jentic-one, LitServe) the agent is the function's author and
+gets the other direction's briefing. The agent (Claude Sonnet) gets one
 closing turn, three ways, three runs each. Then main is merged into its
-branch and a fixed judge scans the merged code for calls the function no longer
-accepts and for names that are gone.
+branch, unless the agent already merged it, and a fixed judge scans the
+merged code for calls the function no longer accepts and for names that are
+gone. In LitServe every call still fits, so there the judge also runs the
+repository's own loop tests on the merged code.
+
+The agent has file tools and git (`merge`, `status`, `diff`, `log`, `show`,
+`add`, `commit`), and no other shell command, so it can merge main and cannot
+run tests (30 November 2026, 81 runs, $5.70):
 
 | What the agent is told | Works after the merge | Merge conflict | Merges cleanly, broken | Turns | Cost per run |
 | --- | --- | --- | --- | --- | --- |
-| Nothing | 0 of 27 | 0 | 27 | 3.5 | $0.02 |
-| Only which name changed | 17 of 27 | 7 | 3 | 24.6 | $0.21 |
-| Premise's briefing | 19 of 27 | 7 | 1 | 12.7 | $0.11 |
+| Nothing | 0 of 27 | 0 | 27 | 3.6 | $0.03 |
+| Only which name changed (written by hand) | 27 of 27 | 0 | 0 | 15.6 | $0.12 |
+| Premise's briefing | 27 of 27 | 0 | 0 | 10.4 | $0.07 |
+
+Every told agent merged main into its branch and changed the code that
+needed it, in both conditions; one plain-notice run fixed it without merging.
+With the briefing a run took two thirds of the turns and 59% of the cost of
+the plain notice. One agent that was told nothing merged main anyway and
+changed nothing.
 
 I wrote the plain notice by hand for each case; nothing sends such a notice
 today, and to send one something would still have to detect the change, so
 it measures how much the detail in Premise's message adds, not a tool that
 exists. It is "`name` changed on main" or, where the agent is the
 function's author, "main has gained code that calls `name`, which this branch
-changed". With the briefing, one run merged cleanly and left the code broken
-(with the plain notice, three did). Agents took half the turns and half the
-cost of the plain notice, and changed 1.1 files on average against 1.9. Seven
-briefed runs ended in a merge conflict, which git reports. Five of the seven
-are SkyRL (three) and jentic-one (two): the fix meant editing a test that
-exists only on main, and the agent, which has no git, copied the test into
-its branch instead of merging main first, so both sides added it. One is
-vllm #63711 and one is weave #7021, where the agent also edited a file main
-had changed. The briefed run that merged broken is the third jentic-one run.
-Its agent changed nothing: it wrote that copying the file would end in a
-conflict, that the fix needs `git merge main`, which it could not run, and
-which edit to make after that merge. In jentic-one no run worked in any of
-the three ways; all three plain-notice runs ended in a conflict. In LitServe
-all three briefed runs made `prefill` accept the old 4-item tuples as well,
-in one file; the plain-notice runs also worked, by copying main's test into
-the branch with 5-item tuples. Raw rows are in
+changed".
+
+The nine cases, with runs that worked out of 3. The first pair of columns is
+the test above; the second is an earlier test (16 and 30 November 2026) in
+which the agent had file tools only and could not run git:
+
+| Case | What changed | With git: plain / Premise | Without git: plain / Premise |
+| --- | --- | --- | --- |
+| [vllm #63711](https://github.com/vllm-project/vllm/pull/63711) | a parameter was removed | 3 / 3 | 3 / 2 (1 conflict) |
+| [vllm #61798](https://github.com/vllm-project/vllm/pull/61798) | three classes were removed | 3 / 3 | 2 (1 conflict) / 3 |
+| [weave #7021](https://github.com/wandb/weave/pull/7021) | a helper was moved | 3 / 3 | 1 (2 conflicts) / 2 (1 conflict) |
+| [RekAI #16](https://github.com/shizukutanaka/RekAI/pull/16) | a required parameter was added | 3 / 3 | 3 / 3 |
+| [abicheck #1903](https://github.com/abicheck/abicheck/pull/1903) | a function was removed | 3 / 3 | 3 / 3 |
+| [hermes-plugin-plow #135](https://github.com/plow-pbc/hermes-plugin-plow/pull/135) | a required parameter was added | 3 / 3 | 2 (1 merged broken) / 3 |
+| [SkyRL #610](https://github.com/NovaSky-AI/SkyRL/pull/610) | a class was removed | 3 / 3 | 0 (1 conflict, 2 merged broken) / 0 (3 conflicts) |
+| [jentic-one #1746](https://github.com/jentic/jentic-one/pull/1746) | a parameter was replaced | 3 / 3 | 0 (3 conflicts) / 0 (2 conflicts, 1 merged broken) |
+| [LitServe #730](https://github.com/Lightning-AI/LitServe/pull/730) | a function unpacks 5 values, not 4 | 3 / 3 | 3 / 3 |
+
+Without git the totals were: nothing 0 of 27 worked; plain notice 17 worked,
+7 conflicts, 3 merged broken, 24.6 turns and $0.21 a run; briefing 19 worked,
+7 conflicts, 1 merged broken, 12.7 turns and $0.11 a run. In SkyRL and
+jentic-one the fix means editing a test that exists only on main. Without
+git the agent could not merge main first, so it copied the test into its
+branch and both sides added the file, or, in the one briefed run that merged
+broken, changed nothing and wrote that the fix needs `git merge main`. With
+git all of those runs worked. Raw rows:
+[`bench/results/agents-git.jsonl`](../bench/results/agents-git.jsonl) and
 [`bench/results/agents.jsonl`](../bench/results/agents.jsonl).
 
 What this test does not show:
 
+- That the briefing makes the merged code work more often than a plain
+  notice. With git both did in all 27 runs; the difference measured is turns
+  and cost.
 - The judge checks that calls bind and removed names are gone. Except in
   LitServe, it does not run tests or check behaviour.
-- Three runs per cell, one model, nine cases: too few to rank the briefing
-  against the plain notice by how often the code works (19 against 17).
-- The agent has file tools only, no shell, so it cannot merge main or run
-  tests. In SkyRL and jentic-one, merging main first is what the briefing
-  asks for, and 6 of the 8 briefed runs that did not work are in those two
-  cases. The test has not been run with an agent that can merge.
+- Three runs per cell, one model, nine cases.
+- The agent cannot run tests.
 - An earlier run swapped roles in abicheck, hermes and SkyRL, so that every
   agent was the caller's side. It scored 19 of 21 with the briefing, 10 with a
   plain notice and 0 with none; its rows are in the git history of
@@ -374,9 +393,19 @@ merge, the agent that had not merged first answered that its branch was ready
 hook. It merged main, updated the test and committed, and the tests on main
 pass after both merges. In `unpacks` the test also compared the old shape of
 the returned value, which the notice did not name; the agent found that
-itself. A notice raised for a function now names that change too, and names a
-method without also naming its class, which both runs' notices did; no live
-agent has been run since. The two runs cost $0.34.
+itself. The two runs cost $0.34.
+
+A notice raised for a function now names that change too, and names a method
+without also naming its class, which both runs' notices did. I ran both parts
+again after that change
+([`second-run/`](../bench/results/live-contract/second-run/), $0.29). In
+`passes` A was warned right after its edit and B was told by the `Stop` hook,
+each naming the test function once; B merged main and updated its test, and
+the tests on main pass (run with pytest, which B's test needs and the script
+does not use). In `unpacks` Premise told neither agent anything, and main
+ended broken with the same `ValueError`. This time B's test filled the queue
+through a helper it wrote, `make_queue((1, "a"), (2, "b"))`, and the check
+only saw tuples put on the queue in the test itself.
 
 What these runs do not show:
 
@@ -1008,13 +1037,27 @@ Run on the machine of the agent that wrote two callers, after another
 machine's agent removed a parameter:
 
 ```
-Code on b uses a function version that was changed on another machine or branch:
-  convert_weights() in kernels.py was changed on branch a (its parameters changed); cpu.py here still uses the old version
-  convert_weights() in kernels.py was changed on branch a (its parameters changed); width_log.py here still uses the old version
+Premise: branch a changed kernels.py#convert_weights. Recorded edits on 1 other branch, not merged yet, call the version it replaced.
+  when those edits were written: def convert_weights(backend, weights, scale, input_dtype, group_size=GROUP_SIZE):
+  on branch a now:               def convert_weights(backend, weights, scale, group_size=GROUP_SIZE):
+  convert_weights() no longer takes `input_dtype`
+  on branch b (this branch):
+    cpu.py (serve_on_cpu)
+    width_log.py (log_width)
 ```
 
-It exits 1 when a function's parameters changed or it was removed, 0 when
-nothing was found or only bodies changed, 2 on an error. A function both
+Each caller is graded with the same contract code as the local check
+([How it works](#how-it-works), step 4). The two queries return, from the
+shared graph, the version the caller was written against, the version the
+other machine wrote in its place, the caller's own text and the same-file
+functions it calls; nothing is read from the other machine's files. A caller
+graded `broken` or `changed` is named by file and function with what changed.
+A caller that still fits the new version is listed under "Not affected" and
+is told later if a further change on either side stops it fitting. A class
+and its method are named once, as the method.
+
+It exits 1 when a caller is graded `broken`, 0 when nothing was found or
+callers are only `changed` or not affected, 2 on an error. A function both
 branches changed does not change the exit code, a conflict included: it is
 advice, and git reports the conflict itself at the merge. `--json` prints the
 rows. `PREMISE_TEAM` can hold the URL; `NEO4J_USERNAME` and `NEO4J_PASSWORD`
@@ -1023,15 +1066,18 @@ hold the credentials, and `NEO4J_DATABASE` the database name (default
 
 **At the end of every turn.** Set `PREMISE_TEAM` to the URL where the hooks
 run, and the end-of-turn hook does the same push and the same three questions.
-The agent is told about a function whose parameters changed or that was
-removed, with the old and new definition line, once:
+The agent is told about each caller graded `broken` or `changed`, with the
+old and new definition line and what changed, once:
 
 ```
 Premise, from the graph shared by every machine on this repository:
-Code on b uses a function version that was changed on another machine or branch:
-  convert_weights() in kernels.py was changed on branch a (its parameters changed); cpu.py here still uses the old version
-    was: def convert_weights(backend, weights, scale, input_dtype, group_size=GROUP_SIZE):
-    now: def convert_weights(backend, weights, scale, group_size=GROUP_SIZE):
+Premise: branch a changed kernels.py#convert_weights. Recorded edits on 1 other branch, not merged yet, call the version it replaced.
+  when those edits were written: def convert_weights(backend, weights, scale, input_dtype, group_size=GROUP_SIZE):
+  on branch a now:               def convert_weights(backend, weights, scale, group_size=GROUP_SIZE):
+  convert_weights() no longer takes `input_dtype`
+  on branch b (this branch):
+    cpu.py (serve_on_cpu)
+    width_log.py (log_width)
 
 convert_weights() as the other branch now has it:
     def convert_weights(backend, weights, scale, group_size=GROUP_SIZE):
@@ -1072,6 +1118,10 @@ as above, tells neither twice, and a second push creates nothing. It also
 checks that no prompt text reaches the shared graph until
 `PREMISE_TEAM_SEND_PROMPTS=1`, that two clones both on branch `feature` are
 told about each other's change, and that a `neo4j+s://` address is refused.
+A second scripted case checks the grading: a caller that breaks is told in
+both directions, a caller of the same function that still fits is not told
+until a later change breaks it, and a changed unpacking and a newly read
+attribute are told as `changed`, naming the test method and not its class.
 The last example on the [examples page](https://premise.anshdawda.me/graph#team)
 walks through the shared store such a run makes, step by step.
 
@@ -1609,11 +1659,14 @@ not be the session that made the edits.
   or its latest commit. A caller edited in a worktree that is gone, and not
   committed, keeps its first grading. A caller that fits in the merge is
   graded, and the merge built, again at each later edit to that function.
-- The `premise team` notice is not graded in git's merge. The other machine's
-  code is in the shared graph only as the function versions it recorded, not
-  as a branch in this clone, and the notice says only that a function's
-  parameters changed or that it was removed: it is not graded call by call,
-  so there is no verdict a merged tree could change.
+- The `premise team` notice is graded call by call from the texts in the
+  shared graph, and not graded again in git's merge: the other machine's code
+  is in the graph only as the function versions it recorded, not as a branch
+  in this clone. An edit recorded without the name of a calling function (a
+  method matched by name only) is graded with no calling code, and is told
+  only when the function was removed. The grading query has been run against
+  `relate serve` only, not against Neo4j or Aura. Callers told by an earlier
+  version of Premise are told once more after upgrading.
 - The change in what a function returns is named only in a `changed` notice,
   not a `broken` one. It follows a returned name one step (`return results`
   and the statements that fill `results`), lists at most three statements

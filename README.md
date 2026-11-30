@@ -15,11 +15,11 @@
 I ran real agents on nine real cases from public repositories, three runs
 each. Told nothing, all 27 runs merged without a conflict and left the code
 broken; that agent has no reason to look at the main branch, so this is the
-starting point and not a result. Told by Premise which calls to fix, 26 of 27
-did not merge broken code: 19 worked, and 7 ended in a merge conflict, which
-git reports. Told only which function had changed, in a notice I wrote by
-hand for each case, 24 of 27 did not, at about twice the turns and cost per
-run ([details](#does-it-help)).
+starting point and not a result. Told by Premise which calls to fix, the
+agent merged main and the code worked in all 27. Told only which function had
+changed, in a notice I wrote by hand for each case, it also worked in all 27,
+in half again as many turns and at 1.7 times the cost per run
+([details](#does-it-help)).
 
 ## Where to look first
 
@@ -122,7 +122,11 @@ Stores merge: `premise team` pushes a copy of each machine's store, without
 prompt text and with each branch named after its clone, into one shared graph
 with `relate push`, keyed on the recorder's uniqueness constraints. The shared
 graph can be a store served by `relate serve` or a Neo4j or Aura database; I
-ran it once against Aura Free.
+ran it once against Aura Free. One query on the shared graph then returns
+each caller on this machine together with the version it was written against
+and the version another machine wrote in its place, and each call is graded
+from those texts, without that machine's files. The graded query has been run
+against `relate serve` only.
 
 Agents in several worktrees write to one store at once. In
 [`bench/concurrency.py`](bench/concurrency.py), four sessions ran 720 hook
@@ -181,24 +185,24 @@ repository, see [Using it on your own repo](https://premise.anshdawda.me/docs#us
 ## Does it help?
 
 Nine real cases of this from public repositories, three runs each (Claude
-Sonnet). The table shows whether the code worked after the merge.
+Sonnet, with file tools and git). The table shows whether the code worked
+after the merge.
 
 | What the agent is told | Works | Merge conflict | Merges cleanly, broken | Cost per run |
 | --- | --- | --- | --- | --- |
-| Nothing | 0 of 27 | 0 | 27 | $0.02 |
-| Only which name changed (written by hand) | 17 of 27 | 7 | 3 | $0.21 |
-| Premise's briefing | 19 of 27 | 7 | 1 | $0.11 |
+| Nothing | 0 of 27 | 0 | 27 | $0.03 |
+| Only which name changed (written by hand) | 27 of 27 | 0 | 0 | $0.12 |
+| Premise's briefing | 27 of 27 | 0 | 0 | $0.07 |
 
-The one briefed run that merged broken changed nothing: its agent has no
-shell, wrote that the fix needs `git merge main` first, and gave the edit to
-make after it.
+Nothing sends the plain notice today; it measures what the detail in
+Premise's message adds, which here is fewer turns and lower cost, not a
+better outcome. In an earlier test where the agents could not run git, 19 of
+27 briefed runs worked, 7 ended in a merge conflict and 1 merged broken.
 
 Replaying twelve real cases, the check flagged the call that broke in 11 of 12.
 Three of the eleven are caught by contract parts I wrote after reading those
 cases, so this is not a blind test; on 1,950 other merged PRs the check raised no
-notice at all. The agent test above used nine of the eleven. These numbers are too few
-to rank the briefing against a plain notice:
-[method and limits](https://premise.anshdawda.me/docs#does-it-help).
+notice at all. The agent test above used nine of the eleven. [Method, the nine cases and limits](https://premise.anshdawda.me/docs#does-it-help).
 
 How often two branches end up like this: I counted from git history in five
 busy Python repositories. Of 8,146 pull requests merged in two weeks, 530,
