@@ -33,7 +33,7 @@ two-day feasibility spike and its measurements are in
 
 ## Does it help?
 
-Four measurements on real code, then three runs of real Claude Code sessions
+Four measurements on real code, then five runs of real Claude Code sessions
 with the hooks on. The third and fourth measurements count how often this
 happens.
 
@@ -323,10 +323,31 @@ function", and made `repack_int4()` clamp to the 4-bit range itself. The
 script then merged both branches into `main`, with no conflict, and ran the
 merged function: the 4-bit path returned values between 0 and 15.
 
+[`bench/live_contract.py`](../bench/live_contract.py) runs the two contract
+parts that read a function's body, once each, on a two-file fixture repo the
+script builds. In `passes`, agent A makes `setup()` pass `timeout` to
+`start_worker()`, and agent B writes a test that asserts the old arguments on
+a mock of `start_worker`; A's branch was merged first. In `unpacks`, A makes
+`drain()` unpack three values from its queue, and B writes a test that puts
+two-item tuples on it; B's branch was merged first. The task prompts are
+feature requests and do not mention the other agent.
+
+In both runs ([`bench/results/live-contract/`](../bench/results/live-contract/)),
+A was told right after its edit and kept its change. Main merged with the
+other branch as it stood then fails its tests: in `passes`, the mock was
+called with `timeout=30`; in `unpacks`,
+`ValueError: not enough values to unpack (expected 3, got 2)`. After the
+merge, the agent that had not merged first answered that its branch was ready
+(`passes`) or "Not fully" ready (`unpacks`), and was then told by the `Stop`
+hook. It merged main, updated the test and committed, and the tests on main
+pass after both merges. In `unpacks` the test also compared the old shape of
+the returned value, which the notice did not name; the agent found that
+itself. The two runs cost $0.34.
+
 What these runs do not show:
 
 - A rate. Each is one run, with tasks I wrote to collide, on the demo's small
-  fixture repo. They show the messages can work, not how often they do.
+  fixture repo or one the script builds. They show the messages can work, not how often they do.
 - A judge. The scripts keep the transcripts and reports; there is no
   automatic pass or fail.
 
@@ -373,6 +394,14 @@ uv run python bench/live.py --first b
 
 ```bash
 uv run python bench/live_overlap.py
+```
+
+```bash
+uv run python bench/live_contract.py passes
+```
+
+```bash
+uv run python bench/live_contract.py unpacks
 ```
 
 `--dry` runs everything but the agent: it sets up each case, prints the
@@ -557,8 +586,9 @@ it. It exits 1 when the branch calls a function the base branch has since
 changed in a way that breaks the call.
 
 [`action.yml`](../action.yml) wraps this as a GitHub Action. It fails the
-pull request, writes the report to the run's summary, and uploads the Relate
-store it built as the `premise-graph` artifact, which `relate -d` can query:
+pull request, posts the report as a comment on it, writes the report to the
+run's summary, and uploads the Relate store it built as the `premise-graph`
+artifact, which `relate -d` can query:
 
 ```yaml
 name: premise
@@ -566,6 +596,9 @@ on: pull_request
 jobs:
   premise:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
     steps:
       - uses: actions/checkout@v4
         with:
@@ -574,10 +607,24 @@ jobs:
       - uses: unshDee/premise@main
 ```
 
+`pull-requests: write` is for the comment. Without it the check still runs
+and the comment step prints a warning. When a later push fixes the calls, the
+Action replaces its comment with one line saying nothing breaks now. Set
+`comment: "false"` to post nothing.
+
 `bench/checks.py` runs the check on a clone with no recorded sessions: git
 merges the demo's branch `b` without a conflict, and the check exits 1 naming
-its three calls. The Action's own steps were run on this machine with a
-runner's variables. It has not run on GitHub yet.
+its three calls. On GitHub, the Action ran on two example pull requests in
+this repository on 29 November 2026, both holding the demo's branch `b`
+against a base that removed `input_dtype`:
+[#1](https://github.com/unshDee/premise/pull/1) fails, with the report as a
+comment naming the three calls and `warm_up()`, which is built on one of them.
+[#2](https://github.com/unshDee/premise/pull/2) starts the same way; its next
+commit merges the base and removes the argument, the run passes, and the
+comment is replaced. I downloaded the `premise-graph` artifact of the first
+run and queried it with `relate -d`: it returned the three edits that rest on
+`convert_weights`. A pull request from a fork has a read-only token, so there
+the comment is skipped with a warning; that case was not run.
 
 It sees less than the hooks do: one edit per file, no prompts, and no
 warning while the agent is still working.
@@ -617,7 +664,9 @@ session's agent. `premise blame` shows prompts to a person.
 
 It says nothing when:
 
-- the change is body-only, or the contract changed in a part no caller visibly uses
+- the contract changed in a part no caller visibly uses, or the change is
+  body-only and is not one of the two body changes graded in
+  [How it works](#how-it-works), step 4
 - nobody on another branch rests on the function
 - the other branch has since rewritten its caller, or has been deleted
 - the base already holds that caller: it has been merged, and `premise check` reports it from the base side
@@ -629,7 +678,9 @@ hook does not repeat it, and `premise check` still reports it. On any error the
 hook logs to `.premise/hook.log`, says nothing and lets the edit stand. A check
 that finds nothing adds about 0.5 ms to an Edit hook, whose median was 41.2 ms
 in `bench/latency.py` (40.4 ms over all tool calls, see
-[Measurements](#measurements)). A warning costs about 30 ms more.
+[Measurements](#measurements)). A warning costs about 30 ms more. The two
+body contract parts run only when a caller is found, so they add nothing to a
+check that finds nothing.
 
 **When both branches change the same function.** Right after an edit, the
 same hook also asks the graph whether another branch, not merged into this
@@ -1347,6 +1398,7 @@ with Relate 1.4.0 on 29 November 2026; the other rows with Relate 1.0.1, on
 | Stop hook on a feature branch (checkpoint and check, both directions) | 0.20 s median on the demo repo; 0.39 to 0.81 s on five real PRs; 7.3 s and 8.0 s on two vllm PRs ([`bench/stop.py`](../bench/stop.py), 10 calls each) |
 | Two sessions writing flat out, 360 hook processes ([`bench/concurrency.py`](../bench/concurrency.py)) | 24 processes found the store locked and retried, 27 retries in all, at most 2 in one process; 0 writes lost; slowest process 83.56 ms |
 | Four sessions writing flat out, 720 hook processes | 372 processes found the store locked and retried, 892 retries in all, at most 14 in one process; 0 writes lost; slowest process 1,909.51 ms |
+| Grading with the two body contract parts, against without them ([`bench/contract_cost.py`](../bench/contract_cost.py), 30 November 2026, Relate 1.4.0) | all grading in one check: 0.61 to 0.95 ms on the demo (3 calls), 16.1 to 20.3 ms on LitServe #730 (19 calls), 203.0 to 244.9 ms on NeMo RL #3391 (38 calls). Stop hook, median of 10: no difference beyond noise on the demo; 5.72 to 5.90 s on NeMo RL; 1.03 to 1.08 s on LitServe. Another job was using one core during the run |
 | Scripted example (`bench/race.py`) | 3 of 3 stale callers flagged, 0 false positives, control clean |
 
 The hook latency rows are from `bench/latency.py` on 13 November 2026, before

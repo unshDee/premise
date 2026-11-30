@@ -199,6 +199,12 @@ Two real Claude Code sessions, run through the hooks once in each merge order
 ([`bench/live.py`](bench/live.py)): both times the agent that had not merged was
 told, and fixed its two stale calls ([`bench/results/`](bench/results)).
 
+Two more live runs ([`bench/live_contract.py`](bench/live_contract.py)) cover
+a change in a function's body that another agent's test depends on: a test
+that asserts the old arguments on a mock, and a test that puts tuples of the
+old length on a queue. Both times both agents were told, the agent that had
+not merged fixed its test, and the tests on main pass.
+
 When two branches change the same function, Git often merges them without a
 conflict into a function neither agent has seen. Premise shows each agent that
 merged function. In one live run ([`bench/live_overlap.py`](bench/live_overlap.py)),
@@ -212,7 +218,7 @@ At [premise.anshdawda.me/docs](https://premise.anshdawda.me/docs), and as [`site
 
 - [How it works](https://premise.anshdawda.me/docs#how-it-works): record, link, check, grade, follow the chain, tell and track, the other direction
 - [Warned before either branch is merged](https://premise.anshdawda.me/docs#warned-before-either-branch-is-merged): right after an edit changes a function, the agent is told which unmerged branches call the old version, and which have changed the same function, with git's merge of the two
-- [On pull requests](https://premise.anshdawda.me/docs#on-pull-requests): `premise check --from-git` and a GitHub Action fail a pull request that git would merge without a conflict
+- [On pull requests](https://premise.anshdawda.me/docs#on-pull-requests): `premise check --from-git` and a GitHub Action fail a pull request that git would merge without a conflict, and comment on it with the calls that break
 - [One graph for a team](https://premise.anshdawda.me/docs#one-graph-for-a-team): `premise team <url>` pushes a copy of each machine's store (no prompt text unless `PREMISE_TEAM_SEND_PROMPTS=1`) into a shared graph with `relate push`, over the HTTP Query API (`relate serve`, or Neo4j or Aura at its https address), and tells a branch about edits made on other machines
 - [Using it on your own repo](https://premise.anshdawda.me/docs#using-it-on-your-own-repo): hooks, commands, settings
 - [Which agents](https://premise.anshdawda.me/docs#which-agents): Claude Code, agy, Codex CLI
