@@ -254,6 +254,14 @@ def grade(severity, symbol, old, new, texts, helpers=()):
     return v, [c["text"] for c in changes]
 
 
+def innermost(items, key=lambda name: (name,)):
+    """`items` without any whose span holds another's: a class and its method
+    are both spans that call a function, and the method is the caller to name.
+    `key(item)` is (span name, *fields the other item must also share)."""
+    keys = [key(x) for x in items]
+    return [x for x, (n, *k) in zip(items, keys) if not any(m.startswith(n + ".") and j == k for m, *j in keys)]
+
+
 def could_brief(was, sig, new):
     """False when no caller can be briefed about a change from source `was`
     (signature hash `sig`) to `new` (the branch's LATEST row, None if removed),
@@ -424,9 +432,7 @@ def breaks(conn, root, show, branch, now, fork, base_commit, fork_commit, ts, me
             found[1].append(f)
         elif f["fixes"] or on_base:  # else the base has moved on from that caller
             found[0].append(f)
-    # A class and its method are both spans: keep the innermost one.
-    return [[f for f in fs if not any(g["symbol"] == f["symbol"] and g["caller_file"] == f["caller_file"]
-                                      and g["caller"].startswith(f["caller"] + ".") for g in fs)] for fs in found]
+    return [innermost(fs, lambda f: (f["caller"], f["symbol"], f["caller_file"])) for fs in found]
 
 
 def warn(conn, root, edits, base):
@@ -453,6 +459,9 @@ def warn(conn, root, edits, base):
     when the merge conflicts or cannot be built, or when that side does not
     hold the caller version the graph has (an edit not committed yet, on a
     branch not checked out here).
+    The rows returned are the callers told: a class and its method are both
+    recorded as calling, and only the method is named, but both get a
+    WARNED edge so the class is not told on its own later.
     """
     rows = []
     for r in map(dict, conn.execute(OTHERS, {"edits": edits})):
@@ -501,7 +510,7 @@ def warn(conn, root, edits, base):
                 if not fits:
                     out.append(r)
     conn.execute(WARN, {"rows": [{k: r[k] for k in ("edit", "caller", "callee")} for r in out], "ts": time.time_ns()})
-    return out
+    return innermost(out, lambda r: (r["name"], r["symbol"], r["branch"], r["file"]))
 
 
 def check(cwd, branch=None, base="main", tell=False):

@@ -558,6 +558,20 @@ for name, b_edit, drop_b in (("early-broken", ('"""Charge for items."""', '"""Ch
     said = early_merges(name, b_edit, drop_b=drop_b)
     assert "pricing.py#total" in said and "shop.py (checkout)" in said and "now requires `currency`" in said, (name, said)
 
+# A test class and its method are both recorded as calling total(): only the method is named, right after A's
+# edit and at the end of B's turn. The class is not told on its own at A's next edit either.
+repo, store = scenario("early-method", base)
+b, a = (demo.Session(demo.worktree(repo, x), f"s-{x}", store) for x in "ba")
+b.write("test_refunds.py", "from pricing import total\n\n\nclass TestRefund:\n    def test_refund(self):\n"
+                           "        assert total([1], 0) == 1\n")
+said = warned(a.edit("pricing.py", *NEW))
+assert "    test_refunds.py (TestRefund.test_refund)\n" in said and "(TestRefund)" not in said, said
+assert warned(a.edit("pricing.py", *NEW[::-1])) == "" and warned(a.edit("pricing.py", *NEW)) == ""
+demo.commit(a.cwd, "a"), demo.commit(b.cwd, "b")
+assert demo.git("merge", "--no-edit", "a", cwd=repo).returncode == 0
+said = json.loads(b.stop()[1].stdout)["reason"]
+assert "    test_refunds.py (TestRefund.test_refund)\n" in said and "TestRefund," not in said, said
+
 # Both branches change the same function, a few lines apart, before either is merged. A is told right
 # after its edit, with the function as git would merge it; told once; told again once B's version
 # changes. B, whose edit came first, is told at the end of its turn, once. `premise check` lists it and still exits 0.

@@ -13,7 +13,7 @@ from rich.syntax import Syntax
 from rich.text import Text
 
 from . import contract, overlap
-from .check import BREAKING
+from .check import BREAKING, innermost
 
 LANES = ["bright_white", "cyan", "magenta", "blue", "yellow"]
 
@@ -236,7 +236,7 @@ def _render(result):
                                        (f", where the agent was asked: “{c['prompt'][:110]}{'…' * (len(c['prompt']) > 110)}”" if c["prompt"] else "", "dim italic")))
         parts.append(Text(f"  written against the old version on {branch}:", style="dim"))
         for g in group:
-            where = ", ".join(c + "()" for c in g["callers"] or [] if not c.startswith("<"))
+            where = ", ".join(c + "()" for c in innermost(g["callers"] or []) if not c.startswith("<"))
             parts.append(Text.assemble("    ", (g["file"], "bold"), (f"  {where}" if where else "", ""),
                                        (f"  (fits the new version in git's merge of {base} into {branch})"
                                         if g.get("fits_after_merge") else "", "dim")))
@@ -412,7 +412,7 @@ def stale_message(result, findings):
                       f"  on {base} now:                 {contract.header(f['now'])}"]
         lines.append("  edits written against the old version:")
         for g in group:
-            where = ", ".join(c for c in g["callers"] or [] if not c.startswith("<"))
+            where = ", ".join(c for c in innermost(g["callers"] or []) if not c.startswith("<"))
             lines.append(f"    {g['file']}" + (f" ({where})" if where else ""))
     downstream = [d for d in result["indirect"] if d["root"] in {f["edit"] for f in findings}]
     if downstream:

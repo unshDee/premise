@@ -122,7 +122,7 @@ def model(cwd, base="main"):
             s["changes"] += [c for c in f["changes"] if c not in s["changes"]]
             s["what"] = what(f, s["changes"])
             s["edits"].append({"id": f["edit"], "file": f["file"], "fixed_by": f["fixes"], "verdict": f["verdict"],
-                               "where": ", ".join(c + "()" for c in f["callers"] or [] if not c.startswith("<"))})
+                               "where": ", ".join(c + "()" for c in check.innermost(f["callers"] or []) if not c.startswith("<"))})
         # The other direction: functions this branch changed that callers now on the base still call the old way.
         cut = {}
         for o, fs in ((True, r["breaks"]), (False, r["breaks_resolved"])):
