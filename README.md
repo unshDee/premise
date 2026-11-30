@@ -12,11 +12,11 @@
   <a href="https://premise.anshdawda.me">Website</a> · <a href="https://premise.anshdawda.me/docs">Docs</a> · <a href="https://youtu.be/ViRytzQ2sSs">Video</a> · built for the <a href="https://relate.devpost.com/">Relate by Neo4j Hackathon</a>
 </p>
 
-I ran real agents on seven real cases from public repositories, three runs
-each. Told only which function had changed, 3 of 21 runs merged without a
-conflict and left the code broken. Told by Premise which calls to fix, 0 of 21
-did: 16 worked, and 5 ended in a merge conflict, which git reports. Told
-nothing, all 21 were left broken; that agent has no reason to look at the main
+I ran real agents on nine real cases from public repositories, three runs
+each. Told only which function had changed, 3 of 27 runs merged without a
+conflict and left the code broken. Told by Premise which calls to fix, 1 of 27
+did: 19 worked, and 7 ended in a merge conflict, which git reports. Told
+nothing, all 27 were left broken; that agent has no reason to look at the main
 branch, so this is the starting point and not a result
 ([details](#does-it-help)).
 
@@ -179,19 +179,23 @@ repository, see [Using it on your own repo](https://premise.anshdawda.me/docs#us
 
 ## Does it help?
 
-Seven real cases of this from public repositories, three runs each (Claude
+Nine real cases of this from public repositories, three runs each (Claude
 Sonnet). The table shows whether the code worked after the merge.
 
 | What the agent is told | Works | Merge conflict | Merges cleanly, broken | Cost per run |
 | --- | --- | --- | --- | --- |
-| Nothing | 0 of 21 | 0 | 21 | $0.02 |
-| Only which name changed | 14 of 21 | 4 | 3 | $0.23 |
-| Premise's briefing | 16 of 21 | 5 | 0 | $0.12 |
+| Nothing | 0 of 27 | 0 | 27 | $0.02 |
+| Only which name changed | 17 of 27 | 7 | 3 | $0.21 |
+| Premise's briefing | 19 of 27 | 7 | 1 | $0.11 |
+
+The one briefed run that merged broken changed nothing: its agent has no
+shell, wrote that the fix needs `git merge main` first, and gave the edit to
+make after it.
 
 Replaying twelve real cases, the check flagged the call that broke in 11 of 12.
 Three of the eleven are caught by contract parts I wrote after reading those
 cases, so this is not a blind test; on 1,950 other merged PRs the check raised no
-notice at all. The agent test above used seven of the eleven. These numbers are too few
+notice at all. The agent test above used nine of the eleven. These numbers are too few
 to rank the briefing against a plain notice:
 [method and limits](https://premise.anshdawda.me/docs#does-it-help).
 

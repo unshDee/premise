@@ -16,7 +16,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&family=Manrope:wght@500;600&display=swap">
 <link rel="stylesheet" href="site.css?v=11">
-<link rel="stylesheet" href="home.css?v=7">
+<link rel="stylesheet" href="home.css?v=8">
 <script src="site.js?v=8" defer></script>
 <script src="grain.js?v=3" defer></script>
 <script src="theme.js?v=2" defer></script>
@@ -118,36 +118,36 @@ Built on those edits, so broken with them:
 <section class="sec has-glow" id="evidence" aria-labelledby="evidence-h">
   <div class="glow" style="--glow-x: 70%; --glow-y: 30%" aria-hidden="true"></div>
   <div class="wrap">
-    <div class="sec-head rv"><span class="label">Agent test</span><span class="note">Claude Sonnet, 7 real cases, 3 runs each</span></div>
-    <h2 id="evidence-h" class="rv">Told only which name changed, 3 of 21 runs merged broken code. Told by&nbsp;Premise, 0&nbsp;of&nbsp;21.</h2>
-    <p class="lead rv">Agents worked on seven real cases from public repositories, each three times for each kind of message. Every run ended one of three ways: the merged code worked, git reported a merge conflict, or git merged without a conflict and the code was broken. The agent told nothing has no reason to look at main, so its 21 of 21 is the starting point, not a result.<sup class="fn"><a href="#fn1" id="fnref1" aria-label="Footnote 1: what this test does not show">1</a></sup></p>
+    <div class="sec-head rv"><span class="label">Agent test</span><span class="note">Claude Sonnet, 9 real cases, 3 runs each</span></div>
+    <h2 id="evidence-h" class="rv">Told only which name changed, 3 of 27 runs merged broken code. Told by&nbsp;Premise, 1&nbsp;of&nbsp;27.</h2>
+    <p class="lead rv">Agents worked on nine real cases from public repositories, each three times for each kind of message. Every run ended one of three ways: the merged code worked, git reported a merge conflict, or git merged without a conflict and the code was broken. The agent told nothing has no reason to look at main, so its 27 of 27 is the starting point, not a result.<sup class="fn"><a href="#fn1" id="fnref1" aria-label="Footnote 1: what this test does not show">1</a></sup></p>
 
     <div class="results">
       <article class="result surface rv">
         <div class="grain g-red" data-density=".4" data-alpha=".45" data-ink=".3" data-clump=".3" aria-hidden="true"></div>
         <h3>Told nothing, the starting point</h3>
-        <p class="big"><span class="n">21</span><span class="of">of 21<br>broken</span></p>
+        <p class="big"><span class="n">27</span><span class="of">of 27<br>broken</span></p>
         <div class="glass">
-          <div class="runs" role="img" aria-label="21 runs broken"><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i></div>
-          <p>All 21 merged without a conflict, and the merged code was broken.</p>
+          <div class="runs" role="img" aria-label="27 runs broken"><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i></div>
+          <p>All 27 merged without a conflict, and the merged code was broken.</p>
         </div>
       </article>
       <article class="result surface rv">
         <div class="grain g-amber" data-density=".4" data-alpha=".45" data-ink=".3" data-clump=".3" aria-hidden="true"></div>
         <h3>Told only which name changed</h3>
-        <p class="big"><span class="n">3</span><span class="of">of 21<br>broken</span></p>
+        <p class="big"><span class="n">3</span><span class="of">of 27<br>broken</span></p>
         <div class="glass">
-          <div class="runs" role="img" aria-label="14 runs worked, 4 ended in a merge conflict, 3 broken"><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="conf"></i><i class="conf"></i><i class="conf"></i><i class="conf"></i><i class="no"></i><i class="no"></i><i class="no"></i></div>
-          <p>14 worked, 4 ended in a merge conflict, 3 were broken.</p>
+          <div class="runs" role="img" aria-label="17 runs worked, 7 ended in a merge conflict, 3 broken"><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="conf"></i><i class="conf"></i><i class="conf"></i><i class="conf"></i><i class="conf"></i><i class="conf"></i><i class="conf"></i><i class="no"></i><i class="no"></i><i class="no"></i></div>
+          <p>17 worked, 7 ended in a merge conflict, 3 were broken.</p>
         </div>
       </article>
       <article class="result best surface rv">
         <div class="grain g-good" data-density=".4" data-alpha=".45" data-ink=".3" data-clump=".3" aria-hidden="true"></div>
         <h3>Told by <span class="by-premise"><svg class="pm" aria-hidden="true"><use href="#leaf"/></svg>Premise</span></h3>
-        <p class="big"><span class="n">0</span><span class="of">of 21<br>broken</span><svg class="tick" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11"/><path d="M7 12.5l3.2 3.2L17 9"/></svg></p>
+        <p class="big"><span class="n">1</span><span class="of">of 27<br>broken</span></p>
         <div class="glass">
-          <div class="runs" role="img" aria-label="16 runs worked, 5 ended in a merge conflict, none broken"><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="conf"></i><i class="conf"></i><i class="conf"></i><i class="conf"></i><i class="conf"></i></div>
-          <p>16 worked, 5 ended in a merge conflict, which git reports. None were broken.</p>
+          <div class="runs" role="img" aria-label="19 runs worked, 7 ended in a merge conflict, 1 broken"><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="conf"></i><i class="conf"></i><i class="conf"></i><i class="conf"></i><i class="conf"></i><i class="conf"></i><i class="conf"></i><i class="no"></i></div>
+          <p>19 worked, 7 ended in a merge conflict, which git reports. 1 was broken.</p>
         </div>
       </article>
     </div>
@@ -432,7 +432,7 @@ edits written against the old version:
 <section class="notes" id="notes" aria-label="Footnotes">
   <div class="wrap">
     <ol>
-      <li id="fn1"><b>What the agent test does not show.</b> The judge checks that calls bind and removed names are gone; it does not run tests or check behaviour. Three runs per cell, one model (Claude Sonnet), seven cases (seven of the eleven the check names, chosen before the other four were caught): too few to rank the two messages by how often the code works. With Premise's message, runs took half the turns and half the cost. The agents have file tools only, no git: in one case (SkyRL) the fix meant editing a test that exists only on main, and all three runs told by Premise copied it over instead of merging, which ended in a merge conflict. The agent told nothing has no reason to look at main, so its result is the baseline, not a finding. The agent's earlier work is replayed into the graph, not recorded from a live session. <a href="#fnref1" aria-label="Back to the text">↩</a></li>
+      <li id="fn1"><b>What the agent test does not show.</b> The judge checks that calls bind and removed names are gone; in one case (LitServe) it also runs the repository's tests, and in the others it does not check behaviour. Three runs per cell, one model (Claude Sonnet), nine cases (nine of the eleven the check names; the other two need torch and ray to judge): too few to rank the two messages by how often the code works. With Premise's message, runs took half the turns and half the cost. The agents have file tools only, no git: in two cases (SkyRL, jentic-one) the fix meant editing a test that exists only on main. Five of the six runs told by Premise copied it over instead of merging, which ended in a merge conflict; the sixth changed nothing, said the fix needs a merge first, and is the one run counted as broken. The agent told nothing has no reason to look at main, so its result is the baseline, not a finding. The agent's earlier work is replayed into the graph, not recorded from a live session. <a href="#fnref1" aria-label="Back to the text">↩</a></li>
       <li id="fn2"><b>What it does not follow.</b> It follows calls through imports and same-file names, and method calls where the code ties the object to a class by name, including methods that class inherits through the bases its <code>class</code> statement names. Values returned from calls, dynamic dispatch and star imports are not followed yet. <a href="docs.html#known-limits">Known limits</a> <a href="#fnref2" aria-label="Back to the text">↩</a></li>
       <li>Relate, Neo4j and their logos are trademarks of Neo4j, Inc., used here only to identify the product. Premise is an independent hackathon entry and is not endorsed by Neo4j.</li>
     </ol>

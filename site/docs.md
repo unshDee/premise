@@ -15,10 +15,11 @@ that made the edit what changed and which of its call sites to update, and the a
 callers are merged first, Premise tells the agent that changed the function
 which callers on the base its change breaks.
 
-In a test with real agents on seven real cases from public repositories,
-the merged code worked in 16 of 21 runs with Premise's briefing, 14 of 21 with
-a plain "this function changed" notice, and 0 of 21 with no notice. No briefed
-run merged cleanly and left the code broken ([details](#does-it-help)).
+In a test with real agents on nine real cases from public repositories,
+the merged code worked in 19 of 27 runs with Premise's briefing, 17 of 27 with
+a plain "this function changed" notice, and 0 of 27 with no notice. One briefed
+run merged cleanly and left the code broken, against three with the plain
+notice ([details](#does-it-help)).
 
 ![Three edits on branch b use a function whose signature changed on main](media/docs/report-stale.svg)
 
@@ -97,42 +98,56 @@ lists and the summary are in
 The per-PR rows are not committed; the script writes them again.
 
 **2. Real agents, with and without.** [`bench/agents.py`](../bench/agents.py)
-takes the seven cases the check caught when this test was run (16 November
-2026), before jentic-one, NeMo RL, LitServe and cosmos-rl were caught; it has
-not been run on those four. The agent's branch holds the PR as it really
-merged and main holds the base it merged into, so in three cases (abicheck,
-hermes, SkyRL) the agent is the function's author and gets the other
-direction's briefing. The agent (Claude Sonnet, file tools only) gets one
+takes nine of the eleven cases the check catches: the seven it caught when
+this test was first run (16 November 2026), and jentic-one and LitServe, run
+on 30 November 2026. NeMo RL and cosmos-rl are left out: in both, every call
+still fits and a test breaks on what the function does inside, so judging a
+run means running that repository's tests, which need torch and ray. LitServe
+is the same kind of case with light dependencies, and there the judge also
+runs the repository's own loop tests on the merged code. The agent's branch
+holds the PR as it really merged and main holds the base it merged into, so
+in five cases (abicheck, hermes, SkyRL, jentic-one, LitServe) the agent is
+the function's author and gets the other direction's briefing. The agent (Claude Sonnet, file tools only) gets one
 closing turn, three ways, three runs each. Then main is merged into its
 branch and a fixed judge scans the merged code for calls the function no longer
 accepts and for names that are gone.
 
 | What the agent is told | Works after the merge | Merge conflict | Merges cleanly, broken | Turns | Cost per run |
 | --- | --- | --- | --- | --- | --- |
-| Nothing | 0 of 21 | 0 | 21 | 2.9 | $0.02 |
-| Only which name changed | 14 of 21 | 4 | 3 | 27.2 | $0.23 |
-| Premise's briefing | 16 of 21 | 5 | 0 | 14.0 | $0.12 |
+| Nothing | 0 of 27 | 0 | 27 | 3.5 | $0.02 |
+| Only which name changed | 17 of 27 | 7 | 3 | 24.6 | $0.21 |
+| Premise's briefing | 19 of 27 | 7 | 1 | 12.7 | $0.11 |
 
 The plain notice is "`name` changed on main" or, where the agent is the
 function's author, "main has gained code that calls `name`, which this branch
-changed". With the briefing, no run merged cleanly and left the code broken
+changed". With the briefing, one run merged cleanly and left the code broken
 (with the plain notice, three did). Agents took half the turns and half the
-cost of the plain notice, and changed 1.2 files on average against 2.0. Every briefed
-failure was a merge conflict, which git reports. Three of the five are
-SkyRL: the fix meant editing a test that exists only on main, and the agent,
-which has no git, copied the test into its branch instead of merging main
-first, so both sides added it. One is vllm #63711 and one is weave #7021, where
-the agent also edited a file main had changed. Raw rows are in
+cost of the plain notice, and changed 1.1 files on average against 1.9. Seven
+briefed runs ended in a merge conflict, which git reports. Five of the seven
+are SkyRL (three) and jentic-one (two): the fix meant editing a test that
+exists only on main, and the agent, which has no git, copied the test into
+its branch instead of merging main first, so both sides added it. One is
+vllm #63711 and one is weave #7021, where the agent also edited a file main
+had changed. The briefed run that merged broken is the third jentic-one run.
+Its agent changed nothing: it wrote that copying the file would end in a
+conflict, that the fix needs `git merge main`, which it could not run, and
+which edit to make after that merge. In jentic-one no run worked in any of
+the three ways; all three plain-notice runs ended in a conflict. In LitServe
+all three briefed runs made `prefill` accept the old 4-item tuples as well,
+in one file; the plain-notice runs also worked, by copying main's test into
+the branch with 5-item tuples. Raw rows are in
 [`bench/results/agents.jsonl`](../bench/results/agents.jsonl).
 
 What this test does not show:
 
-- The judge checks that calls bind and removed names are gone. It does not run
-  tests or check behaviour.
-- Three runs per cell, one model, seven cases: too few to rank the briefing
-  against the plain notice by how often the code works (16 against 14).
+- The judge checks that calls bind and removed names are gone. Except in
+  LitServe, it does not run tests or check behaviour.
+- Three runs per cell, one model, nine cases: too few to rank the briefing
+  against the plain notice by how often the code works (19 against 17).
 - The agent has file tools only, no shell, so it cannot merge main or run
-  tests. In SkyRL, merging main first is what the briefing asks for.
+  tests. In SkyRL and jentic-one, merging main first is what the briefing
+  asks for, and 6 of the 8 briefed runs that did not work are in those two
+  cases. The test has not been run with an agent that can merge.
 - An earlier run swapped roles in abicheck, hermes and SkyRL, so that every
   agent was the caller's side. It scored 19 of 21 with the briefing, 10 with a
   plain notice and 0 with none; its rows are in the git history of
