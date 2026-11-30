@@ -22,7 +22,7 @@ branch, so this is the starting point and not a result
 
 ## Where to look first
 
-1. Open the [graph page](https://premise.anshdawda.me/graph): six examples, each
+1. Open the [examples page](https://premise.anshdawda.me/graph): six examples, each
    drawn step by step, with each step's query run again by Relate in your browser.
 2. Open the two example pull requests in this repository. On
    [#1](https://github.com/unshDee/premise/pull/1), git reports no conflict
@@ -174,7 +174,7 @@ repository, see [Using it on your own repo](https://premise.anshdawda.me/docs#us
 | Path | What it is |
 | --- | --- |
 | [`examples/demo.rl`](examples/demo.rl) | The demo's graph as a single file, in the repo. No setup needed to inspect it |
-| `examples/*.rl` | The graph page's other examples, built by [`examples/build.py`](examples/build.py) |
+| `examples/*.rl` | The examples page's other examples, built by [`examples/build.py`](examples/build.py) |
 | `.premise/store` | The live directory store, in the main checkout of a repository you use Premise on. Git-ignored, created on the first hook call. `PREMISE_STORE` overrides the path |
 
 ## Does it help?
@@ -232,7 +232,7 @@ At [premise.anshdawda.me/docs](https://premise.anshdawda.me/docs), and as [`site
 - [Measurements](https://premise.anshdawda.me/docs#measurements): hook latency, lock conflicts, the scripted example
 - [Blame for agents](https://premise.anshdawda.me/docs#blame-for-agents): `premise blame path:line` shows the edit that wrote a line and what it rested on
 - [Graph queries for agents](https://premise.anshdawda.me/docs#graph-queries-for-agents): `premise mcp` serves the graph over MCP, with six saved questions
-- [Explore the graph](https://premise.anshdawda.me/graph): six examples drawn step by step, run by Relate in your browser (WebAssembly)
+- [Examples](https://premise.anshdawda.me/graph): six examples drawn step by step, run by Relate in your browser (WebAssembly)
 - [Known limits](https://premise.anshdawda.me/docs#known-limits)
 - [Related work](https://premise.anshdawda.me/docs#related-work)
 

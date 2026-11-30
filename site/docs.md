@@ -1025,7 +1025,7 @@ as above, tells neither twice, and a second push creates nothing. It also
 checks that no prompt text reaches the shared graph until
 `PREMISE_TEAM_SEND_PROMPTS=1`, that two clones both on branch `feature` are
 told about each other's change, and that a `neo4j+s://` address is refused.
-The last example on the [graph page](https://premise.anshdawda.me/graph#team)
+The last example on the [examples page](https://premise.anshdawda.me/graph#team)
 walks through the shared store such a run makes, step by step.
 
 **Run with two real agents.** [`bench/live_team.py`](../bench/live_team.py)
@@ -1255,7 +1255,7 @@ relate --read-only -d .premise/store "MATCH (t:ToolCall)-[:RESTS_ON]->(v) RETURN
 | Path | What it is |
 | --- | --- |
 | [`examples/demo.rl`](../examples/demo.rl) | The demo's graph as a single file, in the repo. No setup needed to inspect it |
-| `examples/*.rl` | The graph page's other examples, built by [`examples/build.py`](../examples/build.py) |
+| `examples/*.rl` | The examples page's other examples, built by [`examples/build.py`](../examples/build.py) |
 | `.premise/store` | The live directory store, in the main checkout of a repository you use Premise on. Git-ignored, created on the first hook call. `PREMISE_STORE` overrides the path |
 
 ### A store you can inspect without running anything
@@ -1289,7 +1289,7 @@ relate --read-only -d examples/demo.rl --param 'branch="b"' --param 'now="now:ma
 
 ### In the browser, nothing to install
 
-[Explore the graph](https://premise.anshdawda.me/graph)
+The [examples page](https://premise.anshdawda.me/graph)
 has six examples: from one function and one caller, to this demo and its fix,
 and last the first example again with the two agents on different machines.
 Each starts with the code the agents changed, then draws the graph step by
