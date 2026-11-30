@@ -17,11 +17,12 @@ from . import contract, recorder
 STALE = Path(__file__).with_name("stale.cypher").read_text()
 BREAKING = ("signature", "removed", "file")
 BRIEFED = ("broken", "changed")  # verdicts the agent is told about at the end of its turn
-CALLERS = "MATCH (:ToolCall {id: $edit})-[:WROTE]->(v:SymbolVersion) WHERE v.name IN $names RETURN v.text AS text"
-# Functions in the same file that those callers call: a test's helper that builds the stub it passes.
+CALLERS = "MATCH (:ToolCall {id: $edit})-[:WROTE]->(v:SymbolVersion) WHERE v.name IN $names RETURN v.text AS text, v.key AS key"
+# Functions in the same file that the caller versions $callers call: a test's helper that builds the
+# stub it passes or fills the queue it passes.
 HELPERS = """
-MATCH (:ToolCall {id: $edit})-[:WROTE]->(v:SymbolVersion)-[:CALLS]->(h:SymbolVersion)
-WHERE v.name IN $names AND h.path = v.path RETURN DISTINCT h.text AS text, h.name AS name
+UNWIND $callers AS k MATCH (v:SymbolVersion {key: k})-[:CALLS]->(h:SymbolVersion)
+WHERE h.path = v.path RETURN DISTINCT h.text AS text, h.name AS name
 """
 
 SNAPSHOT_RESET = """
@@ -392,30 +393,34 @@ def breaks(conn, root, show, branch, now, fork, base_commit, fork_commit, ts, me
             & {x.partition(":")[2] for x in out("grep", "-lzF", *[a for leaf in leafs for a in ("-e", leaf)],
                                                 base_commit, "--", "*.py")}
         tree = {str(root / x) for x in out("ls-tree", "-r", "-z", "--name-only", base_commit)} if files else set()
-        pairs, new, parsed = [], [], {}  # parsed: files read at the base commit, shared by every file's calls
+        pairs, new, parsed, same = [], [], {}, []  # parsed: files read at the base commit, shared by every file's calls
         for f in sorted(files):
             here, imports = recorder.parse(show(base_commit, f), ".py", f)
             old = {e["vkey"] for e in recorder.parse(show(fork_commit, f), ".py", f)[0]}
             # BREAKS wants a caller on the base that was not at the fork: only the new versions can be one.
             new += [e for e in here if e["vkey"] not in old]
-            pairs += recorder.resolve_calls(
+            targets, _, got = recorder.resolve_calls(
                 [e for e in here if e["vkey"] not in old], here, imports, root / f, root,
                 read=lambda p: show(base_commit, p.relative_to(root)),
-                is_file=lambda p: str(p) in tree, cache=parsed)[2]
+                is_file=lambda p: str(p) in tree, cache=parsed)
+            pairs += got
+            same += [t for t in targets if t["path"] == f]  # helpers (HELPERS), stored even if at the fork too
         conn.execute(SNAPSHOT, {"name": now, "syms": new})
+        conn.execute(recorder.UPSERT, {"syms": same})
         conn.execute(recorder.CALLS, {"pairs": pairs})
 
-    def judge(symbol, was, sig, text, caller_file, caller):
+    def judge(symbol, was, sig, text, caller_file, caller, key):
         new = current(symbol)
         severity = "removed" if not new else "signature" if new["sig"] != sig else "body"
-        v, changes = grade(severity, symbol, was, new and new["text"], [text])
+        helpers = [dict(h) for h in conn.execute(HELPERS, {"callers": [key]})]  # of the caller version on the base
+        v, changes = grade(severity, symbol, was, new and new["text"], [text], [h["text"] for h in helpers])
         if not new and not contract.calls(text, symbol.rsplit("#", 1)[-1].rsplit(".", 1)[-1]):
             v = None  # removed, and this caller no longer calls it
-        v, changes, _ = confirm(v, changes, merged, was, symbol, caller_file, [caller], (), [text])
+        v, changes, _ = confirm(v, changes, merged, was, symbol, caller_file, [caller], [h["name"] for h in helpers], [text])
         return severity, new and new["text"], v, changes
 
     for r in list(conn.execute(BREAKS, {"branch": branch, "now": now, "fork": fork})):
-        if judge(r["symbol"], r["was"], r["sig"], r["text"], r["caller_file"], r["caller_name"])[2] in BRIEFED:
+        if judge(r["symbol"], r["was"], r["sig"], r["text"], r["caller_file"], r["caller_name"], r["caller"])[2] in BRIEFED:
             conn.execute(BREAK, {"edit": r["edit"], "caller": r["caller"], "callee": r["callee"], "ts": ts})
     found, seen = ([], []), set()
     for f in [dict(r) for r in conn.execute(BROKEN, {"branch": branch, "now": now})]:
@@ -424,7 +429,7 @@ def breaks(conn, root, show, branch, now, fork, base_commit, fork_commit, ts, me
             mine = current(f"{f['caller_file']}#{f['caller']}")
             text = mine["text"] if mine else ""
         f["severity"], f["new"], f["verdict"], f["changes"] = judge(f["symbol"], f["was"], f.pop("sig"), text,
-                                                                    f["caller_file"], f["caller"])
+                                                                    f["caller_file"], f["caller"], f["ckey"])
         if (f["symbol"], f["ckey"]) in seen:  # two edits replaced the same version
             continue
         seen.add((f["symbol"], f["ckey"]))
@@ -466,7 +471,9 @@ def warn(conn, root, edits, base):
     rows = []
     for r in map(dict, conn.execute(OTHERS, {"edits": edits})):
         severity = "removed" if r["now"] is None else "signature" if r["now_sig"] != r["sig"] else "body"
-        r["verdict"], r["changes"] = grade(severity, r["symbol"], r["was"], r["now"], [r["text"]])
+        r["helpers"] = [dict(h) for h in conn.execute(HELPERS, {"callers": [r["caller"]]})]
+        r["verdict"], r["changes"] = grade(severity, r["symbol"], r["was"], r["now"], [r["text"]],
+                                           [h["text"] for h in r["helpers"]])
         if r["verdict"] in BRIEFED:
             rows.append(r)
     if not rows:
@@ -506,7 +513,8 @@ def warn(conn, root, edits, base):
         for r in rows:
             if r["branch"] in live and r["caller"] not in holds(base, r["file"]):
                 r["verdict"], r["changes"], fits = confirm(r["verdict"], r["changes"], lambda: merged(r), r["was"],
-                                                           r["symbol"], r["file"], [r["name"]], (), [r["text"]])
+                                                           r["symbol"], r["file"], [r["name"]],
+                                                           [h["name"] for h in r["helpers"]], [r["text"]])
                 if not fits:
                     out.append(r)
     conn.execute(WARN, {"rows": [{k: r[k] for k in ("edit", "caller", "callee")} for r in out], "ts": time.time_ns()})
@@ -575,8 +583,8 @@ def check(cwd, branch=None, base="main", tell=False):
             f.pop("rewrote", None)
             f["now"] = None if removed else f["now"]
             cur = f.pop("cur")
-            texts, helpers = ([dict(r) for r in conn.execute(q, {"edit": f["edit"], "names": f["callers"] or []})]
-                              for q in (CALLERS, HELPERS))
+            texts = [dict(r) for r in conn.execute(CALLERS, {"edit": f["edit"], "names": f["callers"] or []})]
+            helpers = [dict(r) for r in conn.execute(HELPERS, {"callers": [r["key"] for r in texts]})]
             f["verdict"], f["changes"] = grade(f["severity"], f["symbol"], f["rested_on"], f["now"],
                                                [r["text"] for r in texts], [h["text"] for h in helpers])
             # Still open while the base holds what it was flagged against (or still lacks the symbol).

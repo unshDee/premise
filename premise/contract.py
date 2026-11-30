@@ -296,6 +296,8 @@ def shifted(call, old, new):
 
 ASSERTS = {"assert_called_once_with", "assert_called_with", "assert_any_call"}
 FILLS = {"put", "put_nowait", "append", "appendleft", "add"}
+# What a helper may build the object it fills from: these keep what is put in them as it is.
+CONTAINERS = {"Queue", "SimpleQueue", "LifoQueue", "PriorityQueue", "deque", "list", "set"}
 
 
 def _shape(call):
@@ -375,26 +377,88 @@ def _attrs(tree, e, defs, leaf, hops=2):
         n.ctx, ast.Store) and isinstance(n.value, ast.Name) and n.value.id == e.id}
 
 
-def _filled(tree, call, ch):
+def _fed(fn, call):
+    """The arguments of `call`, a call to helper `fn`, that `fn` puts as they are
+    into the object it returns, else []. Only when the helper's source shows it:
+    its one return is its last statement and returns `list(items)`,
+    `tuple(items)` or `[*items]` for its `*items`; or returns a name bound once,
+    to a list or set literal or a new CONTAINERS object (`queue.Queue()`), and
+    used only to put things in (`q.put(x)`, `out.append(x)`), where `x` is
+    a parameter, put at the top of the body, or the name of a top-level
+    `for x in items` over `*items`, put at the top of that loop (no break or
+    continue in it). Neither parameter nor loop name may be bound again. Not
+    async, and no decorator but staticmethod or classmethod."""
+    if not isinstance(fn, ast.FunctionDef) or any(_leaf(d) not in ("staticmethod", "classmethod") for d in fn.decorator_list) \
+            or any(isinstance(a, ast.Starred) for a in call.args) or any(k.arg is None for k in call.keywords):
+        return []
+    a, own = fn.args, list(_own(fn))
+    pos = [p.arg for p in a.posonlyargs + a.args]
+    if pos[:1] in (["self"], ["cls"]) and isinstance(call.func, ast.Attribute):
+        pos = pos[1:]
+    star = a.vararg.arg if a.vararg else None
+    given, rest = dict(zip(pos, call.args)) | {k.arg: k.value for k in call.keywords}, call.args[len(pos):]
+    stores = [n.id for n in own if isinstance(n, ast.Name) and not isinstance(n.ctx, ast.Load)]
+    rets = [n for n in own if isinstance(n, ast.Return)]
+    if rets != fn.body[-1:] or rets[0].value is None or star in stores:
+        return []
+    r = rets[0].value
+    if star and (isinstance(r, ast.Call) and _leaf(r.func) in ("list", "tuple") and len(r.args) == 1 and not r.keywords
+                 and isinstance(r.args[0], ast.Name) and r.args[0].id == star
+                 or isinstance(r, ast.List) and len(r.elts) == 1 and isinstance(r.elts[0], ast.Starred)
+                 and isinstance(r.elts[0].value, ast.Name) and r.elts[0].value.id == star):
+        return rest
+    made = [n.value for n in own if isinstance(n, ast.Assign) and [getattr(t, "id", None) for t in n.targets] == [r.id]]
+    if not isinstance(r, ast.Name) or stores.count(r.id) != 1 or len(made) != 1 or not (
+            isinstance(made[0], (ast.List, ast.Set)) or isinstance(made[0], ast.Call) and _leaf(made[0].func) in CONTAINERS):
+        return []
+
+    def put(s):  # `r.put(x)` as a statement: the name x, else None
+        c = s.value if isinstance(s, ast.Expr) else None
+        return c.args[0].id if isinstance(c, ast.Call) and isinstance(c.func, ast.Attribute) and c.func.attr in FILLS \
+            and isinstance(c.func.value, ast.Name) and c.func.value.id == r.id and c.args \
+            and isinstance(c.args[0], ast.Name) else None
+    fills = {id(c.func.value) for c in own if isinstance(c, ast.Call) and isinstance(c.func, ast.Attribute)
+             and c.func.attr in FILLS}
+    if any(isinstance(n, ast.Name) and n.id == r.id and isinstance(n.ctx, ast.Load) and n is not r and id(n) not in fills
+           for n in own):
+        return []  # handed on, read from or emptied: cannot tell what it holds
+    out = [given[x] for s in fn.body if (x := put(s)) in given and x not in stores]
+    for loop in fn.body:
+        if isinstance(loop, ast.For) and isinstance(loop.target, ast.Name) and isinstance(loop.iter, ast.Name) \
+                and loop.iter.id == star and stores.count(loop.target.id) == 1 \
+                and not any(isinstance(n, (ast.Break, ast.Continue)) for s in loop.body for n in ast.walk(s)) \
+                and any(put(s) == loop.target.id for s in loop.body):
+            out += rest
+    return out
+
+
+def _filled(tree, call, ch, defs=None):
     """Lengths of the tuple literals `call` hands over for parameter ch["name"]:
     in a list or tuple literal passed directly, or put into the variable passed
-    (`q.put((a, b))`, `items.append((a, b))`, `items = [(a, b)]`)."""
+    (`q.put((a, b))`, `items.append((a, b))`, `items = [(a, b)]`), or passed to
+    a helper in `defs` (in the caller's file) that puts them into what it
+    returns (`q = make_queue((a, b))`, see _fed)."""
     arg = _arg(call, ch)
 
     def tuples(e):
         return [len(t.elts) for t in getattr(e, "elts", []) if isinstance(t, ast.Tuple)
                 and not any(isinstance(x, ast.Starred) for x in t.elts)]
+
+    def fed(e):  # `make_queue(...)` or `self.make_queue(...)`
+        f = getattr(e, "func", None)
+        ok = isinstance(f, ast.Name) or isinstance(f, ast.Attribute) and _leaf(f.value) in ("self", "cls")
+        return tuples(ast.Tuple(_fed(defs[_leaf(f)], e))) if ok and _leaf(f) in (defs or {}) else []
     if isinstance(arg, (ast.List, ast.Tuple, ast.Set)):
         return tuples(arg)
     if not isinstance(arg, ast.Name):
-        return []
+        return fed(arg)
     out = []
     for n in ast.walk(tree):
         if isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute) and isinstance(n.func.value, ast.Name) \
                 and n.func.value.id == arg.id and n.args:
             out += tuples(ast.Tuple([n.args[0]])) if n.func.attr in FILLS else tuples(n.args[0]) if n.func.attr == "extend" else []
         elif isinstance(n, ast.Assign) and any(isinstance(t, ast.Name) and t.id == arg.id for t in n.targets):
-            out += tuples(n.value) if isinstance(n.value, (ast.List, ast.Tuple)) else []
+            out += tuples(n.value) if isinstance(n.value, (ast.List, ast.Tuple)) else fed(n.value)
     return out
 
 
@@ -424,7 +488,7 @@ def uses(tree, leaf, ch, defs=None):
         return any(_shape(n) in ch["old"] - ch["new"] for n in ast.walk(tree) if isinstance(n, ast.Call)
                    and _leaf(n.func) in ASSERTS and _mock_of(tree, n.func.value, ch["name"]))
     if ch["part"] == "unpacks":  # fills that parameter with tuples of a length it no longer unpacks
-        return any(k in ch["old"] - ch["new"] for c in calls for k in _filled(tree, c, ch))
+        return any(k in ch["old"] - ch["new"] for c in calls for k in _filled(tree, c, ch, defs))
     # returns: the result is compared with that literal, truth-tested, or
     # (for a new None) dereferenced with no None check in sight.
     bound = {t.id for n in ast.walk(tree) if isinstance(n, (ast.Assign, ast.AnnAssign, ast.NamedExpr))
@@ -453,7 +517,8 @@ def verdict(old_text, new_text, callers, leaf, helpers=(), written=None):
     """(verdict, changes) for a callee that went from old_text to new_text
     (None = removed) under code in `callers` (source texts) that calls `leaf`.
     `helpers` are source texts of functions in the callers' files that they
-    call (a test's helper that builds a stub object); they are read only for that.
+    call (a test's helper that builds a stub object or fills a queue); they are
+    read only for that.
     `written`: when `callers` is code git's merge produced, the callers as they
     were written against old_text. A call in `callers` that is not one of
     theirs came in from the side that changed the function, written against
@@ -574,6 +639,26 @@ def demo():
         "changed how it builds what it returns: `results[job_id] = (run(payload), waited)` where it had "
         "`results[job_id] = run(payload)`"]), ch
     assert verdict(was, was.replace("= run(payload)", "= (run(payload), 0)"), [test], "drain")[0] == "touched"
+    # Second live run (bench/results/live-contract/second-run/unpacks): the test fills the queue through a
+    # helper in its own file, which puts each of its arguments on the queue it returns.
+    helper = "def make_queue(*items):\n    q = queue.Queue()\n    for item in items:\n        q.put(item)\n    return q\n"
+    test = "def test_two(self):\n    q = make_queue((1, 'a'), (2, 'b'))\n    self.assertEqual(drain(q), {1: 'A', 2: 'B'})\n"
+    v, ch = verdict(was, now, [test], "drain", [helper])
+    assert (v, [c["text"] for c in ch][:1]) == ("changed", ["now unpacks what it reads from `q` into 3 values, not 2"]), ch
+    assert verdict(was, now, [test.replace("'a')", "'a', 0.0)").replace("'b')", "'b', 0.0)")], "drain", [helper])[0] == "touched"
+    assert verdict(was, now, [test], "drain")[0] == "touched"  # the helper is not in the file
+    assert verdict(was, now, [test], "drain", [helper, helper.replace("q.put(item)", "q.put(item[0])")])[0] == "touched"  # two of them
+    for other in ("def make_queue(*items):\n    q = queue.Queue()\n    return q\n",  # puts nothing
+                  helper.replace("q.put(item)", "q.put((item, 0))"),  # puts something else
+                  helper.replace("q.put(item)", "q.put(item)\n        q.get()"),  # takes them off again
+                  helper.replace("    return q", "    q = queue.Queue()\n    return q"),  # returns another queue
+                  helper.replace("queue.Queue()", "JobQueue()"),  # its own put() could store something else
+                  helper.replace("def make", "@fixture\ndef make")):  # a decorator could return anything
+        assert verdict(was, now, [test], "drain", [other])[0] == "touched", other
+    for other, call in (("def make_queue(job):\n    q = queue.Queue()\n    q.put(job)\n    return q\n", "make_queue((1, 'a'))"),
+                        ("def make_queue(*jobs):\n    return list(jobs)\n", "make_queue((1, 'a'))"),
+                        ("def make_queue(*jobs):\n    return [*jobs]\n", "make_queue((1, 'a'))")):
+        assert verdict(was, now, [f"def t():\n    assert drain({call}) == {{1: 'A'}}\n"], "drain", [other])[0] == "changed", other
     # cosmos-rl #707 against #709: shutdown now calls self.release_packers(); the
     # test calls it through the class on a SimpleNamespace built by a helper, without one
     was = "def shutdown(self):\n    self.signal.set()\n    self.unregister()\n"
