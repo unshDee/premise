@@ -46,22 +46,28 @@ into and asks whether Premise's check names the call that broke.
 
 | Outcome | Cases | Which |
 | --- | --- | --- |
-| Flagged the call that broke | 10 of 12 | [vllm #63711](https://github.com/vllm-project/vllm/pull/63711) (parameter removed), [vllm #61798](https://github.com/vllm-project/vllm/pull/61798) (three classes removed), [weave #7021](https://github.com/wandb/weave/pull/7021) (helper moved), [RekAI #16](https://github.com/shizukutanaka/RekAI/pull/16) (argument added to a method), [abicheck #1903](https://github.com/abicheck/abicheck/pull/1903) (function removed), [hermes-plugin-plow #135](https://github.com/plow-pbc/hermes-plugin-plow/pull/135) (argument added), [SkyRL #610](https://github.com/NovaSky-AI/SkyRL/pull/610) (class removed), [jentic-one #1742](https://github.com/jentic/jentic-one/pull/1742) (parameter removed by #1746), [NeMo RL #3391](https://github.com/NVIDIA-NeMo/RL/pull/3391) (a test asserts on a mock the arguments `setup` used to pass), [LitServe #758](https://github.com/Lightning-AI/LitServe/pull/758) (a test puts 4-item tuples into a queue that `prefill` now unpacks into 5) |
-| Missed | 2 of 12 | [cosmos-rl #709](https://github.com/nvidia-cosmos/cosmos-rl/pull/709) (a test's stub object lacks an attribute the method now uses; the stub is built in a helper the check does not read), [inference-perf #629](https://github.com/kubernetes-sigs/inference-perf/pull/629) (a test compares a returned list, on an object whose class is chosen at run time) |
+| Flagged the call that broke | 11 of 12 | [vllm #63711](https://github.com/vllm-project/vllm/pull/63711) (parameter removed), [vllm #61798](https://github.com/vllm-project/vllm/pull/61798) (three classes removed), [weave #7021](https://github.com/wandb/weave/pull/7021) (helper moved), [RekAI #16](https://github.com/shizukutanaka/RekAI/pull/16) (argument added to a method), [abicheck #1903](https://github.com/abicheck/abicheck/pull/1903) (function removed), [hermes-plugin-plow #135](https://github.com/plow-pbc/hermes-plugin-plow/pull/135) (argument added), [SkyRL #610](https://github.com/NovaSky-AI/SkyRL/pull/610) (class removed), [jentic-one #1742](https://github.com/jentic/jentic-one/pull/1742) (parameter removed by #1746), [NeMo RL #3391](https://github.com/NVIDIA-NeMo/RL/pull/3391) (a test asserts on a mock the arguments `setup` used to pass), [LitServe #758](https://github.com/Lightning-AI/LitServe/pull/758) (a test puts 4-item tuples into a queue that `prefill` now unpacks into 5), [cosmos-rl #709](https://github.com/nvidia-cosmos/cosmos-rl/pull/709) (a test calls `handle_shutdown` on a `SimpleNamespace`, built in a helper, that lacks an attribute the method now reads) |
+| Missed | 1 of 12 | [inference-perf #629](https://github.com/kubernetes-sigs/inference-perf/pull/629) (a test compares a returned list, on an object whose class is chosen at run time) |
 
-Eight of the ten it catches are changes to how a function is called or
-whether it exists. The other two are changes in what a function does that the
+Eight of the eleven it catches are changes to how a function is called or
+whether it exists. The other three are changes in what a function does that the
 caller's code visibly depends on. On NeMo RL, `setup` now passes `tokenizer`
 to `spinup_nemo_gym_actor`, and the PR's test asserts the old arguments on a
 mock of it. On LitServe, `prefill` now unpacks 5 values from its queue, and
-the PR's test puts 4-item tuples in it. I wrote the two contract parts that
-name these after reading these two cases, so 10 of 12 is not a blind test.
-The run below on PRs I did not pick is the check that those parts do not
-raise false alarms. The two misses need code the check does not read: a
-helper that builds the stub, and the class a call reaches at run time.
+the PR's test puts 4-item tuples in it. On cosmos-rl, `handle_shutdown` now
+calls `self._shutdown_payload_data_packers()`, and the PR's test calls it
+through the class on a `SimpleNamespace` that its helper `_worker` builds
+without one. I wrote the three contract parts that name these after reading
+these three cases, so 11 of 12 is not a blind test. The run below on PRs I
+did not pick is the check that those parts do not raise false alarms. The
+miss needs the class a call reaches at run time: the test calls
+`get_supported_apis()` on an object whose class is named by a dataclass
+field, held in a class attribute that a subclass in another file sets.
+Following that would be a rule written for this one case. The returned list
+is also not a literal, which is all the contract reads from a return.
 jentic-one was listed with the wrong partner PR until I read the fix's own
 description: #1742 broke against #1746, which removed the `session` parameter
-of `run_execution`. In five of the ten, the PR that changed the function
+of `run_execution`. In five of the eleven, the PR that changed the function
 merged last, so the check has to run in both directions. On vllm #63711 the
 replay also raises two false `broken` flags, for calls that git's merge
 resolved on its own, and on NeMo RL #3391 one more for the same reason
@@ -73,7 +79,7 @@ version of `setup`; the merged `setup` passes it).
 neo4j-graphrag-python, flask, paperless-ngx, pydantic-ai, pydantic, pytest,
 mypy, scikit-learn), asks how often the check would interrupt an agent on
 ordinary work. Of the 1,950 PRs, 583 added Python and had a base that moved
-after the PR last synced with it. The two contract parts named nothing on
+after the PR last synced with it. The three contract parts named nothing on
 any of them. The check raised one notice in all: a `broken` call on
 [pydantic-ai #14700](https://github.com/pydantic/pydantic-ai/pull/14700),
 which came from the replay now counting a function with nested definitions
@@ -85,8 +91,8 @@ The per-PR rows are not committed; the script writes them again.
 
 **2. Real agents, with and without.** [`bench/agents.py`](../bench/agents.py)
 takes the seven cases the check caught when this test was run (16 November
-2026), before jentic-one, NeMo RL and LitServe were caught; it has not been run
-on those three. The agent's branch holds the PR as it really
+2026), before jentic-one, NeMo RL, LitServe and cosmos-rl were caught; it has
+not been run on those four. The agent's branch holds the PR as it really
 merged and main holds the base it merged into, so in three cases (abicheck,
 hermes, SkyRL) the agent is the function's author and gets the other
 direction's briefing. The agent (Claude Sonnet, file tools only) gets one
@@ -665,7 +671,7 @@ session's agent. `premise blame` shows prompts to a person.
 It says nothing when:
 
 - the contract changed in a part no caller visibly uses, or the change is
-  body-only and is not one of the two body changes graded in
+  body-only and is not one of the three body changes graded in
   [How it works](#how-it-works), step 4
 - nobody on another branch rests on the function
 - the other branch has since rewritten its caller, or has been deleted
@@ -1085,7 +1091,10 @@ Limits:
    passes different arguments to a function it calls, and the caller's test
    asserts the old arguments on a mock of that function; or it unpacks a
    different number of values from what it reads out of a parameter, and the
-   caller fills that parameter with tuples of the old length. Both are
+   caller fills that parameter with tuples of the old length; or it now reads
+   an attribute from a parameter, and the caller passes that parameter a
+   `SimpleNamespace` that lists its attributes without it, built in the caller
+   or in a function in the same file that the caller calls. All three are
    briefed; only `broken` fails the check.
    Other changes are listed as `changed elsewhere` or `touched` and do not
    interrupt the agent. A contract is what a parser can read, not behaviour.
@@ -1485,14 +1494,19 @@ not be the session that made the edits.
   repository root, and in `src/`. Installed packages are ignored.
 - The contract covers how a function is called and the literals and errors
   visible in its own body. A change in what it computes, in the shape of what
-  it returns, or in an error raised further down is not named. Two body
+  it returns, or in an error raised further down is not named. Three body
   changes are named only when a caller visibly depends on them: the arguments
   the function passes to a function it calls, when a test asserts the old ones
   on a mock of that function, and how many values it unpacks from what it
   reads out of a parameter, when the caller fills that parameter with tuples
-  of the old length. Tuples put there by a helper the caller calls are not
-  read, and neither is an attribute the function now reads from an object the
-  caller builds.
+  of the old length, and an attribute it now reads from a parameter, when the
+  caller passes a `SimpleNamespace` that lacks it. Tuples put there by a
+  helper the caller calls are not read. An attribute read is named only for a
+  `SimpleNamespace` whose attributes the caller, or a function in the same
+  file, lists in full; a stub handed to another function, a `MagicMock` or
+  any other object is not read. `premise check` does not look for it in the
+  other direction (callers on the base) or in the warning before either
+  branch is merged.
 - The check works in both directions: it tells the branch whose calls went
   stale, and the branch that changed a function the base has since gained
   callers of. The second direction has these limits:

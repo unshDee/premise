@@ -181,10 +181,10 @@ Sonnet). The table shows whether the code worked after the merge.
 | Only which name changed | 14 of 21 | 4 | 3 | $0.23 |
 | Premise's briefing | 16 of 21 | 5 | 0 | $0.12 |
 
-Replaying twelve real cases, the check flagged the call that broke in 10 of 12.
-Two of the ten are caught by contract parts I wrote after reading those cases,
-so this is not a blind test; on 1,950 other merged PRs those parts raised no
-notice. The agent test above used seven of the ten. These numbers are too few
+Replaying twelve real cases, the check flagged the call that broke in 11 of 12.
+Three of the eleven are caught by contract parts I wrote after reading those
+cases, so this is not a blind test; on 1,950 other merged PRs those parts raised
+no notice. The agent test above used seven of the eleven. These numbers are too few
 to rank the briefing against a plain notice:
 [method and limits](https://premise.anshdawda.me/docs#does-it-help).
 

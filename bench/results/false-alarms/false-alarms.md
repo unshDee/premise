@@ -63,3 +63,23 @@ findings by verdict: {'unknown': 49, 'touched': 65, 'broken': 1}
 calls in new code (builtins excluded): 40964, resolved to a function in the repository: 16174 (39%)
 control: format-only changes are never briefed by construction (contracts are read from the syntax tree)
 ```
+
+## 30 November 2026: a third contract part
+
+Two more runs of `bench/false_alarms.py` on the same lists, from fresh clones,
+side by side: at e8fcca3, and at f3304ab, which adds a third contract part (an
+attribute a function now reads from a parameter, named when a caller passes a
+`SimpleNamespace` that lacks it) and reads same-file helpers that build such a
+stub. Both runs print the same summary: 1,950 PRs, 583 usable, 1 notice
+(`broken`, pydantic-ai #14700, as above), and no row holds a "now reads"
+notice. So the third part named nothing on these PRs.
+
+```
+repositories: 13   PRs looked at: 1950
+status: {'base-unmoved': 499, 'usable': 583, 'no-python': 867, 'no-commits': 1}
+usable PRs (Python added, base moved since last sync): 583
+  base changed a function the PR calls (any verdict): 49 (8.4%)
+  briefed (broken or changed):                        1 (0.2%)
+findings by verdict: {'unknown': 49, 'touched': 65, 'broken': 1}
+calls in new code (builtins excluded): 40964, resolved to a function in the repository: 16174 (39%)
+```
