@@ -572,6 +572,27 @@ assert demo.git("merge", "--no-edit", "a", cwd=repo).returncode == 0
 said = json.loads(b.stop()[1].stdout)["reason"]
 assert "    test_refunds.py (TestRefund.test_refund)\n" in said and "TestRefund," not in said, said
 
+# The miss of the second live run (bench/results/live-contract/second-run/unpacks): B's test fills the queue
+# through make_queue(*items), a helper in its own file that puts each argument on the queue it returns, and
+# A's drain() now unpacks 3 values. A is warned right after its edit (the helper is read through the test's
+# CALLS edge), and once B's test has landed on main, `premise check` on A names it in the other direction.
+JOBS = ("def drain(q):\n    out = {}\n    while not q.empty():\n        job_id, payload = q.get()\n"
+        "        out[job_id] = payload.upper()\n    return out\n")
+repo, store = scenario("unpacks-helper", {"jobs.py": JOBS})
+b, a = (demo.Session(demo.worktree(repo, x), f"s-{x}", store) for x in "ba")
+b.write("test_jobs.py", "import queue\n\nfrom jobs import drain\n\n\ndef make_queue(*items):\n    q = queue.Queue()\n"
+                        "    for item in items:\n        q.put(item)\n    return q\n\n\nclass TestDrain:\n"
+                        "    def test_two(self):\n        q = make_queue((1, 'a'), (2, 'b'))\n"
+                        "        assert drain(q) == {1: 'A', 2: 'B'}\n")
+UNPACK = "now unpacks what it reads from `q` into 3 values, not 2"
+said = warned(a.edit("jobs.py", "job_id, payload = q.get()", "job_id, payload, queued_at = q.get()"))
+assert "    test_jobs.py (TestDrain.test_two)\n" in said and UNPACK in said, said
+demo.commit(b.cwd, "b")
+assert demo.git("merge", "--no-edit", "b", cwd=repo).returncode == 0
+result = check.check(a.cwd)
+assert [(f["caller_file"], f["caller"], f["verdict"], f["changes"]) for f in result["breaks"]] \
+    == [("test_jobs.py", "TestDrain.test_two", "changed", [UNPACK])], result["breaks"]
+
 # Both branches change the same function, a few lines apart, before either is merged. A is told right
 # after its edit, with the function as git would merge it; told once; told again once B's version
 # changes. B, whose edit came first, is told at the end of its turn, once. `premise check` lists it and still exits 0.
