@@ -7,6 +7,7 @@ behaves the same; Premise only reports changes it can name.
     python -m premise.contract      runs the self-check
 """
 import ast
+import copy
 import textwrap
 
 NESTED = (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef, ast.Lambda)
@@ -39,6 +40,18 @@ def _lit(e):
     if isinstance(e, (ast.List, ast.Tuple, ast.Dict)) and not getattr(e, "elts", getattr(e, "keys", None)):
         return ast.unparse(e)
     return None
+
+
+def _bare(n):
+    """Statement `n` as source with the arguments of the calls in it left out (not
+    those of a statement that is itself a call, `out.append(v)`): the shape of a
+    value, not what it was built from, which `passes` names."""
+    n = copy.deepcopy(n)
+    top = n.value if isinstance(n, ast.Expr) else None
+    for c in ast.walk(n):
+        if isinstance(c, ast.Call) and c is not top:
+            c.args, c.keywords = [], []
+    return ast.unparse(n)
 
 
 def _leaf(e):
@@ -119,7 +132,7 @@ def of(text):
             "vararg": bool(a.vararg), "kwarg": bool(a.kwarg), "generator": gen,
             "passes": passes, "unpacks": unpacks, "self": bound,
             "reads": _reads(own, params | ({"self"} if bound else set())),
-            "shape": ast.dump(fn)}
+            "shape": ast.dump(fn), "own": own}
 
 
 def _reads(own, params):
@@ -211,6 +224,41 @@ def reads(old, new):
     return [{"part": "reads", "name": p, "attr": x, "change": "added", "self": new["self"],
              "index": new["params"].index(p) if p in new["params"] else None, "text": f"now reads `{p}.{x}`"}
             for p in sorted(new["reads"]) for x in sorted(new["reads"][p] - old["reads"].get(p, set()))]
+
+
+def _built(own):
+    """{shape (_bare): source} of what a function whose body nodes are `own`
+    returns beyond literals: each returned expression, and for a returned name
+    the statements that build it (`out = {}`, `out[k] = v`, `out.append(v)`).
+    ponytail: one name deep; `return {"w": packed}` does not follow `packed`."""
+    rets = [n.value for n in own if isinstance(n, ast.Return) and n.value is not None and _lit(n.value) is None]
+    names = {v.id for v in rets if isinstance(v, ast.Name)}
+    root = lambda t: root(t.value) if isinstance(t, (ast.Subscript, ast.Attribute)) else getattr(t, "id", None)
+    return {_bare(n): ast.unparse(n) for n in [ast.Return(v) for v in rets] + [n for n in own if (
+        isinstance(n, (ast.Assign, ast.AugAssign, ast.AnnAssign)) and n.value is not None
+        and any(root(t) in names for t in getattr(n, "targets", [getattr(n, "target", None)]))
+        or isinstance(n, ast.Expr) and isinstance(n.value, ast.Call) and isinstance(n.value.func, ast.Attribute)
+        and root(n.value.func.value) in names)]}
+
+
+def returned(old, new):
+    """The change in what the function returns that diff() does not name (it
+    names returned literals only): a returned expression, or a statement that
+    builds a returned name, that is new or gone. Never a reason to tell a
+    caller on its own: verdict() adds it to the changes of a `changed`
+    verdict, which is already told, so the agent hears the whole change to
+    that function. Not to a `broken` one, whose call no longer fits and which
+    shows both signatures.
+    ponytail: at most three statements each way, each cut at 100 characters."""
+    was, now = _built(old["own"]), _built(new["own"])
+    gained, lost = sorted(now[k] for k in now.keys() - was.keys()), sorted(was[k] for k in was.keys() - now.keys())
+
+    def code(xs):
+        return " and ".join(f"`{x if len(x) <= 100 else x[:97] + '...'}`" for x in xs[:3]) + " and more" * (len(xs) > 3)
+    text = (f"{code(gained)} where it had {code(lost)}" if gained and lost
+            else f"now also {code(gained)}" if gained else f"no longer {code(lost)}")
+    return [{"part": "built", "name": "", "change": "changed",
+             "text": "changed how it builds what it returns: " + text}] if gained or lost else []
 
 
 def _calls(tree, leaf):
@@ -445,8 +493,8 @@ def verdict(old_text, new_text, callers, leaf, helpers=(), written=None):
         seen.setdefault(n.name, set()).add(ast.dump(n))
     defs = {n.name: n for n in found if len(seen[n.name]) == 1}
     hit = [ch for ch in changes + deps(old, new) + reads(old, new) if any(uses(t, leaf, ch, defs) for t in trees)]
-    if hit:
-        return "changed", hit
+    if hit:  # told: also say what changed in what it returns, which no caller is graded on
+        return "changed", hit + returned(old, new)
     return ("changed elsewhere", changes) if changes else ("touched", [])
 
 
@@ -513,6 +561,19 @@ def demo():
     assert verdict(was, now, [fills.replace("'Hello')", "'Hello', {})")], "prefill")[0] == "touched"
     assert verdict(was, now, ["async def f(q):\n    await loop.prefill([], api, q=q)\n"], "prefill")[0] == "touched"
     assert verdict(was, now, ["def f(api):\n    loop.prefill([(0, 'u', 1.0, 'x')], api, [])\n"], "prefill")[0] == "touched"  # 4-tuples, other parameter
+    # Live run (bench/results/live-contract/unpacks): drain() unpacks 3 values and now returns pairs. The
+    # notice for the unpacking also names the change in what it returns; that change alone tells no one.
+    was = ("def drain(q):\n    results = {}\n    while not q.empty():\n        job_id, payload = q.get()\n"
+           "        results[job_id] = run(payload)\n    return results\n")
+    now = was.replace("payload = q.get()\n", "payload, queued_at = q.get()\n        waited = time.time() - queued_at\n") \
+        .replace("= run(payload)", "= (run(payload), waited)")
+    test = "def test_two_jobs(self):\n    q = Queue()\n    q.put((1, 'a'))\n    self.assertEqual(drain(q), {1: 'A'})\n"
+    v, ch = verdict(was, now, [test], "drain")
+    assert (v, [c["text"] for c in ch]) == ("changed", [
+        "now unpacks what it reads from `q` into 3 values, not 2",
+        "changed how it builds what it returns: `results[job_id] = (run(payload), waited)` where it had "
+        "`results[job_id] = run(payload)`"]), ch
+    assert verdict(was, was.replace("= run(payload)", "= (run(payload), 0)"), [test], "drain")[0] == "touched"
     # cosmos-rl #707 against #709: shutdown now calls self.release_packers(); the
     # test calls it through the class on a SimpleNamespace built by a helper, without one
     was = "def shutdown(self):\n    self.signal.set()\n    self.unregister()\n"
