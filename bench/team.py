@@ -86,13 +86,75 @@ def same_name(run):
         again = team.team(stores[1], url, "feature")   # the same branch from the same clone again: one branch
         branches = team.ask(url, "MATCH (t:ToolCall) RETURN DISTINCT t.branch AS b ORDER BY b", {})
     assert first["relies"] == first["relied_on"] == [], first
-    assert [(r["function"], r["file"], r["branch"], r["change"]) for r in told["relies"]] == [
-        ("convert_weights", "width_log.py", "feature in another clone", "signature")], told
-    assert "was changed on branch feature in another clone (its parameters changed); width_log.py here" in team.render(told, "feature")
+    assert [(r["function"], r["file"], r["name"], r["branch"], r["verdict"]) for r in told["relies"]] == [
+        ("convert_weights", "width_log.py", "log_width", "feature in another clone", "broken")], told
+    assert "Premise: branch feature in another clone changed kernels.py#convert_weights." in team.render(told, "feature")
+    assert "  on branch feature (this branch):\n    width_log.py (log_width)" in team.render(told, "feature")
     assert again["relies"] == told["relies"] and '"created":0' in json.dumps(again["pushed"]).replace(" ", ""), again
     ids = [team.clone_id(s) for s in stores]
     assert ids[0] != ids[1] and [r["b"] for r in branches] == sorted(f"feature@{i}" for i in ids), branches
     print("two clones, both on branch feature: clone 2's agent is told about clone 1's change")
+
+
+LIB = ("def scale(x, factor=2, offset=0):\n    return x * factor + offset\n\n\n"
+       "def drain(q):\n    rid, x = q.get()\n    return x\n")
+USE = "from lib import scale\n\n\ndef grow(x):\n    return scale(x, 3)\n\n\ndef shift(x):\n    return scale(x, offset=1)\n"
+TEST = ("from queue import Queue\n\nfrom lib import drain\n\n\nclass TestDrain:\n    def test_drain(self):\n"
+        "        q = Queue()\n        q.put((0, 'hi'))\n        assert drain(q) == 'hi'\n")
+WORKER = "class Worker:\n    def shutdown(self):\n        self.signal.set()\n"
+STUB = ("from types import SimpleNamespace\nfrom threading import Event\n\nfrom worker import Worker\n\n\n"
+        "class TestShutdown:\n    @staticmethod\n    def _worker():\n        return SimpleNamespace(signal=Event())\n\n"
+        "    def test_sets_signal(self):\n        w = self._worker()\n        Worker.shutdown(w)\n        assert w.signal.is_set()\n")
+
+
+def graded(run):
+    """Each caller graded as `premise check` grades it, from the texts on the shared graph. Machine 1
+    removes scale()'s `offset`, makes drain() unpack 3 values and Worker.shutdown() call self.release();
+    machine 2 wrote grow(), which still fits scale(), shift(), which passes `offset`, a test method that
+    puts 2-tuples in drain()'s queue, and one that calls shutdown() on a SimpleNamespace, built by a
+    helper in its class, without `release`. Then machine 1 gives scale() a required `unit`, and grow()
+    stops fitting."""
+    run.mkdir()
+    repo, _ = new_repo(run, {"lib.py": LIB, "worker.py": WORKER})
+    one, two = run / "machine-1-store", run / "machine-2-store"
+    b = Session(worktree(repo, "b"), "sess-b", two)
+    b.read("lib.py")
+    b.write("use.py", USE)
+    b.write("test_drain.py", TEST)
+    b.write("test_worker.py", STUB)
+    a = Session(worktree(repo, "a"), "sess-a", one)
+    a.read("lib.py")
+    a.edit("lib.py", "def scale(x, factor=2, offset=0):\n    return x * factor + offset",
+           "def scale(x, factor=2):\n    return x * factor")
+    a.edit("lib.py", "rid, x = q.get()", "rid, x, headers = q.get()")
+    a.read("worker.py")
+    a.edit("worker.py", "        self.signal.set()", "        self.release()\n        self.signal.set()")
+    said = lambda s: (lambda out: json.loads(out)["reason"] if out.strip() else "")(s.stop()[1].stdout)  # noqa: E731
+    with serve(run / "shared") as url:
+        os.environ["PREMISE_TEAM"] = url
+        assert said(a) == ""
+        hook_b, hook_a = said(b), said(a)
+        listed = team.render(team.team(two, url, "b"), "b")
+        a.edit("lib.py", "def scale(x, factor=2):", "def scale(x, factor=2, *, unit):")
+        later_a, later_b, again = said(a), said(b), said(b)
+        del os.environ["PREMISE_TEAM"]
+    # shift() breaks and is told with what changed; grow() still fits scale() and is not told.
+    for hook, where in ((hook_b, "on branch b (this branch):"), (hook_a, "on branch b:")):
+        assert f"  scale() no longer takes `offset`\n  {where}\n    use.py (shift)\n\n" in hook, hook
+        assert "grow" not in hook, hook
+        # Body changes a caller visibly depends on: told as `changed`, each test method named, its class not.
+        assert f"  drain() now unpacks what it reads from `q` into 3 values, not 2\n  {where}\n" \
+               "    test_drain.py (TestDrain.test_drain)\n" in hook and "(TestDrain)" not in hook, hook
+        assert f"  shutdown() now reads `self.release`\n  {where}\n    test_worker.py (TestShutdown.test_sets_signal)\n" \
+               in hook and "(TestShutdown)" not in hook, hook
+    assert "  use.py (grow) here calls scale() in lib.py, changed on branch a\n" in listed, listed
+    # grow() fit; after machine 1's next change it does not, and it is told then. The others are not told again.
+    for hook, where in ((later_a, "on branch b:"), (later_b, "on branch b (this branch):")):
+        assert "now requires `unit`" in hook and f"  {where}\n    use.py (grow)\n\n" in hook, hook
+        assert "shift" not in hook and "drain" not in hook and "shutdown" not in hook, hook
+    assert again == "", again
+    print("graded callers: shift() and the two test methods are told, their classes not named, and grow() only once "
+          "it stops fitting")
 
 
 def main():
@@ -141,8 +203,13 @@ def main():
         del os.environ["PREMISE_TEAM_SEND_PROMPTS"], os.environ["PREMISE_TEAM"]
 
     assert first == "" and repeat == "", (first, repeat)
-    assert "convert_weights() in kernels.py was changed on branch a (its parameters changed); cpu.py here" in hook_b, hook_b
-    assert "width_log.py on branch b still uses the old version" in hook_a, hook_a
+    # Each caller is graded with the contract code `premise check` uses, and named by file and function.
+    assert "Premise: branch a changed kernels.py#convert_weights. Recorded edits on 1 other branch" in hook_b and \
+        "  convert_weights() no longer takes `input_dtype`\n  on branch b (this branch):\n    cpu.py (serve_on_cpu)\n" \
+        "    width_log.py (log_width)\n" in hook_b, hook_b
+    assert "Premise: this branch changed kernels.py#convert_weights. Recorded edits on 1 other branch" in hook_a and \
+        "  convert_weights() no longer takes `input_dtype`\n  on branch b:\n    cpu.py (serve_on_cpu)\n" \
+        "    width_log.py (log_width)\n" in hook_a, hook_a
     # The function both changed: each agent is told, with the function as git would merge it, and only as that.
     for hook, other in ((hook_b, "a"), (hook_a, "b")):
         assert f"Premise: branch {other} has also changed plan() in plan.py since you both started from the same version.\n" \
@@ -167,6 +234,7 @@ def main():
     print("the second push from machine 1 created nothing")
     print("no prompt text reached the shared graph until PREMISE_TEAM_SEND_PROMPTS=1")
     same_name(run / "same-name")
+    graded(run / "graded")
     try:  # a Bolt address is refused before anything is sent, with the address to use instead
         team.team(one, "neo4j+s://abcd1234.databases.neo4j.io", "a")
         raise AssertionError("a Bolt address was accepted")
