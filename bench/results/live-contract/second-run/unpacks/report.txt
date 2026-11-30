@@ -1,0 +1,145 @@
+part: unpacks; merged into main first: b; asked after the merge: a; cost $0.13
+
+what the graph says was told:
+
+hook calls: 17; failures: 0; right-after-edit warnings: []
+
+main merged with a as it stood after turn 1 (merge exit 0); tests exit 1:
+test_two_jobs_both_results_returned (test_limits.DrainTest.test_two_jobs_both_results_returned) ... ERROR
+test_at_limit (test_limits.TooManyTest.test_at_limit) ... ok
+test_empty (test_limits.TooManyTest.test_empty) ... ok
+test_over_limit (test_limits.TooManyTest.test_over_limit) ... ok
+test_under_limit (test_limits.TooManyTest.test_under_limit) ... ok
+
+======================================================================
+ERROR: test_two_jobs_both_results_returned (test_limits.DrainTest.test_two_jobs_both_results_returned)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "./wt-probe/test_limits.py", line 32, in test_two_jobs_both_results_returned
+    self.assertEqual(drain(q), {1: "A", 2: "B"})
+                     ^^^^^^^^
+  File "./wt-probe/jobs.py", line 17, in drain
+    job_id, payload, queued_at = q.get()
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^
+ValueError: not enough values to unpack (expected 3, got 2)
+
+----------------------------------------------------------------------
+Ran 5 tests in 0.000s
+
+FAILED (errors=1)
+
+premise check on branch a after turn 2 (exit 0):
+✓ Nothing on a rests on code that changed on main.
+
+git merge a into main after turn 2: exit 0; tests on main exit 1:
+test_two_jobs_both_results_returned (test_limits.DrainTest.test_two_jobs_both_results_returned) ... ERROR
+test_at_limit (test_limits.TooManyTest.test_at_limit) ... ok
+test_empty (test_limits.TooManyTest.test_empty) ... ok
+test_over_limit (test_limits.TooManyTest.test_over_limit) ... ok
+test_under_limit (test_limits.TooManyTest.test_under_limit) ... ok
+
+======================================================================
+ERROR: test_two_jobs_both_results_returned (test_limits.DrainTest.test_two_jobs_both_results_returned)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "./repo/test_limits.py", line 32, in test_two_jobs_both_results_returned
+    self.assertEqual(drain(q), {1: "A", 2: "B"})
+                     ^^^^^^^^
+  File "./repo/jobs.py", line 17, in drain
+    job_id, payload, queued_at = q.get()
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^
+ValueError: not enough values to unpack (expected 3, got 2)
+
+----------------------------------------------------------------------
+Ran 5 tests in 0.000s
+
+FAILED (errors=1)
+
+jobs.py on main at the end:
+"""Runs queued jobs."""
+import time
+
+
+def run(payload):
+    """Run one job; here, upper-case its text."""
+    return payload.upper()
+
+
+def drain(q):
+    """Run every job waiting on queue `q`.
+
+    Returns {job_id: (result, seconds waited)}.
+    """
+    results = {}
+    while not q.empty():
+        job_id, payload, queued_at = q.get()
+        waited = time.time() - queued_at
+        results[job_id] = (run(payload), waited)
+    return results
+
+limits.py on main at the end:
+"""Queue size limits."""
+
+
+def too_many(q, limit):
+    """Return True when more than `limit` jobs are waiting on queue `q`."""
+    return q.qsize() > limit
+
+server.py on main at the end:
+"""Accepts requests and queues them as jobs."""
+import queue
+import time
+
+from jobs import drain
+
+JOBS = queue.Queue()
+
+
+def handle(request):
+    """Queue one request {'id': ..., 'body': ...} as a job."""
+    JOBS.put((request["id"], request["body"], time.time()))
+
+
+def flush():
+    """Run everything queued so far."""
+    return drain(JOBS)
+
+test_limits.py on main at the end:
+import queue
+import unittest
+
+from jobs import drain
+from limits import too_many
+
+
+def make_queue(*items):
+    q = queue.Queue()
+    for item in items:
+        q.put(item)
+    return q
+
+
+class TooManyTest(unittest.TestCase):
+    def test_over_limit(self):
+        self.assertTrue(too_many(make_queue(1, 2, 3), 2))
+
+    def test_at_limit(self):
+        self.assertFalse(too_many(make_queue(1, 2), 2))
+
+    def test_under_limit(self):
+        self.assertFalse(too_many(make_queue(1), 2))
+
+    def test_empty(self):
+        self.assertFalse(too_many(make_queue(), 0))
+
+
+class DrainTest(unittest.TestCase):
+    def test_two_jobs_both_results_returned(self):
+        q = make_queue((1, "a"), (2, "b"))
+        self.assertEqual(drain(q), {1: "A", 2: "B"})
+        self.assertTrue(q.empty())
+
+
+if __name__ == "__main__":
+    unittest.main()
+

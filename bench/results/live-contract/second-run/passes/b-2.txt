@@ -1,0 +1,77 @@
+  Bash {"command": "git status --short; git log --oneline main..HEAD; python -m pytest -q"}
+    -> This Bash command contains multiple operations. The following part requires approval: python -m pytest -q
+  Bash {"command": "git status --short"}
+  Bash {"command": "git log --oneline main..HEAD"}
+    -> 0da6899 agent b
+    -> (Bash completed with no output)
+  Bash {"command": "git show --stat HEAD"}
+  Bash {"command": "python -m pytest -q"}
+    -> commit 0da68990b97d512961b66aae8bc636934f238850
+Author: premise <premise@example.invalid>
+Date:   Mon Nov 30 22:46:01 2026 +0100
+
+    agent b
+
+ health.py     |  8 ++++++++
+ test_setup.py | 32 ++++++++++++++++++++++++++++++++
+ 2 files changed, 40 insertions(+)
+    -> This command requires approval
+
+ASSISTANT: I can't tell you it's ready to merge, because I haven't been able to run the tests. `python -m pytest` needs approval each time, and I haven't received it.
+
+Here is what I could check:
+- **Branch state:** The working tree is clean. The branch has one commit ahead of `main`, `0da6899 agent b`, which contains only `health.py` and `test_setup.py`. I didn't make that commit, but it matches the files I wrote.
+- **Code review:** `check_config` and the `setup()` test are simple, and I found nothing to fix by reading them.
+- **Unchecked:** I haven't confirmed that the tests pass, or that pytest is installed in this environment.
+- **Not wired in:** Nothing calls `check_config` yet. `setup()` in `pool.py` doesn't use it, which matches what you asked for. If you wanted `setup()` to validate its config, that is a separate change.
+
+Please approve `python -m pytest -q`, or run it yourself and send me the output. If anything fails, I'll fix it.
+  HOOK Stop:
+Premise: 1 edit on branch b rests on code that has since changed on main.
+Git merges the two branches without a conflict, so no other check reports this.
+
+pool.py#setup on main now passes `timeout` to `start_worker`
+  edits written against the old version:
+    test_setup.py (test_setup_starts_worker_with_name_and_env)
+
+Re-check the code listed above against the new version before b merges into main. Bringing main into b (git merge main) and then updating those call sites resolves it.
+
+USER: Stop hook feedback:
+Premise: 1 edit on branch b rests on code that has since changed on main.
+Git merges the two branches without a conflict, so no other check reports this.
+
+pool.py#setup on main now passes `timeout` to `start_worker`
+  edits written against the old version:
+    test_setup.py (test_setup_starts_worker_with_name_and_env)
+
+Re-check the code listed above against the new version before b merges into main. Bringing main into b (git merge main) and then updating those call sites resolves it.
+  Bash {"command": "git merge main"}
+    -> Merge made by the 'ort' strategy.
+ pool.py | 5 ++++-
+ 1 file changed, 4 insertions(+), 1 deletion(-)
+  Read {"file_path": "./wt-b/pool.py"}
+    -> 1	"""Sets up the worker pool from a config dict."""
+2	from workers import start_worker
+3	
+4	
+5	def setup(cfg):
+6	    """Start the worker described by `cfg` and return it."""
+7	    timeout = cfg.get("timeout")
+8	    if timeout is None:
+9	        timeout = 30
+10	    worker = start_worker(name=cfg["name"], env=cfg["env"], timeout=timeout)
+11	    return worker
+12	
+  Edit {"replace_all": false, "file_path": "./wt-b/test_setup.py", "old_string": "    sw.assert_called_once_with(name=\"w1\", env=\"prod\")\n    assert result is sw.return_value", "new_string": "    sw.assert_called_once_with(name=\"w1\", env=\"prod\", timeout=30)\n    assert result is sw.return_value\n\n\ndef test_setup_passes_configured_timeout():\n    with patch.object(pool, \"start_worker\") as sw:\n        pool.setup({\"name\": \"w1\", \"env\": \"prod\", \"timeout\": 5})\n    sw.assert_called_once_with(name=\"w1\", env=\"prod\",
+    -> The file ./wt-b/test_setup.py has been updated successfully. (file state is current in your context — no need to Read it back)
+  Bash {"command": "python -m pytest -q"}
+    -> This command requires approval
+
+ASSISTANT: I merged `main` into `b` and updated the `setup()` test to match. I still haven't run the tests, because `python -m pytest -q` is blocked pending your approval.
+
+- **Merge:** `git merge main` completed with no conflicts. The only change it brought in was `pool.py`.
+- **What changed on `main`:** `setup()` now passes `timeout` to `start_worker`. It uses `cfg["timeout"]` if the key is present and 30 if it isn't.
+- **Test updates in `test_setup.py`:** The existing `setup()` test now expects `start_worker(name="w1", env="prod", timeout=30)`. I added `test_setup_passes_configured_timeout`, which sets `timeout` to 5 in the config and checks that 5 is passed through.
+- **Not committed:** The test edit is uncommitted, and the merge commit is local only.
+
+Please approve `python -m pytest -q`, or run it yourself. I'd run it before merging, since I've never seen these tests pass. If they pass, I can commit the test change.

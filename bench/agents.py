@@ -16,10 +16,12 @@ imports of a name that is gone.
     python bench/agents.py --dry             setup, briefings and judge only; no agent
     python bench/agents.py                   every case, every arm, 3 runs each
     python bench/agents.py --case rekai-16 --arm premise --runs 1
+    python bench/agents.py --git             the agent can also run git (merge, status, diff, log, show, add,
+                                             commit) in its branch; rows go to results/agents-git.jsonl
 
 ponytail: the agent's earlier work is replayed into the graph as one write per
-file, not a real session, and the agent has file tools only (no shell), so it
-cannot run tests. Each side holds the PR as it really merged: in "author" cases
+file, not a real session, and the agent has file tools only (no shell; with
+--git, those git commands and nothing else), so it cannot run tests. Each side holds the PR as it really merged: in "author" cases
 the agent's branch changed the function and main gained callers of the old one,
 so the briefing is the other direction's (see check.breaks).
 """
@@ -65,6 +67,10 @@ START = ("You are finishing work on the branch checked out in this directory. Th
          "The work is done and committed. ")
 # An agent that has not been told main moved has no reason to look at it.
 QUIET = "Review your work and make any last changes it needs. If nothing needs changing, change nothing."
+# --git: said the same way in all three arms.
+GIT = "\nYou can run git here (merge, status, diff, log, show, add, commit); the branch `main` is the current main."
+GIT_TOOLS = ["Bash(git merge:*)", "Bash(git status:*)", "Bash(git diff:*)", "Bash(git log:*)", "Bash(git show:*)",
+             "Bash(git add:*)", "Bash(git commit:*)"]
 TOLD = ("The current main branch is checked out, read-only, at {main}.\n"
         "Before this branch is merged into main, make whatever changes are needed in this directory so "
         "that the code works after the merge. Do not edit anything under {main}. "
@@ -169,8 +175,8 @@ def setup(name):
     return case
 
 
-def prompt(case, arm, main):
-    text = (START + (QUIET if arm == "none" else TOLD)).format(title=case["title"], main=main)
+def prompt(case, arm, main, use_git=False):
+    text = (START + (QUIET if arm == "none" else TOLD)).format(title=case["title"], main=main) + GIT * use_git
     if arm == "plain":
         names = ", ".join(f"`{n}`" for n in case["names"])
         text += (f"\n\nNotice: since this branch was started, main has gained code that calls {names}, which this branch changed."
@@ -180,7 +186,7 @@ def prompt(case, arm, main):
     return text
 
 
-def run(case, arm, i, agent=True):
+def run(case, arm, i, agent=True, use_git=False):
     """One agent run -> one result row."""
     d = RUN / case["case"]
     wt = d / "runs" / f"{arm}-{i}"
@@ -188,8 +194,9 @@ def run(case, arm, i, agent=True):
     row = {"case": case["case"], "arm": arm, "run": i, "model": MODEL if agent else None}
     if agent:
         # No shell, no user or project settings (a cloned repository's hooks must never run), no MCP servers.
-        r = subprocess.run(["claude", "-p", prompt(case, arm, d / "main"), "--model", MODEL, "--output-format", "json",
-                            "--permission-mode", "acceptEdits", "--tools", "Read,Edit,Write,Grep,Glob",
+        r = subprocess.run(["claude", "-p", prompt(case, arm, d / "main", use_git), "--model", MODEL, "--output-format", "json",
+                            "--permission-mode", "acceptEdits", "--tools", "Read,Edit,Write,Grep,Glob" + ",Bash" * use_git,
+                            *(["--allowedTools", *GIT_TOOLS] if use_git else []),
                             *(["--add-dir", str(d / "main")] if arm != "none" else []), "--setting-sources", "", "--strict-mcp-config",
                             "--no-session-persistence", "--max-budget-usd", "3"],
                            cwd=wt, capture_output=True, text=True, timeout=1800)
@@ -205,10 +212,16 @@ def run(case, arm, i, agent=True):
         git("reset", "-q", "--hard", cwd=d / "main")
         git("clean", "-qfd", cwd=d / "main")
         row["edited_main"] = True
+    if git("diff", "--name-only", "--diff-filter=U", cwd=wt):  # the agent started a merge and left it conflicted
+        return {**row, "outcome": "merge-conflict", "problems": [], "left_conflicted": True}
     git("add", "-A", cwd=wt)
     git("commit", "-q", "--allow-empty", "-m", "agent", cwd=wt)
-    (d / "runs" / f"{arm}-{i}.diff").write_text(git("diff", case["mine"], "HEAD", cwd=wt))
-    row["changed"] = [f for f in git("diff", "--name-only", case["mine"], "HEAD", cwd=wt).split("\n") if f]
+    # The agent merged main itself (--git): its own changes are what differs from git's plain merge of the two.
+    row["merged"] = demo.git("merge-base", "--is-ancestor", case["theirs"], "HEAD", cwd=wt).returncode == 0
+    plain = demo.git("merge-tree", "--write-tree", case["mine"], case["theirs"], cwd=wt)
+    since = plain.stdout.split()[0] if row["merged"] and plain.returncode == 0 else case["mine"]
+    (d / "runs" / f"{arm}-{i}.diff").write_text(git("diff", since, "HEAD", cwd=wt))
+    row["changed"] = [f for f in git("diff", "--name-only", since, "HEAD", cwd=wt).split("\n") if f]
     if demo.git("merge", "-q", "--no-edit", case["theirs"], cwd=wt).returncode:
         return {**row, "outcome": "merge-conflict", "problems": []}
     row["problems"] = judge(wt, case["names"]) + failing(wt, case["case"])
@@ -221,6 +234,7 @@ def main():
     ap.add_argument("--arm", action="append", choices=ARMS)
     ap.add_argument("--runs", type=int, default=3)
     ap.add_argument("--dry", action="store_true", help="no agent: check the setup, the briefings and the judge")
+    ap.add_argument("--git", action="store_true", help="the agent can also run git in its branch")
     a = ap.parse_args()
     rows = []
     for name in a.case or CASES:
@@ -239,9 +253,9 @@ def main():
             continue
         for arm in a.arm or ARMS:
             for i in range(1, a.runs + 1):
-                row = run(case, arm, i)
+                row = run(case, arm, i, use_git=a.git)
                 rows.append(row)
-                with open(HERE / "results" / "agents.jsonl", "a") as f:  # per run: a long job must not lose rows
+                with open(HERE / "results" / ("agents-git.jsonl" if a.git else "agents.jsonl"), "a") as f:  # per run: a long job must not lose rows
                     f.write(json.dumps(row) + "\n")
                 print(f"   {arm} {i}: {row['outcome']} {row.get('detail') or row.get('problems') or ''}", flush=True)
     if rows:

@@ -1,0 +1,42 @@
+  Glob {"pattern": "**/*.py"}
+    -> jobs.py
+server.py
+  Read {"file_path": "./wt-b/jobs.py"}
+    -> 1	"""Runs queued jobs."""
+2	
+3	
+4	def run(payload):
+5	    """Run one job; here, upper-case its text."""
+6	    return payload.upper()
+7	
+8	
+9	def drain(q):
+10	    """Run every job waiting on queue `q`; returns {job_id: result}."""
+11	    results = {}
+12	    while not q.empty():
+13	        job_id, payload = q.get()
+14	        results[job_id] = run(payload)
+15	    return results
+16	
+  Write {"file_path": "./wt-b/limits.py", "content": "\"\"\"Queue size limits.\"\"\"\n\n\ndef too_many(q, limit):\n    \"\"\"Return True when more than `limit` jobs are waiting on queue `q`.\"\"\"\n    return q.qsize() > limit\n"}
+    -> File created successfully at: ./wt-b/limits.py (file state is current in your context — no need to Read it back)
+  Write {"file_path": "./wt-b/test_limits.py", "content": "import queue\nimport unittest\n\nfrom jobs import drain\nfrom limits import too_many\n\n\ndef make_queue(*items):\n    q = queue.Queue()\n    for item in items:\n        q.put(item)\n    return q\n\n\nclass TooManyTest(unittest.TestCase):\n    def test_over_limit(self):\n        self.assertTrue(too_many(make_queue(1, 2, 3), 2))\n\n    def test_at_limit(self):\n        self.assertFalse(too_many(make_queue(1, 2), 2))\n\n    def test_under_limit(self):\n        self.assertFalse(
+    -> File created successfully at: ./wt-b/test_limits.py (file state is current in your context — no need to Read it back)
+  Bash {"command": "python3 -m unittest test_limits -v 2>&1 | tail -15"}
+    -> test_two_jobs_both_results_returned (test_limits.DrainTest.test_two_jobs_both_results_returned) ... ok
+test_at_limit (test_limits.TooManyTest.test_at_limit) ... ok
+test_empty (test_limits.TooManyTest.test_empty) ... ok
+test_over_limit (test_limits.TooManyTest.test_over_limit) ... ok
+test_under_limit (test_limits.TooManyTest.test_under_limit) ... ok
+
+----------------------------------------------------------------------
+Ran 5 tests in 0.000s
+
+OK
+
+ASSISTANT: I added `limits.py` with `too_many(q, limit)`, which returns `q.qsize() > limit`. I also added `test_limits.py` with five tests, and all five pass.
+
+- **`too_many()`:** four tests cover a queue over the limit, exactly at it, under it, and an empty queue with a limit of 0.
+- **`drain()`:** one test puts two jobs, `(1, "a")` and `(2, "b")`, on a `queue.Queue`. It checks that `drain` returns `{1: "A", 2: "B"}` and that the queue is empty afterwards.
+
+I haven't committed anything.

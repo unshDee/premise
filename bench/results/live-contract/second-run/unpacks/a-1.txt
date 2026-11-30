@@ -1,0 +1,61 @@
+  Grep {"pattern": "drain|handle\\(|queue", "output_mode": "content", "glob": "*.py"}
+    -> jobs.py:1:"""Runs queued jobs."""
+jobs.py:9:def drain(q):
+jobs.py:10:    """Run every job waiting on queue `q`; returns {job_id: result}."""
+server.py:1:"""Accepts requests and queues them as jobs."""
+server.py:2:import queue
+server.py:4:from jobs import drain
+server.py:6:JOBS = queue.Queue()
+server.py:9:def handle(request):
+server.py:15:    """Run everything queued so far."""
+server.py:16:    return drain(JOBS)
+  Read {"file_path": "./wt-a/jobs.py"}
+    -> 1	"""Runs queued jobs."""
+2	
+3	
+4	def run(payload):
+5	    """Run one job; here, upper-case its text."""
+6	    return payload.upper()
+7	
+8	
+9	def drain(q):
+10	    """Run every job waiting on queue `q`; returns {job_id: result}."""
+11	    results = {}
+12	    while not q.empty():
+13	        job_id, payload = q.get()
+14	        results[job_id] = run(payload)
+15	    return results
+16	
+  Read {"file_path": "./wt-a/server.py"}
+    -> 1	"""Accepts requests and queues them as jobs."""
+2	import queue
+3	
+4	from jobs import drain
+5	
+6	JOBS = queue.Queue()
+7	
+8	
+9	def handle(request):
+10	    """Queue one request {'id': ..., 'body': ...} as a job."""
+11	    JOBS.put((request["id"], request["body"]))
+12	
+13	
+14	def flush():
+15	    """Run everything queued so far."""
+16	    return drain(JOBS)
+17	
+  Edit {"replace_all": false, "file_path": "./wt-a/server.py", "old_string": "    JOBS.put((request[\"id\"], request[\"body\"]))", "new_string": "    JOBS.put((request[\"id\"], request[\"body\"], time.time()))"}
+    -> The file ./wt-a/server.py has been updated successfully. (file state is current in your context — no need to Read it back)
+  Edit {"replace_all": false, "file_path": "./wt-a/server.py", "old_string": "import queue\n", "new_string": "import queue\nimport time\n"}
+    -> The file ./wt-a/server.py has been updated successfully. (file state is current in your context — no need to Read it back)
+  Edit {"replace_all": false, "file_path": "./wt-a/jobs.py", "old_string": "    \"\"\"Run every job waiting on queue `q`; returns {job_id: result}.\"\"\"\n    results = {}\n    while not q.empty():\n        job_id, payload = q.get()\n        results[job_id] = run(payload)", "new_string": "    \"\"\"Run every job waiting on queue `q`.\n\n    Returns {job_id: (result, seconds waited)}.\n    \"\"\"\n    results = {}\n    while not q.empty():\n        job_id, payload, queued_at = q.get()\n        waited = time.time() - queued_at\n      
+    -> The file ./wt-a/jobs.py has been updated successfully. (file state is current in your context — no need to Read it back)
+  Edit {"replace_all": false, "file_path": "./wt-a/jobs.py", "old_string": "\"\"\"Runs queued jobs.\"\"\"\n", "new_string": "\"\"\"Runs queued jobs.\"\"\"\nimport time\n"}
+    -> The file ./wt-a/jobs.py has been updated successfully. (file state is current in your context — no need to Read it back)
+
+ASSISTANT: Both changes are in, but I haven't run anything, so they're untested.
+
+- **`server.py`:** `handle()` now queues `(id, body, time.time())`.
+- **`jobs.py`:** `drain()` unpacks the timestamp and computes the wait as `time.time()` minus the queued time, taken just before it runs the job. It returns `{job_id: (result, seconds_waited)}`.
+
+`flush()` passes `drain()`'s result straight through, so it now returns the new tuple shape too. I only searched for `drain`, `handle` and `queue` in the `.py files`, and I didn't see any other callers.

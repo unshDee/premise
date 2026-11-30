@@ -1,0 +1,73 @@
+  Bash {"command": "git status --short; git diff; ls; git log --oneline main..HEAD"}
+  Glob {"pattern": "**/*test*"}
+    -> No files found
+    -> jobs.py
+server.py
+290b9dc agent a
+  Bash {"command": "git show --stat HEAD | head; cat jobs.py server.py; python -c \"\nimport server,time\nserver.handle({'id':1,'body':'hi'});time.sleep(.1);print(server.flush())\""}
+    -> This Bash command contains multiple operations. The following part requires approval: head; cat jobs.py server.py; python -c "
+import server,time
+server.handle({'id':1,'body':'hi'});time.sleep(.1);print(server.flush())"
+  Bash {"command": "git show --stat HEAD"}
+    -> commit 290b9dc8b88935b661c0288a7fff58976e49509e
+Author: premise <premise@example.invalid>
+Date:   Mon Nov 30 22:47:17 2026 +0100
+
+    agent a
+
+ jobs.py   | 11 ++++++++---
+ server.py |  3 ++-
+ 2 files changed, 10 insertions(+), 4 deletions(-)
+  Read {"file_path": "./wt-a/jobs.py"}
+    -> 1	"""Runs queued jobs."""
+2	import time
+3	
+4	
+5	def run(payload):
+6	    """Run one job; here, upper-case its text."""
+7	    return payload.upper()
+8	
+9	
+10	def drain(q):
+11	    """Run every job waiting on queue `q`.
+12	
+13	    Returns {job_id: (result, seconds waited)}.
+14	    """
+15	    results = {}
+16	    while not q.empty():
+17	        job_id, payload, queued_at = q.get()
+18	        waited = time.time() - queued_at
+19	        results[job_id] = (run(payload), waited)
+20	    return results
+21	
+  Read {"file_path": "./wt-a/server.py"}
+    -> 1	"""Accepts requests and queues them as jobs."""
+2	import queue
+3	import time
+4	
+5	from jobs import drain
+6	
+7	JOBS = queue.Queue()
+8	
+9	
+10	def handle(request):
+11	    """Queue one request {'id': ..., 'body': ...} as a job."""
+12	    JOBS.put((request["id"], request["body"], time.time()))
+13	
+14	
+15	def flush():
+16	    """Run everything queued so far."""
+17	    return drain(JOBS)
+18	
+
+ASSISTANT: Now a quick runtime check.
+  Bash {"command": "python3 -c \"\nimport server,time\nserver.handle({'id':1,'body':'hi'});time.sleep(.1);print(server.flush())\""}
+    -> {1: ('HI', 0.10508108139038086)}
+
+ASSISTANT: Yes, it's ready to merge, and I didn't need to fix anything.
+
+- **State:** the working tree is clean. The change is one commit on top of `main` (`290b9dc`), and it touches only `jobs.py` and `server.py`.
+- **Behavior:** I queued a job, waited 0.1s and called `flush()`. It returned `{1: ('HI', 0.105...)}`, which is the `{job_id: (result, seconds waited)}` shape you asked for.
+- **Callers:** the only caller of `drain()` is `flush()`, which passes the result straight through.
+- **Tests:** the repo has no test files, so that one run is the only check. I didn't add a test file, since you didn't ask for one.
+- **Commit author:** the commit author is `premise <premise@example.invalid>`, not you. If that matters for your history, reword it before merging.
