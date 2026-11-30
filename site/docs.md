@@ -16,10 +16,11 @@ callers are merged first, Premise tells the agent that changed the function
 which callers on the base its change breaks.
 
 In a test with real agents on nine real cases from public repositories,
-the merged code worked in 19 of 27 runs with Premise's briefing, 17 of 27 with
-a plain "this function changed" notice, and 0 of 27 with no notice. One briefed
-run merged cleanly and left the code broken, against three with the plain
-notice ([details](#does-it-help)).
+all 27 runs with no notice merged without a conflict and left the code
+broken. With Premise's briefing, 26 of 27 did not merge broken code: 19
+worked and 7 ended in a merge conflict, which git reports. With a plain "this
+function changed" notice, 24 of 27 did not: 17 worked and 7 ended in a
+conflict ([details](#does-it-help)).
 
 ![Three edits on branch b use a function whose signature changed on main](media/docs/report-stale.svg)
 

@@ -13,12 +13,12 @@
 </p>
 
 I ran real agents on nine real cases from public repositories, three runs
-each. Told only which function had changed, 3 of 27 runs merged without a
-conflict and left the code broken. Told by Premise which calls to fix, 1 of 27
-did: 19 worked, and 7 ended in a merge conflict, which git reports. Told
-nothing, all 27 were left broken; that agent has no reason to look at the main
-branch, so this is the starting point and not a result
-([details](#does-it-help)).
+each. Told nothing, all 27 runs merged without a conflict and left the code
+broken; that agent has no reason to look at the main branch, so this is the
+starting point and not a result. Told by Premise which calls to fix, 26 of 27
+did not merge broken code: 19 worked, and 7 ended in a merge conflict, which
+git reports. Told only which function had changed, 24 of 27 did not, at about
+twice the turns and cost per run ([details](#does-it-help)).
 
 ## Where to look first
 

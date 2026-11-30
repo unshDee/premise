@@ -16,7 +16,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&family=Manrope:wght@500;600&display=swap">
 <link rel="stylesheet" href="site.css?v=11">
-<link rel="stylesheet" href="home.css?v=8">
+<link rel="stylesheet" href="home.css?v=9">
 <script src="site.js?v=8" defer></script>
 <script src="grain.js?v=3" defer></script>
 <script src="theme.js?v=2" defer></script>
@@ -119,14 +119,14 @@ Built on those edits, so broken with them:
   <div class="glow" style="--glow-x: 70%; --glow-y: 30%" aria-hidden="true"></div>
   <div class="wrap">
     <div class="sec-head rv"><span class="label">Agent test</span><span class="note">Claude Sonnet, 9 real cases, 3 runs each</span></div>
-    <h2 id="evidence-h" class="rv">Told only which name changed, 3 of 27 runs merged broken code. Told by&nbsp;Premise, 1&nbsp;of&nbsp;27.</h2>
-    <p class="lead rv">Agents worked on nine real cases from public repositories, each three times for each kind of message. Every run ended one of three ways: the merged code worked, git reported a merge conflict, or git merged without a conflict and the code was broken. The agent told nothing has no reason to look at main, so its 27 of 27 is the starting point, not a result.<sup class="fn"><a href="#fn1" id="fnref1" aria-label="Footnote 1: what this test does not show">1</a></sup></p>
+    <h2 id="evidence-h" class="rv">Told nothing, all 27 runs merged broken code. Told by&nbsp;Premise, 26&nbsp;of&nbsp;27 did&nbsp;not.</h2>
+    <p class="lead rv">Agents worked on nine real cases from public repositories, each three times for each kind of message. Every run ended one of three ways: the merged code worked, git reported a merge conflict, or git merged without a conflict and the code was broken. A merge conflict counts as not merging broken code, because git reports it. The agent told nothing has no reason to look at main, so its 0 of 27 is the starting point, not a result.<sup class="fn"><a href="#fn1" id="fnref1" aria-label="Footnote 1: what this test does not show">1</a></sup></p>
 
     <div class="results">
       <article class="result surface rv">
         <div class="grain g-red" data-density=".4" data-alpha=".45" data-ink=".3" data-clump=".3" aria-hidden="true"></div>
         <h3>Told nothing, the starting point</h3>
-        <p class="big"><span class="n">27</span><span class="of">of 27<br>broken</span></p>
+        <p class="big"><span class="n">0</span><span class="of">of 27 did not<br>merge broken code</span></p>
         <div class="glass">
           <div class="runs" role="img" aria-label="27 runs broken"><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i></div>
           <p>All 27 merged without a conflict, and the merged code was broken.</p>
@@ -135,23 +135,24 @@ Built on those edits, so broken with them:
       <article class="result surface rv">
         <div class="grain g-amber" data-density=".4" data-alpha=".45" data-ink=".3" data-clump=".3" aria-hidden="true"></div>
         <h3>Told only which name changed</h3>
-        <p class="big"><span class="n">3</span><span class="of">of 27<br>broken</span></p>
+        <p class="big"><span class="n">24</span><span class="of">of 27 did not<br>merge broken code</span></p>
         <div class="glass">
           <div class="runs" role="img" aria-label="17 runs worked, 7 ended in a merge conflict, 3 broken"><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="conf"></i><i class="conf"></i><i class="conf"></i><i class="conf"></i><i class="conf"></i><i class="conf"></i><i class="conf"></i><i class="no"></i><i class="no"></i><i class="no"></i></div>
-          <p>17 worked, 7 ended in a merge conflict, 3 were broken.</p>
+          <p>17 worked and 7 ended in a merge conflict, which git reports. 3 merged broken.</p>
         </div>
       </article>
       <article class="result best surface rv">
         <div class="grain g-good" data-density=".4" data-alpha=".45" data-ink=".3" data-clump=".3" aria-hidden="true"></div>
         <h3>Told by <span class="by-premise"><svg class="pm" aria-hidden="true"><use href="#leaf"/></svg>Premise</span></h3>
-        <p class="big"><span class="n">1</span><span class="of">of 27<br>broken</span></p>
+        <p class="big"><span class="n">26</span><span class="of">of 27 did not<br>merge broken code</span></p>
         <div class="glass">
           <div class="runs" role="img" aria-label="19 runs worked, 7 ended in a merge conflict, 1 broken"><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="conf"></i><i class="conf"></i><i class="conf"></i><i class="conf"></i><i class="conf"></i><i class="conf"></i><i class="conf"></i><i class="no"></i></div>
-          <p>19 worked, 7 ended in a merge conflict, which git reports. 1 was broken.</p>
+          <p>19 worked and 7 ended in a merge conflict, which git reports. 1 merged broken.</p>
         </div>
       </article>
     </div>
     <p class="key rv" aria-hidden="true"><span><i class="sq ok"></i>merged code works</span><span><i class="sq conf"></i>merge conflict</span><span><i class="sq no"></i>merged without a conflict, broken</span></p>
+    <p class="small after rv">With Premise's message a run took about half the turns and half the cost of the plain notice: 12.7 turns and $0.11, against 24.6 turns and $0.21.</p>
   </div>
 </section>
 
