@@ -355,7 +355,9 @@ merge, the agent that had not merged first answered that its branch was ready
 hook. It merged main, updated the test and committed, and the tests on main
 pass after both merges. In `unpacks` the test also compared the old shape of
 the returned value, which the notice did not name; the agent found that
-itself. The two runs cost $0.34.
+itself. A notice raised for a function now names that change too, and names a
+method without also naming its class, which both runs' notices did; no live
+agent has been run since. The two runs cost $0.34.
 
 What these runs do not show:
 
@@ -674,7 +676,20 @@ These callers will not work with the new version once their branches and this on
 
 The message names the other branch, file and caller. It leaves out the other
 session's prompt, so text typed in one session is not handed to another
-session's agent. `premise blame` shows prompts to a person.
+session's agent. `premise blame` shows prompts to a person. When a class and
+one of its methods are both recorded as calling the function, only the method
+is named.
+
+A caller that would be reported is first graded again in the tree git
+produces by merging this worktree with the caller's branch, from the commit
+the two branches share (`git merge-tree --write-tree`). That is the code that
+holds both changes, whichever branch is merged into the base first. Both
+sides are taken as they are now, uncommitted edits included: this worktree,
+and the caller's branch as its local worktree has it, or its latest commit
+when it is not checked out here. A caller that fits in that tree is not
+reported. The first grading stands when the merge conflicts, when git cannot
+build it, or when the other side does not hold the caller version the graph
+has.
 
 It says nothing when:
 
@@ -682,6 +697,7 @@ It says nothing when:
   body-only and is not one of the three body changes graded in
   [How it works](#how-it-works), step 4
 - nobody on another branch rests on the function
+- the caller fits the new version in git's merge of the two branches
 - the other branch has since rewritten its caller, or has been deleted
 - the base already holds that caller: it has been merged, and `premise check` reports it from the base side
 - the agent was already told about that caller for that version of the function (a `WARNED` edge records it)
@@ -694,7 +710,11 @@ that finds nothing adds about 0.5 ms to an Edit hook, whose median was 41.2 ms
 in `bench/latency.py` (40.4 ms over all tool calls, see
 [Measurements](#measurements)). A warning costs about 30 ms more. The two
 body contract parts run only when a caller is found, so they add nothing to a
-check that finds nothing.
+check that finds nothing. Grading in git's merge runs only for a caller that
+would be reported: on the demo repo an edit that warns about three callers
+took 138.7 to 144.6 ms before it was added and 205.8 to 217.3 ms after, and
+an edit that warns about nothing was unchanged
+([`bench/warn_cost.py`](../bench/warn_cost.py)).
 
 **When both branches change the same function.** Right after an edit, the
 same hook also asks the graph whether another branch, not merged into this
@@ -1103,7 +1123,10 @@ Limits:
    an attribute from a parameter, and the caller passes that parameter a
    `SimpleNamespace` that lists its attributes without it, built in the caller
    or in a function in the same file that the caller calls. All three are
-   briefed; only `broken` fails the check.
+   briefed; only `broken` fails the check. A `changed` notice also names a
+   change in how the function builds what it returns (`results[job_id] =
+   (run(payload), waited)` where it had `results[job_id] = run(payload)`).
+   That change alone tells no one.
    An open `broken` or `changed` finding is then graded again, with the same
    contract code, in the tree git produces by merging the base into the
    branch (`git merge-tree --write-tree`; the branch's side is its worktree,
@@ -1425,6 +1448,7 @@ with Relate 1.4.0 on 29 November 2026; the other rows with Relate 1.0.1, on
 | Four sessions writing flat out, 720 hook processes | 372 processes found the store locked and retried, 892 retries in all, at most 14 in one process; 0 writes lost; slowest process 1,909.51 ms |
 | Grading with the two body contract parts, against without them ([`bench/contract_cost.py`](../bench/contract_cost.py), 30 November 2026, Relate 1.4.0) | all grading in one check: 0.61 to 0.95 ms on the demo (3 calls), 16.1 to 20.3 ms on LitServe #730 (19 calls), 203.0 to 244.9 ms on NeMo RL #3391 (38 calls). Stop hook, median of 10: no difference beyond noise on the demo; 5.72 to 5.90 s on NeMo RL; 1.03 to 1.08 s on LitServe. Another job was using one core during the run |
 | Grading again in git's merge, Stop hook on the demo repo while a `broken` or `changed` finding is open (30 November 2026, n=20, before and after interleaved) | 238.6 to 280.6 ms on branch b; 296.9 to 349.4 ms in the other direction. Nothing is added when no such finding is open. There is no result file for this figure |
+| Grading the warning right after an edit in git's merge, Edit hook on the demo repo before anything is merged ([`bench/warn_cost.py`](../bench/warn_cost.py), 30 November 2026, n=20, before and after interleaved, two runs) | an edit that warns about three callers: 138.7 to 205.8 ms and 144.6 to 217.3 ms. An edit nobody else rests on: 63.3 and 63.9 ms. An edit whose caller is graded `touched`: 57.3 and 57.9 ms. Only the second run's figures are in `bench/results/warn-cost.json` |
 | Scripted example (`bench/race.py`) | 3 of 3 stale callers flagged, 0 false positives, control clean |
 
 The hook latency rows are from `bench/latency.py` on 13 November 2026, before
@@ -1510,8 +1534,9 @@ not be the session that made the edits.
 - Modules are looked up in each directory from the importing file up to the
   repository root, and in `src/`. Installed packages are ignored.
 - The contract covers how a function is called and the literals and errors
-  visible in its own body. A change in what it computes, in the shape of what
-  it returns, or in an error raised further down is not named. Three body
+  visible in its own body. A change in what it computes, or in an error
+  raised further down, is not named. A change in how it builds what it
+  returns is named only in a notice some other change has already raised. Three body
   changes are named only when a caller visibly depends on them: the arguments
   the function passes to a function it calls, when a test asserts the old ones
   on a mock of that function, and how many values it unpacks from what it
@@ -1559,9 +1584,24 @@ not be the session that made the edits.
   and is listed as `unknown`.
 - The grading in git's merge looks the called function up at the same file
   and name; a call that the merge points at another function keeps its first
-  grading. The warning right after an edit, before either branch is merged,
-  is not graded in a merge, so it can name a caller that git's merge of the
-  two branches would fix.
+  grading.
+- The warning right after an edit is graded in git's merge of the two
+  branches only from what this clone has: the other branch's local worktree,
+  or its latest commit. A caller edited in a worktree that is gone, and not
+  committed, keeps its first grading. A caller that fits in the merge is
+  graded, and the merge built, again at each later edit to that function.
+- The `premise team` notice is not graded in git's merge. The other machine's
+  code is in the shared graph only as the function versions it recorded, not
+  as a branch in this clone, and the notice says only that a function's
+  parameters changed or that it was removed: it is not graded call by call,
+  so there is no verdict a merged tree could change.
+- The change in what a function returns is named only in a `changed` notice,
+  not a `broken` one. It follows a returned name one step (`return results`
+  and the statements that fill `results`), lists at most three statements
+  each way, shows a renamed local variable as a change, and is not graded
+  against what a caller does with the value.
+- A class and its method are named as one caller in messages and reports;
+  `premise check --json` still lists both under a finding's `callers`.
 - Web fetches are not recorded.
 
 ## Layout
