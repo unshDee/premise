@@ -21,7 +21,7 @@ CALLERS = "MATCH (:ToolCall {id: $edit})-[:WROTE]->(v:SymbolVersion) WHERE v.nam
 # Functions in the same file that those callers call: a test's helper that builds the stub it passes.
 HELPERS = """
 MATCH (:ToolCall {id: $edit})-[:WROTE]->(v:SymbolVersion)-[:CALLS]->(h:SymbolVersion)
-WHERE v.name IN $names AND h.path = v.path RETURN DISTINCT h.text AS text
+WHERE v.name IN $names AND h.path = v.path RETURN DISTINCT h.text AS text, h.name AS name
 """
 
 SNAPSHOT_RESET = """
@@ -89,7 +89,7 @@ MATCH (was)<-[:HAS_VERSION]-(sym:Symbol)
 OPTIONAL MATCH (f:Ref {name: $fork})-[:HAS]->(c)
 WITH e, was, sym, c, f WHERE f IS NULL AND was.kind = 'symbol' AND was.name <> '<module>'
 RETURN e.id AS edit, was.key AS callee, sym.key AS symbol, was.text AS was, was.sig AS sig,
-       c.key AS caller, c.text AS text
+       c.key AS caller, c.text AS text, c.path AS caller_file, c.name AS caller_name
 """
 # What `check` remembers about it: the branch's edit BREAKS a caller version on the base.
 BREAK = """
@@ -268,7 +268,76 @@ def could_brief(was, sig, new):
     return bind(old) != bind(now) or bool(contract.diff(old, now) or contract.deps(old, now))
 
 
-def breaks(conn, root, show, branch, now, fork, base_commit, fork_commit, ts):
+def merged_tree(root, base_commit, branch, fork_commit, worktree):
+    """(tree, clean): the id of the tree git produces when it merges
+    `base_commit` into `branch`, built with `git merge-tree --write-tree`,
+    which writes objects only: the user's index and working tree are not
+    touched. `tree` is None when that merge conflicts (`clean` False) or git
+    cannot build it (`clean` None: a git too old to take a tree here).
+    `worktree`: `branch` is checked out in `root`, so the branch's side is the
+    worktree as it is now, uncommitted edits included, snapshotted through
+    the recorder's private index (recorder.worktree_tree)."""
+    try:
+        ours = recorder.worktree_tree(root) if worktree else branch
+    except (RuntimeError, OSError):
+        return None, None
+    r = subprocess.run(["git", "merge-tree", "--write-tree", f"--merge-base={fork_commit}", ours, base_commit],
+                       cwd=root, capture_output=True)
+    clean = {0: True, 1: False}.get(r.returncode)
+    return (r.stdout.split()[0].decode() if clean and r.stdout else None), clean
+
+
+def regrade(show, old, symbol, caller_file, callers, helpers=()):
+    """(verdict, [what changed]) for the calls to `symbol` ("path#name") made by
+    the spans named `callers` in `caller_file`, as a merged tree has them:
+    show(path) reads a file of that tree (bytes, None if absent). `old` is the
+    source the callers were written against; `helpers` are names of functions
+    in caller_file that they call. Graded with contract.verdict, as grade()
+    does. None when it cannot tell: the merged file has none of the callers,
+    or the function is not one parseable function (a class).
+    ponytail: the callee is looked up at the same path and name; a call that
+    the merge re-points elsewhere (a moved function, a changed import) is not
+    resolved again, so it keeps the first grading."""
+    path, _, name = symbol.partition("#")
+    leaf = name.rsplit(".", 1)[-1]
+    if name.startswith("<"):  # a whole file or module code: no call to grade
+        return None
+
+    def spans(p):
+        return {e["name"]: e["text"] for e in recorder.parse(show(p), Path(p).suffix, p)[0] if e["kind"] == "symbol"}
+    here = spans(caller_file)
+    texts = [here[c] for c in callers or [] if c in here]
+    if not texts:
+        return None
+    new = (here if path == caller_file else spans(path)).get(name)
+    if new is None and not any(contract.calls(t, leaf) for t in texts):
+        return None, []  # gone, and the merged callers no longer call it
+    v, changes = contract.verdict(old or "", new, texts, leaf, [here[h] for h in helpers if h in here])
+    if v == "unknown" and new:  # as grade(): the headers still say how it is called
+        v, changes = contract.verdict(*[contract.header(t) + "\n    pass\n" for t in (old or "", new)], texts, leaf)
+    return None if v == "unknown" else (v, [c["text"] for c in changes])
+
+
+def confirm(verdict, changes, merged, *args):
+    """(verdict, changes, fits) for a finding graded `verdict` with `changes`
+    (texts) against the version on the other side, graded again in the code
+    git's merge produces. `merged()` returns show(path) for the merged tree,
+    or None when the merge conflicts or could not be built; it is called only
+    for a verdict the agent would be told about. `args` are regrade()'s after
+    `show`. A merged verdict other than `broken` replaces the first one, so a
+    call that git's merge makes fit is neither told nor fails the check;
+    `fits` is True when the merged verdict is not one the agent is told
+    about, and the first `changes` are kept to say what the other side
+    changed. Otherwise, and when the merged code cannot tell, the first
+    grading stands."""
+    show = merged() if verdict in BRIEFED else None
+    m = show and regrade(show, *args)
+    if not m or m[0] == "broken":
+        return verdict, changes, False
+    return (m[0], m[1], False) if m[0] in BRIEFED else (m[0], changes, True)
+
+
+def breaks(conn, root, show, branch, now, fork, base_commit, fork_commit, ts, merged=lambda: None):
     """(open, resolved): functions `branch` changed that code the base gained
     since the fork still calls the old way.
 
@@ -278,7 +347,9 @@ def breaks(conn, root, show, branch, now, fork, base_commit, fork_commit, ts):
     the branch's edit to the caller version, and is graded again on every
     check against what the branch holds now: it closes when the branch has
     rewritten the caller to fit (after merging the base), or the function
-    takes the old calls again.
+    takes the old calls again. Each grading is then checked in git's merge of
+    the base into the branch (confirm(), `merged`): a caller that fits there
+    gets no BREAKS edge, and an edge it already has closes.
     ponytail: only when the base still holds the function as it was at the
     fork. If both sides changed it, nothing is reported here (git usually
     reports that one as a conflict).
@@ -318,16 +389,17 @@ def breaks(conn, root, show, branch, now, fork, base_commit, fork_commit, ts):
         conn.execute(SNAPSHOT, {"name": now, "syms": new})
         conn.execute(recorder.CALLS, {"pairs": pairs})
 
-    def judge(symbol, was, sig, text):
+    def judge(symbol, was, sig, text, caller_file, caller):
         new = current(symbol)
         severity = "removed" if not new else "signature" if new["sig"] != sig else "body"
         v, changes = grade(severity, symbol, was, new and new["text"], [text])
         if not new and not contract.calls(text, symbol.rsplit("#", 1)[-1].rsplit(".", 1)[-1]):
             v = None  # removed, and this caller no longer calls it
+        v, changes, _ = confirm(v, changes, merged, was, symbol, caller_file, [caller])
         return severity, new and new["text"], v, changes
 
     for r in list(conn.execute(BREAKS, {"branch": branch, "now": now, "fork": fork})):
-        if judge(r["symbol"], r["was"], r["sig"], r["text"])[2] in BRIEFED:
+        if judge(r["symbol"], r["was"], r["sig"], r["text"], r["caller_file"], r["caller_name"])[2] in BRIEFED:
             conn.execute(BREAK, {"edit": r["edit"], "caller": r["caller"], "callee": r["callee"], "ts": ts})
     found, seen = ([], []), set()
     for f in [dict(r) for r in conn.execute(BROKEN, {"branch": branch, "now": now})]:
@@ -335,7 +407,8 @@ def breaks(conn, root, show, branch, now, fork, base_commit, fork_commit, ts):
         if f["fixes"]:  # the branch rewrote the caller: judge what it holds now
             mine = current(f"{f['caller_file']}#{f['caller']}")
             text = mine["text"] if mine else ""
-        f["severity"], f["new"], f["verdict"], f["changes"] = judge(f["symbol"], f["was"], f.pop("sig"), text)
+        f["severity"], f["new"], f["verdict"], f["changes"] = judge(f["symbol"], f["was"], f.pop("sig"), text,
+                                                                    f["caller_file"], f["caller"])
         if (f["symbol"], f["ckey"]) in seen:  # two edits replaced the same version
             continue
         seen.add((f["symbol"], f["ckey"]))
@@ -391,6 +464,10 @@ def check(cwd, branch=None, base="main", tell=False):
     yet reported to the agent are returned in `untold` and marked as told.
     `breaks`, `breaks_resolved` and `untold_breaks` are the same for the other
     direction; see breaks().
+    An open finding graded `broken` or `changed` is graded again in the code git
+    produces by merging the base into the branch (confirm()). When its calls fit
+    there it keeps the merged verdict, which is not told, and `fits_after_merge`
+    is True. When that merge conflicts, the first grading stands.
     """
     root, main_root, current = recorder.git_context(Path(cwd).resolve())
     branch = branch or current
@@ -405,6 +482,14 @@ def check(cwd, branch=None, base="main", tell=False):
     now, fork = f"now:{base}:{branch}", f"fork:{base}:{branch}"  # one snapshot pair per (base, branch)
     ts = time.time_ns()
     show, cat = cat_file(root)
+    built = []  # [(tree, clean)] once merged() has run
+
+    def merged():
+        """show(path) for git's merge of the base into the branch, or None; built on first use only."""
+        if not built:
+            built.append(merged_tree(root, base_commit, branch, fork_commit, branch == current))
+        tree = built[0][0]
+        return tree and (lambda p: show(tree, p))
     conn, _ = recorder.connect(recorder.store_path(main_root))
     try:
         conn.autocommit = False
@@ -432,18 +517,27 @@ def check(cwd, branch=None, base="main", tell=False):
             f.pop("rewrote", None)
             f["now"] = None if removed else f["now"]
             cur = f.pop("cur")
-            texts, helpers = ([r["text"] for r in conn.execute(q, {"edit": f["edit"], "names": f["callers"] or []})]
+            texts, helpers = ([dict(r) for r in conn.execute(q, {"edit": f["edit"], "names": f["callers"] or []})]
                               for q in (CALLERS, HELPERS))
-            f["verdict"], f["changes"] = grade(f["severity"], f["symbol"], f["rested_on"], f["now"], texts, helpers)
+            f["verdict"], f["changes"] = grade(f["severity"], f["symbol"], f["rested_on"], f["now"],
+                                               [r["text"] for r in texts], [h["text"] for h in helpers])
+            # Still open while the base holds what it was flagged against (or still lacks the symbol).
+            live = f["fixes"] or (cur is None if removed else cur == f["target"])
+            f["fits_after_merge"] = False
+            if live and not f["fixes"]:  # open: grade the calls again as git's merge has them
+                f["verdict"], f["changes"], f["fits_after_merge"] = confirm(
+                    f["verdict"], f["changes"], merged, f["rested_on"], f["symbol"], f["file"], f["callers"],
+                    [h["name"] for h in helpers])
             if f["verdict"] is None:  # only formatting or comments changed
                 continue
-            # Still open while the base holds what it was flagged against (or still lacks the symbol).
-            if f["fixes"] or (cur is None if removed else cur == f["target"]):
+            if live:
                 seen[f["edit"], f["symbol"]] = f
         for f in seen.values():
             out["resolved" if f["fixes"] else "findings"].append(f)
-        # Built on an open finding, through versions the branch has not rewritten since.
+        # Built on an open finding, through versions the branch has not rewritten since. Not one
+        # whose calls fit in git's merge: code built on it is not broken with it.
         open_edits = {f["edit"]: f for f in out["findings"]}
+        fits = {(f["edit"], f["symbol"]) for f in out["findings"] if f["fits_after_merge"]}
         gone = {r["key"] for r in conn.execute(SUPERSEDED, {"branch": branch})}
         flagged = {f["edit"]: f for f in seen.values()}
         indirect, history = {}, {}
@@ -453,13 +547,15 @@ def check(cwd, branch=None, base="main", tell=False):
             if d["root"] not in flagged or direct:
                 continue
             key, live = (d["edit"], d["wrote"]), not gone & {d.pop("vkey"), *d["chain"]}
+            live = live and (d["root"], d["symbol"]) not in fits
             for into in (history, *([indirect] if live and d["root"] in open_edits else [])):
                 if key not in into or len(d["chain"]) < len(into[key]["chain"]):
                     into[key] = d
         out["indirect"] = list(indirect.values())
         out["built_on"] = list(history.values())  # ever built on a flagged edit, fixed or not
         out["breaking"] = sum(f["verdict"] == "broken" for f in out["findings"])
-        out["breaks"], out["breaks_resolved"] = breaks(conn, root, show, branch, now, fork, base_commit, fork_commit, ts)
+        out["breaks"], out["breaks_resolved"] = breaks(conn, root, show, branch, now, fork, base_commit, fork_commit, ts,
+                                                       merged)
         # Functions another branch also changed since both started from the same version. An edit
         # resting on the version it replaced, which the base has changed (a `touched` finding), is
         # the same fact once that branch is merged: it is marked so the report says it once.
@@ -484,9 +580,13 @@ def check(cwd, branch=None, base="main", tell=False):
         with cat:  # closes its pipes and waits for it to exit
             pass
     landed = (git(root, "log", "-1", "--format=%ct", base_commit) or b"0").decode().strip()
-    clean = subprocess.run(["git", "merge-tree", "--write-tree", base, branch], cwd=root, capture_output=True)
+    if built:  # the merge the findings were graded in, which has the branch's uncommitted edits
+        clean = built[0][1]
+    else:
+        clean = {0: True, 1: False}.get(subprocess.run(["git", "merge-tree", "--write-tree", base, branch], cwd=root,
+                                                       capture_output=True).returncode)
     out.update(base_commit=base_commit, fork_commit=fork_commit, base_ts=int(landed) * 10**9,
-               merges_cleanly={0: True, 1: False}.get(clean.returncode))  # None: git too old to say
+               merges_cleanly=clean)  # None: git too old to say
     return out
 
 

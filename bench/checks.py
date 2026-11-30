@@ -1,4 +1,5 @@
 """Regression checks for recorder and check edge cases. Run: .venv/bin/python bench/checks.py"""
+import io
 import json
 import os
 import re
@@ -11,6 +12,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import relate
+from rich.console import Console
 
 from premise import check, demo
 
@@ -371,6 +373,59 @@ assert {f["file"]: f["verdict"] for f in result["findings"]} == {"ingest.py": "c
 assert result["breaking"] == 0 and [f["file"] for f in result["untold"]] == ["ingest.py"]
 said = report.agent_message(result, result["untold"])
 assert "no longer raises LowConfidence" in said and "Re-check" in said, said
+
+# A finding is graded again in the code git produces by merging main into the branch. A gives total() a
+# required `currency` and updates the call in checkout(); B edits checkout() a few lines away and does not
+# commit, as at the end of a turn. B's own checkout() still calls total() the old way, but git's merge
+# takes A's call: not told, `premise check` exits 0, listed as fitting after the merge. B's and A's index
+# files are left as they were.
+SHOP = ("from pricing import total\n\n\ndef checkout(items):\n    \"\"\"Charge for items.\"\"\"\n    count = len(items)\n"
+        "    log = [count]\n    due = total(items, 0.2)\n    return due\n")
+
+
+def merges(name, b_edit, commit_b=False):
+    """(check result, what the Stop hook told B, `premise check` exit code on B, B's index before and after)."""
+    repo, store = scenario(name, {**base, "shop.py": SHOP})
+    b, a = (demo.Session(demo.worktree(repo, x), f"s-{x}", store) for x in "ba")
+    b.edit("shop.py", *b_edit)
+    a.edit("shop.py", "total(items, 0.2)", "total(items, 0.2, 'EUR')")
+    a.edit("pricing.py", "def total(items, tax_rate):", "def total(items, tax_rate, currency):")
+    demo.commit(a.cwd, "a")
+    assert demo.git("merge", "--no-edit", "a", cwd=repo).returncode == 0
+    if commit_b:
+        demo.commit(b.cwd, "b")
+    index = Path(demo.git("rev-parse", "--absolute-git-dir", cwd=b.cwd).stdout.strip()) / "index"
+    before = (index.read_bytes(), demo.git("status", "--porcelain", cwd=b.cwd).stdout)
+    out = b.stop()[1].stdout
+    code = subprocess.run([sys.executable, "-m", "premise", "check"], cwd=b.cwd, capture_output=True,
+                          env={**os.environ, "PYTHONPATH": str(ROOT)}).returncode
+    after = (index.read_bytes(), demo.git("status", "--porcelain", cwd=b.cwd).stdout)
+    r = check.check(b.cwd)
+    r["findings"] = [f for f in r["findings"] if f["symbol"] == "pricing.py#total"]  # not B's edit resting on checkout()
+    return r, json.loads(out)["reason"] if out.strip() else "", code, before, after
+
+
+r, said, code, before, after = merges("merge-fits", ('"""Charge for items."""', '"""Charge for items, once."""'))
+assert [(f["file"], f["verdict"], f["fits_after_merge"]) for f in r["findings"]] == [("shop.py", "touched", True)], r["findings"]
+assert (code, r["breaking"]) == (0, 0) and "pricing.py#total" not in said, (said, code)
+# Both changed checkout(): the same-function notice (overlap.py) still shows B git's merge of it, once.
+assert said.startswith("Premise: branch a has also changed checkout() in shop.py") and "'EUR'" in said, said
+assert before == after and before[1] == " M shop.py\n", (before, after)
+con = Console(width=200, record=True, file=io.StringIO())
+con.print(report.render(r))
+assert "shop.py  checkout()  (fits the new version in git's merge of main into b)" in con.export_text(), con.export_text()
+# The same, but B's edit also adds a call the old way: git's merge still calls total() without `currency`.
+r, said, code, _, _ = merges("merge-broken", ('"""Charge for items."""', '"""Charge for items."""\n    fee = total([1], 0.1)'))
+assert [(f["file"], f["verdict"], f["fits_after_merge"]) for f in r["findings"]] == [("shop.py", "broken", False)], r["findings"]
+assert "pricing.py#total on main now requires `currency`" in said and "shop.py (checkout)" in said and code == 1, (said, code)
+assert "Git merges the two branches without a conflict" in said, said
+# B changed the same line as A: git reports a conflict, so the first grading stands (committed or not),
+# and the message does not say that git merges the two without a conflict.
+for commit_b in (False, True):
+    r, said, code, _, _ = merges(f"merge-conflict-{commit_b}", ("total(items, 0.2)", "total(items, 0.25)"), commit_b)
+    assert [(f["file"], f["verdict"], f["fits_after_merge"]) for f in r["findings"]] == [("shop.py", "broken", False)], r
+    assert "shop.py (checkout)" in said and code == 1 and "without a conflict" not in said, (said, code)
+    assert r["merges_cleanly"] is False, r["merges_cleanly"]
 
 # The other direction: A changes total(); a caller of the old total() lands on
 # main from B first, in a file A never touches. A is told once at the end of

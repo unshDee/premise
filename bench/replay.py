@@ -27,7 +27,7 @@ from collections import Counter
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from premise import contract, recorder  # noqa: E402
+from premise import check, contract, recorder  # noqa: E402
 
 OUT = Path(__file__).resolve().parent / "run" / "replay"
 BRIEFED = ("broken", "changed")  # verdicts that would interrupt an agent
@@ -85,14 +85,20 @@ def replay(repo, root, pr):
         return {**row, "status": "no-python"}
     if sync == base:
         return {**row, "status": "base-unmoved"}
-    row.update(side(root, git, show, sync, head, base))
+    # Git's merge of the two: `premise check` grades a finding again there (check.confirm), and so does this.
+    r = subprocess.run(["git", "merge-tree", "--write-tree", head, base], cwd=root, capture_output=True)
+    row["merge"] = {0: "clean", 1: "conflicts"}.get(r.returncode, "error")
+    tree = r.stdout.split()[0].decode() if r.returncode == 0 else None
+    merged = (lambda f: show(tree, f)) if tree else None
+    row.update(side(root, git, show, sync, head, base, merged))
     # The other direction: the base's new code calls a function this PR changed.
-    row["reverse"] = side(root, git, show, sync, base, head).get("findings", [])
+    row["reverse"] = side(root, git, show, sync, base, head, merged).get("findings", [])
     return row
 
 
-def side(root, git, show, sync, mine, theirs):
-    """Functions `theirs` changed since `sync` that code `mine` wrote since then calls."""
+def side(root, git, show, sync, mine, theirs, merged=None):
+    """Functions `theirs` changed since `sync` that code `mine` wrote since then calls.
+    `merged`: show(path) for git's merge of the two, or None when it conflicts."""
     row = {"findings": []}
     pr_files = [f for f in git("diff", "--name-only", "--diff-filter=AM", sync, mine, "--", "*.py").split("\n") if f]
     base_files = [f for f in git("diff", "--name-only", sync, theirs, "--", "*.py").split("\n") if f]
@@ -150,12 +156,17 @@ def side(root, git, show, sync, mine, theirs):
             old, new = hit
             callers = [here[c]["full"] for c in t["callers"]]
             # Functions in the same file that those callers call, as check.HELPERS reads them.
-            helpers = [here[h["name"]]["full"] for h in targets
+            helpers = [h["name"] for h in targets
                        if h["path"] == f and h["name"] in here and set(h["callers"]) & set(t["callers"])]
-            v, changes = contract.verdict(old["full"], new and new["full"], callers, t["leaf"], helpers)
+            v, changes = contract.verdict(old["full"], new and new["full"], callers, t["leaf"],
+                                          [here[h]["full"] for h in helpers])
+            first, callee = v, f"{t['path']}#{t['name']}"
+            v, changes, fits = check.confirm(v, [c["text"] for c in changes], lambda: merged, old["full"], callee,
+                                             f, t["callers"], helpers)
             row["findings"].append({
-                "callee": f"{t['path']}#{t['name']}", "caller_file": f, "callers": t["callers"],
-                "verdict": v or "format-only", "changes": [c["text"] for c in changes],
+                "callee": callee, "caller_file": f, "callers": t["callers"],
+                "verdict": v or "format-only", "changes": changes,
+                "before_merge": first if v != first else None, "fits_after_merge": fits,
                 "test": "test" in f.lower(), "both": hit[0]["hash"] != t["hash"],  # the PR changed the callee too
                 "old": old["full"][:4000], "new": new and new["full"][:4000]})
     row.update(calls=calls, resolved=resolved)
@@ -186,7 +197,8 @@ def run(repo, prs, only=()):
             rev = Counter(f["verdict"] for f in row.get("reverse", []))
             print(f"{repo}#{row['pr']}: {row['status']} {dict(flags) or ''} reverse {dict(rev) or ''}", flush=True)
             for f in (row["findings"] + [{**f, "verdict": "reverse " + f["verdict"]} for f in row.get("reverse", [])]) if only else ():
-                print(f"    {f['verdict']}{' (both sides changed it)' if f['both'] else ''}: {f['callee']} <- {f['caller_file']} {f['callers']}: {'; '.join(f['changes'])}")
+                before = f" (graded {f['before_merge']} before git's merge)" if f.get("before_merge") else ""
+                print(f"    {f['verdict']}{' (both sides changed it)' if f['both'] else ''}{before}: {f['callee']} <- {f['caller_file']} {f['callers']}: {'; '.join(f['changes'])}")
 
 
 def rows():

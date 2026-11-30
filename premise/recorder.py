@@ -529,6 +529,48 @@ def from_codex(p):
     return out
 
 
+def private_git(root):
+    """(git, gitdir): git(*args, check=True) runs git in worktree `root` with
+    Premise's own index (premise-index in the worktree's git dir), so the
+    user's index is never read or written by what it does. On first use the
+    private index starts as a copy of the user's, so `git add -A` hashes only
+    files that differ from it."""
+    env = dict(os.environ)
+
+    def git(*args, check=True):
+        r = subprocess.run(["git", *args], cwd=root, capture_output=True, env=env)
+        if r.returncode and check:
+            raise RuntimeError(f"git {args[0]}: {r.stderr.decode(errors='replace').strip()}")
+        return None if r.returncode else r.stdout
+
+    gitdir = Path(git("rev-parse", "--absolute-git-dir").decode().strip())
+    index = gitdir / "premise-index"
+    if not index.exists() and (gitdir / "index").exists():
+        import shutil
+        shutil.copyfile(gitdir / "index", index)
+    env["GIT_INDEX_FILE"] = str(index)
+    return git, gitdir
+
+
+def snapshot_tree(git):
+    """The worktree as a git tree id: tracked and untracked files, minus
+    .gitignore and the store. `git` is from private_git(); hold the lock."""
+    git("add", "-A")
+    # The store itself, where it is not in .gitignore. Not an exclude pathspec:
+    # git add fails on one that names an ignored path.
+    git("rm", "-r", "-q", "--cached", "--ignore-unmatch", ".premise")
+    return git("write-tree").decode().strip()
+
+
+def worktree_tree(root):
+    """snapshot_tree() for worktree `root`, under the same lock as the Bash snapshots."""
+    import fcntl
+    git, gitdir = private_git(root)
+    with open(gitdir / "premise-index.flock", "w") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        return snapshot_tree(git)
+
+
 def from_bash(p, root):
     """One edit payload per file a Bash call changed, with the tool kept as "Bash".
 
@@ -543,9 +585,8 @@ def from_bash(p, root):
     all; key it by tool_use_id if that matters.
     ponytail: only the worktree the hook's cwd is in is snapshotted; a command
     that changes files in another worktree is missed.
-    ponytail: the first `git add -A` in a worktree hashes every file once
-    (seed the private index from the real one if that hurts), and every
-    snapshot leaves its blobs as unreachable objects until `git gc`.
+    ponytail: every snapshot leaves its blobs as unreachable objects until
+    `git gc`.
     A command that brings in other people's changes is not the session's edit,
     so HEAD (commit and branch) is saved with the snapshot and nothing is
     recorded when the call switched branch, moved HEAD anywhere but forward
@@ -561,25 +602,12 @@ def from_bash(p, root):
     """
     if not (root / ".git").exists():
         return []
-    env = dict(os.environ)
-
-    def git(*args, check=True):
-        r = subprocess.run(["git", *args], cwd=root, capture_output=True, env=env)
-        if r.returncode and check:
-            raise RuntimeError(f"git {args[0]}: {r.stderr.decode(errors='replace').strip()}")
-        return None if r.returncode else r.stdout
-
-    gitdir = Path(git("rev-parse", "--absolute-git-dir").decode().strip())
-    env["GIT_INDEX_FILE"] = str(gitdir / "premise-index")
+    git, gitdir = private_git(root)
     import fcntl
     # Agents run Bash calls in parallel: one snapshot at a time per worktree, or git add fails on the index lock.
     with open(gitdir / "premise-index.flock", "w") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
-        git("add", "-A")
-        # The store itself, where it is not in .gitignore. Not an exclude pathspec:
-        # git add fails on one that names an ignored path.
-        git("rm", "-r", "-q", "--cached", "--ignore-unmatch", ".premise")
-        tree, saved = git("write-tree").decode().strip(), gitdir / "premise-tree"
+        tree, saved = snapshot_tree(git), gitdir / "premise-tree"
         # [commit, ref]; ref is "HEAD" when detached, and the list is empty before the first commit
         head = (git("rev-parse", "HEAD", "--symbolic-full-name", "HEAD", check=False) or b"").decode().split()
         if p["hook_event_name"] == "PreToolUse":

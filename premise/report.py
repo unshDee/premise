@@ -237,7 +237,9 @@ def _render(result):
         parts.append(Text(f"  written against the old version on {branch}:", style="dim"))
         for g in group:
             where = ", ".join(c + "()" for c in g["callers"] or [] if not c.startswith("<"))
-            parts.append(Text.assemble("    ", (g["file"], "bold"), (f"  {where}" if where else "", "")))
+            parts.append(Text.assemble("    ", (g["file"], "bold"), (f"  {where}" if where else "", ""),
+                                       (f"  (fits the new version in git's merge of {base} into {branch})"
+                                        if g.get("fits_after_merge") else "", "dim")))
     if result["indirect"]:
         parts += [Text(""), Text("Built on those edits, so broken with them:", style="bold")]
         for d in result["indirect"]:
