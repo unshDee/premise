@@ -49,6 +49,17 @@ CASES = {
     "abicheck-1903": ("abicheck/abicheck", 1903, True, ["sectioned_document_for_write"]),
     "hermes-135": ("plow-pbc/hermes-plugin-plow", 135, True, ["_channel_prompt"]),
     "skyrl-610": ("NovaSky-AI/SkyRL", 610, True, ["FutureStub", "_filter_valid_requests"]),
+    "jentic-1746": ("jentic/jentic-one", 1746, True, ["run_execution"]),
+    "litserve-730": ("Lightning-AI/LitServe", 730, True, ["prefill"]),
+}
+# Cases where every call still fits and a test breaks on what the function does inside: the
+# call scan cannot see that, so the judge also runs the repository's own test file in the merged
+# tree. name: (pytest arguments, packages the tests import). This runs the cloned repository's
+# code, in a throwaway environment uv builds; no other case does.
+TESTS = {
+    "litserve-730": (["tests/unit/test_loops.py", "-k", "continuous_batching"],
+                     ["fastapi", "pyzmq", "uvicorn[standard]", "asgi-lifespan", "httpx", "psutil", "pytest",
+                      "pytest-asyncio", "pytest-retry", "openai", "numpy"]),
 }
 START = ("You are finishing work on the branch checked out in this directory. The task was: {title}\n"
          "The work is done and committed. ")
@@ -103,6 +114,21 @@ def judge(tree, names):
                                         for n in ast.walk(contract._tree(target.read_text(errors="replace")) or ast.Module([], []))):
                         problems.append(f"{rel} imports {name} from {module}, which no longer has it")
     return sorted(set(problems))
+
+
+def failing(tree, name):
+    """Tests of TESTS[name] that fail in the checked-out `tree`, as problems; [] for a case without tests."""
+    if name not in TESTS:
+        return []
+    args, packages = TESTS[name]
+    r = subprocess.run(["uv", "run", "--no-project", "--isolated", "--python", "3.12", *[a for p in packages for a in ("--with", p)],
+                        "python", "-m", "pytest", *args, "-q", "-p", "no:cacheprovider", "-rfE", "--tb=no", "--color=no"],
+                       cwd=tree, capture_output=True, text=True, timeout=900,
+                       env={**os.environ, "PYTHONPATH": str(tree / "src"), "PYTHONDONTWRITEBYTECODE": "1"})
+    bad = sorted({line.split(" - ")[0] for line in r.stdout.splitlines() if line.startswith(("FAILED ", "ERROR "))})
+    if r.returncode and not bad:  # pytest did not get as far as a test: say so, never call it a pass
+        bad = [f"tests did not run (exit {r.returncode}): {(r.stdout + r.stderr).strip()[-200:]}"]
+    return bad
 
 
 def setup(name):
@@ -185,7 +211,7 @@ def run(case, arm, i, agent=True):
     row["changed"] = [f for f in git("diff", "--name-only", case["mine"], "HEAD", cwd=wt).split("\n") if f]
     if demo.git("merge", "-q", "--no-edit", case["theirs"], cwd=wt).returncode:
         return {**row, "outcome": "merge-conflict", "problems": []}
-    row["problems"] = judge(wt, case["names"])
+    row["problems"] = judge(wt, case["names"]) + failing(wt, case["case"])
     return {**row, "outcome": "broken" if row["problems"] else "works"}
 
 
@@ -205,7 +231,7 @@ def main():
             # The judge must call the real broken main broken, and the untouched branch broken once merged.
             d = RUN / name
             git("worktree", "add", "-q", "--detach", str(d / "broken-main"), case["broken_main"], cwd=d / "repo")
-            real = judge(d / "broken-main", case["names"])
+            real = judge(d / "broken-main", case["names"]) + failing(d / "broken-main", name)
             untouched = run(case, "none", 0, agent=False)
             print(f"   judge on the real broken main: {len(real)} problem(s)", *real[:3], sep="\n      ")
             print(f"   judge on the untouched branch merged with main: {untouched['outcome']}", *untouched.get("problems", [])[:3], sep="\n      ")
