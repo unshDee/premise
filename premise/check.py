@@ -268,20 +268,20 @@ def could_brief(was, sig, new):
     return bind(old) != bind(now) or bool(contract.diff(old, now) or contract.deps(old, now))
 
 
-def merged_tree(root, base_commit, branch, fork_commit, worktree):
-    """(tree, clean): the id of the tree git produces when it merges
-    `base_commit` into `branch`, built with `git merge-tree --write-tree`,
+def merged_tree(root, ours, theirs, merge_base):
+    """(tree, clean): the id of the tree git produces when it merges `theirs`
+    into `ours` from `merge_base`, built with `git merge-tree --write-tree`,
     which writes objects only: the user's index and working tree are not
     touched. `tree` is None when that merge conflicts (`clean` False) or git
     cannot build it (`clean` None: a git too old to take a tree here).
-    `worktree`: `branch` is checked out in `root`, so the branch's side is the
-    worktree as it is now, uncommitted edits included, snapshotted through
-    the recorder's private index (recorder.worktree_tree)."""
+    `ours` and `theirs` are each a commit, branch or tree id, or a Path: the
+    worktree there as it is now, uncommitted edits included, snapshotted
+    through the recorder's private index (recorder.worktree_tree)."""
     try:
-        ours = recorder.worktree_tree(root) if worktree else branch
+        ours, theirs = (recorder.worktree_tree(x) if isinstance(x, Path) else x for x in (ours, theirs))
     except (RuntimeError, OSError):
         return None, None
-    r = subprocess.run(["git", "merge-tree", "--write-tree", f"--merge-base={fork_commit}", ours, base_commit],
+    r = subprocess.run(["git", "merge-tree", "--write-tree", f"--merge-base={merge_base}", ours, theirs],
                        cwd=root, capture_output=True)
     clean = {0: True, 1: False}.get(r.returncode)
     return (r.stdout.split()[0].decode() if clean and r.stdout else None), clean
@@ -441,7 +441,18 @@ def warn(conn, root, edits, base):
     or by a Bash command the hook missed, still counts; an edit on a detached
     HEAD (its branch is a commit id) never does; there is no age limit.
     Grading comes first: git runs only for a row that would warn (one
-    `for-each-ref`, and one `git show` per caller file).
+    `for-each-ref`, and one `git cat-file --batch` that reads each caller
+    file).
+    Such a row is then graded again, with confirm(), in the tree git produces
+    by merging this worktree (as it is now, uncommitted edits included) with
+    the caller's branch, from the commit the two branches share: the code
+    that holds both changes once the two branches meet, whichever of them is
+    merged into the base first. The caller's side is that branch's worktree
+    as it is now when it is checked out in a local worktree, else its latest
+    commit. A caller that fits there is not told. The first grading stands
+    when the merge conflicts or cannot be built, or when that side does not
+    hold the caller version the graph has (an edit not committed yet, on a
+    branch not checked out here).
     """
     rows = []
     for r in map(dict, conn.execute(OTHERS, {"edits": edits})):
@@ -452,13 +463,43 @@ def warn(conn, root, edits, base):
     if not rows:
         return []
     live = set((git(root, "for-each-ref", "--format=%(refname:short)", "refs/heads/") or b"").decode().split())
-    landed, out = {}, []
-    for r in rows:
-        if r["file"] not in landed:
-            landed[r["file"]] = {s["vkey"] for s in recorder.parse(
-                git(root, "show", f"{base}:{r['file']}"), Path(r["file"]).suffix, r["file"])[0]}
-        if r["branch"] in live and r["caller"] not in landed[r["file"]]:
-            out.append(r)
+    show, cat = cat_file(root)
+    parsed, trees, where = {}, {}, {}
+
+    def holds(rev, file):
+        """Version keys of the symbols `rev` holds in `file`."""
+        if (rev, file) not in parsed:
+            parsed[rev, file] = {s["vkey"] for s in recorder.parse(show(rev, file), Path(file).suffix, file)[0]}
+        return parsed[rev, file]
+
+    def merged(r):
+        """show(path) for git's merge of this worktree with r's branch, or None (see above)."""
+        b = r["branch"]
+        if b not in trees:
+            if not where:  # {branch: worktree path} for every branch checked out locally
+                for block in (git(root, "worktree", "list", "--porcelain") or b"").decode().split("\n\n"):
+                    f = dict(line.partition(" ")[::2] for line in block.splitlines())
+                    if f.get("branch", "").startswith("refs/heads/"):
+                        where[f["branch"].removeprefix("refs/heads/")] = Path(f["worktree"])
+            try:
+                theirs = recorder.worktree_tree(where[b]) if b in where else b
+            except (RuntimeError, OSError):  # a worktree that is gone: its branch's latest commit
+                theirs = b
+            fork = (git(root, "merge-base", "HEAD", b) or b"").decode().strip()
+            trees[b] = theirs, fork and merged_tree(root, root, theirs, fork)[0]
+        theirs, tree = trees[b]
+        if not tree or r["caller"] not in holds(theirs, r["file"]):
+            return None
+        return lambda p: show(tree, p)
+
+    out = []
+    with cat:  # closes its pipes and waits for it to exit
+        for r in rows:
+            if r["branch"] in live and r["caller"] not in holds(base, r["file"]):
+                r["verdict"], r["changes"], fits = confirm(r["verdict"], r["changes"], lambda: merged(r), r["was"],
+                                                           r["symbol"], r["file"], [r["name"]], (), [r["text"]])
+                if not fits:
+                    out.append(r)
     conn.execute(WARN, {"rows": [{k: r[k] for k in ("edit", "caller", "callee")} for r in out], "ts": time.time_ns()})
     return out
 
@@ -495,7 +536,7 @@ def check(cwd, branch=None, base="main", tell=False):
     def merged():
         """show(path) for git's merge of the base into the branch, or None; built on first use only."""
         if not built:
-            built.append(merged_tree(root, base_commit, branch, fork_commit, branch == current))
+            built.append(merged_tree(root, root if branch == current else branch, base_commit, fork_commit))
         tree = built[0][0]
         return tree and (lambda p: show(tree, p))
     conn, _ = recorder.connect(recorder.store_path(main_root))

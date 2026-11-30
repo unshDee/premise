@@ -531,6 +531,33 @@ b.write("refunds.py", CALLER)
 b.edit("refunds.py", "return -total(items, 0.2)", "return 0")
 assert warned(a.edit("pricing.py", *NEW)) == ""
 
+# The warning right after an edit is graded again in git's merge of A's worktree with B's branch. B edits
+# checkout() and does not commit; A updates checkout()'s call to total() and then gives total() a required
+# `currency`. B's recorded checkout() calls total() the old way, but git's merge of the two takes A's call:
+# A is not warned. Still warned: B also adds a call the old way (the merged code is broken); B changed the
+# same line (git reports a conflict); B's worktree is gone and B never committed, so B's branch does not
+# hold the caller the graph has. With B's edit committed and its worktree gone, B's latest commit is used.
+def early_merges(name, b_edit, commit_b=False, drop_b=False):
+    repo, store = scenario(name, {**base, "shop.py": SHOP})
+    b, a = (demo.Session(demo.worktree(repo, x), f"s-{x}", store) for x in "ba")
+    b.edit("shop.py", *b_edit)
+    if commit_b:
+        demo.commit(b.cwd, "b")
+    if drop_b:
+        assert demo.git("worktree", "remove", "--force", str(b.cwd), cwd=repo).returncode == 0
+    a.edit("shop.py", "total(items, 0.2)", "total(items, 0.2, 'EUR')")
+    return warned(a.edit("pricing.py", "def total(items, tax_rate):", "def total(items, tax_rate, currency):"))
+
+
+ONCE = ('"""Charge for items."""', '"""Charge for items, once."""')
+assert early_merges("early-fits", ONCE) == ""
+assert early_merges("early-fits-committed", ONCE, commit_b=True, drop_b=True) == ""
+for name, b_edit, drop_b in (("early-broken", ('"""Charge for items."""', '"""Charge for items."""\n    fee = total([1], 0.1)'), False),
+                             ("early-conflict", ("total(items, 0.2)", "total(items, 0.25)"), False),
+                             ("early-uncommitted-gone", ONCE, True)):
+    said = early_merges(name, b_edit, drop_b=drop_b)
+    assert "pricing.py#total" in said and "shop.py (checkout)" in said and "now requires `currency`" in said, (name, said)
+
 # Both branches change the same function, a few lines apart, before either is merged. A is told right
 # after its edit, with the function as git would merge it; told once; told again once B's version
 # changes. B, whose edit came first, is told at the end of its turn, once. `premise check` lists it and still exits 0.
