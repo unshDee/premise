@@ -83,3 +83,31 @@ usable PRs (Python added, base moved since last sync): 583
 findings by verdict: {'unknown': 49, 'touched': 65, 'broken': 1}
 calls in new code (builtins excluded): 40964, resolved to a function in the repository: 16174 (39%)
 ```
+
+## 30 November 2026: findings graded again in git's merge
+
+One more run of `bench/false_alarms.py` on the same lists, from fresh clones,
+at d33b7c4. The replay now grades every `broken` or `changed` finding again
+in the tree `git merge-tree --write-tree` builds from the PR's head and the
+base, as `premise check` does (check.confirm). Of the 583 usable PRs, 563
+merge without a conflict there and 20 conflict (those keep the first
+grading). The one notice of the earlier runs, pydantic-ai #14700 (`_process`
+"now requires `launch_plugins`", against the PR's own `create_shell`), is
+`touched` in the merged code, which passes `launch_plugins`. No notice is
+left.
+
+```
+repositories: 13   PRs looked at: 1950
+status: {'base-unmoved': 499, 'usable': 583, 'no-python': 867, 'no-commits': 1}
+usable PRs (Python added, base moved since last sync): 583
+  base changed a function the PR calls (any verdict): 49 (8.4%)
+  briefed (broken or changed):                        0 (0.0%)
+  briefed, caller is not a test file:                 0 (0.0%)
+  base had any nameable contract change in the window:  313 (53.7%)
+  upper bound, briefed by bare-name match (any name match): 42 (7.2%)
+  upper bound, briefed by bare-name match (unique name): 34 (5.8%)
+  upper bound, briefed by bare-name match (unique name, not a test): 21 (3.6%)
+findings by verdict: {'unknown': 49, 'touched': 66}
+calls in new code (builtins excluded): 40964, resolved to a function in the repository: 16174 (39%)
+control: format-only changes are never briefed by construction (contracts are read from the syntax tree)
+```
