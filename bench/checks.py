@@ -420,6 +420,17 @@ r, said, code, _, _ = merges("merge-broken", ('"""Charge for items."""', '"""Cha
 assert [(f["file"], f["verdict"], f["fits_after_merge"]) for f in r["findings"]] == [("shop.py", "broken", False)], r["findings"]
 assert "pricing.py#total on main now requires `currency`" in said and "shop.py (checkout)" in said and code == 1, (said, code)
 assert "Git merges the two branches without a conflict" in said, said
+# `premise check --from-git` on a clone of the committed branch, as on a pull request: the same rule, exit 0.
+r, said, code, _, _ = merges("merge-fits-ci", ('"""Charge for items."""', '"""Charge for items, once."""'), True)
+runner = W / "merge-fits-ci" / "runner"
+for args, at in ((["clone", "-q", str(W / "merge-fits-ci" / "repo"), str(runner)], W), (["fetch", "-q", "origin", "b:b"], runner),
+                 (["checkout", "-q", "b"], runner)):
+    assert demo.git(*args, cwd=at).returncode == 0, args
+res = subprocess.run([sys.executable, "-m", "premise", "check", "--from-git", "--base", "origin/main", "--json"], cwd=runner,
+                     env={k: v for k, v in os.environ.items() if not k.startswith("PREMISE_")} | {"PYTHONPATH": str(ROOT)},
+                     capture_output=True, text=True)
+assert res.returncode == 0 and [(f["file"], f["verdict"], f["fits_after_merge"]) for f in json.loads(res.stdout)["findings"]
+                                if f["symbol"] == "pricing.py#total"] == [("shop.py", "touched", True)], res
 # B changed the same line as A: git reports a conflict, so the first grading stands (committed or not),
 # and the message does not say that git merges the two without a conflict.
 for commit_b in (False, True):
