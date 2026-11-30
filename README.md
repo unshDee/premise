@@ -190,8 +190,8 @@ Sonnet). The table shows whether the code worked after the merge.
 
 Replaying twelve real cases, the check flagged the call that broke in 11 of 12.
 Three of the eleven are caught by contract parts I wrote after reading those
-cases, so this is not a blind test; on 1,950 other merged PRs those parts raised
-no notice. The agent test above used seven of the eleven. These numbers are too few
+cases, so this is not a blind test; on 1,950 other merged PRs the check raised no
+notice at all. The agent test above used seven of the eleven. These numbers are too few
 to rank the briefing against a plain notice:
 [method and limits](https://premise.anshdawda.me/docs#does-it-help).
 

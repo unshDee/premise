@@ -68,11 +68,18 @@ is also not a literal, which is all the contract reads from a return.
 jentic-one was listed with the wrong partner PR until I read the fix's own
 description: #1742 broke against #1746, which removed the `session` parameter
 of `run_execution`. In five of the eleven, the PR that changed the function
-merged last, so the check has to run in both directions. On vllm #63711 the
-replay also raises two false `broken` flags, for calls that git's merge
-resolved on its own, and on NeMo RL #3391 one more for the same reason
-(`spinup_nemo_gym_actor` now requires `tokenizer`, called from the PR's own
-version of `setup`; the merged `setup` passes it).
+merged last, so the check has to run in both directions.
+
+The replay grades each `broken` or `changed` call again in the code git
+produces by merging the PR and the base, as `premise check` does. Five calls
+that the first grading named `broken` fit there and are not reported: two in
+vllm #63711, from the PR's `convert_to_wna16_moe_kernel_format`, which in the
+merge no longer passes `input_dtype`; one in vllm #63711 to `_zen_repack_s4`,
+which the merged code no longer calls; one in SkyRL #610 to
+`_filter_valid_requests`; and NeMo RL #3391's `spinup_nemo_gym_actor`, which
+the merged `setup` calls with `tokenizer`. Before this second grading the
+replay reported all five as breaks, and they were false. It now names 13
+calls across the eleven cases.
 
 **False alarms.** The same replay, run on the 150 most recent merged PRs of each of
 13 repositories, as of 29 November 2026 (litellm, prefect, textual, celery, mitmproxy,
@@ -80,11 +87,11 @@ neo4j-graphrag-python, flask, paperless-ngx, pydantic-ai, pydantic, pytest,
 mypy, scikit-learn), asks how often the check would interrupt an agent on
 ordinary work. Of the 1,950 PRs, 583 added Python and had a base that moved
 after the PR last synced with it. The three contract parts named nothing on
-any of them. The check raised one notice in all: a `broken` call on
-[pydantic-ai #14700](https://github.com/pydantic/pydantic-ai/pull/14700),
-which came from the replay now counting a function with nested definitions
-as a caller. The merged code passes the new argument, so git's merge resolved
-it. [`bench/false_alarms.py`](../bench/false_alarms.py) is the script; the PR
+any of them. The check raised no notice. Before findings were graded again
+in git's merge it raised one, a `broken` call on
+[pydantic-ai #14700](https://github.com/pydantic/pydantic-ai/pull/14700);
+the merged code passes the new argument. Of the 583, 20 conflict in git's
+merge and keep the first grading. [`bench/false_alarms.py`](../bench/false_alarms.py) is the script; the PR
 lists and the summary are in
 [`bench/results/false-alarms/`](../bench/results/false-alarms/false-alarms.md).
 The per-PR rows are not committed; the script writes them again.
@@ -589,7 +596,8 @@ sessions. `premise check --from-git` rebuilds the record from git instead:
 every Python file the branch changed since it forked goes through the real
 recorder as one edit, into a new Relate store, and the usual check runs on
 it. It exits 1 when the branch calls a function the base branch has since
-changed in a way that breaks the call.
+changed in a way that breaks the call in the code git's merge of the two
+produces.
 
 [`action.yml`](../action.yml) wraps this as a GitHub Action. It fails the
 pull request, posts the report as a comment on it, writes the report to the
@@ -1096,6 +1104,13 @@ Limits:
    `SimpleNamespace` that lists its attributes without it, built in the caller
    or in a function in the same file that the caller calls. All three are
    briefed; only `broken` fails the check.
+   An open `broken` or `changed` finding is then graded again, with the same
+   contract code, in the tree git produces by merging the base into the
+   branch (`git merge-tree --write-tree`; the branch's side is its worktree,
+   uncommitted edits included, snapshotted through a private index). If its
+   calls fit there, it is listed with that verdict, marked as fitting after
+   git's merge, and not told. If the merge conflicts, the first grading
+   stands.
    Other changes are listed as `changed elsewhere` or `touched` and do not
    interrupt the agent. A contract is what a parser can read, not behaviour.
 5. **Follow the chain.** Every resolved call is also stored as a `CALLS` edge
@@ -1123,7 +1138,8 @@ Limits:
    One query then returns each caller on the base, absent at the fork, that
    calls a version this branch `REPLACED`. Each is graded with the same
    contract code against the branch's latest version of the function, and a
-   `broken` or `changed` one is recorded as a `BREAKS` edge from the branch's
+   `broken` or `changed` one, graded again in git's merge as in step 4, is
+   recorded as a `BREAKS` edge from the branch's
    edit to the caller version. The `Stop` hook tells the author once, with
    both signatures and the callers; `premise check` exits 1 while a `broken`
    one is open. Every check grades it again against what the branch holds
@@ -1408,6 +1424,7 @@ with Relate 1.4.0 on 29 November 2026; the other rows with Relate 1.0.1, on
 | Two sessions writing flat out, 360 hook processes ([`bench/concurrency.py`](../bench/concurrency.py)) | 24 processes found the store locked and retried, 27 retries in all, at most 2 in one process; 0 writes lost; slowest process 83.56 ms |
 | Four sessions writing flat out, 720 hook processes | 372 processes found the store locked and retried, 892 retries in all, at most 14 in one process; 0 writes lost; slowest process 1,909.51 ms |
 | Grading with the two body contract parts, against without them ([`bench/contract_cost.py`](../bench/contract_cost.py), 30 November 2026, Relate 1.4.0) | all grading in one check: 0.61 to 0.95 ms on the demo (3 calls), 16.1 to 20.3 ms on LitServe #730 (19 calls), 203.0 to 244.9 ms on NeMo RL #3391 (38 calls). Stop hook, median of 10: no difference beyond noise on the demo; 5.72 to 5.90 s on NeMo RL; 1.03 to 1.08 s on LitServe. Another job was using one core during the run |
+| Grading again in git's merge, Stop hook on the demo repo while a `broken` or `changed` finding is open (30 November 2026, n=20, before and after interleaved) | 238.6 to 280.6 ms on branch b; 296.9 to 349.4 ms in the other direction. Nothing is added when no such finding is open. There is no result file for this figure |
 | Scripted example (`bench/race.py`) | 3 of 3 stale callers flagged, 0 false positives, control clean |
 
 The hook latency rows are from `bench/latency.py` on 13 November 2026, before
@@ -1476,8 +1493,8 @@ not be the session that made the edits.
     edits.
   - Files matched by `.gitignore` are skipped, and so is a change to an
     existing binary file.
-  - The first snapshot in a worktree hashes every file once, so the first Bash
-    call in a large repository is slow. Snapshots leave unreachable objects
+  - The first snapshot in a worktree starts from a copy of git's index, so it
+    hashes only files that differ from it. Snapshots leave unreachable objects
     behind until `git gc` removes them.
 - Python only at symbol level. Other files are tracked as one whole-file hash,
   labelled `file` in the results.
@@ -1540,6 +1557,11 @@ not be the session that made the edits.
 - The store keeps up to 64,000 characters of a function's text, and 8,000 of
   a class or top-level code. A longer function's merge cannot be previewed
   and is listed as `unknown`.
+- The grading in git's merge looks the called function up at the same file
+  and name; a call that the merge points at another function keeps its first
+  grading. The warning right after an edit, before either branch is merged,
+  is not graded in a merge, so it can name a caller that git's merge of the
+  two branches would fix.
 - Web fetches are not recorded.
 
 ## Layout
