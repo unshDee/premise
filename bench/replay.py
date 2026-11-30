@@ -162,7 +162,7 @@ def side(root, git, show, sync, mine, theirs, merged=None):
                                           [here[h]["full"] for h in helpers])
             first, callee = v, f"{t['path']}#{t['name']}"
             v, changes, fits = check.confirm(v, [c["text"] for c in changes], lambda: merged, old["full"], callee,
-                                             f, t["callers"], helpers)
+                                             f, t["callers"], helpers, callers)
             row["findings"].append({
                 "callee": callee, "caller_file": f, "callers": t["callers"],
                 "verdict": v or "format-only", "changes": changes,

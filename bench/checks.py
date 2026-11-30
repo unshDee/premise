@@ -413,7 +413,8 @@ assert said.startswith("Premise: branch a has also changed checkout() in shop.py
 assert before == after and before[1] == " M shop.py\n", (before, after)
 con = Console(width=200, record=True, file=io.StringIO())
 con.print(report.render(r))
-assert "shop.py  checkout()  (fits the new version in git's merge of main into b)" in con.export_text(), con.export_text()
+shown = con.export_text()
+assert "shop.py  checkout()  (fits the new version in git's merge of main into b)" in shown and "To fix" not in shown, shown
 # The same, but B's edit also adds a call the old way: git's merge still calls total() without `currency`.
 r, said, code, _, _ = merges("merge-broken", ('"""Charge for items."""', '"""Charge for items."""\n    fee = total([1], 0.1)'))
 assert [(f["file"], f["verdict"], f["fits_after_merge"]) for f in r["findings"]] == [("shop.py", "broken", False)], r["findings"]

@@ -246,7 +246,7 @@ def _render(result):
             parts.append(Text.assemble("    ", (d["file"], "bold"), f"  {short(d['wrote'])}", (
                 " → " + " → ".join(n.split(".")[-1] + "()" for n in d["through"])
                 + f" → old {short(d['symbol'])}", "dim")))
-    if findings:
+    if any(not f.get("fits_after_merge") for f in findings):
         parts += [Text(""), Text(f"  To fix: merge {base} into {branch}, then update the code listed above.",
                                  style="dim")]
     fixed_by_symbol = {}

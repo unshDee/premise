@@ -401,11 +401,16 @@ def uses(tree, leaf, ch, defs=None):
     return deref and ch["name"] == "None" and ch["change"] == "added"
 
 
-def verdict(old_text, new_text, callers, leaf, helpers=()):
+def verdict(old_text, new_text, callers, leaf, helpers=(), written=None):
     """(verdict, changes) for a callee that went from old_text to new_text
     (None = removed) under code in `callers` (source texts) that calls `leaf`.
     `helpers` are source texts of functions in the callers' files that they
     call (a test's helper that builds a stub object); they are read only for that.
+    `written`: when `callers` is code git's merge produced, the callers as they
+    were written against old_text. A call in `callers` that is not one of
+    theirs came in from the side that changed the function, written against
+    new_text, so a positional argument landing on another parameter than in
+    old_text does not count against it; it is broken only if it does not fit.
 
     broken             removed, or a recorded call no longer fits its parameters,
                        or still fits but a positional argument lands on another one
@@ -424,7 +429,9 @@ def verdict(old_text, new_text, callers, leaf, helpers=()):
     if old["shape"] == new["shape"]:
         return None, []
     trees = [t for t in map(_tree, callers) if t]
-    if any(not fits(c, new) or shifted(c, old, new) for t in trees for c in _calls(t, leaf) if fits(c, old)):
+    mine = None if written is None else {ast.dump(c) for t in map(_tree, written) if t for c in _calls(t, leaf)}
+    if any(not fits(c, new) or shifted(c, old, new) and (mine is None or ast.dump(c) in mine)
+           for t in trees for c in _calls(t, leaf) if fits(c, old)):
         was, now = set(old["params"] + old["kwonly"]), set(new["params"] + new["kwonly"])
         text = "; ".join([f"no longer takes `{p}`" for p in sorted(was - now)]
                          + [f"now requires `{p}`" for p in sorted(now - was) if p not in new["defaults"]])
@@ -474,6 +481,12 @@ def demo():
     assert (v, ch[0]["text"]) == ("broken", "no longer takes `dtype`")
     assert verdict(was, now, ["def f(l):\n    cw('cpu', l, 1, dtype='bf16')\n"], "cw")[0] == "broken"
     assert verdict(was, was.replace("dtype", "kind"), ["def f(l):\n    cw('cpu', l, 1, 'bf16')\n"], "cw")[0] != "broken"  # renamed in place
+    # In git's merge (vllm #63711): a call written against the new version by the side that changed cw(), and
+    # merged in, fits it; that its 4th argument lands elsewhere than in the old version does not count.
+    merged, mine = "def f(l):\n    cw('cpu', l, 1, 64)\n", "def f(l):\n    cw('cpu', l, 1, 'bf16', 64)\n    log(l)\n"
+    assert verdict(was, now, [merged], "cw")[0] == "broken"
+    assert verdict(was, now, [merged], "cw", written=[mine])[0] == "touched"
+    assert verdict(was, now, [merged], "cw", written=[merged])[0] == "broken"  # this side's own call shifts
     # new optional parameter: still binds
     assert verdict(old, old.replace("floor=0.6", "floor=0.6, queue=None"), [ignores], "classify")[0] == "touched"
     # found on a real PR: None moved out of a conditional expression; nothing changed

@@ -287,14 +287,15 @@ def merged_tree(root, base_commit, branch, fork_commit, worktree):
     return (r.stdout.split()[0].decode() if clean and r.stdout else None), clean
 
 
-def regrade(show, old, symbol, caller_file, callers, helpers=()):
+def regrade(show, old, symbol, caller_file, callers, helpers=(), written=None):
     """(verdict, [what changed]) for the calls to `symbol` ("path#name") made by
     the spans named `callers` in `caller_file`, as a merged tree has them:
     show(path) reads a file of that tree (bytes, None if absent). `old` is the
-    source the callers were written against; `helpers` are names of functions
-    in caller_file that they call. Graded with contract.verdict, as grade()
-    does. None when it cannot tell: the merged file has none of the callers,
-    or the function is not one parseable function (a class).
+    source the callers were written against, and `written` their source as
+    first graded; `helpers` are names of functions in caller_file that they
+    call. Graded with contract.verdict, as grade() does. None when it cannot
+    tell: the merged file has none of the callers, or the function is not one
+    parseable function (a class).
     ponytail: the callee is looked up at the same path and name; a call that
     the merge re-points elsewhere (a moved function, a changed import) is not
     resolved again, so it keeps the first grading."""
@@ -304,7 +305,13 @@ def regrade(show, old, symbol, caller_file, callers, helpers=()):
         return None
 
     def spans(p):
-        return {e["name"]: e["text"] for e in recorder.parse(show(p), Path(p).suffix, p)[0] if e["kind"] == "symbol"}
+        """{name: source} with each span's whole lines: a method's first line keeps its indent, which the
+        recorder's text drops, so a decorated method parses after dedent."""
+        src = show(p)
+        lines = (src or b"").replace(b"\r\n", b"\n").split(b"\n")
+        return {e["name"]: e["text"] if e["name"] == "<module>" else
+                b"\n".join(lines[e["start"] - 1:e["end"]]).decode(errors="replace")
+                for e in recorder.parse(src, Path(p).suffix, p)[0] if e["kind"] == "symbol"}
     here = spans(caller_file)
     texts = [here[c] for c in callers or [] if c in here]
     if not texts:
@@ -312,9 +319,10 @@ def regrade(show, old, symbol, caller_file, callers, helpers=()):
     new = (here if path == caller_file else spans(path)).get(name)
     if new is None and not any(contract.calls(t, leaf) for t in texts):
         return None, []  # gone, and the merged callers no longer call it
-    v, changes = contract.verdict(old or "", new, texts, leaf, [here[h] for h in helpers if h in here])
+    v, changes = contract.verdict(old or "", new, texts, leaf, [here[h] for h in helpers if h in here], written)
     if v == "unknown" and new:  # as grade(): the headers still say how it is called
-        v, changes = contract.verdict(*[contract.header(t) + "\n    pass\n" for t in (old or "", new)], texts, leaf)
+        v, changes = contract.verdict(*[contract.header(t) + "\n    pass\n" for t in (old or "", new)], texts, leaf,
+                                      written=written)
     return None if v == "unknown" else (v, [c["text"] for c in changes])
 
 
@@ -395,7 +403,7 @@ def breaks(conn, root, show, branch, now, fork, base_commit, fork_commit, ts, me
         v, changes = grade(severity, symbol, was, new and new["text"], [text])
         if not new and not contract.calls(text, symbol.rsplit("#", 1)[-1].rsplit(".", 1)[-1]):
             v = None  # removed, and this caller no longer calls it
-        v, changes, _ = confirm(v, changes, merged, was, symbol, caller_file, [caller])
+        v, changes, _ = confirm(v, changes, merged, was, symbol, caller_file, [caller], (), [text])
         return severity, new and new["text"], v, changes
 
     for r in list(conn.execute(BREAKS, {"branch": branch, "now": now, "fork": fork})):
@@ -527,7 +535,7 @@ def check(cwd, branch=None, base="main", tell=False):
             if live and not f["fixes"]:  # open: grade the calls again as git's merge has them
                 f["verdict"], f["changes"], f["fits_after_merge"] = confirm(
                     f["verdict"], f["changes"], merged, f["rested_on"], f["symbol"], f["file"], f["callers"],
-                    [h["name"] for h in helpers])
+                    [h["name"] for h in helpers], [r["text"] for r in texts])
             if f["verdict"] is None:  # only formatting or comments changed
                 continue
             if live:
