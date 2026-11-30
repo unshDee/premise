@@ -16,9 +16,12 @@ bench/results/aura-team.md; a Bolt neo4j+s:// address is refused with the http(s
 one to use). Credentials come from NEO4J_USERNAME /
 NEO4J_PASSWORD, the database name from NEO4J_DATABASE (default neo4j).
 
-ponytail: no call-by-call grading here. A row says whether the function's
-parameters changed or only its body, not whether this call breaks; the local
-`premise check` stays the judge once the other branch is fetched. One shared graph per repository: symbol keys are paths.
+Each caller a row names is graded with the contract code the local check uses
+(check.grade), from texts the shared graph returns: the version the caller was
+written against, the newest version the changing branch wrote in its place,
+and the caller's own text. Only callers graded `broken` or `changed` are told.
+ponytail: not graded again in git's merge, as `premise check` grades its
+findings: the other branch may exist only on another machine. One shared graph per repository: symbol keys are paths.
 """
 import base64
 import functools
@@ -33,38 +36,50 @@ import tempfile
 import urllib.request
 from pathlib import Path
 
-from . import overlap
+from . import check, overlap, report
 
+# What grading a caller needs, for each pair the two queries below find: `e` the edit that wrote the
+# calling code and RESTS_ON `old`, the version it was written against; `changer` the branch that
+# changed it; `other` the edit on the other branch (its branch is shown, its prompt is the one
+# returned). Returned: old's text, the newest version `changer` wrote in its place (`now`, null:
+# removed), and each function the edit wrote that calls `old` (`caller`, from the RESTS_ON edge's
+# caller names) with its text, and as `helpers` the texts of functions in its file that it calls (a
+# test's helper that builds a stub; check.HELPERS) and of the class the edit wrote around it
+# (`premise check` grades a method with its class, whose text holds the helpers the method calls
+# through self). Each caller is graded on its own, so a caller that still fits is not told because
+# another one in the same edit does not.
+# A row with no caller is an edit whose RESTS_ON edge names none (it edited the function itself, or a
+# method matched by name only); it is graded with no calling code, as `premise check` grades it.
+GRADED = """
+MATCH (e)-[d:RESTS_ON]->(old)
+OPTIONAL MATCH (e)-[:WROTE]->(c:SymbolVersion) WHERE c.name IN d.callers
+OPTIONAL MATCH (old)<-[:HAS_VERSION]-(:Symbol)-[:HAS_VERSION]->(v:SymbolVersion)<-[:WROTE]-(w:ToolCall) WHERE w.branch = changer
+WITH old, e, c, other.branch AS branch, why.text AS prompt, v, w ORDER BY w.ts DESC
+WITH old, e, c, branch, prompt, collect(v)[0] AS now
+OPTIONAL MATCH (c)-[:CALLS]->(h:SymbolVersion) WHERE h.path = c.path
+OPTIONAL MATCH (e)-[:WROTE]->(k:SymbolVersion) WHERE c.name STARTS WITH k.name + '.'
+RETURN old.name AS function, old.path AS defined_in, e.path AS file, c.name AS caller, branch, prompt,
+       old.text AS was, old.sig AS sig, now.text AS now, now.sig AS now_sig, c.text AS text,
+       collect(DISTINCT h.text) + collect(DISTINCT k.text) AS helpers
+ORDER BY function, file, caller
+"""
 # Edits on $branch that rest on a function version an edit on another branch replaced.
 # Skipped once the code that edit wrote has itself been rewritten. The change is judged against the
 # newest version the changing branch wrote, not the first edit's half-finished one.
+# (examples/build.py shows the first four lines on the examples page.)
 RELIES = """
 MATCH (mine:ToolCall {branch: $branch})-[:RESTS_ON]->(old:SymbolVersion)<-[:REPLACED]-(other:ToolCall)
 WHERE other.branch <> $branch
   AND NOT EXISTS { MATCH (mine)-[:WROTE]->(:SymbolVersion)<-[:REPLACED]-(:ToolCall) }
 OPTIONAL MATCH (why:Prompt {id: other.prompt})
-OPTIONAL MATCH (old)<-[:HAS_VERSION]-(:Symbol)-[:HAS_VERSION]->(v:SymbolVersion)<-[:WROTE]-(w:ToolCall {branch: other.branch})
-WITH old, mine.path AS file, other.branch AS branch, why.text AS prompt, v, w ORDER BY w.ts DESC
-WITH old, file, branch, prompt, collect(v.sig)[0] AS sig, collect(v.text)[0] AS text
-RETURN DISTINCT old.name AS function, old.path AS defined_in, file, branch, prompt,
-       CASE WHEN text IS NULL THEN 'removed' WHEN sig <> old.sig THEN 'signature' ELSE 'body' END AS change,
-       split(old.text, '\n')[0] AS was, split(text, '\n')[0] AS now, text AS now_text
-ORDER BY function, file
-"""
+WITH DISTINCT old, other, why, mine AS e, other.branch AS changer""" + GRADED
 # The other direction: edits on other branches that rest on a version $branch replaced.
 RELIED_ON = """
 MATCH (mine:ToolCall {branch: $branch})-[:REPLACED]->(old:SymbolVersion)<-[:RESTS_ON]-(other:ToolCall)
 WHERE other.branch <> $branch
   AND NOT EXISTS { MATCH (other)-[:WROTE]->(:SymbolVersion)<-[:REPLACED]-(:ToolCall) }
 OPTIONAL MATCH (why:Prompt {id: other.prompt})
-OPTIONAL MATCH (old)<-[:HAS_VERSION]-(:Symbol)-[:HAS_VERSION]->(v:SymbolVersion)<-[:WROTE]-(w:ToolCall {branch: mine.branch})
-WITH old, other.path AS file, other.branch AS branch, why.text AS prompt, v, w ORDER BY w.ts DESC
-WITH old, file, branch, prompt, collect(v.sig)[0] AS sig, collect(v.text)[0] AS text
-RETURN DISTINCT old.name AS function, old.path AS defined_in, file, branch, prompt,
-       CASE WHEN text IS NULL THEN 'removed' WHEN sig <> old.sig THEN 'signature' ELSE 'body' END AS change,
-       split(old.text, '\n')[0] AS was, split(text, '\n')[0] AS now, text AS now_text
-ORDER BY function, file
-"""
+WITH DISTINCT old, other, why, other AS e, mine.branch AS changer""" + GRADED
 # Functions $branch and another branch both changed since both started from the
 # same version; the merge is previewed here from the texts the shared graph returns.
 OVERLAPS = overlap.BY_BRANCH + overlap.QUERY
@@ -173,18 +188,33 @@ def team(store, url, branch, timeout=120):
             name = r["branch"].rsplit("@", 1)[0]
             r["branch"] = f"{name} in another clone" if name == branch else name
     out["overlaps"] = overlap.judge(out["overlaps"])
+    for key in ("relies", "relied_on"):
+        for r in out[key]:  # graded as `premise check` grades a finding: check.grade on the texts the graph returned
+            r["symbol"], r["name"] = f"{r['defined_in']}#{r['function']}", r.pop("caller") or "<module>"
+            r["change"] = "removed" if r["now"] is None else "signature" if r["now_sig"] != r["sig"] else "body"
+            r["verdict"], r["changes"] = check.grade(r["change"], r["symbol"], r["was"], r["now"],
+                                                     [r["text"]] if r["text"] else [], r["helpers"])
     # Both branches edited the function itself: that row is the overlap, so it is said once, as the overlap.
     # ponytail: matched by function, branch and file, so a caller in the same file is dropped with it.
     both = {(o["symbol"], o["branch"]) for o in out["overlaps"]}
     for key in ("relies", "relied_on"):
-        out[key] = [r for r in out[key] if not (r["file"] == r["defined_in"] and (f"{r['defined_in']}#{r['function']}", r["branch"]) in both)]
+        out[key] = [r for r in out[key] if not (r["file"] == r["defined_in"] and (r["symbol"], r["branch"]) in both)]
     return out
 
 
+def briefed(rows, told=True):
+    """The rows graded `broken` or `changed` (`told` False: the others), a class and its method
+    named once, as the method."""
+    return check.innermost([r for r in rows if (r["verdict"] in check.BRIEFED) == told],
+                           lambda r: (r["name"], r["symbol"], r["branch"], r["file"]))
+
+
 def untold(store, url, branch, known=()):
-    """For the end-of-turn hook: push, ask, and return render()'s text for the rows that
-    matter (parameters changed, or removed) and overlap.message()'s for functions another
-    branch also changed (git combines them or conflicts), that this machine has not said before.
+    """For the end-of-turn hook: push, ask, and return render()'s text for the callers graded
+    `broken` or `changed` and overlap.message()'s for functions another branch also changed
+    (git combines them or conflicts), that this machine has not said before. A caller that
+    still fits is left out here (`premise team` lists it as not affected) and is not recorded
+    as said, so it is told once a later change on either side stops it fitting.
     `known` holds symbols ("path#name") the local check is already reporting this turn.
     ponytail: what was said is a JSON list beside the store, not in the graph; the rows
     name edits from other machines, which the local graph does not hold."""
@@ -193,10 +223,10 @@ def untold(store, url, branch, known=()):
     seen = set(json.loads(seen_file.read_text())) if seen_file.exists() else set()
     new = {}
     for key in ("relies", "relied_on"):
-        new[key] = [r for r in result[key] if r["change"] != "body"
-                    and f"{r['defined_in']}#{r['function']}" not in known
-                    and f"{key}|{branch}|{r['function']}|{r['file']}|{r['branch']}" not in seen]
-        seen |= {f"{key}|{branch}|{r['function']}|{r['file']}|{r['branch']}" for r in new[key]}
+        said = lambda r: f"{key}|{branch}|{r['function']}|{r['file']}|{r['name']}|{r['branch']}"  # noqa: E731
+        rows = [r for r in result[key] if r["verdict"] in check.BRIEFED and r["symbol"] not in known and said(r) not in seen]
+        seen |= {said(r) for r in rows}  # a class and its method both, so the class is not told on its own later
+        new[key] = briefed(rows)
     # A function both branches changed: said again only once the other branch's version (`other`) changes.
     both = [r for r in result["overlaps"] if r["verdict"] != "unknown" and r["symbol"] not in known
             and f"overlaps|{branch}|{r['other']}" not in seen]
@@ -207,7 +237,7 @@ def untold(store, url, branch, known=()):
     out = ["Premise, from the graph shared by every machine on this repository:"]
     if new["relies"] or new["relied_on"]:
         out.append(render({**new, "overlaps": []}, branch).rstrip())
-        for fn, text in {r["function"]: r["now_text"] for r in new["relies"] if r["now_text"]}.items():
+        for fn, text in {r["function"]: r["now"] for r in new["relies"] if r["now"]}.items():
             lines = text.splitlines()   # the changed function as the other branch has it, so the agent need not guess
             out += ["", f"{fn}() as the other branch now has it:", *("    " + x for x in lines[:40]), *(["    ..."] if len(lines) > 40 else [])]
         out += ["", "The other branch may exist only on another machine, so it may not be possible to fetch it. "
@@ -217,32 +247,36 @@ def untold(store, url, branch, known=()):
     return "\n".join(out).rstrip()
 
 
-WHAT = {"signature": "its parameters changed", "removed": "it was removed", "body": "only its body changed"}
 MERGE = {"merges": "git would merge the two changes without a conflict", "conflicts": "git will report a conflict",
          "unknown": "the merge cannot be previewed from the shared graph"}
 
 
 def serious(result):
-    """True when a row is more than a change inside a function's body."""
-    return any(r["change"] != "body" for r in result["relies"] + result["relied_on"])
+    """True when a caller no longer fits the version on the other side (graded `broken`), as `premise check` fails."""
+    return any(r["verdict"] == "broken" for r in result["relies"] + result["relied_on"])
+
+
+def notice(rows, key, branch):
+    """report.callers_message's text for briefed rows of one direction (team()'s `key`)."""
+    if key == "relied_on":
+        return report.callers_message(rows, "this branch", "on this branch now")
+    # The callers are on this branch; a row's `branch` is the one that changed the function.
+    return "\n\n".join(report.callers_message([{**r, "branch": f"{branch} (this branch)"} for r in rows if r["branch"] == b],
+                                              f"branch {b}", f"on branch {b} now")
+                       for b in dict.fromkeys(r["branch"] for r in rows))
 
 
 def render(result, branch):
-    out = []
-    for key, head, line in (
-            ("relies", f"Code on {branch} uses a function version that was changed on another machine or branch:",
-             "{function}() in {defined_in} was changed on branch {branch} ({what}); {file} here still uses the old version"),
-            ("relied_on", f"A change on {branch} replaced a function version that other branches still use:",
-             "{function}() in {defined_in} was changed here ({what}); {file} on branch {branch} still uses the old version")):
-        rows = sorted(result[key], key=lambda r: r["change"] == "body")
-        if rows:
-            out.append(head)
-            for r in rows:
-                out.append("  " + line.format(what=WHAT[r["change"]], **r))
-                if r["change"] == "signature":
-                    out += [f"    was: {r['was']}", f"    now: {r['now']}"]
-            out.append("")
-            head = None
+    out, fits = [], []
+    for key, line in (("relies", "  {file}{name} here calls {function}() in {defined_in}, changed on branch {branch}"),
+                      ("relied_on", "  {file}{name} on branch {branch} calls {function}() in {defined_in}, changed here")):
+        if briefed(result[key]):
+            out += [notice(briefed(result[key]), key, branch), ""]
+        fits += [line.format(**{**r, "name": "" if r["name"].startswith("<") else f" ({r['name']})"})
+                 + ("" if r["text"] else " (the edit names no calling function, so no call was graded)")
+                 for r in briefed(result[key], told=False)]
+    if fits:  # graded with the same contract code, and the calls still fit: not told at the end of a turn
+        out += ["Not affected: these calls still fit the version on the other side:", *dict.fromkeys(fits), ""]
     if result["overlaps"]:  # advice only: the exit code stays 0 for these, a conflict included (git reports it)
         out.append(f"Functions changed on {branch} and on another branch since both started from the same version:")
         for r in result["overlaps"]:

@@ -346,14 +346,27 @@ def warn_message(rows):
     Like the end-of-turn message it leaves out the other session's prompt:
     text typed in one session should not be handed to another session's agent
     as if Premise said it. `premise blame` shows prompts to a person."""
+    lines = [callers_message(rows), ""]
+    sure = all(g["verdict"] == "broken" for g in rows)
+    lines.append(("These callers will not work with the new version" if sure else
+                  "These callers may need re-checking against the new version")
+                 + " once their branches and this one meet. Keep the old way of calling it working, "
+                 "or go ahead knowing they will need updating.")
+    return "\n".join(lines)
+
+
+def callers_message(rows, by="this edit", now="after this edit"):
+    """Per function in `rows` (graded callers on other branches, as check.warn
+    returns them): that `by` changed it, its definition line when the callers
+    were written and `now`, what changed, and the callers by branch. The body
+    of warn_message; premise team's notice uses it too (team.notice)."""
     lines = []
     for symbol, group in by_symbol(rows).items():
         f, branches = group[0], dict.fromkeys(g["branch"] for g in group)
-        lines += [f"Premise: this edit changed {symbol}. Recorded edits on {len(branches)} other "
+        lines += [f"Premise: {by} changed {symbol}. Recorded edits on {len(branches)} other "
                   f"branch{'es' * (len(branches) != 1)}, not merged yet, call the version it replaced.",
                   f"  when those edits were written: {contract.header(f['was'] or '')}",
-                  f"  after this edit:               "
-                  + (contract.header(f["now"]) if f["now"] is not None else "(removed)")]
+                  f"  {now + ':':<31}" + (contract.header(f["now"]) if f["now"] is not None else "(removed)")]
         changes = dict.fromkeys(c for g in group for c in g["changes"])
         if changes:
             lines.append(f"  {short(symbol)} {'; '.join(changes)}")
@@ -363,12 +376,7 @@ def warn_message(rows):
             lines += [f"    {g['file']}" + ("" if g["name"].startswith("<") else f" ({g['name']})")
                       for g in {(g["file"], g["name"]): g for g in mine}.values()]
         lines.append("")
-    sure = all(g["verdict"] == "broken" for g in rows)
-    lines.append(("These callers will not work with the new version" if sure else
-                  "These callers may need re-checking against the new version")
-                 + " once their branches and this one meet. Keep the old way of calling it working, "
-                 "or go ahead knowing they will need updating.")
-    return "\n".join(lines)
+    return "\n".join(lines).rstrip()
 
 
 def breaks_message(result, breaks):
