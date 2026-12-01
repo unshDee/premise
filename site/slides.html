@@ -1,0 +1,465 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Premise: slides for the demo video</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&family=Manrope:wght@500;600&display=swap">
+<style>
+/* Slides for the screen-recorded demo video. One key press is one spoken phrase.
+   Right arrow or space: next. Left arrow: back. N: speaker notes. F: full screen.
+   Every terminal block is real output of the demo case (premise demo), cut down, never drawn by hand.
+
+   Motion, two kinds:
+   1. Between pictures: the browser's View Transitions morph the main panel, the caption and the label
+      from their old box to the new one while the contents cross-fade (Chrome, Edge, Safari 18+).
+   2. Inside a picture: an element with data-from="k" gets the class "go" at beat k. Its resting style is
+      hidden; "go" carries the transition, so going forward animates and going back is instant. */
+:root {
+  --bg: rgb(21, 21, 21); --bg-2: rgb(27, 27, 27); --fg: #f4f4f2; --fg-2: #a3a3a0; --fg-3: #6f6f6c;
+  --hair: rgba(255, 255, 255, .13); --good: #8fd4a6; --bad: #f09a83;
+  --head: "Manrope", "Geist", system-ui, sans-serif; --sans: "Geist", system-ui, sans-serif;
+  --mono: "Geist Mono", ui-monospace, "SF Mono", Menlo, monospace;
+  --u: min(1vw, 1.78vh);            /* one unit: the page scales with the recording window, 16:9 */
+  --ease: cubic-bezier(.2, .8, .2, 1);
+}
+* { box-sizing: border-box; margin: 0; }
+html, body { height: 100%; background: var(--bg); color: var(--fg); font: 400 calc(var(--u) * 1.15)/1.5 var(--sans); overflow: hidden; -webkit-font-smoothing: antialiased; }
+body.idle { cursor: none; }
+
+.scene { position: fixed; inset: 0; display: none; flex-direction: column; align-items: center; justify-content: center; gap: calc(var(--u) * 3); padding: calc(var(--u) * 4) calc(var(--u) * 6); }
+.scene.on { display: flex; }
+.stage { width: 100%; max-width: calc(var(--u) * 86); display: flex; flex-direction: column; align-items: stretch; gap: calc(var(--u) * 1.4); }
+
+/* ---- between pictures ---- */
+.panel { view-transition-name: panel; }
+.cap { view-transition-name: cap; }
+.label { view-transition-name: label; }
+.mark { view-transition-name: mark; }
+::view-transition-group(*) { animation-duration: .7s; animation-timing-function: var(--ease); }
+::view-transition-old(*) { animation: vt-out .28s ease-in both; }
+::view-transition-new(*) { animation: vt-in .5s ease-out .2s both; }
+::view-transition-old(panel), ::view-transition-new(panel) { height: 100%; object-fit: cover; object-position: top left; }
+@keyframes vt-out { to { opacity: 0; filter: blur(6px); } }
+@keyframes vt-in { from { opacity: 0; filter: blur(6px); } }
+
+/* ---- inside a picture ---- */
+[data-from] { opacity: 0; transform: translateY(calc(var(--u) * .9)); filter: blur(5px); }
+[data-from].go { opacity: 1; transform: none; filter: none; transition: opacity .55s var(--ease), transform .55s var(--ease), filter .55s var(--ease); }
+.scene.skip *, .scene.skip *::before, .scene.skip *::after { transition: none !important; animation: none !important; }
+
+/* the caption: every phrase said so far stays, the one being said is bright */
+.cap { max-width: calc(var(--u) * 86); width: 100%; font: 500 calc(var(--u) * 2.3)/1.3 var(--head); letter-spacing: -.02em; color: var(--fg-3); min-height: 2.6em; }
+.cap span { transition: color .4s, opacity .45s, filter .45s; }
+.cap span.now { color: var(--fg); }
+.cap span.later { opacity: 0; filter: blur(4px); transition: none; }
+
+.dim { opacity: .3; }
+pre [data-on] { transition: opacity .4s, color .4s, background-size .6s var(--ease); background: linear-gradient(rgba(255, 255, 255, .07) 0 0) no-repeat 0 0 / 0% 100%; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+pre .lit { color: var(--fg); background-size: 100% 100%; }
+
+/* words that come in one after another */
+.w { display: inline-block; opacity: 0; transform: translateY(.35em); filter: blur(6px); }
+.go .w { opacity: 1; transform: none; filter: none; transition: opacity .6s var(--ease), transform .6s var(--ease), filter .6s var(--ease); transition-delay: calc(var(--i) * 80ms + .15s); }
+[data-split] { opacity: 1 !important; transform: none !important; filter: none !important; }
+
+.mark { display: flex; align-items: center; justify-content: center; gap: calc(var(--u) * 1); font: 600 calc(var(--u) * 7)/1 var(--head); letter-spacing: -.05em; }
+.mark svg { width: calc(var(--u) * 6.4); height: calc(var(--u) * 6.4); transform-origin: 40% 90%; }
+.mark.go svg { animation: grow .9s var(--ease) both; }
+@keyframes grow { from { opacity: 0; transform: scale(.3) rotate(-35deg); } }
+.big-line { font: 600 calc(var(--u) * 4.6)/1.12 var(--head); letter-spacing: -.04em; text-align: center; max-width: 16em; margin: 0 auto; }
+.center { text-align: center; }
+.cap.center { min-height: 0; }
+
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: calc(var(--u) * 1.4); }
+.card { background: var(--bg-2); border: 1px solid var(--hair); border-radius: calc(var(--u) * .7); padding: calc(var(--u) * 1.8) calc(var(--u) * 2); min-height: calc(var(--u) * 13); display: flex; flex-direction: column; gap: calc(var(--u) * .9); }
+.card + .card.go { transition-delay: .15s; }
+.who { display: flex; align-items: baseline; justify-content: space-between; font: 600 calc(var(--u) * 2)/1.2 var(--head); }
+pre.code { font-size: calc(var(--u) * 1.45); margin-top: calc(var(--u) * 1.2); }
+.who small { font: 500 calc(var(--u) * 1.2)/1 var(--mono); color: var(--fg-2); }
+.asked { color: var(--fg-2); font-size: calc(var(--u) * 1.1); }
+.file { font: 500 calc(var(--u) * 1.1)/1 var(--mono); color: var(--fg-3); margin-top: auto; }
+pre { font: 400 calc(var(--u) * 1.15)/1.6 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; color: var(--fg-2); }
+pre b { font-weight: 500; color: var(--fg); }
+.del { color: var(--bad); } .add { color: var(--good); }
+/* the parameter is struck out and goes red */
+.diff b { background: linear-gradient(var(--bad) 0 0) no-repeat 0 55% / 0% 2px; }
+.diff.go b { color: var(--bad); background-size: 100% 2px; transition: background-size .5s ease-out .6s, color .4s ease .6s; }
+.go .hot { animation: hot 1.1s ease-out .5s both; border-radius: 3px; }
+@keyframes hot { 0% { background: rgba(240, 154, 131, 0); } 30% { background: rgba(240, 154, 131, .45); } 100% { background: rgba(240, 154, 131, .16); } }
+.fn { align-self: center; font: 500 calc(var(--u) * 1.9)/1 var(--mono); padding: calc(var(--u) * .7) calc(var(--u) * 1.2); border: 1px solid var(--hair); border-radius: 99px; }
+.fn[data-from] { transform: scale(.8); }
+
+.term { background: #0e0e0e; border: 1px solid var(--hair); border-radius: calc(var(--u) * .7); padding: calc(var(--u) * 1.6) calc(var(--u) * 1.9); }
+.term { padding: calc(var(--u) * 2.2) calc(var(--u) * 2.6); }
+.term pre { font-size: calc(var(--u) * 1.8); }
+.rows { display: flex; gap: calc(var(--u) * 1.2); margin-top: calc(var(--u) * 2); }
+.rows span { font: 500 calc(var(--u) * 1.8)/1 var(--mono); padding: calc(var(--u) * .9) calc(var(--u) * 1.3); border: 1px solid var(--hair); border-radius: calc(var(--u) * .5); background: var(--bg-2); }
+.term .cmd.q::before { content: none; }
+.term .cmd { color: var(--fg); }
+.term .cmd::before { content: "$ "; color: var(--fg-3); }
+.term pre + pre { margin-top: calc(var(--u) * 1.1); }
+/* a command is typed one character at a time, then its output comes in */
+pre[data-type] { transform: none; filter: none; }
+.ch { opacity: 0; }
+pre.go .ch { opacity: 1; transition: opacity 0s linear calc(var(--i) * var(--speed, 22ms) + .3s); }
+.out { display: block; opacity: 0; transform: translateY(.5em); }
+pre.go .out { opacity: 1; transform: none; transition: opacity .45s var(--ease), transform .45s var(--ease); transition-delay: calc(var(--n) * var(--speed, 22ms) + .55s); }
+pre.go .err { display: inline-block; animation: shake .45s ease-in-out both; animation-delay: calc(var(--n) * var(--speed, 22ms) + 1s); }
+@keyframes shake { 20% { transform: translateX(-.35em); } 45% { transform: translateX(.3em); } 70% { transform: translateX(-.15em); } }
+.msg .term pre { font-size: calc(var(--u) * 1.5); line-height: 1.55; }
+.label { font: 500 calc(var(--u) * 1)/1 var(--sans); letter-spacing: .14em; text-transform: uppercase; color: var(--fg-3); }
+.label[data-from] { transform: none; }
+
+.graph svg { width: 100%; height: auto; display: block; overflow: visible; }
+.graph text { font-family: var(--mono); fill: var(--fg); }
+.graph .box { fill: var(--bg-2); stroke: var(--hair); }
+.graph .q { fill: var(--fg-2); }
+.graph g[data-from] { transform-box: fill-box; transform-origin: center; transform: scale(.9); filter: none; }
+.graph g.e[data-from] { transform: none; opacity: 1; }
+.graph .edge { stroke: var(--fg-2); stroke-width: 2; fill: none; stroke-dasharray: 1; stroke-dashoffset: 1; }
+.graph .go .edge { stroke-dashoffset: 0; transition: stroke-dashoffset .8s var(--ease) .25s, stroke .4s, stroke-width .4s; }
+.graph .head { fill: var(--fg-2); opacity: 0; }
+.graph .go .head { opacity: 1; transition: opacity .25s ease .95s, fill .4s; }
+.graph .rel { font-size: 17px; font-weight: 500; opacity: 0; }
+.graph .go .rel { opacity: 1; transition: opacity .5s ease .7s; }
+.merge svg { width: 100%; height: auto; display: block; overflow: visible; }
+.merge text { font-family: var(--mono); fill: var(--fg-2); }
+.merge g[data-from] { transform: none; filter: none; }
+.merge g.e[data-from] { opacity: 1; }
+.merge .line { fill: none; stroke: var(--fg-2); stroke-width: 4; stroke-linecap: round; stroke-dasharray: 1; stroke-dashoffset: 1; }
+.merge .line.main { stroke: var(--fg); }
+.merge .go .line { stroke-dashoffset: 0; transition: stroke-dashoffset 1.1s var(--ease) var(--d, 0s); }
+.merge .e text, .merge .dot { opacity: 0; }
+.merge .dot { fill: var(--fg); }
+.merge .go text, .merge .go .dot { opacity: 1; transition: opacity .4s ease .3s; }
+.merge .go .dot.late { transition-delay: 1.3s; }
+.merge .ring { fill: none; stroke: var(--good); stroke-width: 3; }
+.merge .ok { fill: var(--good); }
+.merge .x { fill: var(--bad); } .merge .xm { stroke: var(--bg); stroke-width: 4; stroke-linecap: round; }
+.merge .term { margin-top: calc(var(--u) * 1); }
+.graph .hot-now .edge { stroke: var(--fg); stroke-width: 3; }
+.graph .hot-now .head { fill: var(--fg); }
+.graph .old { transition: opacity .6s ease .9s; }
+.graph .old.fade { opacity: .45; }
+
+.nums { display: grid; grid-template-columns: 1fr 1fr; gap: calc(var(--u) * 1.4); }
+.num { background: var(--bg-2); border: 1px solid var(--hair); border-radius: calc(var(--u) * .7); padding: calc(var(--u) * 1.6) calc(var(--u) * 1.9) calc(var(--u) * 1.9); }
+.num h3 { font: 500 calc(var(--u) * 1.6)/1.3 var(--sans); color: var(--fg-2); }
+.num p.n { display: flex; align-items: flex-end; gap: calc(var(--u) * 1); margin-top: calc(var(--u) * 2.4); font: 600 calc(var(--u) * 11)/.8 var(--head); letter-spacing: -.06em; font-variant-numeric: tabular-nums; }
+.num p.n small { font: 500 calc(var(--u) * 1.6)/1.3 var(--sans); letter-spacing: 0; color: var(--fg-2); padding-bottom: calc(var(--u) * .3); }
+.num .bad { color: var(--bad); } .num .good { color: var(--good); }
+.bar { height: calc(var(--u) * .9); margin-top: calc(var(--u) * 1.8); background: var(--fg-3); width: 0; }
+.bar.mine { background: var(--good); }
+.num.go .bar { width: var(--w); transition: width 1.1s var(--ease) .3s; }
+
+.live { padding: 0; gap: 0; justify-content: stretch; }
+.live iframe { flex: 1; width: 100%; border: 0; background: var(--bg); }
+.live .cap { max-width: none; min-height: 0; padding: calc(var(--u) * 1) calc(var(--u) * 2); font-size: calc(var(--u) * 1.5); border-top: 1px solid var(--hair); }
+
+.links { display: flex; justify-content: center; gap: calc(var(--u) * 3); font: 500 calc(var(--u) * 1.5)/1 var(--mono); color: var(--fg-2); }
+.links.go { transition-delay: .5s; }
+
+/* controls: shown only while the mouse moves, so they are not in the recording */
+.ctl { position: fixed; right: 16px; bottom: 14px; display: flex; align-items: center; gap: 6px; font: 500 12px/1 var(--mono); color: var(--fg-2); transition: opacity .3s; z-index: 5; view-transition-name: ctl; }
+body.idle .ctl { opacity: 0; pointer-events: none; }
+.ctl button { font: inherit; color: var(--fg); background: var(--bg-2); border: 1px solid var(--hair); border-radius: 6px; padding: 7px 10px; cursor: pointer; }
+#notes { position: fixed; left: 0; right: 0; bottom: 0; display: none; padding: 14px 20px 16px; background: #000; border-top: 1px solid var(--hair); font: 400 17px/1.45 var(--sans); color: var(--fg); z-index: 4; view-transition-name: notes; }
+#notes.on { display: block; }
+#notes small { display: block; margin-bottom: 4px; font: 500 11px/1 var(--mono); color: var(--fg-3); letter-spacing: .08em; }
+note { display: none; }
+@media (prefers-reduced-motion: reduce) { ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; } }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="leaf" viewBox="0 0 32 32"><g transform="scale(.5)" fill="currentColor"><path d="M32 44C32 50 29.5 55 24.5 58.5" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round"/><ellipse transform="rotate(-72 32 45)" cx="32" cy="33" rx="6" ry="13"/><ellipse transform="rotate(-29 32 45)" cx="32" cy="28.5" rx="6.8" ry="17.5"/><ellipse transform="rotate(13 32 45)" cx="32" cy="30.5" rx="6.5" ry="15.5"/><ellipse transform="rotate(55 32 45)" cx="32" cy="35" rx="5.4" ry="11"/></g></symbol>
+</svg>
+
+<!-- Each <section> is one picture that stays on screen. data-beats is how many key presses it takes.
+     data-from="k": the element comes in at beat k. In the caption, <span data-b="k"> is the phrase said
+     at beat k. <note data-b="k"> is the speaker note. class="panel" is the box that morphs between pictures. -->
+
+<section class="scene" data-beats="1">
+  <div class="stage"><p class="mark" data-from="1" data-split><svg aria-hidden="true"><use href="#leaf"/></svg>premise</p></div>
+  <p class="cap center"><span data-b="1">Every edit rests on a premise.</span></p>
+  <note data-b="1">This is Premise. Every edit a coding agent makes rests on a premise: that the code it calls stays the same.</note>
+</section>
+
+<section class="scene" data-beats="5">
+  <div class="stage">
+    <div class="pair panel">
+      <div class="card" data-from="1">
+        <p class="who">Agent A <small data-from="2">branch a</small></p>
+        <pre class="diff code" data-from="4">def convert_weights(…, <b>input_dtype</b>, …)</pre>
+        <p class="file" data-from="4">kernels.py</p>
+      </div>
+      <div class="card" data-from="1">
+        <p class="who">Agent B <small data-from="2">branch b</small></p>
+        <pre class="code" data-from="5">convert_weights(…, <b class="hot">input_dtype="bf16"</b>)</pre>
+        <p class="file" data-from="5">cpu.py</p>
+      </div>
+    </div>
+    <p class="fn" data-from="3">convert_weights()</p>
+  </div>
+  <p class="cap"><span data-b="1">Two agents. </span><span data-b="2">Two branches. </span><span data-b="3">One function. </span><span data-b="4">A removes a parameter. </span><span data-b="5">B still passes it.</span></p>
+  <note data-b="1">Two coding agents work at the same time.</note>
+  <note data-b="2">Each on its own branch.</note>
+  <note data-b="3">Both touch one function, convert_weights.</note>
+  <note data-b="4">Agent A removes a parameter from it, input_dtype.</note>
+  <note data-b="5">Agent B writes a new call in another file, and still passes input_dtype.</note>
+</section>
+
+<section class="scene merge" data-beats="3">
+  <div class="stage">
+    <svg class="panel" viewBox="0 0 1000 300" role="img" aria-label="Branches a and b both merge into main without a conflict. After the second merge the test fails.">
+      <g data-from="1" class="e">
+        <path class="line main" pathLength="1" d="M70 70H930"/>
+        <path class="line" pathLength="1" style="--d:.3s" d="M170 70C225 70 225 165 280 165H470C525 165 525 70 580 70"/>
+        <path class="line" pathLength="1" style="--d:.6s" d="M170 70C235 70 235 250 300 250H640C695 250 695 70 750 70"/>
+        <text class="q" x="70" y="46" font-size="20">main</text><text class="q" x="300" y="148" font-size="20">a</text><text class="q" x="320" y="233" font-size="20">b</text>
+        <circle class="dot" cx="170" cy="70" r="8"/><circle class="dot late" cx="580" cy="70" r="8"/><circle class="dot late" cx="750" cy="70" r="8"/>
+      </g>
+      <g data-from="2"><circle class="ring" cx="580" cy="70" r="17"/><circle class="ring" cx="750" cy="70" r="17"/><text class="ok" x="665" y="34" font-size="21" text-anchor="middle">no conflict</text></g>
+      <g data-from="3"><circle class="x" cx="900" cy="70" r="19"/><path class="xm" d="M892 62L908 78M908 62L892 78"/></g>
+    </svg>
+    <div class="term" data-from="3"><pre data-type data-from="3"><span class="cmd">pytest test_cpu.py</span>
+<span class="del err">TypeError: … unexpected keyword argument 'input_dtype'</span></pre></div>
+  </div>
+  <p class="cap"><span data-b="1">Git merges both. </span><span data-b="2">No conflict. </span><span data-b="3">The code is broken.</span></p>
+  <note data-b="1">They changed different files, so Git merges both branches.</note>
+  <note data-b="2">No conflict. Nothing warns anyone.</note>
+  <note data-b="3">And the merged code is broken. The test fails with a TypeError.</note>
+</section>
+
+<section class="scene" data-beats="1">
+  <div class="stage"><p class="big-line panel" data-from="1" data-split>Premise tells the agent before the merge.</p></div>
+  <note data-b="1">Premise tells the agent before the merge. Here is how.</note>
+</section>
+
+<section class="scene graph" data-beats="3">
+  <div class="stage">
+    <svg class="panel" viewBox="0 0 1000 330" role="img" aria-label="Agent B's edit rests on version 1 of convert_weights. Agent A's edit replaced version 1 and wrote version 2.">
+      <g data-from="1"><rect class="box" x="20" y="30" width="290" height="92" rx="12"/><text x="42" y="68" font-size="19" font-weight="500">Edit by agent B</text><text class="q" x="42" y="98" font-size="16">cpu.py</text></g>
+      <g class="e" data-from="2" data-hot="2"><path class="edge" pathLength="1" d="M310 76H660"/><path class="head" d="M658 69L672 76L658 83z"/><text class="rel" x="489" y="60" text-anchor="middle">RESTS_ON</text></g>
+      <g class="old" data-from="2" data-fade="3"><rect class="box" x="672" y="30" width="308" height="92" rx="12"/><text x="694" y="68" font-size="19" font-weight="500">convert_weights()</text><text class="q" x="694" y="98" font-size="16">version 1</text></g>
+      <g data-from="3"><rect class="box" x="20" y="208" width="290" height="92" rx="12"/><text x="42" y="246" font-size="19" font-weight="500">Edit by agent A</text><text class="q" x="42" y="276" font-size="16">kernels.py</text></g>
+      <g class="e" data-from="3" data-hot="3"><path class="edge" pathLength="1" d="M310 232L662 121"/><path class="head" d="M657 115L673 118L661 129z"/><text class="rel" x="470" y="160" text-anchor="middle">REPLACED</text></g>
+      <g class="e" data-from="3"><path class="edge" pathLength="1" d="M310 262H660"/><path class="head" d="M658 255L672 262L658 269z"/><text class="rel q" x="489" y="290" text-anchor="middle">WROTE</text></g>
+      <g data-from="3" style="transition-delay:.7s"><rect class="box" x="672" y="208" width="308" height="92" rx="12"/><text x="694" y="246" font-size="19" font-weight="500">convert_weights()</text><text class="q" x="694" y="276" font-size="16">version 2</text></g>
+    </svg>
+  </div>
+  <p class="cap"><span data-b="1">Every edit is recorded in a graph, in Relate. </span><span data-b="2">Each edit RESTS_ON the functions it calls. </span><span data-b="3">A's edit replaced one.</span></p>
+  <note data-b="1">Premise's hooks record every edit an agent makes into a graph, stored in Relate, inside the repository.</note>
+  <note data-b="2">Each edit is linked to the exact version of every function it calls. That link is called RESTS_ON.</note>
+  <note data-b="3">When agent A changes the function, its edit replaces that version with a new one.</note>
+</section>
+
+<section class="scene" data-beats="2">
+  <div class="stage">
+    <div class="term panel">
+      <pre data-type data-from="1" style="--speed:16ms"><span class="cmd q">MATCH (edit {branch: 'b'})-[:<b>RESTS_ON</b>]->(old version) …</span></pre>
+      <p class="rows"><span data-from="2">cpu.py</span><span data-from="2" style="transition-delay:.15s">width_log.py</span><span data-from="2" style="transition-delay:.3s">test_cpu.py</span></p>
+    </div>
+  </div>
+  <p class="cap"><span data-b="1">One Cypher query: which edits rest on the old version? </span><span data-b="2">Three.</span></p>
+  <note data-b="1">So the check is one Cypher query in Relate: which edits on branch b rest on the old version of convert_weights?</note>
+  <note data-b="2">Relate answers: three calls, in three files.</note>
+</section>
+
+<section class="scene live" data-beats="1" data-src="graph.html#demo">
+  <iframe class="panel" title="The examples page, live" loading="lazy"></iframe>
+  <p class="cap"><span data-b="1">Live: Relate, in WebAssembly, runs each query in the page.</span></p>
+  <note data-b="1">This is the same graph, live in the browser. Click Next to draw it step by step. Each step shows its Cypher query, and Relate, compiled to WebAssembly, runs it again right here. (Use the mouse in the page. To leave, move the mouse and press the next button at the bottom right.)</note>
+</section>
+
+<section class="scene msg" data-beats="3">
+  <div class="stage">
+    <p class="label" data-from="1">Premise to agent B</p>
+    <div class="term panel">
+      <pre><b>3 edits on branch b rest on code that has since changed on main.</b>
+…
+<span data-on="2">convert_weights on main no longer takes `input_dtype`</span>
+…
+<span data-on="3">  cpu.py (serve_on_cpu)
+  width_log.py (log_width)
+  test_cpu.py (test_cpu_conversion_keeps_every_weight)</span>
+…</pre>
+    </div>
+  </div>
+  <p class="cap"><span data-b="1">Agent B is told </span><span data-b="2">what changed </span><span data-b="3">and which calls to fix.</span></p>
+  <note data-b="1">At the end of its turn, agent B gets this message from Premise.</note>
+  <note data-b="2">It says what changed: convert_weights no longer takes input_dtype.</note>
+  <note data-b="3">And it names exactly which calls to fix.</note>
+</section>
+
+<section class="scene" data-beats="2">
+  <div class="stage">
+    <div class="term panel">
+      <pre data-type data-from="1"><span class="cmd">premise check</span>
+<span class="add">✓ b is safe to merge into main: 3 stale edits fixed</span></pre>
+      <pre data-type data-from="2"><span class="cmd">pytest test_cpu.py</span>
+<span class="add">1 passed</span></pre>
+    </div>
+  </div>
+  <p class="cap"><span data-b="1">B fixes the three calls. </span><span data-b="2">The same test passes.</span></p>
+  <note data-b="1">Agent B merges main into its branch and fixes the three calls. Premise reports the branch safe to merge.</note>
+  <note data-b="2">And the same test that failed now passes.</note>
+</section>
+
+<section class="scene" data-beats="3">
+  <div class="stage">
+    <p class="label" data-from="1">9 real cases · 27 runs</p>
+    <div class="nums panel">
+      <div class="num" data-from="2"><h3>No warning</h3><p class="n"><span class="bad">0</span><small>of 27</small></p></div>
+      <div class="num" data-from="3"><h3>With Premise</h3><p class="n"><span class="good" data-count="27">27</span><small>of 27</small></p></div>
+    </div>
+  </div>
+  <p class="cap"><span data-b="1">Nine real cases. Real agents. 27 runs. </span><span data-b="2">No warning: all 27 broke. </span><span data-b="3">With Premise: all 27 passed.</span></p>
+  <note data-b="1">Does it help? I tested it with real agents on nine real cases from public repositories, three runs each.</note>
+  <note data-b="2">With no warning, all 27 runs merged broken code.</note>
+  <note data-b="3">With Premise's message, all 27 passed the merge checks.</note>
+</section>
+
+<section class="scene" data-beats="2">
+  <div class="stage">
+    <p class="label" data-from="1">Turns per run</p>
+    <div class="nums panel">
+      <div class="num" data-from="1"><h3>Function name only</h3><p class="n"><span data-count="15.6">15.6</span><small>turns</small></p><div class="bar" style="--w:100%"></div></div>
+      <div class="num" data-from="2"><h3>Premise: the exact calls</h3><p class="n"><span data-count="10.4">10.4</span><small>turns</small></p><div class="bar mine" style="--w:66.7%"></div></div>
+    </div>
+  </div>
+  <p class="cap"><span data-b="1">Told only the function's name, the agent searches. </span><span data-b="2">Premise names the calls: a third fewer turns.</span></p>
+  <note data-b="1">I also wrote a shorter notice by hand, with only the function's name. It works too, but the agent has to search for the calls: 15.6 turns a run.</note>
+  <note data-b="2">Premise names the exact calls, and the agent took a third fewer turns, at about 40 percent lower cost.</note>
+</section>
+
+<section class="scene" data-beats="1">
+  <div class="stage">
+    <p class="mark" data-from="1" data-split><svg aria-hidden="true"><use href="#leaf"/></svg>premise</p>
+    <p class="links" data-from="1"><span>premise.anshdawda.me</span><span>github.com/unshDee/premise</span></p>
+  </div>
+  <p class="cap center"><span data-b="1">Every edit rests on a premise. Built on Relate.</span></p>
+  <note data-b="1">That is Premise, built on Relate. Every edit rests on a premise.</note>
+</section>
+
+<div class="ctl"><span id="count"></span><button id="prev" aria-label="Back">←</button><button id="next" aria-label="Next">→</button><button id="nbtn">N notes</button></div>
+<div id="notes"><small id="nwhere"></small><span id="ntext"></span></div>
+
+<script>
+(function () {
+  var scenes = [].slice.call(document.querySelectorAll('.scene'));
+  var beats = [];                                   // flat list: [scene index, beat within the scene]
+  scenes.forEach(function (s, i) { for (var b = 1; b <= +s.dataset.beats; b++) beats.push([i, b]); });
+  var at = -1, vt = null;
+
+  // Wrap every character of a text node in a span, numbered, so it can come in on its own delay.
+  function chars(root, cls, start) {
+    var i = start || 0, w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT), nodes = [], n;
+    while ((n = w.nextNode())) nodes.push(n);
+    nodes.forEach(function (t) {
+      var f = document.createDocumentFragment();
+      (cls === 'w' ? t.data.split(/(\s+)/) : t.data.split('')).forEach(function (c) {
+        if (cls === 'w' && !c.trim()) { f.appendChild(document.createTextNode(c)); return; }
+        if (c === '\n') { f.appendChild(document.createTextNode(c)); return; }
+        var s = document.createElement('span'); s.className = cls; s.style.setProperty('--i', i++); s.textContent = c; f.appendChild(s);
+      });
+      t.parentNode.replaceChild(f, t);
+    });
+    return i;
+  }
+  // A typed block: the command's characters, then everything after it as the output.
+  document.querySelectorAll('pre[data-type]').forEach(function (p) {
+    var cmd = p.querySelector('.cmd'), n = chars(cmd, 'ch'), out = document.createElement('span');
+    out.className = 'out';
+    while (cmd.nextSibling) out.appendChild(cmd.nextSibling);
+    if (out.firstChild && out.firstChild.nodeType === 3) out.firstChild.data = out.firstChild.data.replace(/^\n/, '');
+    p.appendChild(out); p.style.setProperty('--n', n);
+  });
+  document.querySelectorAll('[data-split]').forEach(function (e) { chars(e, 'w'); });
+
+  function count(el) {
+    var to = parseFloat(el.dataset.count), dec = (el.dataset.count.split('.')[1] || '').length, t0 = performance.now() + 250;
+    el.textContent = (0).toFixed(dec);
+    requestAnimationFrame(function step(t) {
+      var k = Math.max(0, Math.min(1, (t - t0) / 1000));
+      el.textContent = (to * (1 - Math.pow(1 - k, 3))).toFixed(dec);
+      if (k < 1) requestAnimationFrame(step);
+    });
+  }
+
+  // Put the page in the state of beat n. `fresh` lists the elements that arrive at exactly this beat.
+  function apply(n) {
+    var si = beats[n][0], b = beats[n][1], s = scenes[si], fresh = [];
+    scenes.forEach(function (x, i) { x.classList.toggle('on', i === si); });
+    if (s.dataset.src) { var f = s.querySelector('iframe'); if (!f.src) f.src = s.dataset.src; }
+    s.querySelectorAll('.cap span').forEach(function (e) { var k = +e.dataset.b; e.classList.toggle('now', k === b); e.classList.toggle('later', k > b); });
+    s.querySelectorAll('[data-from]').forEach(function (e) {
+      var k = +e.dataset.from;
+      if (k === b) { e.classList.remove('go'); fresh.push(e); } else e.classList.toggle('go', k < b);
+    });
+    s.querySelectorAll('[data-hot]').forEach(function (e) { e.classList.toggle('hot-now', +e.dataset.hot === b); });
+    s.querySelectorAll('[data-fade]').forEach(function (e) { e.classList.toggle('fade', +e.dataset.fade <= b); });
+    s.querySelectorAll('[data-count]').forEach(function (e) { e.textContent = e.dataset.count; });
+    s.querySelectorAll('pre').forEach(function (p) {   // data-on: during that beat the rest of the block is dimmed
+      var marks = [].slice.call(p.querySelectorAll('[data-on]'));
+      var any = marks.some(function (e) { return +e.dataset.on === b; });
+      marks.forEach(function (e) { e.classList.toggle('dim', any && +e.dataset.on !== b); e.classList.toggle('lit', +e.dataset.on === b); });
+    });
+    var note = s.querySelector('note[data-b="' + b + '"]');
+    document.getElementById('ntext').textContent = note ? note.textContent : '';
+    document.getElementById('nwhere').textContent = 'SAY · ' + (n + 1) + ' of ' + beats.length;
+    document.getElementById('count').textContent = (n + 1) + ' / ' + beats.length;
+    if (location.hash !== '#' + (n + 1)) history.replaceState(null, '', '#' + (n + 1));
+    return fresh;
+  }
+  function arrive(fresh) {
+    fresh.forEach(function (e) { void e.getBoundingClientRect(); e.classList.add('go'); e.querySelectorAll('[data-count]').forEach(count); if (e.dataset.count) count(e); });
+  }
+
+  function show(n) {
+    n = Math.max(0, Math.min(beats.length - 1, n));
+    if (n === at) return;
+    var forward = n === at + 1, newScene = at < 0 || beats[n][0] !== beats[at][0], s = scenes[beats[n][0]];
+    at = n;
+    if (vt) { try { vt.skipTransition(); } catch (e) {} vt = null; }
+    s.classList.toggle('skip', !forward);            // going back or jumping: no animation, just the state
+    if (!forward) { apply(n).forEach(function (e) { e.classList.add('go'); }); return; }
+    if (newScene && document.startViewTransition) {
+      var fresh;
+      vt = document.startViewTransition(function () { fresh = apply(n); });
+      // updateCallbackDone settles even when the browser skips the transition (a hidden tab, a second key press)
+      vt.updateCallbackDone.then(function () { setTimeout(function () { arrive(fresh); }, 260); });
+      vt.ready.catch(function () {});
+      vt.finished.then(function () { vt = null; }, function () {});
+    } else arrive(apply(n));
+  }
+  function notes() { document.getElementById('notes').classList.toggle('on'); }
+
+  document.addEventListener('keydown', function (e) {
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    if (e.key === 'ArrowRight' || e.key === ' ' || e.key === 'PageDown') { e.preventDefault(); show(at + 1); }
+    else if (e.key === 'ArrowLeft' || e.key === 'PageUp') { e.preventDefault(); show(at - 1); }
+    else if (e.key === 'n' || e.key === 'N') notes();
+    else if (e.key === 'f' || e.key === 'F') { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen(); }
+    else if (e.key === 'Home') show(0);
+  });
+  document.getElementById('next').onclick = function () { show(at + 1); window.focus(); };
+  document.getElementById('prev').onclick = function () { show(at - 1); window.focus(); };
+  document.getElementById('nbtn').onclick = notes;
+  window.addEventListener('hashchange', function () { var n = parseInt(location.hash.slice(1), 10); if (n && n - 1 !== at) show(n - 1); });
+
+  var t; function wake() { document.body.classList.remove('idle'); clearTimeout(t); t = setTimeout(function () { document.body.classList.add('idle'); }, 1800); }
+  document.addEventListener('mousemove', wake); wake();
+
+  // First paint: the opening picture animates in; any other starting beat is shown as it stands.
+  var start = (parseInt(location.hash.slice(1), 10) || 1) - 1;
+  if (start === 0) { at = -1; var f0 = apply(0); at = 0; requestAnimationFrame(function () { requestAnimationFrame(function () { arrive(f0); }); }); }
+  else { at = start - 2; show(start); }
+})();
+</script>
+</body>
+</html>
