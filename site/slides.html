@@ -9,390 +9,353 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&family=Manrope:wght@500;600&display=swap">
 <script>try{var t=localStorage.getItem('theme');if(t==='light'||(!t&&matchMedia('(prefers-color-scheme: light)').matches))document.documentElement.classList.add('light')}catch(e){}</script>
+<link rel="stylesheet" href="site.css?v=15">
+<script src="grain.js?v=3" defer></script>
 <style>
-/* Slides for the screen-recorded demo video. One key press is one spoken phrase.
-   Right arrow or space: next. Left arrow: back. N: speaker notes. F: full screen.
-   Every terminal block is real output of the demo case (premise demo), cut down, never drawn by hand.
+/* Slides for the screen-recorded demo video: one scene from start to end, in the landing page's look (site.css:
+   moving grain colour fields, frosted glass, square corners). The same few things stay on screen and each key press
+   changes them while one phrase is said: the function's field, agent A's field, agent B's field, and the lines
+   between them. Right arrow or space: next. Left arrow: back. N: speaker notes. F: full screen.
+   Terminal lines and the message are real output of the demo case (premise demo), cut down, never drawn by hand.
 
-   Motion, two kinds:
-   1. Between pictures: the browser's View Transitions morph the main panel, the caption and the label
-      from their old box to the new one while the contents cross-fade (Chrome, Edge, Safari 18+).
-   2. Inside a picture: an element with data-from="k" gets the class "go" at beat k. Its resting style is
-      hidden; "go" carries the transition, so going forward animates and going back is instant. */
-:root {
-  --bg: rgb(21, 21, 21); --bg-2: rgb(27, 27, 27); --fg: #f4f4f2; --fg-2: #a3a3a0; --fg-3: #6f6f6c;
-  --hair: rgba(255, 255, 255, .13); --good: #8fd4a6; --bad: #f09a83;
-  --term: #0e0e0e; --notes: #000; --lit: rgba(255, 255, 255, .07); --hot: 240, 154, 131;
-  color-scheme: dark;
-  --head: "Manrope", "Geist", system-ui, sans-serif; --sans: "Geist", system-ui, sans-serif;
-  --mono: "Geist Mono", ui-monospace, "SF Mono", Menlo, monospace;
-  --u: min(1vw, 1.78vh);            /* one unit: the page scales with the recording window, 16:9 */
-  --ease: cubic-bezier(.2, .8, .2, 1);
-}
-/* Light theme: the site's own choice (html.light from localStorage.theme, else the system setting). No switch here. */
-:root.light {
-  --bg: #f2f1ed; --bg-2: #e8e6e1; --fg: #151515; --fg-2: #464643; --fg-3: #8a8a85;
-  --hair: rgba(0, 0, 0, .12); --good: #1d7342; --bad: #ad3f27;
-  --term: #fbfaf8; --notes: #fff; --lit: rgba(0, 0, 0, .07); --hot: 173, 63, 39;
-  color-scheme: light;
-}
-* { box-sizing: border-box; margin: 0; }
-html, body { height: 100%; background: var(--bg); color: var(--fg); font: 400 calc(var(--u) * 1.15)/1.5 var(--sans); overflow: hidden; -webkit-font-smoothing: antialiased; }
+   How it works: every phrase in #cap is one key press. A phrase can set the layout (data-p) and switch details on
+   or off (data-do="+x -y", "!" clears all). The stage gets the classes p-<layout> and f-<detail>; an element with
+   data-on="x y" gets the class "on" while any of those details is on. Everything else is CSS transitions, so things
+   move from where they are. The lines in #wires are redrawn every frame between the two elements they join, so
+   they follow as those move. Going back shows the earlier state at once, with no motion. */
+:root { --u: min(1vw, 1.78vh); --ez: cubic-bezier(.2, .8, .2, 1); --term: rgba(8, 8, 8, .55); }
+:root.light { --term: rgba(255, 255, 255, .6); }
+html, body { height: 100%; overflow: hidden; }
+body { font: 400 calc(var(--u) * 1.15)/1.5 var(--sans); }
 body.idle { cursor: none; }
 
-.scene { position: fixed; inset: 0; display: none; flex-direction: column; align-items: center; justify-content: center; gap: calc(var(--u) * 3); padding: calc(var(--u) * 4) calc(var(--u) * 6); }
-.scene.on { display: flex; }
-.stage { width: 100%; max-width: calc(var(--u) * 86); display: flex; flex-direction: column; align-items: stretch; gap: calc(var(--u) * 1.4); }
+#stage { position: fixed; left: 50%; top: 50%; width: calc(var(--u) * 100); height: calc(var(--u) * 56.2); transform: translate(-50%, -50%); }
+#stage.still, #stage.still *, #stage.still *::before { transition: none !important; animation-duration: .001s !important; animation-delay: 0s !important; }
+#stage pre { background: none; border: 0; padding: 0; margin: 0; font: 400 calc(var(--u) * 1.45)/1.6 var(--mono); white-space: pre; overflow-wrap: normal; color: var(--fg-glass); }
+#stage .del { color: var(--bad); } #stage .add { color: var(--good); }
+/* a thing on the stage: placed by --x, --y (and --w) in units, so a layout only changes numbers */
+.act { position: absolute; left: calc(var(--x) * var(--u)); top: calc(var(--y) * var(--u)); opacity: 0;
+  transition: left 1s var(--ez), top 1s var(--ez), width 1s var(--ez), height 1s var(--ez), transform 1s var(--ez), opacity .5s ease, filter .6s ease; }
+.cx { transform: translateX(-50%); }
+.alts { display: grid; justify-items: start; }
+.alts > * { grid-area: 1 / 1; opacity: 0; transition: opacity .3s; white-space: nowrap; }
+.alts > .on { opacity: 1; transition: opacity .5s ease .3s; }
+.clip { display: inline-block; overflow: hidden; vertical-align: bottom; white-space: pre; max-width: 0; transition: max-width .8s var(--ez); }
 
-/* ---- between pictures ---- */
-.panel { view-transition-name: panel; }
-.cap { view-transition-name: cap; }
-.label { view-transition-name: label; }
-.mark { view-transition-name: mark; }
-::view-transition-group(*) { animation-duration: .7s; animation-timing-function: var(--ease); }
-::view-transition-old(*) { animation: vt-out .28s ease-in both; }
-::view-transition-new(*) { animation: vt-in .5s ease-out .2s both; }
-::view-transition-old(panel), ::view-transition-new(panel) { height: 100%; object-fit: cover; object-position: top left; }
-@keyframes vt-out { to { opacity: 0; filter: blur(6px); } }
-@keyframes vt-in { from { opacity: 0; filter: blur(6px); } }
+/* ---- the logo: large in the middle at the start and the end, small in the corner in between ---- */
+#mark { --x: 4; --y: 3.2; z-index: 3; opacity: .9; display: flex; align-items: center; gap: calc(var(--u) * 1); font: 600 calc(var(--u) * 7)/1 var(--head); letter-spacing: -.05em; transform-origin: 0 0; transform: scale(.28); white-space: nowrap; }
+#mark svg { width: calc(var(--u) * 6.4); height: calc(var(--u) * 6.4); max-width: none; }
+.p-title #mark, .p-end #mark { --x: 50; --y: 21; opacity: 1; transform: translate(-50%, -50%) scale(1); }
+.p-live #mark { opacity: 0; }
 
-/* ---- inside a picture ---- */
-[data-from] { opacity: 0; transform: translateY(calc(var(--u) * .9)); filter: blur(5px); }
-[data-from].go { opacity: 1; transform: none; filter: none; transition: opacity .55s var(--ease), transform .55s var(--ease), filter .55s var(--ease); }
-.scene.skip *, .scene.skip *::before, .scene.skip *::after { transition: none !important; animation: none !important; }
+/* ---- a field: a box of moving grain colour with its content on top. Colour layers fade over one another. ---- */
+.tile { width: calc(var(--w) * var(--u)); border: 1px solid var(--glass-border); padding: calc(var(--u) * 1.5) calc(var(--u) * 1.8) calc(var(--u) * 1.7); transform: scale(.96); filter: blur(6px); }
+.tile .grain + .grain { opacity: 0; transition: opacity .9s ease; }
+.hd { display: flex; align-items: center; justify-content: space-between; height: calc(var(--u) * 2.2); white-space: nowrap; font: 600 calc(var(--u) * 1.8)/1 var(--head); letter-spacing: -.02em; text-shadow: 0 1px 12px var(--text-shadow); }
+.hd small { font: 500 calc(var(--u) * 1.1)/1 var(--mono); letter-spacing: 0; color: var(--fg); opacity: 0; transition: opacity .4s; }
+.hd small.on { opacity: .85; }
+.hd .clip { font-weight: 500; }
+.p-graph .hd .clip { max-width: 5em; }
+/* a row of a field that opens and closes */
+.fold { display: grid; grid-template-rows: 0fr; opacity: 0; transition: grid-template-rows .8s var(--ez), opacity .3s; }
+.fold > div { overflow: hidden; min-height: 0; }
+.fold.on { grid-template-rows: 1fr; opacity: 1; transition: grid-template-rows .8s var(--ez), opacity .5s ease .3s; }
+.fold .file { padding-top: calc(var(--u) * .8); font: 500 calc(var(--u) * 1.1)/1.4 var(--mono); color: var(--fg); opacity: .8; }
 
-/* the caption: every phrase said so far stays, the one being said is bright */
-.cap { max-width: calc(var(--u) * 86); width: 100%; font: 500 calc(var(--u) * 2.3)/1.3 var(--head); letter-spacing: -.02em; color: var(--fg-3); min-height: 2.6em; }
-.cap span { transition: color .4s, opacity .45s, filter .45s; }
-.cap span.now { color: var(--fg); }
-.cap span.later { opacity: 0; filter: blur(4px); transition: none; }
+/* code drawn as pieces: the name, then each argument as its own small glass piece */
+.sig { display: flex; align-items: center; gap: calc(var(--u) * .45); padding-top: calc(var(--u) * 1.1); white-space: nowrap; font: 500 calc(var(--u) * 1.4)/1 var(--mono); }
+.sig code { font: inherit; text-shadow: 0 1px 12px var(--text-shadow); }
+.chip { display: inline-block; font-style: normal; padding: calc(var(--u) * .7) calc(var(--u) * .8); border: 1px solid var(--glass-border); background: var(--glass-bg); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); white-space: nowrap; overflow: hidden; max-width: 18em;
+  transition: color .4s, border-color .4s, background-color .4s, box-shadow .5s, transform .7s ease-in, opacity .5s ease, max-width .6s var(--ez), padding .6s var(--ez), margin .6s var(--ez), border-width .6s; }
+.chip.dots { color: var(--fg-glass); }
+.sig > :nth-child(2) { --k: 1; } .sig > :nth-child(3) { --k: 2; } .sig > :nth-child(4) { --k: 3; } .sig > :nth-child(5) { --k: 4; }
+/* not the argument that gets removed: an animation on it would stop its removal from being shown */
+.fold.on .sig > :not([id]), .p-fn #F .sig > :not([id]), #V2.on .sig > * { animation: pop .55s var(--ez) both; animation-delay: calc(var(--k, 0) * 90ms + var(--pd, .5s)); }
+#V2.on { --pd: 1.2s; }
+@keyframes pop { from { opacity: 0; transform: translateY(calc(var(--u) * .9)) scale(.9); } }
+/* the argument that matters: lit while it is talked about; removed, it goes red, drops and closes up */
+.f-hot #Ba, .f-hot #Fp { border-color: var(--fg); box-shadow: 0 0 0 calc(var(--u) * .3) rgba(var(--ink-rgb), .16); }
+.f-cutA #Ap, .f-fixB #Ba, .f-cutF #Fp { color: var(--bad); border-color: var(--bad); transform: translateY(calc(var(--u) * 5)) rotate(9deg); opacity: 0; max-width: 0; padding-inline: 0; margin-left: calc(var(--u) * -.45); border-width: 0;
+  transition-delay: 0s, 0s, 0s, 0s, .8s, 1s, 1.5s, 1.5s, 1.5s, 1.5s; }
+#stage.f-cutA #Ap { transition-delay: 1.1s, 1.1s, 1.1s, 0s, 1.7s, 1.9s, 2.4s, 2.4s, 2.4s, 2.4s; }   /* it is shown first, then removed */
+/* on main after A's merge, the place B's call still points at is empty */
+.f-gone #Fp { color: transparent; background: transparent; border-style: dashed; border-color: var(--fg-2); box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+.f-broken #Fp { border-color: var(--bad); }
+.f-broken #Ba { color: var(--bad); border-color: var(--bad); box-shadow: 0 0 0 calc(var(--u) * .3) rgba(240, 154, 131, .2); }
 
-.dim { opacity: .3; }
-pre [data-on] { transition: opacity .4s, color .4s, background-size .6s var(--ease); background: linear-gradient(var(--lit) 0 0) no-repeat 0 0 / 0% 100%; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
-pre .lit { color: var(--fg); background-size: 100% 100%; }
+/* the function: the whole stage at the start and the end, then a field in the middle, then the code on main,
+   then version 1 in the graph */
+#F { --x: 0; --y: 0; --w: 100; --h: 56.2; height: calc(var(--h) * var(--u)); border-color: transparent; display: flex; flex-direction: column; justify-content: center; }
+.p-title #F, .p-end #F { opacity: 1; transform: none; filter: none; }
+#F > .hd, #F > .sig { opacity: 0; transition: opacity .5s ease, height .9s var(--ez), transform .45s var(--ez), padding 1s var(--ez); }
+#F > .sig { justify-content: center; }
+.p-fn #F, .p-work #F, .p-merged #F, .p-graph #F, .p-tell #F, .p-res #F, .p-live #F { --x: 28; --y: 21; --w: 44; --h: 9.6; border-color: var(--glass-border); }
+.p-fn #F, .p-work #F, .p-merged #F, .p-graph #F { opacity: 1; transform: none; filter: none; }
+.p-fn #F > .sig, .p-work #F > :not(.grain), .p-merged #F > :not(.grain), .p-graph #F > :not(.grain) { opacity: 1; transition-delay: .5s; }
+.p-fn #F { --x: 20; --y: 16; --w: 60; --h: 15; }
+.p-fn #F > .hd { height: 0; }
+.p-fn #F > .sig { padding-top: 0; transform: scale(1.55); }
+.p-work #F, .p-tell #F, .p-res #F, .p-live #F { --y: 7; }
+.p-merged #F { --y: 9; }
+.p-graph #F { --x: 55; --y: 6.5; --w: 41; }
+.f-old #F { filter: saturate(.3) brightness(.75); transition-delay: 0s, 0s, 0s, 0s, 0s, 0s, 1s; }
+#F .ok { font: 500 calc(var(--u) * 1.1)/1 var(--mono); letter-spacing: 0; color: var(--good); opacity: 0; transition: opacity .4s; }
+.f-noconf #F .ok { opacity: 1; transition-delay: .9s; }
 
-/* words that come in one after another */
-.w { display: inline-block; opacity: 0; transform: translateY(.35em); filter: blur(6px); }
-.go .w { opacity: 1; transform: none; filter: none; transition: opacity .6s var(--ease), transform .6s var(--ease), filter .6s var(--ease); transition-delay: calc(var(--i) * 80ms + .15s); }
-[data-split] { opacity: 1 !important; transform: none !important; filter: none !important; }
+#A, #B { --x: 28; --y: 9; --w: 44; }                /* hidden, they sit where the function is, and slide out of it */
+.p-fn #A, .p-fn #B { --y: 19; }
+.p-work #A, .p-graph #A { --x: 5; --y: 26; --w: 41; } .p-work #B, .p-graph #B, .p-tell #B { --x: 54; --y: 26; --w: 41; }
+.p-work #A, .p-work #B, .p-graph #A, .p-graph #B, .p-res #A, .p-res #B, .p-merged #B, .p-tell #B, #V2.on, .p-tell #M { opacity: 1; transform: none; filter: none; }
+.p-work #B { transition-delay: 0s, 0s, 0s, 0s, .15s, .15s, .15s; }
+.p-merged #A { opacity: 0; filter: none; transform: none; }
+#stage.f-mA #A { --x: 28; --y: 7; --w: 44; opacity: 0; transition-delay: 0s, 0s, 0s, 0s, 0s, .6s, 0s; }   /* A's field goes up into main */
+.p-merged #B { --x: 28; --y: 18.6; --w: 44; }
+.p-graph #A { --y: 27.5; } .p-graph #B { --x: 55; --y: 27.5; }
+.p-res #A, .p-res #B { --x: 5; }
+.p-tell #B { --y: 20; }
+.p-res #A { --y: 11.5; --w: 44; } .p-res #B { --x: 51; --y: 11.5; --w: 44; }
+#V2 { --x: 5; --y: 6.5; --w: 41; }
+#V2.on { transition-delay: .7s; }
+/* red where it broke, green where it worked */
+.f-broken #F .g-red, .f-broken #B .g-red, .f-a1 #A .g-red, .f-ok #F .g-good, .f-ok #B .g-good, .f-b1 #B .g-good, .f-b2 #B .g-good { opacity: 1; }
+.f-broken .tile { border-color: var(--bad); }
+.f-broken #F, .f-broken #B { animation: shake .55s ease-in-out .5s; }
+@keyframes shake { 15% { transform: translateX(calc(var(--u) * -.9)); } 35% { transform: translateX(calc(var(--u) * .8)); } 55% { transform: translateX(calc(var(--u) * -.5)); } 75% { transform: translateX(calc(var(--u) * .3)); } } .f-ok .tile { border-color: var(--good); }
 
-.mark { display: flex; align-items: center; justify-content: center; gap: calc(var(--u) * 1); font: 600 calc(var(--u) * 7)/1 var(--head); letter-spacing: -.05em; }
-.mark svg { width: calc(var(--u) * 6.4); height: calc(var(--u) * 6.4); transform-origin: 40% 90%; }
-.mark.go svg { animation: grow .9s var(--ease) both; }
-@keyframes grow { from { opacity: 0; transform: scale(.3) rotate(-35deg); } }
-.big-line { font: 600 calc(var(--u) * 4.6)/1.12 var(--head); letter-spacing: -.04em; text-align: center; max-width: 16em; margin: 0 auto; }
-.center { text-align: center; }
-.cap.center { min-height: 0; }
+/* ---- the lines: branches, and what an edit rests on ---- */
+#wires { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; overflow: visible; pointer-events: none; z-index: 1; }
+#wires path { fill: none; stroke: var(--fg-2); stroke-width: 1.6; stroke-linecap: round; stroke-dasharray: 1 1.1; stroke-dashoffset: 1.05; opacity: 0; transition: opacity .3s; marker-end: url(#ah); }
+#wires path.on { opacity: 1; stroke-dashoffset: 0; transition: stroke-dashoffset .9s var(--ez) var(--d, .4s), opacity .2s ease var(--d, .4s), stroke .4s, stroke-width .4s; }
+#wires path.br { stroke: var(--fg-3); stroke-width: 2.4; marker-end: none; }
+#wires #w-t { stroke: var(--fg); stroke-width: 2; marker-end: url(#ah-hot); }
+.f-q #wires #w-r { stroke: var(--fg); stroke-width: 2; marker-end: url(#ah-hot); }
+.f-broken #wires #w-t { stroke: var(--bad); marker-end: url(#ah-bad); }
+#wires marker path { stroke: none; opacity: 1; marker-end: none; stroke-dasharray: none; }
+#ah path { fill: var(--fg-2); } #ah-hot path { fill: var(--fg); } #ah-bad path { fill: var(--bad); }
+#wires circle { fill: var(--fg); opacity: 0; filter: drop-shadow(0 0 6px var(--fg)); }
+.rel { position: absolute; z-index: 2; transform: translate(-50%, -50%); opacity: 0; transition: opacity .3s; font: 500 calc(var(--u) * 1.05)/1 var(--mono); padding: calc(var(--u) * .5) calc(var(--u) * .7); white-space: nowrap; }
+.rel.on { opacity: 1; transition: opacity .5s ease 1s; }
 
-.pair { display: grid; grid-template-columns: 1fr 1fr; gap: calc(var(--u) * 1.4); }
-.card { background: var(--bg-2); border: 1px solid var(--hair); border-radius: calc(var(--u) * .7); padding: calc(var(--u) * 1.8) calc(var(--u) * 2); min-height: calc(var(--u) * 13); display: flex; flex-direction: column; gap: calc(var(--u) * .9); }
-.card + .card.go { transition-delay: .15s; }
-.who { display: flex; align-items: baseline; justify-content: space-between; font: 600 calc(var(--u) * 2)/1.2 var(--head); }
-pre.code { font-size: calc(var(--u) * 1.45); margin-top: calc(var(--u) * 1.2); }
-.who small { font: 500 calc(var(--u) * 1.2)/1 var(--mono); color: var(--fg-2); }
-.asked { color: var(--fg-2); font-size: calc(var(--u) * 1.1); }
-.file { font: 500 calc(var(--u) * 1.1)/1 var(--mono); color: var(--fg-3); margin-top: auto; }
-pre { font: 400 calc(var(--u) * 1.15)/1.6 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; color: var(--fg-2); }
-pre b { font-weight: 500; color: var(--fg); }
-.del { color: var(--bad); } .add { color: var(--good); }
-/* the parameter is struck out and goes red */
-.diff b { background: linear-gradient(var(--bad) 0 0) no-repeat 0 55% / 0% 2px; }
-.diff.go b { color: var(--bad); background-size: 100% 2px; transition: background-size .5s ease-out .6s, color .4s ease .6s; }
-.go .hot { animation: hot 1.1s ease-out .5s both; border-radius: 3px; }
-@keyframes hot { 0% { background: rgba(var(--hot), 0); } 30% { background: rgba(var(--hot), .45); } 100% { background: rgba(var(--hot), .16); } }
-.fn { align-self: center; font: 500 calc(var(--u) * 1.9)/1 var(--mono); padding: calc(var(--u) * .7) calc(var(--u) * 1.2); border: 1px solid var(--hair); border-radius: 99px; }
-.fn[data-from] { transform: scale(.8); }
-
-.term { background: var(--term); border: 1px solid var(--hair); border-radius: calc(var(--u) * .7); padding: calc(var(--u) * 1.6) calc(var(--u) * 1.9); }
-.term { padding: calc(var(--u) * 2.2) calc(var(--u) * 2.6); }
-.term pre { font-size: calc(var(--u) * 1.8); }
-.rows { display: flex; gap: calc(var(--u) * 1.2); margin-top: calc(var(--u) * 2); }
-.rows span { font: 500 calc(var(--u) * 1.8)/1 var(--mono); padding: calc(var(--u) * .9) calc(var(--u) * 1.3); border: 1px solid var(--hair); border-radius: calc(var(--u) * .5); background: var(--bg-2); }
-.term .cmd.q::before { content: none; }
-.term .cmd { color: var(--fg); }
-.term .cmd::before { content: "$ "; color: var(--fg-3); }
-.term pre + pre { margin-top: calc(var(--u) * 1.1); }
-/* a command is typed one character at a time, then its output comes in */
-pre[data-type] { transform: none; filter: none; }
+/* ---- one terminal line: the command is typed, then its output comes in ---- */
+.pill { padding: calc(var(--u) * 1) calc(var(--u) * 1.6); }
+#st { --x: 50; --y: 33; opacity: 1; display: grid; justify-items: center; z-index: 2; }
+.p-tell #st { --y: 36; }
+.p-work #st { --y: 40.6; }
+#st > pre, #q { opacity: 0; transition: opacity .3s; }
+#st > pre { grid-area: 1 / 1; }
+#stage #st > pre, #stage #q { padding: calc(var(--u) * 1) calc(var(--u) * 1.6); background: var(--glass-bg); border: 1px solid var(--glass-border); }
+#st > pre.on, #q.on { opacity: 1; transition: opacity .4s ease .3s; }
+.cm { color: var(--fg); }
+#st .cm::before { content: "$ "; color: var(--fg-3); }
 .ch { opacity: 0; }
-pre.go .ch { opacity: 1; transition: opacity 0s linear calc(var(--i) * var(--speed, 22ms) + .3s); }
+.on .ch { opacity: 1; transition: opacity 0s linear calc(var(--i) * var(--speed, 22ms) + .7s); }
 .out { display: block; opacity: 0; transform: translateY(.5em); }
-pre.go .out { opacity: 1; transform: none; transition: opacity .45s var(--ease), transform .45s var(--ease); transition-delay: calc(var(--n) * var(--speed, 22ms) + .55s); }
-pre.go .err { display: inline-block; animation: shake .45s ease-in-out both; animation-delay: calc(var(--n) * var(--speed, 22ms) + 1s); }
-@keyframes shake { 20% { transform: translateX(-.35em); } 45% { transform: translateX(.3em); } 70% { transform: translateX(-.15em); } }
-.msg .term pre { font-size: calc(var(--u) * 1.5); line-height: 1.55; }
-.label { font: 500 calc(var(--u) * 1)/1 var(--sans); letter-spacing: .14em; text-transform: uppercase; color: var(--fg-3); }
-.label[data-from] { transform: none; }
+.on .out { opacity: 1; transform: none; transition: opacity .45s var(--ez), transform .45s var(--ez); transition-delay: calc(var(--n) * var(--speed, 22ms) + .95s); }
+#qrow { --x: 50; --y: 40; opacity: 1; display: flex; align-items: center; gap: calc(var(--u) * 1.2); z-index: 2; }
+#q { --speed: 16ms; }
+.rows { display: flex; gap: calc(var(--u) * .6); }
+.rows span { font: 500 calc(var(--u) * 1.25)/1 var(--mono); padding: calc(var(--u) * .7) calc(var(--u) * .9); border: 1px solid var(--glass-border); background: var(--glass-bg); white-space: nowrap; opacity: 0; transform: translateY(calc(var(--u) * .7)); transition: color .4s, border-color .4s; }
+.rows.on span { opacity: 1; transform: none; transition: opacity .5s var(--ez), transform .5s var(--ez), color .4s, border-color .4s; transition-delay: calc(var(--i) * .15s + .2s), calc(var(--i) * .15s + .2s), 0s, 0s; }
 
-.graph svg { width: 100%; height: auto; display: block; overflow: visible; }
-.graph text { font-family: var(--mono); fill: var(--fg); }
-.graph .box { fill: var(--bg-2); stroke: var(--hair); }
-.graph .q { fill: var(--fg-2); }
-.graph g[data-from] { transform-box: fill-box; transform-origin: center; transform: scale(.9); filter: none; }
-.graph g.e[data-from] { transform: none; opacity: 1; }
-.graph .edge { stroke: var(--fg-2); stroke-width: 2; fill: none; stroke-dasharray: 1; stroke-dashoffset: 1; }
-.graph .go .edge { stroke-dashoffset: 0; transition: stroke-dashoffset .8s var(--ease) .25s, stroke .4s, stroke-width .4s; }
-.graph .head { fill: var(--fg-2); opacity: 0; }
-.graph .go .head { opacity: 1; transition: opacity .25s ease .95s, fill .4s; }
-.graph .rel { font-size: 17px; font-weight: 500; opacity: 0; }
-.graph .go .rel { opacity: 1; transition: opacity .5s ease .7s; }
-.merge svg { width: 100%; height: auto; display: block; overflow: visible; }
-.merge text { font-family: var(--mono); fill: var(--fg-2); }
-.merge g[data-from] { transform: none; filter: none; }
-.merge g.e[data-from] { opacity: 1; }
-.merge .line { fill: none; stroke: var(--fg-2); stroke-width: 4; stroke-linecap: round; stroke-dasharray: 1; stroke-dashoffset: 1; }
-.merge .line.main { stroke: var(--fg); }
-.merge .go .line { stroke-dashoffset: 0; transition: stroke-dashoffset 1.1s var(--ease) var(--d, 0s); }
-.merge .e text, .merge .dot { opacity: 0; }
-.merge .dot { fill: var(--fg); }
-.merge .go text, .merge .go .dot { opacity: 1; transition: opacity .4s ease .3s; }
-.merge .go .dot.late { transition-delay: 1.3s; }
-.merge .ring { fill: none; stroke: var(--good); stroke-width: 3; }
-.merge .ok { fill: var(--good); }
-.merge .x { fill: var(--bad); } .merge .xm { stroke: var(--bg); stroke-width: 4; stroke-linecap: round; }
-.merge .term { margin-top: calc(var(--u) * 1); }
-.graph .hot-now .edge { stroke: var(--fg); stroke-width: 3; }
-.graph .hot-now .head { fill: var(--fg); }
-.graph .old { transition: opacity .6s ease .9s; }
-.graph .old.fade { opacity: .45; }
+#live { --x: 4; --y: 2.5; width: calc(var(--u) * 92); height: calc(var(--u) * 42); max-width: none; border: 1px solid var(--glass-border); background: var(--bg); transform: scale(.94); pointer-events: none; z-index: 4; }
+.p-live #live { opacity: 1; transform: none; pointer-events: auto; }
+.p-live #wires, .p-live .rel, .p-live #qrow { opacity: 0; }
 
-.nums { display: grid; grid-template-columns: 1fr 1fr; gap: calc(var(--u) * 1.4); }
-.num { background: var(--bg-2); border: 1px solid var(--hair); border-radius: calc(var(--u) * .7); padding: calc(var(--u) * 1.6) calc(var(--u) * 1.9) calc(var(--u) * 1.9); }
-.num h3 { font: 500 calc(var(--u) * 1.6)/1.3 var(--sans); color: var(--fg-2); }
-.num p.n { display: flex; align-items: flex-end; gap: calc(var(--u) * 1); margin-top: calc(var(--u) * 2.4); font: 600 calc(var(--u) * 11)/.8 var(--head); letter-spacing: -.06em; font-variant-numeric: tabular-nums; }
-.num p.n small { font: 500 calc(var(--u) * 1.6)/1.3 var(--sans); letter-spacing: 0; color: var(--fg-2); padding-bottom: calc(var(--u) * .3); }
-.num .bad { color: var(--bad); } .num .good { color: var(--good); }
-.bar { height: calc(var(--u) * .9); margin-top: calc(var(--u) * 1.8); background: var(--fg-3); width: 0; }
-.bar.mine { background: var(--good); }
-.num.go .bar { width: var(--w); transition: width 1.1s var(--ease) .3s; }
+/* ---- the message Premise sends to agent B ---- */
+#M { --x: 4; --y: 3.2; --w: 44; padding: calc(var(--u) * 1.4); transform-origin: 0 0; transform: scale(.08); }   /* it grows out of the logo */
+.p-tell #M { --x: 5; --y: 15; transition-delay: .2s; }
+#M .glass { padding: calc(var(--u) * 1.4) calc(var(--u) * 1.6) calc(var(--u) * 1.6); }
+.lab { font: 500 calc(var(--u) * 1)/1 var(--sans); letter-spacing: .14em; text-transform: uppercase; white-space: nowrap; }
+#stage #M pre { white-space: pre-wrap; margin-top: calc(var(--u) * 1.1); color: var(--fg); opacity: 0; transform: translateY(calc(var(--u) * .6)); }
+#stage #M pre.on { opacity: 1; transform: none; transition: opacity .5s var(--ez) .4s, transform .5s var(--ez) .4s; }
+#M .rows { margin-top: calc(var(--u) * 1.3); }
+.f-fixed #M .rows span { color: var(--good); border-color: var(--good); }
 
-.live { padding: 0; gap: 0; justify-content: stretch; }
-.live iframe { flex: 1; width: 100%; border: 0; background: var(--bg); }
-.live .cap { max-width: none; min-height: 0; padding: calc(var(--u) * 1) calc(var(--u) * 2); font-size: calc(var(--u) * 1.5); border-top: 1px solid var(--hair); }
+/* ---- the two results, as on the landing page: a large number and one square for every run ---- */
+#lab { --x: 50; --y: 8.2; opacity: 1; justify-items: center; color: var(--fg-2); }
+.big { display: flex; align-items: flex-end; gap: calc(var(--u) * 1.1); padding-top: calc(var(--u) * 4); font: 600 calc(var(--u) * 15)/.78 var(--head); letter-spacing: -.07em; font-variant-numeric: tabular-nums; text-shadow: 0 1px 12px var(--text-shadow); }
+.big small { font: 500 calc(var(--u) * 1.35)/1.3 var(--sans); letter-spacing: 0; padding-bottom: calc(var(--u) * .3); }
+.tile .glass.sqs { margin-top: calc(var(--u) * 2.6); padding: calc(var(--u) * 1.2); display: grid; }
+.sqs > div { grid-area: 1 / 1; display: flex; gap: calc(var(--u) * .28); height: calc(var(--u) * 1.05); }
+.sqs i { flex: none; width: calc(var(--u) * 1.05); height: 100%; background: var(--c); opacity: 0; transform: scale(.3); }
+.sqs .on i { opacity: 1; transform: none; transition: opacity .3s ease, transform .4s var(--ez); transition-delay: calc(var(--i) * 45ms + .5s); }
+.sqs .t i { width: calc(var(--u) * 1.9 * var(--k, 1)); }
 
-.links { display: flex; justify-content: center; gap: calc(var(--u) * 3); font: 500 calc(var(--u) * 1.5)/1 var(--mono); color: var(--fg-2); }
-.links.go { transition-delay: .5s; }
+#links { --x: 50; --y: 39; display: flex; gap: calc(var(--u) * 3); font: 500 calc(var(--u) * 1.5)/1 var(--mono); white-space: nowrap; z-index: 3; }
+#links.on { opacity: 1; transition-delay: 0s, 0s, 0s, 0s, 0s, .6s, 0s; }
+
+/* ---- what is being said: the sentence so far stays, the phrase being said is bright ---- */
+#cap { position: absolute; z-index: 3; left: calc(var(--u) * 5); top: calc(var(--u) * 46.4); width: calc(var(--u) * 90); display: grid; font: 500 calc(var(--u) * 2.3)/1.3 var(--head); letter-spacing: -.02em; color: var(--fg-3); }
+#cap p { grid-area: 1 / 1; opacity: 0; transition: opacity .3s; }
+#cap p.on { opacity: 1; transition: opacity .5s ease .25s; }
+#cap p.c { text-align: center; transform: translateY(calc(var(--u) * -15)); text-shadow: 0 1px 12px var(--text-shadow); }
+#cap span { transition: color .4s, opacity .45s, filter .45s; }
+#cap span.now { color: var(--fg); }
+#cap span.later { opacity: 0; filter: blur(4px); transition: none; }
 
 /* controls: shown only while the mouse moves, so they are not in the recording */
-.ctl { position: fixed; right: 16px; bottom: 14px; display: flex; align-items: center; gap: 6px; font: 500 12px/1 var(--mono); color: var(--fg-2); transition: opacity .3s; z-index: 5; view-transition-name: ctl; }
+.ctl { position: fixed; right: 16px; bottom: 14px; display: flex; align-items: center; gap: 6px; font: 500 12px/1 var(--mono); color: var(--fg-2); transition: opacity .3s; z-index: 6; }
 body.idle .ctl { opacity: 0; pointer-events: none; }
-.ctl button { font: inherit; color: var(--fg); background: var(--bg-2); border: 1px solid var(--hair); border-radius: 6px; padding: 7px 10px; cursor: pointer; }
-#notes { position: fixed; left: 0; right: 0; bottom: 0; display: none; padding: 14px 20px 16px; background: var(--notes); border-top: 1px solid var(--hair); font: 400 17px/1.45 var(--sans); color: var(--fg); z-index: 4; view-transition-name: notes; }
+.ctl button { font: inherit; color: var(--fg); background: var(--bg-2); border: 1px solid var(--hair); border-radius: 2px; padding: 7px 10px; cursor: pointer; }
+#notes { position: fixed; left: 0; right: 0; bottom: 0; display: none; padding: 14px 20px 16px; background: var(--bg); border-top: 1px solid var(--hair); font: 400 17px/1.45 var(--sans); color: var(--fg); z-index: 5; }
 #notes.on { display: block; }
 #notes small { display: block; margin-bottom: 4px; font: 500 11px/1 var(--mono); color: var(--fg-3); letter-spacing: .08em; }
-note { display: none; }
-@media (prefers-reduced-motion: reduce) { ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; } }
+@media (prefers-reduced-motion: reduce) { #stage, #stage * { transition: none !important; } }
 </style>
 </head>
-<body>
+<body data-ambient>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
   <symbol id="leaf" viewBox="0 0 32 32"><g transform="scale(.5)" fill="currentColor"><path d="M32 44C32 50 29.5 55 24.5 58.5" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round"/><ellipse transform="rotate(-72 32 45)" cx="32" cy="33" rx="6" ry="13"/><ellipse transform="rotate(-29 32 45)" cx="32" cy="28.5" rx="6.8" ry="17.5"/><ellipse transform="rotate(13 32 45)" cx="32" cy="30.5" rx="6.5" ry="15.5"/><ellipse transform="rotate(55 32 45)" cx="32" cy="35" rx="5.4" ry="11"/></g></symbol>
 </svg>
 
-<!-- Each <section> is one picture that stays on screen. data-beats is how many key presses it takes.
-     data-from="k": the element comes in at beat k. In the caption, <span data-b="k"> is the phrase said
-     at beat k. <note data-b="k"> is the speaker note. class="panel" is the box that morphs between pictures. -->
+<div id="stage">
+  <p id="mark" class="act"><svg aria-hidden="true"><use href="#leaf"/></svg>premise</p>
 
-<section class="scene" data-beats="1">
-  <div class="stage"><p class="mark" data-from="1" data-split><svg aria-hidden="true"><use href="#leaf"/></svg>premise</p></div>
-  <p class="cap center"><span data-b="1">Every edit rests on a premise.</span></p>
-  <note data-b="1">This is Premise. Every edit a coding agent makes rests on a premise: that the code it calls stays the same.</note>
-</section>
-
-<section class="scene" data-beats="5">
-  <div class="stage">
-    <div class="pair panel">
-      <div class="card" data-from="1">
-        <p class="who">Agent A <small data-from="2">branch a</small></p>
-        <pre class="diff code" data-from="4">def convert_weights(…, <b>input_dtype</b>, …)</pre>
-        <p class="file" data-from="4">kernels.py</p>
-      </div>
-      <div class="card" data-from="1">
-        <p class="who">Agent B <small data-from="2">branch b</small></p>
-        <pre class="code" data-from="5">convert_weights(…, <b class="hot">input_dtype="bf16"</b>)</pre>
-        <p class="file" data-from="5">cpu.py</p>
-      </div>
-    </div>
-    <p class="fn" data-from="3">convert_weights()</p>
+  <div id="F" class="act tile surface">
+    <div class="grain g-slate" data-field aria-hidden="true"></div><div class="grain g-red" aria-hidden="true"></div><div class="grain g-good" aria-hidden="true"></div>
+    <p class="hd"><span class="alts"><span data-on="onmain">main</span><span data-on="v1">version 1</span><span data-on="merged">main</span></span><span class="ok">merged, no conflict</span></p>
+    <p class="sig"><code>convert_weights(</code><i class="chip dots">…</i><i class="chip" id="Fp">input_dtype</i><i class="chip dots">…</i><code>)</code></p>
   </div>
-  <p class="cap"><span data-b="1">Two agents. </span><span data-b="2">Two branches. </span><span data-b="3">One function. </span><span data-b="4">A removes a parameter. </span><span data-b="5">B still passes it.</span></p>
-  <note data-b="1">Two coding agents work at the same time.</note>
-  <note data-b="2">Each on its own branch.</note>
-  <note data-b="3">Both touch one function, convert_weights.</note>
-  <note data-b="4">Agent A removes a parameter from it, input_dtype.</note>
-  <note data-b="5">Agent B writes a new call in another file, and still passes input_dtype.</note>
-</section>
-
-<section class="scene merge" data-beats="3">
-  <div class="stage">
-    <svg class="panel" viewBox="0 0 1000 300" role="img" aria-label="Branches a and b both merge into main without a conflict. After the second merge the test fails.">
-      <g data-from="1" class="e">
-        <path class="line main" pathLength="1" d="M70 70H930"/>
-        <path class="line" pathLength="1" style="--d:.3s" d="M170 70C225 70 225 165 280 165H470C525 165 525 70 580 70"/>
-        <path class="line" pathLength="1" style="--d:.6s" d="M170 70C235 70 235 250 300 250H640C695 250 695 70 750 70"/>
-        <text class="q" x="70" y="46" font-size="20">main</text><text class="q" x="300" y="148" font-size="20">a</text><text class="q" x="320" y="233" font-size="20">b</text>
-        <circle class="dot" cx="170" cy="70" r="8"/><circle class="dot late" cx="580" cy="70" r="8"/><circle class="dot late" cx="750" cy="70" r="8"/>
-      </g>
-      <g data-from="2"><circle class="ring" cx="580" cy="70" r="17"/><circle class="ring" cx="750" cy="70" r="17"/><text class="ok" x="665" y="34" font-size="21" text-anchor="middle">no conflict</text></g>
-      <g data-from="3"><circle class="x" cx="900" cy="70" r="19"/><path class="xm" d="M892 62L908 78M908 62L892 78"/></g>
-    </svg>
-    <div class="term" data-from="3"><pre data-type data-from="3"><span class="cmd">pytest test_cpu.py</span>
-<span class="del err">TypeError: … unexpected keyword argument 'input_dtype'</span></pre></div>
+  <div id="V2" class="act tile surface" data-on="v2">
+    <div class="grain g-green" aria-hidden="true"></div>
+    <p class="hd">version 2</p>
+    <p class="sig"><code>convert_weights(</code><i class="chip dots">…</i><i class="chip dots">…</i><code>)</code></p>
   </div>
-  <p class="cap"><span data-b="1">Git merges both. </span><span data-b="2">No conflict. </span><span data-b="3">The code is broken.</span></p>
-  <note data-b="1">They changed different files, so Git merges both branches.</note>
-  <note data-b="2">No conflict. Nothing warns anyone.</note>
-  <note data-b="3">And the merged code is broken. The test fails with a TypeError.</note>
-</section>
 
-<section class="scene" data-beats="1">
-  <div class="stage"><p class="big-line panel" data-from="1" data-split>Premise tells the agent before the merge.</p></div>
-  <note data-b="1">Premise tells the agent before the merge. Here is how.</note>
-</section>
+  <p id="lab" class="act cx alts lab"><span data-on="lab1">9 real cases · 27 runs</span><span data-on="lab2">Turns a run</span></p>
 
-<section class="scene graph" data-beats="3">
-  <div class="stage">
-    <svg class="panel" viewBox="0 0 1000 330" role="img" aria-label="Agent B's edit rests on version 1 of convert_weights. Agent A's edit replaced version 1 and wrote version 2.">
-      <g data-from="1"><rect class="box" x="20" y="30" width="290" height="92" rx="12"/><text x="42" y="68" font-size="19" font-weight="500">Edit by agent B</text><text class="q" x="42" y="98" font-size="16">cpu.py</text></g>
-      <g class="e" data-from="2" data-hot="2"><path class="edge" pathLength="1" d="M310 76H660"/><path class="head" d="M658 69L672 76L658 83z"/><text class="rel" x="489" y="60" text-anchor="middle">RESTS_ON</text></g>
-      <g class="old" data-from="2" data-fade="3"><rect class="box" x="672" y="30" width="308" height="92" rx="12"/><text x="694" y="68" font-size="19" font-weight="500">convert_weights()</text><text class="q" x="694" y="98" font-size="16">version 1</text></g>
-      <g data-from="3"><rect class="box" x="20" y="208" width="290" height="92" rx="12"/><text x="42" y="246" font-size="19" font-weight="500">Edit by agent A</text><text class="q" x="42" y="276" font-size="16">kernels.py</text></g>
-      <g class="e" data-from="3" data-hot="3"><path class="edge" pathLength="1" d="M310 232L662 121"/><path class="head" d="M657 115L673 118L661 129z"/><text class="rel" x="470" y="160" text-anchor="middle">REPLACED</text></g>
-      <g class="e" data-from="3"><path class="edge" pathLength="1" d="M310 262H660"/><path class="head" d="M658 255L672 262L658 269z"/><text class="rel q" x="489" y="290" text-anchor="middle">WROTE</text></g>
-      <g data-from="3" style="transition-delay:.7s"><rect class="box" x="672" y="208" width="308" height="92" rx="12"/><text x="694" y="246" font-size="19" font-weight="500">convert_weights()</text><text class="q" x="694" y="276" font-size="16">version 2</text></g>
-    </svg>
+  <div id="A" class="act tile surface">
+    <div class="grain g-blue" aria-hidden="true"></div><div class="grain g-red" aria-hidden="true"></div>
+    <p class="hd"><span class="alts"><span data-on="ag"><span class="clip">Edit by </span>Agent A</span><span data-on="h1">No warning</span><span data-on="h2">Told the function's name</span></span><small data-on="br">branch a</small></p>
+    <div class="fold" data-on="defA"><div><p class="sig"><code>def convert_weights(</code><i class="chip dots">…</i><i class="chip" id="Ap">input_dtype</i><i class="chip dots">…</i><code>)</code></p></div></div>
+    <div class="fold" data-on="files"><div><p class="file">kernels.py</p></div></div>
+    <div class="fold" data-on="a1 a2"><div>
+      <div class="alts"><p class="big" data-on="a1"><span>0</span><small>of 27 passed</small></p><p class="big" data-on="a2"><span data-count="15.6">15.6</span><small>turns</small></p></div>
+      <div class="glass sqs"><div data-on="a1" data-n="27" style="--c:var(--bad)"></div><div class="t" data-on="a2" data-n="15.6" style="--c:var(--fg)"></div></div>
+    </div></div>
   </div>
-  <p class="cap"><span data-b="1">Every edit is recorded in a graph, in Relate. </span><span data-b="2">Each edit RESTS_ON the functions it calls. </span><span data-b="3">A's edit replaced one.</span></p>
-  <note data-b="1">Premise's hooks record every edit an agent makes into a graph, stored in Relate, inside the repository.</note>
-  <note data-b="2">Each edit is linked to the exact version of every function it calls. That link is called RESTS_ON.</note>
-  <note data-b="3">When agent A changes the function, its edit replaces that version with a new one.</note>
-</section>
+  <div id="B" class="act tile surface">
+    <div class="grain g-purple" aria-hidden="true"></div><div class="grain g-red" aria-hidden="true"></div><div class="grain g-good" aria-hidden="true"></div>
+    <p class="hd"><span class="alts"><span data-on="ag"><span class="clip">Edit by </span>Agent B</span><span data-on="h1">Told by Premise</span><span data-on="h2">Told the exact calls, by Premise</span></span><small data-on="br">branch b</small></p>
+    <div class="fold" data-on="callB"><div><p class="sig"><code>convert_weights(</code><i class="chip dots">…</i><i class="chip" id="Ba">input_dtype="bf16"</i><code>)</code></p></div></div>
+    <div class="fold" data-on="files"><div><p class="file">cpu.py</p></div></div>
+    <div class="fold" data-on="b1 b2 a2"><div>
+      <div class="alts"><p class="big" data-on="b1"><span data-count="27">27</span><small>of 27 passed</small></p><p class="big" data-on="b2"><span data-count="10.4">10.4</span><small>turns</small></p></div>
+      <div class="glass sqs"><div data-on="b1" data-n="27" style="--c:var(--good)"></div><div class="t" data-on="b2" data-n="10.4" style="--c:var(--good)"></div></div>
+    </div></div>
+  </div>
 
-<section class="scene" data-beats="2">
-  <div class="stage">
-    <div class="term panel">
-      <pre data-type data-from="1" style="--speed:16ms"><span class="cmd q">MATCH (edit {branch: 'b'})-[:<b>RESTS_ON</b>]->(old version) …</span></pre>
-      <p class="rows"><span data-from="2">cpu.py</span><span data-from="2" style="transition-delay:.15s">width_log.py</span><span data-from="2" style="transition-delay:.3s">test_cpu.py</span></p>
+  <div id="M" class="act tile surface">
+    <div class="grain g-teal" aria-hidden="true"></div>
+    <div class="glass">
+      <p class="lab">Premise to agent B</p>
+      <pre data-on="m1">3 edits on branch b rest on code that has since changed on main.</pre>
+      <pre data-on="m2">convert_weights on main no longer takes `input_dtype`</pre>
+      <p class="rows" data-on="m3"><span style="--i:0">cpu.py</span><span style="--i:1">width_log.py</span><span style="--i:2">test_cpu.py</span></p>
     </div>
   </div>
-  <p class="cap"><span data-b="1">One Cypher query: which edits rest on the old version? </span><span data-b="2">Three.</span></p>
-  <note data-b="1">So the check is one Cypher query in Relate: which edits on branch b rest on the old version of convert_weights?</note>
-  <note data-b="2">Relate answers: three calls, in three files.</note>
-</section>
 
-<section class="scene live" data-beats="1" data-src="graph.html#demo">
-  <iframe class="panel" title="The examples page, live" loading="lazy"></iframe>
-  <p class="cap"><span data-b="1">Live: Relate, in WebAssembly, runs each query in the page.</span></p>
-  <note data-b="1">This is the same graph, live in the browser. Click Next to draw it step by step. Each step shows its Cypher query, and Relate, compiled to WebAssembly, runs it again right here. (Use the mouse in the page. To leave, move the mouse and press the next button at the bottom right.)</note>
-</section>
+  <!-- data-a and data-b: the element a line starts and ends on, and where on it (0 to 1 across, 0 to 1 down).
+       data-c: v leaves and arrives vertically, h horizontally. -->
+  <svg id="wires" aria-hidden="true">
+    <defs>
+      <marker id="ah" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M1 1L9 5L1 9z"/></marker>
+      <marker id="ah-hot" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M1 1L9 5L1 9z"/></marker>
+      <marker id="ah-bad" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M1 1L9 5L1 9z"/></marker>
+    </defs>
+    <path class="br" pathLength="1" data-on="brA" data-a="#F:.3,1" data-b="#A:.5,0" data-c="v"/>
+    <path class="br" pathLength="1" data-on="brB" data-a="#F:.7,1" data-b="#B:.5,0" data-c="v" style="--d:.55s"/>
+    <path id="w-t" pathLength="1" data-on="teth" data-pulse="teth e1 q" data-a="#Ba:.5,0" data-b="#Fp:.5,1" data-c="v"/>
+    <path id="w-r" pathLength="1" data-on="e2" data-pulse="e2 q" data-a="#A:.78,0" data-b="#F:.12,1" data-c="v"/>
+    <path id="w-w" pathLength="1" data-on="v2" data-pulse="v2" data-a="#A:.3,0" data-b="#V2:.3,1" data-c="v" style="--d:1.1s"/>
+    <path id="w-m" pathLength="1" data-on="m1" data-pulse="m1 m2 m3" data-a="#M:1,.5" data-b="#B:0,.5" data-c="h" style="--d:1s"/>
+  </svg>
+  <p class="rel glass" data-on="e1" data-for="w-t">RESTS_ON</p>
+  <p class="rel glass" data-on="e2" data-for="w-r">REPLACED</p>
+  <p class="rel glass" data-on="v2" data-for="w-w">WROTE</p>
 
-<section class="scene msg" data-beats="3">
-  <div class="stage">
-    <p class="label" data-from="1">Premise to agent B</p>
-    <div class="term panel">
-      <pre><b>3 edits on branch b rest on code that has since changed on main.</b>
-…
-<span data-on="2">convert_weights on main no longer takes `input_dtype`</span>
-…
-<span data-on="3">  cpu.py (serve_on_cpu)
-  width_log.py (log_width)
-  test_cpu.py (test_cpu_conversion_keeps_every_weight)</span>
-…</pre>
-    </div>
+  <div id="qrow" class="act cx">
+    <pre id="q" class="typed" data-on="q"><span class="cm">MATCH (edit {branch: 'b'})-[:RESTS_ON]->(old version) …</span></pre>
+    <p class="rows" data-on="rows"><span style="--i:0">cpu.py</span><span style="--i:1">width_log.py</span><span style="--i:2">test_cpu.py</span></p>
   </div>
-  <p class="cap"><span data-b="1">Agent B is told </span><span data-b="2">what changed </span><span data-b="3">and which calls to fix.</span></p>
-  <note data-b="1">At the end of its turn, agent B gets this message from Premise.</note>
-  <note data-b="2">It says what changed: convert_weights no longer takes input_dtype.</note>
-  <note data-b="3">And it names exactly which calls to fix.</note>
-</section>
 
-<section class="scene" data-beats="2">
-  <div class="stage">
-    <div class="term panel">
-      <pre data-type data-from="1"><span class="cmd">premise check</span>
+  <div id="st" class="act cx">
+    <pre class="typed" data-on="s4"><span class="cm">git merge a</span></pre>
+    <pre class="typed" data-on="s5"><span class="cm">git merge b</span>
+<span class="add">Merge made by the 'ort' strategy.</span></pre>
+    <pre class="typed" data-on="s1"><span class="cm">pytest test_cpu.py</span>
+<span class="del">TypeError: … unexpected keyword argument 'input_dtype'</span></pre>
+    <pre class="typed" data-on="s2"><span class="cm">premise check</span>
 <span class="add">✓ b is safe to merge into main: 3 stale edits fixed</span></pre>
-      <pre data-type data-from="2"><span class="cmd">pytest test_cpu.py</span>
+    <pre class="typed" data-on="s3"><span class="cm">pytest test_cpu.py</span>
 <span class="add">1 passed</span></pre>
-    </div>
   </div>
-  <p class="cap"><span data-b="1">B fixes the three calls. </span><span data-b="2">The same test passes.</span></p>
-  <note data-b="1">Agent B merges main into its branch and fixes the three calls. Premise reports the branch safe to merge.</note>
-  <note data-b="2">And the same test that failed now passes.</note>
-</section>
 
-<section class="scene" data-beats="3">
-  <div class="stage">
-    <p class="label" data-from="1">9 real cases · 27 runs</p>
-    <div class="nums panel">
-      <div class="num" data-from="2"><h3>No warning</h3><p class="n"><span class="bad">0</span><small>of 27</small></p></div>
-      <div class="num" data-from="3"><h3>With Premise</h3><p class="n"><span class="good" data-count="27">27</span><small>of 27</small></p></div>
-    </div>
-  </div>
-  <p class="cap"><span data-b="1">Nine real cases. Real agents. 27 runs. </span><span data-b="2">No warning: all 27 broke. </span><span data-b="3">With Premise: all 27 passed.</span></p>
-  <note data-b="1">Does it help? I tested it with real agents on nine real cases from public repositories, three runs each.</note>
-  <note data-b="2">With no warning, all 27 runs merged broken code.</note>
-  <note data-b="3">With Premise's message, all 27 passed the merge checks.</note>
-</section>
+  <iframe id="live" class="act" title="The examples page, live" data-src="graph.html#demo"></iframe>
+  <p id="links" class="act cx" data-on="links"><span>premise.anshdawda.me</span><span>github.com/unshDee/premise</span></p>
 
-<section class="scene" data-beats="2">
-  <div class="stage">
-    <p class="label" data-from="1">Turns per run</p>
-    <div class="nums panel">
-      <div class="num" data-from="1"><h3>Function name only</h3><p class="n"><span data-count="15.6">15.6</span><small>turns</small></p><div class="bar" style="--w:100%"></div></div>
-      <div class="num" data-from="2"><h3>Premise: the exact calls</h3><p class="n"><span data-count="10.4">10.4</span><small>turns</small></p><div class="bar mine" style="--w:66.7%"></div></div>
-    </div>
+  <!-- The script. Each <span> is one key press and one spoken phrase; each <p> is one sentence on screen.
+       data-p: the layout from here on. data-do: details switched on (+x) or off (-x); "!" clears them all first.
+       data-note: shown in the notes bar (N) in place of the phrase. -->
+  <div id="cap">
+    <p class="c"><span data-p="title">Every edit rests on a premise.</span></p>
+    <p><span data-p="fn">Take one function. </span><span data-p="work" data-do="+onmain +ag">Two agents work on the code, </span><span data-do="+br +brA +brB">each on its own branch.</span></p>
+    <p><span data-do="+defA +cutA">Agent A removes a parameter. </span><span data-do="+callB">Agent B writes a new call </span><span data-do="+hot +teth">that still passes it.</span></p>
+    <p><span data-do="+files">They changed different files. </span><span data-do="-brA +mA +gone +s4">Git merges A's branch into main, </span><span data-p="merged" data-do="-onmain -br -brB -s4 +merged +noconf +s5">then B's, with no conflict.</span></p>
+    <p><span data-do="-noconf -s5 +broken +s1">And the code is broken.</span></p>
+    <p><span data-p="work" data-do="-broken -s1 -gone -merged -mA +onmain +br +brA +brB">Go back to before the merge. </span><span data-p="graph" data-do="-br -brA -brB -files -onmain +v1">Premise records every edit in a graph, in Relate.</span></p>
+    <p><span data-do="+e1">B's edit rests on the function as it was. </span><span data-do="+e2 +v2 +old">A's edit replaced it.</span></p>
+    <p><span data-do="+q">One query in Relate finds this: </span><span data-do="+rows">three calls, in three files.</span></p>
+    <p><span data-p="live" data-note="This is that graph, live. Relate, compiled to WebAssembly, runs each query in the page. (Use the mouse in the page: click Next to draw the graph step by step. To leave, move the mouse and press the → button at the bottom right.)">This is that graph, live. Relate runs each query in the page.</span></p>
+    <p><span data-p="tell" data-do="! +ag +br +callB +hot +m1">So before the merge, Premise tells agent B </span><span data-do="+m2">what changed </span><span data-do="+m3">and which calls to fix.</span></p>
+    <p><span data-do="-hot +fixB +fixed +s2">B fixes the three calls. </span><span data-p="merged" data-do="! +ag +br +callB +fixB +files +merged +cutF +noconf +ok +s3">Now the merge works.</span></p>
+    <p><span data-p="res" data-do="! +lab1 +h1">Does it help? I ran real agents on 9 real cases, 27 runs.</span></p>
+    <p><span data-do="+a1">With no warning, 0 of 27 passed. </span><span data-do="+b1">Told by Premise, all 27.</span></p>
+    <p><span data-do="! +lab2 +h2 +a2">Told only the function's name, the agent has to search. </span><span data-do="+b2">Premise names the exact calls: a third fewer turns.</span></p>
+    <p class="c"><span data-p="end" data-do="! +links">Every edit rests on a premise. Built on Relate.</span></p>
   </div>
-  <p class="cap"><span data-b="1">Told only the function's name, the agent searches. </span><span data-b="2">Premise names the calls: a third fewer turns.</span></p>
-  <note data-b="1">I also wrote a shorter notice by hand, with only the function's name. It works too, but the agent has to search for the calls: 15.6 turns a run.</note>
-  <note data-b="2">Premise names the exact calls, and the agent took a third fewer turns, at about 40 percent lower cost.</note>
-</section>
-
-<section class="scene" data-beats="1">
-  <div class="stage">
-    <p class="mark" data-from="1" data-split><svg aria-hidden="true"><use href="#leaf"/></svg>premise</p>
-    <p class="links" data-from="1"><span>premise.anshdawda.me</span><span>github.com/unshDee/premise</span></p>
-  </div>
-  <p class="cap center"><span data-b="1">Every edit rests on a premise. Built on Relate.</span></p>
-  <note data-b="1">That is Premise, built on Relate. Every edit rests on a premise.</note>
-</section>
+</div>
 
 <div class="ctl"><span id="count"></span><button id="prev" aria-label="Back">←</button><button id="next" aria-label="Next">→</button><button id="nbtn">N notes</button></div>
 <div id="notes"><small id="nwhere"></small><span id="ntext"></span></div>
 
 <script>
 (function () {
-  var scenes = [].slice.call(document.querySelectorAll('.scene'));
-  var beats = [];                                   // flat list: [scene index, beat within the scene]
-  scenes.forEach(function (s, i) { for (var b = 1; b <= +s.dataset.beats; b++) beats.push([i, b]); });
-  var at = -1, vt = null;
+  var stage = document.getElementById('stage'), live = document.getElementById('live');
+  var beats = [].slice.call(document.querySelectorAll('#cap span'));
+  var groups = [].slice.call(document.querySelectorAll('#cap p'));
+  var at = -9;                                      // the first state is shown at once, with no motion
 
-  // Wrap every character of a text node in a span, numbered, so it can come in on its own delay.
-  function chars(root, cls, start) {
-    var i = start || 0, w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT), nodes = [], n;
-    while ((n = w.nextNode())) nodes.push(n);
-    nodes.forEach(function (t) {
-      var f = document.createDocumentFragment();
-      (cls === 'w' ? t.data.split(/(\s+)/) : t.data.split('')).forEach(function (c) {
-        if (cls === 'w' && !c.trim()) { f.appendChild(document.createTextNode(c)); return; }
-        if (c === '\n') { f.appendChild(document.createTextNode(c)); return; }
-        var s = document.createElement('span'); s.className = cls; s.style.setProperty('--i', i++); s.textContent = c; f.appendChild(s);
-      });
-      t.parentNode.replaceChild(f, t);
+  // The state of every beat, worked out once: the layout and the set of details that are on.
+  var states = [], p = '', f = {};
+  beats.forEach(function (s) {
+    if (s.dataset.p) p = s.dataset.p;
+    (s.dataset.do || '').split(/\s+/).forEach(function (t) {
+      if (t === '!') f = {}; else if (t[0] === '-') delete f[t.slice(1)]; else if (t) f[t.slice(1)] = 1;
     });
-    return i;
-  }
-  // A typed block: the command's characters, then everything after it as the output.
-  document.querySelectorAll('pre[data-type]').forEach(function (p) {
-    var cmd = p.querySelector('.cmd'), n = chars(cmd, 'ch'), out = document.createElement('span');
+    states.push({ p: p, f: Object.keys(f) });
+  });
+
+  // A typed line: every character of the command is numbered so it comes in on its own delay; the rest is output.
+  document.querySelectorAll('pre.typed').forEach(function (pre) {
+    var cmd = pre.querySelector('.cm'), text = cmd.textContent, out = document.createElement('span');
+    cmd.textContent = '';
+    text.split('').forEach(function (c, i) { var s = document.createElement('span'); s.className = 'ch'; s.style.setProperty('--i', i); s.textContent = c; cmd.appendChild(s); });
     out.className = 'out';
     while (cmd.nextSibling) out.appendChild(cmd.nextSibling);
     if (out.firstChild && out.firstChild.nodeType === 3) out.firstChild.data = out.firstChild.data.replace(/^\n/, '');
-    p.appendChild(out); p.style.setProperty('--n', n);
+    if (out.firstChild) pre.appendChild(out);
+    pre.style.setProperty('--n', text.length);
   });
-  document.querySelectorAll('[data-split]').forEach(function (e) { chars(e, 'w'); });
+  // One square for every run, or for every turn (the last one cut to the fraction).
+  document.querySelectorAll('.sqs [data-n]').forEach(function (d) {
+    var n = parseFloat(d.dataset.n);
+    for (var i = 0; i < Math.ceil(n); i++) { var q = document.createElement('i'); q.style.setProperty('--i', i); if (i + 1 > n) q.style.setProperty('--k', (n - i).toFixed(2)); d.appendChild(q); }
+  });
+  var parts = [].slice.call(stage.querySelectorAll('[data-on]'));
 
   function count(el) {
-    var to = parseFloat(el.dataset.count), dec = (el.dataset.count.split('.')[1] || '').length, t0 = performance.now() + 250;
+    var to = parseFloat(el.dataset.count), dec = (el.dataset.count.split('.')[1] || '').length, t0 = performance.now() + 450;
     el.textContent = (0).toFixed(dec);
     requestAnimationFrame(function step(t) {
       var k = Math.max(0, Math.min(1, (t - t0) / 1000));
@@ -401,51 +364,60 @@ note { display: none; }
     });
   }
 
-  // Put the page in the state of beat n. `fresh` lists the elements that arrive at exactly this beat.
-  function apply(n) {
-    var si = beats[n][0], b = beats[n][1], s = scenes[si], fresh = [];
-    scenes.forEach(function (x, i) { x.classList.toggle('on', i === si); });
-    if (s.dataset.src) { var f = s.querySelector('iframe'); if (!f.src) f.src = s.dataset.src; }
-    s.querySelectorAll('.cap span').forEach(function (e) { var k = +e.dataset.b; e.classList.toggle('now', k === b); e.classList.toggle('later', k > b); });
-    s.querySelectorAll('[data-from]').forEach(function (e) {
-      var k = +e.dataset.from;
-      if (k === b) { e.classList.remove('go'); fresh.push(e); } else e.classList.toggle('go', k < b);
+  // ---- the lines: each is redrawn every frame from the element it leaves to the element it reaches ----
+  var svg = document.getElementById('wires');
+  var wires = [].slice.call(svg.querySelectorAll('path[data-a]')).map(function (path) {
+    function end(v) { var m = v.split(':'), xy = m[1].split(','); return { el: document.querySelector(m[0]), fx: +xy[0], fy: +xy[1] }; }
+    return { path: path, a: end(path.dataset.a), b: end(path.dataset.b), c: path.dataset.c, label: stage.querySelector('.rel[data-for="' + path.id + '"]'), dot: path.dataset.pulse ? svg.appendChild(document.createElementNS('http://www.w3.org/2000/svg', 'circle')) : null, pulse: (path.dataset.pulse || '').split(' '), t0: 0 };
+  });
+  wires.forEach(function (w) { if (w.dot) w.dot.setAttribute('r', 4.5); });
+  function bez(a, b, c, d, t) { var u = 1 - t; return u * u * u * a + 3 * u * u * t * b + 3 * u * t * t * c + t * t * t * d; }
+  function redraw(now) {
+    var s = stage.getBoundingClientRect();
+    svg.setAttribute('viewBox', '0 0 ' + s.width + ' ' + s.height);
+    wires.forEach(function (w) {
+      var ra = w.a.el.getBoundingClientRect(), rb = w.b.el.getBoundingClientRect();
+      var x0 = ra.left + ra.width * w.a.fx - s.left, y0 = ra.top + ra.height * w.a.fy - s.top;
+      var x1 = rb.left + rb.width * w.b.fx - s.left, y1 = rb.top + rb.height * w.b.fy - s.top;
+      var gap = 5, cx0 = x0, cy0 = y0, cx1 = x1, cy1 = y1;
+      if (w.c === 'v') { var dy = y1 > y0 ? 1 : -1; y0 += dy * 2; y1 -= dy * gap; cy0 = y0 + (y1 - y0) * .5; cy1 = y1 - (y1 - y0) * .5; }
+      else { var dx = x1 > x0 ? 1 : -1; x0 += dx * 2; x1 -= dx * gap; cx0 = x0 + (x1 - x0) * .5; cx1 = x1 - (x1 - x0) * .5; }
+      w.path.setAttribute('d', 'M' + x0.toFixed(1) + ' ' + y0.toFixed(1) + 'C' + cx0.toFixed(1) + ' ' + cy0.toFixed(1) + ' ' + cx1.toFixed(1) + ' ' + cy1.toFixed(1) + ' ' + x1.toFixed(1) + ' ' + y1.toFixed(1));
+      if (w.label) { w.label.style.left = bez(x0, cx0, cx1, x1, .5).toFixed(1) + 'px'; w.label.style.top = bez(y0, cy0, cy1, y1, .5).toFixed(1) + 'px'; }
+      if (w.dot) {                                        // a point that runs along the line when it is talked about
+        var k = (now - w.t0) / 1100;
+        if (w.t0 && k >= 0 && k <= 1) { w.dot.setAttribute('cx', bez(x0, cx0, cx1, x1, k)); w.dot.setAttribute('cy', bez(y0, cy0, cy1, y1, k)); w.dot.style.opacity = Math.sin(k * Math.PI); }
+        else w.dot.style.opacity = 0;
+      }
     });
-    s.querySelectorAll('[data-hot]').forEach(function (e) { e.classList.toggle('hot-now', +e.dataset.hot === b); });
-    s.querySelectorAll('[data-fade]').forEach(function (e) { e.classList.toggle('fade', +e.dataset.fade <= b); });
-    s.querySelectorAll('[data-count]').forEach(function (e) { e.textContent = e.dataset.count; });
-    s.querySelectorAll('pre').forEach(function (p) {   // data-on: during that beat the rest of the block is dimmed
-      var marks = [].slice.call(p.querySelectorAll('[data-on]'));
-      var any = marks.some(function (e) { return +e.dataset.on === b; });
-      marks.forEach(function (e) { e.classList.toggle('dim', any && +e.dataset.on !== b); e.classList.toggle('lit', +e.dataset.on === b); });
-    });
-    var note = s.querySelector('note[data-b="' + b + '"]');
-    document.getElementById('ntext').textContent = note ? note.textContent : '';
-    document.getElementById('nwhere').textContent = 'SAY · ' + (n + 1) + ' of ' + beats.length;
-    document.getElementById('count').textContent = (n + 1) + ' / ' + beats.length;
-    if (location.hash !== '#' + (n + 1)) history.replaceState(null, '', '#' + (n + 1));
-    return fresh;
+    requestAnimationFrame(redraw);
   }
-  function arrive(fresh) {
-    fresh.forEach(function (e) { void e.getBoundingClientRect(); e.classList.add('go'); e.querySelectorAll('[data-count]').forEach(count); if (e.dataset.count) count(e); });
-  }
+  requestAnimationFrame(redraw);
 
   function show(n) {
     n = Math.max(0, Math.min(beats.length - 1, n));
     if (n === at) return;
-    var forward = n === at + 1, newScene = at < 0 || beats[n][0] !== beats[at][0], s = scenes[beats[n][0]];
+    var forward = n === at + 1, st = states[n], before = at >= 0 ? states[at].f : [];
     at = n;
-    if (vt) { try { vt.skipTransition(); } catch (e) {} vt = null; }
-    s.classList.toggle('skip', !forward);            // going back or jumping: no animation, just the state
-    if (!forward) { apply(n).forEach(function (e) { e.classList.add('go'); }); return; }
-    if (newScene && document.startViewTransition) {
-      var fresh;
-      vt = document.startViewTransition(function () { fresh = apply(n); });
-      // updateCallbackDone settles even when the browser skips the transition (a hidden tab, a second key press)
-      vt.updateCallbackDone.then(function () { setTimeout(function () { arrive(fresh); }, 260); });
-      vt.ready.catch(function () {});
-      vt.finished.then(function () { vt = null; }, function () {});
-    } else arrive(apply(n));
+    stage.classList.toggle('still', !forward);          // going back or jumping: the state at once, no motion
+    void stage.offsetWidth;
+    stage.className = (forward ? '' : 'still ') + 'p-' + st.p + st.f.map(function (x) { return ' f-' + x; }).join('');
+    parts.forEach(function (e) {
+      var on = e.dataset.on.split(' ').some(function (x) { return st.f.indexOf(x) >= 0; }), was = e.classList.contains('on');
+      e.classList.toggle('on', on);
+      e.querySelectorAll('[data-count]').forEach(function (c) { if (on && !was && forward) count(c); else c.textContent = c.dataset.count; });
+    });
+    if (forward) wires.forEach(function (w) {            // a detail this line cares about has just come on
+      if (w.dot && w.pulse.some(function (x) { return st.f.indexOf(x) >= 0 && before.indexOf(x) < 0; })) w.t0 = performance.now() + (w.path.classList.contains('on') && before.indexOf(w.path.dataset.on) >= 0 ? 300 : 1300);
+    });
+    var g = beats[n].parentNode;
+    groups.forEach(function (x) { x.classList.toggle('on', x === g); });
+    beats.forEach(function (s, i) { s.classList.toggle('now', i === n); s.classList.toggle('later', i > n); });
+    if (Math.abs(beats.findIndex(function (s) { return s.dataset.p === 'live'; }) - n) <= 2 && !live.src) live.src = live.dataset.src;
+    document.getElementById('ntext').textContent = beats[n].dataset.note || beats[n].textContent;
+    document.getElementById('nwhere').textContent = 'SAY · ' + (n + 1) + ' of ' + beats.length;
+    document.getElementById('count').textContent = (n + 1) + ' / ' + beats.length;
+    if (location.hash !== '#' + (n + 1)) history.replaceState(null, '', '#' + (n + 1));
   }
   function notes() { document.getElementById('notes').classList.toggle('on'); }
 
@@ -465,18 +437,16 @@ note { display: none; }
   var t; function wake() { document.body.classList.remove('idle'); clearTimeout(t); t = setTimeout(function () { document.body.classList.add('idle'); }, 1800); }
   document.addEventListener('mousemove', wake); wake();
 
-  // First paint: the opening picture animates in; any other starting beat is shown as it stands.
-  var start = (parseInt(location.hash.slice(1), 10) || 1) - 1;
-  if (start === 0) { at = -1; var f0 = apply(0); at = 0; requestAnimationFrame(function () { requestAnimationFrame(function () { arrive(f0); }); }); }
-  else { at = start - 2; show(start); }
+  show((parseInt(location.hash.slice(1), 10) || 1) - 1);
 })();
 
-// Theme follows the site: the switch inside the live graph picture saves localStorage.theme, and the system setting
-// counts while nothing is saved.
+// Theme follows the site: the switch inside the live graph saves localStorage.theme, and the system setting
+// counts while nothing is saved. The grain is repainted in the new colours.
 (function () {
   function sync() {
     var t = null; try { t = localStorage.getItem('theme'); } catch (e) {}
     document.documentElement.classList.toggle('light', t === 'light' || (!t && matchMedia('(prefers-color-scheme: light)').matches));
+    if (window.premiseGrain) window.premiseGrain.retheme();
   }
   addEventListener('storage', sync);
   matchMedia('(prefers-color-scheme: light)').addEventListener('change', sync);
