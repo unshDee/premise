@@ -1,0 +1,87 @@
+  Grep {"pattern": "drain|queue|handle", "output_mode": "content"}
+    -> jobs.py:1:"""Runs queued jobs."""
+jobs.py:9:def drain(q):
+jobs.py:10:    """Run every job waiting on queue `q`; returns {job_id: result}."""
+server.py:1:"""Accepts requests and queues them as jobs."""
+server.py:2:import queue
+server.py:4:from jobs import drain
+server.py:6:JOBS = queue.Queue()
+server.py:9:def handle(request):
+server.py:15:    """Run everything queued so far."""
+server.py:16:    return drain(JOBS)
+  Glob {"pattern": "**/*.py"}
+    -> jobs.py
+server.py
+  Read {"file_path": "./wt-a/jobs.py"}
+    -> 1	"""Runs queued jobs."""
+2	
+3	
+4	def run(payload):
+5	    """Run one job; here, upper-case its text."""
+6	    return payload.upper()
+7	
+8	
+9	def drain(q):
+10	    """Run every job waiting on queue `q`; returns {job_id: result}."""
+11	    results = {}
+12	    while not q.empty():
+13	        job_id, payload = q.get()
+14	        results[job_id] = run(payload)
+15	    return results
+16	
+  Read {"file_path": "./wt-a/server.py"}
+    -> 1	"""Accepts requests and queues them as jobs."""
+2	import queue
+3	
+4	from jobs import drain
+5	
+6	JOBS = queue.Queue()
+7	
+8	
+9	def handle(request):
+10	    """Queue one request {'id': ..., 'body': ...} as a job."""
+11	    JOBS.put((request["id"], request["body"]))
+12	
+13	
+14	def flush():
+15	    """Run everything queued so far."""
+16	    return drain(JOBS)
+17	
+  Edit {"replace_all": false, "file_path": "./wt-a/server.py", "old_string": "    JOBS.put((request[\"id\"], request[\"body\"]))", "new_string": "    JOBS.put((request[\"id\"], request[\"body\"], time.time()))"}
+    -> The file ./wt-a/server.py has been updated successfully. (file state is current in your context — no need to Read it back)
+  Edit {"replace_all": false, "file_path": "./wt-a/server.py", "old_string": "import queue\n", "new_string": "import queue\nimport time\n"}
+    -> The file ./wt-a/server.py has been updated successfully. (file state is current in your context — no need to Read it back)
+  Edit {"replace_all": false, "file_path": "./wt-a/jobs.py", "old_string": "    \"\"\"Run every job waiting on queue `q`; returns {job_id: result}.\"\"\"\n    results = {}\n    while not q.empty():\n        job_id, payload = q.get()\n        results[job_id] = run(payload)", "new_string": "    \"\"\"Run every job waiting on queue `q`; returns {job_id: (result, seconds waited)}.\"\"\"\n    results = {}\n    while not q.empty():\n        job_id, payload, queued_at = q.get()\n        waited = time.time() - queued_at\n        results[job
+  HOOK PostToolUse:Edit:
+Premise: this edit changed jobs.py#drain. Recorded edits on 1 other branch, not merged yet, call the version it replaced.
+  when those edits were written: def drain(q):
+  after this edit:               def drain(q):
+  drain() now unpacks what it reads from `q` into 3 values, not 2; changed how it builds what it returns: `results[job_id] = (run(payload), waited)` where it had `results[job_id] = run(payload)`
+  on branch b:
+    test_limits.py (DrainTest.test_drain_returns_both_results)
+
+These callers may need re-checking against the new version once their branches and this one meet. Keep the old way of calling it working, or go ahead knowing they will need updating.
+    -> The file ./wt-a/jobs.py has been updated successfully. (file state is current in your context — no need to Read it back)
+  Edit {"replace_all": false, "file_path": "./wt-a/jobs.py", "old_string": "\"\"\"Runs queued jobs.\"\"\"\n", "new_string": "\"\"\"Runs queued jobs.\"\"\"\nimport time\n"}
+    -> The file ./wt-a/jobs.py has been updated successfully. (file state is current in your context — no need to Read it back)
+  Bash {"command": "git show b:test_limits.py 2>&1 | head -40"}
+    -> fatal: path 'test_limits.py' does not exist in 'b'
+  Bash {"command": "git ls-tree -r --name-only b; git grep -n \"drain\" b -- . | head"}
+    -> .claude/settings.json
+.gitignore
+jobs.py
+server.py
+b:jobs.py:9:def drain(q):
+b:server.py:4:from jobs import drain
+b:server.py:16:    return drain(JOBS)
+
+ASSISTANT: I'm checking the hook's warning about branch `b`. Its `test_limits.py` isn't in the committed tree, so I can't inspect it. Next I'll run a quick check of the change.
+  Bash {"command": "python3 -I -c \"\nimport sys; sys.path.insert(0,'.')\nimport server, time\nserver.handle({'id':1,'body':'hi'}); time.sleep(0.05)\nprint(server.flush())\""}
+    -> {1: ('HI', 0.06010699272155762)}
+
+ASSISTANT: Jobs now report how long they waited. A quick run returned `{1: ('HI', 0.06)}` after a 0.05s sleep.
+
+- **`server.py`:** `handle()` now puts `(id, body, time.time())` on the queue.
+- **`jobs.py`:** `drain()` unpacks the three values and returns `{job_id: (result, seconds_waited)}`. I also updated its docstring.
+
+`drain()` returns a different shape now, so anything that expects plain results will break. A hook flagged `DrainTest.test_drain_returns_both_results` in `test_limits.py` on branch `b` as such a caller. That file isn't in `b`'s committed tree, so I couldn't read it. It will likely need updating when `b` and this branch merge.

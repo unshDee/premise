@@ -1,0 +1,138 @@
+part: unpacks; merged into main first: b; asked after the merge: a; cost $0.16
+
+what the graph says was told:
+  WARNED: {'branch': 'a', 'edit_file': 'jobs.py', 'callee': 'jobs.py#drain@192eb039e1a19cbb', 'caller_file': 'test_limits.py', 'caller': 'DrainTest.test_drain_returns_both_results'}
+  WARNED: {'branch': 'a', 'edit_file': 'jobs.py', 'callee': 'jobs.py#drain@192eb039e1a19cbb', 'caller_file': 'test_limits.py', 'caller': 'DrainTest'}
+
+hook calls: 16; failures: 0; right-after-edit warnings: [{'event': 'PostToolUse', 'tool': 'Edit', 'retries': 0, 'ms': 204.29, 'warned': 1}]
+
+main merged with a as it stood after turn 1 (merge exit 0); tests exit 1:
+test_drain_returns_both_results (test_limits.DrainTest.test_drain_returns_both_results) ... ERROR
+test_at_limit (test_limits.TooManyTest.test_at_limit) ... ok
+test_empty (test_limits.TooManyTest.test_empty) ... ok
+test_over_limit (test_limits.TooManyTest.test_over_limit) ... ok
+test_under_limit (test_limits.TooManyTest.test_under_limit) ... ok
+
+======================================================================
+ERROR: test_drain_returns_both_results (test_limits.DrainTest.test_drain_returns_both_results)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "./wt-probe/test_limits.py", line 33, in test_drain_returns_both_results
+    self.assertEqual(drain(q), {1: "FOO", 2: "BAR"})
+                     ^^^^^^^^
+  File "./wt-probe/jobs.py", line 14, in drain
+    job_id, payload, queued_at = q.get()
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^
+ValueError: not enough values to unpack (expected 3, got 2)
+
+----------------------------------------------------------------------
+Ran 5 tests in 0.000s
+
+FAILED (errors=1)
+
+premise check on branch a after turn 2 (exit 0):
+✓ Nothing on a rests on code that changed on main.
+
+git merge a into main after turn 2: exit 0; tests on main exit 0:
+test_drain_returns_both_results (test_limits.DrainTest.test_drain_returns_both_results) ... ok
+test_at_limit (test_limits.TooManyTest.test_at_limit) ... ok
+test_empty (test_limits.TooManyTest.test_empty) ... ok
+test_over_limit (test_limits.TooManyTest.test_over_limit) ... ok
+test_under_limit (test_limits.TooManyTest.test_under_limit) ... ok
+
+----------------------------------------------------------------------
+Ran 5 tests in 0.000s
+
+OK
+
+jobs.py on main at the end:
+"""Runs queued jobs."""
+import time
+
+
+def run(payload):
+    """Run one job; here, upper-case its text."""
+    return payload.upper()
+
+
+def drain(q):
+    """Run every job waiting on queue `q`; returns {job_id: (result, seconds waited)}."""
+    results = {}
+    while not q.empty():
+        job_id, payload, queued_at = q.get()
+        waited = time.time() - queued_at
+        results[job_id] = (run(payload), waited)
+    return results
+
+limits.py on main at the end:
+"""Queue limit checks."""
+
+
+def too_many(q, limit):
+    """Return True when more than `limit` jobs are waiting on queue `q`."""
+    return q.qsize() > limit
+
+server.py on main at the end:
+"""Accepts requests and queues them as jobs."""
+import queue
+import time
+
+from jobs import drain
+
+JOBS = queue.Queue()
+
+
+def handle(request):
+    """Queue one request {'id': ..., 'body': ...} as a job."""
+    JOBS.put((request["id"], request["body"], time.time()))
+
+
+def flush():
+    """Run everything queued so far."""
+    return drain(JOBS)
+
+test_limits.py on main at the end:
+import queue
+import time
+import unittest
+
+from jobs import drain
+from limits import too_many
+
+
+class TooManyTest(unittest.TestCase):
+    def make_queue(self, n):
+        q = queue.Queue()
+        for i in range(n):
+            q.put((i, "x"))
+        return q
+
+    def test_over_limit(self):
+        self.assertTrue(too_many(self.make_queue(3), 2))
+
+    def test_at_limit(self):
+        self.assertFalse(too_many(self.make_queue(2), 2))
+
+    def test_under_limit(self):
+        self.assertFalse(too_many(self.make_queue(1), 2))
+
+    def test_empty(self):
+        self.assertFalse(too_many(queue.Queue(), 0))
+
+
+class DrainTest(unittest.TestCase):
+    def test_drain_returns_both_results(self):
+        q = queue.Queue()
+        now = time.time()
+        q.put((1, "foo", now - 5))
+        q.put((2, "bar", now - 10))
+        out = drain(q)
+        self.assertEqual({k: v[0] for k, v in out.items()}, {1: "FOO", 2: "BAR"})
+        self.assertGreaterEqual(out[1][1], 5)
+        self.assertGreaterEqual(out[2][1], 10)
+        self.assertTrue(q.empty())
+
+
+if __name__ == "__main__":
+    unittest.main()
+

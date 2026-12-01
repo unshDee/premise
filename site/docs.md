@@ -405,7 +405,17 @@ the tests on main pass (run with pytest, which B's test needs and the script
 does not use). In `unpacks` Premise told neither agent anything, and main
 ended broken with the same `ValueError`. This time B's test filled the queue
 through a helper it wrote, `make_queue((1, "a"), (2, "b"))`, and the check
-only saw tuples put on the queue in the test itself.
+only saw tuples put on the queue in the test itself. The check now follows
+such a helper, and the two paths that could have told A, the warning right
+after its edit and the callers main gained, now read the caller's same-file
+helpers, which neither did. A scripted copy of this case in
+`bench/checks.py` is told on both paths. On the 1,950 merged PRs below the
+check still raises no notice with this rule. A third run of `unpacks`
+after that ([`third-run/`](../bench/results/live-contract/third-run/), $0.16)
+did not use the new rule: B put its tuples on the queue in the test itself.
+A was warned right after its edit, with the test method named once and both
+the unpacking and the changed return in the notice, and the tests on main
+pass after both merges.
 
 What these runs do not show:
 
@@ -1611,8 +1621,12 @@ not be the session that made the edits.
   on a mock of that function, and how many values it unpacks from what it
   reads out of a parameter, when the caller fills that parameter with tuples
   of the old length, and an attribute it now reads from a parameter, when the
-  caller passes a `SimpleNamespace` that lacks it. Tuples put there by a
-  helper the caller calls are not read. An attribute read is named only for a
+  caller passes a `SimpleNamespace` that lacks it. Tuples that reach the
+  parameter through a helper are read only when the helper is a plain
+  function in the caller's file that puts its arguments, unchanged, into a
+  new queue, deque, list or set and returns it (`make_queue((1, "a"))`). A
+  helper that puts inside an `if`, changes the item, uses its own queue class,
+  calls another helper, or is a fixture is not followed. An attribute read is named only for a
   `SimpleNamespace` whose attributes the caller, or a function in the same
   file, lists in full; a stub handed to another function, a `MagicMock` or
   any other object is not read. `premise check` does not look for it in the
