@@ -16,7 +16,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&family=Manrope:wght@500;600&display=swap">
 <link rel="stylesheet" href="site.css?v=11">
-<link rel="stylesheet" href="home.css?v=14">
+<link rel="stylesheet" href="home.css?v=15">
 <script src="site.js?v=8" defer></script>
 <script src="grain.js?v=3" defer></script>
 <script src="theme.js?v=2" defer></script>
@@ -143,21 +143,28 @@ Built on those edits, so broken with them:
       </article>
     </div>
     <p class="key rv" aria-hidden="true"><span><i class="sq ok"></i>merged code works</span><span><i class="sq no"></i>merged without a conflict, broken</span></p>
-    <div class="compare rv">
-      <h3>Naming the exact calls cut the agent's turns by a third.</h3>
-      <p class="lead">A notice with only the function's name also worked in all 27 runs. Premise's message lists the calls to change, so the agent does not have to search for them.</p>
-      <div class="cmp">
-        <div class="cmp-row">
-          <p class="cmp-name">Told only the function's name, in a notice I wrote by hand</p>
-          <p class="cmp-bar"><i style="--w:1" aria-hidden="true"></i><b>15.6 turns a run</b></p>
-          <p class="cmp-rest">27 of 27 passed the merge checks · $0.12 a run</p>
+    <h2 class="second rv">Naming the exact calls cut the agent's turns by a third.</h2>
+    <p class="lead rv">A notice with only the function's name also worked in all 27 runs. Premise's message lists the calls to change, so the agent does not have to search for them.</p>
+
+    <div class="results">
+      <article class="result surface rv">
+        <div class="grain g-slate" data-density=".4" data-alpha=".45" data-ink=".3" data-clump=".3" aria-hidden="true"></div>
+        <h3>Told only the function's name</h3>
+        <p class="big dec"><span class="n">15.6</span><span class="of">turns a run</span></p>
+        <div class="glass">
+          <p class="cmp-bar" aria-hidden="true"><i style="--w:1"></i></p>
+          <p>27 of 27 passed the merge checks. $0.12 a run.</p>
         </div>
-        <div class="cmp-row mine">
-          <p class="cmp-name">Told by Premise, with the exact calls to change</p>
-          <p class="cmp-bar"><i style="--w:.667" aria-hidden="true"></i><b>10.4 turns a run</b></p>
-          <p class="cmp-rest">27 of 27 passed the merge checks · $0.07 a run, about 40% less</p>
+      </article>
+      <article class="result best surface rv">
+        <div class="grain g-good" data-density=".4" data-alpha=".45" data-ink=".3" data-clump=".3" aria-hidden="true"></div>
+        <h3>Told by <span class="by-premise"><svg class="pm" aria-hidden="true"><use href="#leaf"/></svg>Premise</span></h3>
+        <p class="big dec"><span class="n">10.4</span><span class="of">turns a run</span></p>
+        <div class="glass">
+          <p class="cmp-bar mine" aria-hidden="true"><i style="--w:.667"></i></p>
+          <p>27 of 27 passed the merge checks. $0.07 a run, about 40% less.</p>
         </div>
-      </div>
+      </article>
     </div>
     <p class="small after rv">I wrote the function-name notice by hand to measure how much the extra detail in Premise's message helps. Nothing sends such a notice today: something has to detect the change before any agent can be told, and that is what Premise does. <a href="docs.html#does-it-help">How the test was run, the nine cases and every run</a></p>
   </div>
