@@ -120,12 +120,12 @@ Built on those edits, so broken with them:
   <div class="wrap">
     <div class="sec-head rv"><span class="label">Agent test</span><span class="note">Claude Sonnet, 9 real cases, 3 runs each</span></div>
     <h2 id="evidence-h" class="rv">Without a warning, all 27 runs merged broken code. With&nbsp;Premise, all 27 passed the merge&nbsp;checks.</h2>
-    <p class="lead rv">Agents worked on nine real cases from public repositories, each three times with no notice, three times with Premise's message, and three times with a shorter notice I wrote by hand. The agents had file tools and git. A run could end three ways: the merged code worked, git reported a merge conflict, or git merged without a conflict and the code was broken. The agent told nothing has no reason to look at main, so its 0 of 27 is the starting point, not a result.<sup class="fn"><a href="#fn1" id="fnref1" aria-label="Footnote 1: what this test does not show">1</a></sup></p>
+    <p class="lead rv">Agents worked on nine real cases from public repositories, each three times with no notice, three times with Premise's message, and three times with a shorter notice I wrote by hand. The agents had file tools and git. A run could end three ways: the merged code worked, git reported a merge conflict, or git merged without a conflict and the code was broken. The agent told nothing has no reason to look at main, so its 0 of 27 is the no-warning baseline.<sup class="fn"><a href="#fn1" id="fnref1" aria-label="Footnote 1: what this test does not show">1</a></sup></p>
 
     <div class="results">
       <article class="result surface rv">
         <div class="grain g-red" data-density=".4" data-alpha=".45" data-ink=".3" data-clump=".3" aria-hidden="true"></div>
-        <h3>Told nothing, the starting point</h3>
+        <h3>No warning, the baseline</h3>
         <p class="big"><span class="n">0</span><span class="of">of 27 passed<br>the merge checks</span></p>
         <div class="glass">
           <div class="runs" role="img" aria-label="27 runs broken"><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i></div>
