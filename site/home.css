@@ -59,8 +59,8 @@
 .compare .lead { margin-top: 12px; }
 .cmp { display: grid; gap: 22px; margin-top: 28px; max-width: 820px; }
 .cmp-name { font: 500 15px/1.4 var(--sans); color: var(--fg); }
-.cmp-bar { display: grid; grid-template-columns: minmax(0, 1fr) 9em; align-items: center; gap: 12px; margin-top: 8px; }
-.cmp-bar i { display: block; height: 14px; background: var(--fg-3); }
+.cmp-bar { display: flex; align-items: center; gap: 12px; margin-top: 8px; }
+.cmp-bar i { flex: 0 0 calc((100% - 10em) * var(--w)); height: 14px; background: var(--fg-3); }
 .cmp-row.mine .cmp-bar i { background: var(--good); }
 .cmp-bar b { flex: none; font: 600 15px/1 var(--sans); white-space: nowrap; }
 .cmp-rest { margin-top: 6px; font-size: 13.5px; color: var(--fg-2); }

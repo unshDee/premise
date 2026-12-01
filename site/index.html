@@ -16,7 +16,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&family=Manrope:wght@500;600&display=swap">
 <link rel="stylesheet" href="site.css?v=11">
-<link rel="stylesheet" href="home.css?v=13">
+<link rel="stylesheet" href="home.css?v=14">
 <script src="site.js?v=8" defer></script>
 <script src="grain.js?v=3" defer></script>
 <script src="theme.js?v=2" defer></script>
@@ -144,22 +144,22 @@ Built on those edits, so broken with them:
     </div>
     <p class="key rv" aria-hidden="true"><span><i class="sq ok"></i>merged code works</span><span><i class="sq no"></i>merged without a conflict, broken</span></p>
     <div class="compare rv">
-      <h3>Told only which function changed, all 27 also worked. Premise's message took a third fewer turns.</h3>
+      <h3>Naming the exact calls cut the agent's turns by a third.</h3>
       <p class="lead">The second comparison is against a shorter notice that gives the function's name and nothing else. Both notices got the agent to merge main and change its code. Premise's message also names the exact calls to change, so the agent does not have to find them.</p>
       <div class="cmp">
         <div class="cmp-row">
           <p class="cmp-name">Told only the function's name, in a notice I wrote by hand</p>
-          <p class="cmp-bar"><span aria-hidden="true"><i style="width:100%"></i></span><b>15.6 turns a run</b></p>
-          <p class="cmp-rest">27 of 27 worked · $0.12 a run</p>
+          <p class="cmp-bar"><i style="--w:1" aria-hidden="true"></i><b>15.6 turns a run</b></p>
+          <p class="cmp-rest">27 of 27 passed the merge checks · $0.12 a run</p>
         </div>
         <div class="cmp-row mine">
           <p class="cmp-name">Told by Premise, with the exact calls to change</p>
-          <p class="cmp-bar"><span aria-hidden="true"><i style="width:66.7%"></i></span><b>10.4 turns a run</b></p>
-          <p class="cmp-rest">27 of 27 worked · $0.07 a run, about 40% less</p>
+          <p class="cmp-bar"><i style="--w:.667" aria-hidden="true"></i><b>10.4 turns a run</b></p>
+          <p class="cmp-rest">27 of 27 passed the merge checks · $0.07 a run, about 40% less</p>
         </div>
       </div>
     </div>
-    <p class="small after rv">Nothing sends the shorter notice today. I wrote it by hand for each case, because something has to detect the change before any agent can be told, and that is what Premise does. <a href="docs.html#does-it-help">How the test was run, the nine cases and every run</a></p>
+    <p class="small after rv">I wrote the function-name notice by hand to measure how much the extra detail in Premise's message helps. Nothing sends such a notice today: something has to detect the change before any agent can be told, and that is what Premise does. <a href="docs.html#does-it-help">How the test was run, the nine cases and every run</a></p>
   </div>
 </section>
 
