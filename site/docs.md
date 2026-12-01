@@ -33,6 +33,53 @@ Built for the [Relate by Neo4j Hackathon](https://relate.devpost.com/). The
 two-day feasibility spike and its measurements are in
 [`docs/SPIKE.md`](../docs/SPIKE.md).
 
+## Start here
+
+One command shows the whole thing in a few seconds. It needs no API key and
+calls no model: the three agent sessions are replayed hook payloads in a
+throwaway git repository. You need Python 3.12, [`uv`](https://docs.astral.sh/uv/)
+and git.
+
+```bash
+git clone https://github.com/unshDee/premise && cd premise
+```
+
+```bash
+uv sync --python 3.12
+```
+
+```bash
+uv run premise demo
+```
+
+It prints five steps. These are the lines to look for, cut down from the full
+output:
+
+```text
+2. Agent a's branch is merged into main. premise check on branch b:
+
+✗ 3 edits on b will break when it merges into main, and 1 more edit is built on them
+  Git sees no conflict, so nothing else will catch this.
+
+convert_weights() in kernels.py changed: it no longer takes `input_dtype` on main
+  written against the old version on b:
+    cpu.py  serve_on_cpu()
+    width_log.py  log_width()
+    test_cpu.py  test_cpu_conversion_keeps_every_weight()
+
+4. Agent b merges main and fixes its 3 callers. premise check again:
+
+✓ b is safe to merge into main: 3 stale edits fixed
+```
+
+Steps 1, 3 and 5 print the exact messages the agents are given: the warning
+right after the edit, the message at the end of agent b's turn, and the message
+to agent a when b is merged first. [Try it](#try-it) explains each step.
+
+To see it without installing anything, the [Examples](graph.html) page runs the
+same case in the browser, with Relate compiled to WebAssembly answering each
+query.
+
 ## Does it help?
 
 Four measurements on real code, then five runs of real Claude Code sessions
