@@ -7,7 +7,7 @@
 <title>Premise: slides for the demo video</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&family=Manrope:wght@500;600&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@200..600&family=Geist+Mono:wght@400;500&family=Manrope:wght@500;600&display=swap">
 <script>try{var t=localStorage.getItem('theme');if(t==='light'||(!t&&matchMedia('(prefers-color-scheme: light)').matches))document.documentElement.classList.add('light')}catch(e){}</script>
 <link rel="stylesheet" href="site.css?v=15">
 <script src="grain.js?v=3" defer></script>
@@ -35,7 +35,7 @@ body.idle { cursor: none; }
 #stage .del { color: var(--bad); } #stage .add { color: var(--good); }
 /* a thing on the stage: placed by --x, --y (and --w) in units, so a layout only changes numbers */
 .act { position: absolute; left: calc(var(--x) * var(--u)); top: calc(var(--y) * var(--u)); opacity: 0;
-  transition: left 1s var(--ez), top 1s var(--ez), width 1s var(--ez), height 1s var(--ez), transform 1s var(--ez), opacity .5s ease, filter .6s ease; }
+  transition: left 1s var(--ez), top 1s var(--ez), width 1s var(--ez), height 1s var(--ez), transform 1s var(--ez), opacity .5s ease, filter .6s ease, border-color .5s ease; }
 .cx { transform: translateX(-50%); }
 .alts { display: grid; justify-items: start; }
 .alts > * { grid-area: 1 / 1; opacity: 0; transition: opacity .3s; white-space: nowrap; }
@@ -116,6 +116,9 @@ body.idle { cursor: none; }
 .p-res #A { --y: 11.5; --w: 44; } .p-res #B { --x: 51; --y: 11.5; --w: 44; }
 #V2 { --x: 5; --y: 6.5; --w: 41; }
 #V2.on { transition-delay: .7s; }
+.f-q #A, .f-q #B, .f-q #F { border-color: var(--fg); transition-delay: 0s; }
+.rows span::before { content: "✓ "; display: inline-block; max-width: 0; overflow: hidden; vertical-align: bottom; white-space: pre; transition: max-width .5s var(--ez) calc(var(--i) * .15s + .3s); }
+.f-fixed #M .rows span::before { max-width: 1.4em; }
 /* red where it broke, green where it worked */
 .f-broken #F .g-red, .f-broken #B .g-red, .f-a1 #A .g-red, .f-ok #F .g-good, .f-ok #B .g-good, .f-b1 #B .g-good, .f-b2 #B .g-good { opacity: 1; }
 .f-broken .tile { border-color: var(--bad); }
@@ -130,6 +133,10 @@ body.idle { cursor: none; }
 #wires #w-t { stroke: var(--fg); stroke-width: 2; marker-end: url(#ah-hot); }
 .f-q #wires #w-r { stroke: var(--fg); stroke-width: 2; marker-end: url(#ah-hot); }
 .f-broken #wires #w-t { stroke: var(--bad); marker-end: url(#ah-bad); }
+#wires path.flow { stroke: var(--fg); stroke-width: 2.4; stroke-dasharray: 3 13; stroke-dashoffset: 0; marker-end: none; animation: flow 1s linear infinite; }
+#wires path.flow.on { opacity: .9; stroke-dashoffset: 0; transition: opacity .5s ease 1.4s; }
+#stage.still #wires path.flow { animation-duration: 1s !important; }
+@keyframes flow { to { stroke-dashoffset: -16; } }
 #wires marker path { stroke: none; opacity: 1; marker-end: none; stroke-dasharray: none; }
 #ah path { fill: var(--fg-2); } #ah-hot path { fill: var(--fg); } #ah-bad path { fill: var(--bad); }
 #wires circle { fill: var(--fg); opacity: 0; filter: drop-shadow(0 0 6px var(--fg)); }
@@ -157,7 +164,7 @@ body.idle { cursor: none; }
 .rows span { font: 500 calc(var(--u) * 1.25)/1 var(--mono); padding: calc(var(--u) * .7) calc(var(--u) * .9); border: 1px solid var(--glass-border); background: var(--glass-bg); white-space: nowrap; opacity: 0; transform: translateY(calc(var(--u) * .7)); transition: color .4s, border-color .4s; }
 .rows.on span { opacity: 1; transform: none; transition: opacity .5s var(--ez), transform .5s var(--ez), color .4s, border-color .4s; transition-delay: calc(var(--i) * .15s + .2s), calc(var(--i) * .15s + .2s), 0s, 0s; }
 
-#live { --x: 4; --y: 2.5; width: calc(var(--u) * 92); height: calc(var(--u) * 42); max-width: none; border: 1px solid var(--glass-border); background: var(--bg); transform: scale(.94); pointer-events: none; z-index: 4; }
+#live { --x: 2; --y: 1.5; width: calc(var(--u) * 96); height: calc(var(--u) * 43.6); max-width: none; border: 1px solid var(--glass-border); background: var(--bg); transform: scale(.94); pointer-events: none; z-index: 4; }
 .p-live #live { opacity: 1; transform: none; pointer-events: auto; }
 .p-live #wires, .p-live .rel, .p-live #qrow { opacity: 0; }
 
@@ -181,17 +188,30 @@ body.idle { cursor: none; }
 .sqs .on i { opacity: 1; transform: none; transition: opacity .3s ease, transform .4s var(--ez); transition-delay: calc(var(--i) * 45ms + .5s); }
 .sqs .t i { width: calc(var(--u) * 1.9 * var(--k, 1)); }
 
-#links { --x: 50; --y: 39; display: flex; gap: calc(var(--u) * 3); font: 500 calc(var(--u) * 1.5)/1 var(--mono); white-space: nowrap; z-index: 3; }
-#links.on { opacity: 1; transition-delay: 0s, 0s, 0s, 0s, 0s, .6s, 0s; }
+#tie { --x: 50; --y: 40.4; color: var(--fg); font-size: calc(var(--u) * 1.25); }
+#tie.on { opacity: 1; transition-delay: 0s, 0s, 0s, 0s, 0s, 1.2s, 0s; }
+#links { --x: 50; --y: 37.6; display: flex; gap: calc(var(--u) * 1); white-space: nowrap; z-index: 3; pointer-events: none; }
+#links .btn { min-height: calc(var(--u) * 3.4); padding: 0 calc(var(--u) * 1.7); gap: calc(var(--u) * .7); font-size: calc(var(--u) * 1.15); }
+#links svg { width: 1.25em; height: 1.25em; }
+/* the redirect sentence: each letter slightly turned, and a swell that passes along the letters */
+#home { --x: 50; --y: 43.6; font: 300 calc(var(--u) * 1.5)/1 var(--sans); color: var(--fg); white-space: pre; }
+#home.on { opacity: 1; transition-delay: 0s, 0s, 0s, 0s, 0s, 1.2s, 0s; }
+#home i { display: inline-block; font-style: normal; }
+#home i:nth-child(4n+1) { rotate: -5deg; } #home i:nth-child(4n+2) { rotate: 4deg; } #home i:nth-child(4n+3) { rotate: 7deg; } #home i:nth-child(4n) { rotate: -6deg; }
+#home.on i, #stage.still #home.on i { animation: swell 3.6s ease-in-out calc(1.2s + var(--i) * .07s) infinite !important; }
+@keyframes swell { 15% { font-weight: 600; scale: 1.15; } 30% { font-weight: 200; scale: .92; } 50%, 100% { font-weight: 300; scale: 1; } }
+#cap p.c span { color: var(--fg); }
+#links.on { pointer-events: auto; opacity: 1; transition-delay: 0s, 0s, 0s, 0s, 0s, .6s, 0s; }
 
 /* ---- what is being said: the sentence so far stays, the phrase being said is bright ---- */
 #cap { position: absolute; z-index: 3; left: calc(var(--u) * 5); top: calc(var(--u) * 46.4); width: calc(var(--u) * 90); display: grid; font: 500 calc(var(--u) * 2.3)/1.3 var(--head); letter-spacing: -.02em; color: var(--fg-3); }
 #cap p { grid-area: 1 / 1; opacity: 0; transition: opacity .3s; }
 #cap p.on { opacity: 1; transition: opacity .5s ease .25s; }
 #cap p.c { text-align: center; transform: translateY(calc(var(--u) * -15)); text-shadow: 0 1px 12px var(--text-shadow); }
-#cap span { transition: color .4s, opacity .45s, filter .45s; }
+#cap span { transition: color .4s; }
 #cap span.now { color: var(--fg); }
-#cap span.later { opacity: 0; filter: blur(4px); transition: none; }
+#cap .w { display: inline-block; font-style: normal; transition: opacity .5s var(--ez), transform .5s var(--ez), filter .5s var(--ez); transition-delay: calc(var(--i) * 45ms); }
+#cap span.later .w { opacity: 0; transform: translateY(.35em); filter: blur(5px); transition: none; }
 
 /* controls: shown only while the mouse moves, so they are not in the recording */
 .ctl { position: fixed; right: 16px; bottom: 14px; display: flex; align-items: center; gap: 6px; font: 500 12px/1 var(--mono); color: var(--fg-2); transition: opacity .3s; z-index: 6; }
@@ -222,7 +242,7 @@ body.idle .ctl { opacity: 0; pointer-events: none; }
     <p class="sig"><code>convert_weights(</code><i class="chip dots">…</i><i class="chip dots">…</i><code>)</code></p>
   </div>
 
-  <p id="lab" class="act cx alts lab"><span data-on="lab1">9 real cases · 27 runs</span><span data-on="lab2">Turns a run</span></p>
+  <p id="lab" class="act cx alts lab"><span data-on="lab1">9 replayed incidents · 27 runs per condition</span><span data-on="lab2">Turns a run</span></p>
 
   <div id="A" class="act tile surface">
     <div class="grain g-blue" aria-hidden="true"></div><div class="grain g-red" aria-hidden="true"></div>
@@ -266,6 +286,7 @@ body.idle .ctl { opacity: 0; pointer-events: none; }
     <path class="br" pathLength="1" data-on="brA" data-a="#F:.3,1" data-b="#A:.5,0" data-c="v"/>
     <path class="br" pathLength="1" data-on="brB" data-a="#F:.7,1" data-b="#B:.5,0" data-c="v" style="--d:.55s"/>
     <path id="w-t" pathLength="1" data-on="teth" data-pulse="teth e1 q" data-a="#Ba:.5,0" data-b="#Fp:.5,1" data-c="v"/>
+    <path class="flow" data-on="e1 q" data-like="w-t"/><path class="flow" data-on="m1" data-like="w-m"/>
     <path id="w-r" pathLength="1" data-on="e2" data-pulse="e2 q" data-a="#A:.78,0" data-b="#F:.12,1" data-c="v"/>
     <path id="w-w" pathLength="1" data-on="v2" data-pulse="v2" data-a="#A:.3,0" data-b="#V2:.3,1" data-c="v" style="--d:1.1s"/>
     <path id="w-m" pathLength="1" data-on="m1" data-pulse="m1 m2 m3" data-a="#M:1,.5" data-b="#B:0,.5" data-c="h" style="--d:1s"/>
@@ -292,7 +313,9 @@ body.idle .ctl { opacity: 0; pointer-events: none; }
   </div>
 
   <iframe id="live" class="act" title="The examples page, live" data-src="graph.html#demo"></iframe>
-  <p id="links" class="act cx" data-on="links"><span>premise.anshdawda.me</span><span>github.com/unshDee/premise</span></p>
+  <p id="tie" class="act cx lab" data-on="a2">Both warnings passed the merge checks in 27/27 runs</p>
+  <p id="links" class="act cx" data-on="links"><a class="btn" href="graph.html#demo">This example</a><a class="btn ghost" href="graph.html">All examples</a><a class="btn ghost" href="docs.html">Docs</a><a class="btn ghost" href="https://github.com/unshDee/premise"><svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg>GitHub</a></p>
+  <p id="home" class="act cx" data-on="links" aria-live="off"></p>
 
   <!-- The script. Each <span> is one key press and one spoken phrase; each <p> is one sentence on screen.
        data-p: the layout from here on. data-do: details switched on (+x) or off (-x); "!" clears them all first.
@@ -306,13 +329,13 @@ body.idle .ctl { opacity: 0; pointer-events: none; }
     <p><span data-p="work" data-do="-broken -s1 -gone -merged -mA +onmain +br +brA +brB">Go back to before the merge. </span><span data-p="graph" data-do="-br -brA -brB -files -onmain +v1">Premise records every edit in a graph, in Relate.</span></p>
     <p><span data-do="+e1">B's edit rests on the function as it was. </span><span data-do="+e2 +v2 +old">A's edit replaced it.</span></p>
     <p><span data-do="+q">One query in Relate finds this: </span><span data-do="+rows">three calls, in three files.</span></p>
-    <p><span data-p="live" data-note="This is that graph, live. Relate, compiled to WebAssembly, runs each query in the page. (Use the mouse in the page: click Next to draw the graph step by step. To leave, move the mouse and press the → button at the bottom right.)">This is that graph, live. Relate runs each query in the page.</span></p>
+    <p><span data-p="live" data-live="graph" data-note="This is that graph, live, at the step where the check runs. (The slides open step 8 and frame the drawing. No mouse needed.)">This is that graph, live, at the step where the check runs. </span><span data-live="rows" data-note="Relate, compiled to WebAssembly, runs the query here in the page: the same three rows. (The slides scroll to the query and its rows.)">Relate runs the query here in the page: the same three rows.</span></p>
     <p><span data-p="tell" data-do="! +ag +br +callB +hot +m1">So before the merge, Premise tells agent B </span><span data-do="+m2">what changed </span><span data-do="+m3">and which calls to fix.</span></p>
     <p><span data-do="-hot +fixB +fixed +s2">B fixes the three calls. </span><span data-p="merged" data-do="! +ag +br +callB +fixB +files +merged +cutF +noconf +ok +s3">Now the merge works.</span></p>
-    <p><span data-p="res" data-do="! +lab1 +h1">Does it help? I ran real agents on 9 real cases, 27 runs.</span></p>
+    <p><span data-p="res" data-do="! +lab1 +h1">Does it help? I replayed 9 real incidents with real agents, 27 runs per condition.</span></p>
     <p><span data-do="+a1">With no warning, 0 of 27 passed. </span><span data-do="+b1">Told by Premise, all 27.</span></p>
-    <p><span data-do="! +lab2 +h2 +a2">Told only the function's name, the agent has to search. </span><span data-do="+b2">Premise names the exact calls: a third fewer turns.</span></p>
-    <p class="c"><span data-p="end" data-do="! +links">Every edit rests on a premise. Built on Relate.</span></p>
+    <p><span data-do="! +lab2 +h2 +a2">Both warnings work. Told only the function's name, the agent has to search. </span><span data-do="+b2">Premise names the exact calls: a third fewer turns.</span></p>
+    <p class="c"><span data-p="end" data-do="!">Every edit rests on a premise. Built on Relate.</span><span data-do="+links" data-note="Say nothing. This is for people who open the page themselves: the buttons, and the homepage opens after 15 seconds."></span></p>
   </div>
 </div>
 
@@ -352,6 +375,11 @@ body.idle .ctl { opacity: 0; pointer-events: none; }
     var n = parseFloat(d.dataset.n);
     for (var i = 0; i < Math.ceil(n); i++) { var q = document.createElement('i'); q.style.setProperty('--i', i); if (i + 1 > n) q.style.setProperty('--k', (n - i).toFixed(2)); d.appendChild(q); }
   });
+  // Each word of a phrase is its own piece, so a phrase comes in word by word.
+  beats.forEach(function (sp) {
+    var words = sp.textContent.split(/(\s+)/), k = 0; sp.textContent = '';
+    words.forEach(function (w) { if (!w.trim()) { sp.appendChild(document.createTextNode(w)); return; } var i = document.createElement('i'); i.className = 'w'; i.style.setProperty('--i', k++); i.textContent = w; sp.appendChild(i); });
+  });
   var parts = [].slice.call(stage.querySelectorAll('[data-on]'));
 
   function count(el) {
@@ -368,7 +396,7 @@ body.idle .ctl { opacity: 0; pointer-events: none; }
   var svg = document.getElementById('wires');
   var wires = [].slice.call(svg.querySelectorAll('path[data-a]')).map(function (path) {
     function end(v) { var m = v.split(':'), xy = m[1].split(','); return { el: document.querySelector(m[0]), fx: +xy[0], fy: +xy[1] }; }
-    return { path: path, a: end(path.dataset.a), b: end(path.dataset.b), c: path.dataset.c, label: stage.querySelector('.rel[data-for="' + path.id + '"]'), dot: path.dataset.pulse ? svg.appendChild(document.createElementNS('http://www.w3.org/2000/svg', 'circle')) : null, pulse: (path.dataset.pulse || '').split(' '), t0: 0 };
+    return { path: path, a: end(path.dataset.a), b: end(path.dataset.b), c: path.dataset.c, label: stage.querySelector('.rel[data-for="' + path.id + '"]'), dot: path.dataset.pulse ? svg.appendChild(document.createElementNS('http://www.w3.org/2000/svg', 'circle')) : null, pulse: (path.dataset.pulse || '').split(' '), flow: path.id ? svg.querySelector('path.flow[data-like="' + path.id + '"]') : null, t0: 0 };
   });
   wires.forEach(function (w) { if (w.dot) w.dot.setAttribute('r', 4.5); });
   function bez(a, b, c, d, t) { var u = 1 - t; return u * u * u * a + 3 * u * u * t * b + 3 * u * t * t * c + t * t * t * d; }
@@ -383,6 +411,7 @@ body.idle .ctl { opacity: 0; pointer-events: none; }
       if (w.c === 'v') { var dy = y1 > y0 ? 1 : -1; y0 += dy * 2; y1 -= dy * gap; cy0 = y0 + (y1 - y0) * .5; cy1 = y1 - (y1 - y0) * .5; }
       else { var dx = x1 > x0 ? 1 : -1; x0 += dx * 2; x1 -= dx * gap; cx0 = x0 + (x1 - x0) * .5; cx1 = x1 - (x1 - x0) * .5; }
       w.path.setAttribute('d', 'M' + x0.toFixed(1) + ' ' + y0.toFixed(1) + 'C' + cx0.toFixed(1) + ' ' + cy0.toFixed(1) + ' ' + cx1.toFixed(1) + ' ' + cy1.toFixed(1) + ' ' + x1.toFixed(1) + ' ' + y1.toFixed(1));
+      if (w.flow) w.flow.setAttribute('d', w.path.getAttribute('d'));
       if (w.label) { w.label.style.left = bez(x0, cx0, cx1, x1, .5).toFixed(1) + 'px'; w.label.style.top = bez(y0, cy0, cy1, y1, .5).toFixed(1) + 'px'; }
       if (w.dot) {                                        // a point that runs along the line when it is talked about
         var k = (now - w.t0) / 1100;
@@ -394,6 +423,16 @@ body.idle .ctl { opacity: 0; pointer-events: none; }
   }
   requestAnimationFrame(redraw);
 
+  var homeT, homeEl = document.getElementById('home');
+  // one element per letter, made once; after that only the letters of the number change, so the swell is not restarted
+  function sentence(n) {
+    var t = 'Redirecting to the homepage in ' + n + ' second' + (n === 1 ? '' : 's');
+    for (var k = 0; k < Math.max(t.length, homeEl.children.length); k++) {
+      var c = homeEl.children[k];
+      if (!c) { c = homeEl.appendChild(document.createElement('i')); c.style.setProperty('--i', k); }
+      if (c.textContent !== (t[k] || '')) c.textContent = t[k] || '';
+    }
+  }
   function show(n) {
     n = Math.max(0, Math.min(beats.length - 1, n));
     if (n === at) return;
@@ -414,11 +453,37 @@ body.idle .ctl { opacity: 0; pointer-events: none; }
     groups.forEach(function (x) { x.classList.toggle('on', x === g); });
     beats.forEach(function (s, i) { s.classList.toggle('now', i === n); s.classList.toggle('later', i > n); });
     if (Math.abs(beats.findIndex(function (s) { return s.dataset.p === 'live'; }) - n) <= 2 && !live.src) live.src = live.dataset.src;
+    if (beats[n].dataset.live) whenLive(beats[n].dataset.live, forward);
     document.getElementById('ntext').textContent = beats[n].dataset.note || beats[n].textContent;
     document.getElementById('nwhere').textContent = 'SAY · ' + (n + 1) + ' of ' + beats.length;
     document.getElementById('count').textContent = (n + 1) + ' / ' + beats.length;
+    // at the end, the home page opens by itself after 15 seconds; going back stops the count
+    clearInterval(homeT);
+    if (st.f.indexOf('links') >= 0) {
+      var left = 15;
+      sentence(left);
+      homeT = setInterval(function () { if (--left <= 0) { clearInterval(homeT); location.href = './'; } else sentence(left); }, 1000);
+    }
     if (location.hash !== '#' + (n + 1)) history.replaceState(null, '', '#' + (n + 1));
   }
+  // The live page (same site, so the slides can drive it): open step 8, where the check flags B's edits, and put
+  // the drawing in view; at the next phrase, scroll to the query and the rows Relate returned for it.
+  function frameLive(what, smooth) {
+    var d = null; try { d = live.contentDocument; } catch (e) {}
+    var btn = d && d.querySelectorAll('#steps li button')[7];
+    if (!btn) return false;
+    if (btn.closest('li').getAttribute('aria-current') !== 'step') btn.click();
+    var w = live.contentWindow, how = smooth ? 'smooth' : 'auto';
+    setTimeout(function () {
+      if (what !== 'rows') { d.getElementById('canvas').scrollIntoView({ behavior: how, block: 'center' }); return; }
+      // the heading "Its rows" just under the page's header, so the three rows and the line under them are in view
+      w.scrollTo({ top: w.scrollY + d.getElementById('step-rows').parentNode.getBoundingClientRect().top - 84, behavior: how });
+    }, 60);
+    return true;
+  }
+  function whenLive(what, smooth) { var n = 0; (function t() { if (!frameLive(what, smooth) && n++ < 60) setTimeout(t, 150); })(); }
+  live.addEventListener('load', function () { if (!stage.classList.contains('p-live')) whenLive('graph', false); });   // framed before it is shown
+
   function notes() { document.getElementById('notes').classList.toggle('on'); }
 
   document.addEventListener('keydown', function (e) {
