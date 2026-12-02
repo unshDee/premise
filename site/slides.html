@@ -476,8 +476,12 @@ body.idle .ctl { opacity: 0; pointer-events: none; }
     var w = live.contentWindow, how = smooth ? 'smooth' : 'auto';
     setTimeout(function () {
       if (what !== 'rows') { d.getElementById('canvas').scrollIntoView({ behavior: how, block: 'center' }); return; }
-      // the heading "Its rows" just under the page's header, so the three rows and the line under them are in view
-      w.scrollTo({ top: w.scrollY + d.getElementById('step-rows').parentNode.getBoundingClientRect().top - 84, behavior: how });
+      // the heading "Its rows" just under the page's header, so the three rows and the line under them are in view.
+      // The rows sit in a column that scrolls by itself, so both that column and the page have to move.
+      var blk = d.getElementById('step-rows').parentNode, side = d.getElementById('side'), own = side.scrollHeight > side.clientHeight + 1;
+      var bt = blk.getBoundingClientRect().top, st = side.getBoundingClientRect().top;
+      if (own) side.scrollTo({ top: side.scrollTop + bt - st - 6, behavior: how });
+      w.scrollTo({ top: w.scrollY + (own ? st : bt) - 78, behavior: how });
     }, 60);
     return true;
   }
