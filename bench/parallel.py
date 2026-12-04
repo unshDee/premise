@@ -69,6 +69,17 @@ Left in bench/run/parallel/: the clone, worktrees, store, transcripts. Written t
 bench/results/parallel.json and parallel.md.
 
 ponytail: one run, one repository, eight tasks. A pilot, not a rate.
+
+Extension, written on 4 December 2026 after the pilot above had run and before
+any of these agents ran. `--repo owner/name --n 16` runs the same rule on a
+named repository of the five, with the first 16 tasks where the pilot took 8;
+nothing else in the rule changes. It is run once on each of the five, vllm
+included (its first 8 tasks are the pilot's, run again). 16 agents give 120
+pairs a repository. Each run keeps its own directory (bench/run/parallel-<name>)
+and results (bench/results/parallel-<name>.json and .md); the pilot's files are
+left as they are. The spend cap is $20 a repository: no agent is launched once
+the finished ones have cost more than $18. `--total` writes
+bench/results/parallel-total.md from the five.
 """
 import argparse
 import json
@@ -91,6 +102,7 @@ from premise.demo import commit, git, new_repo, worktree  # noqa: E402
 from replay import sh  # noqa: E402
 
 RUN, RESULTS = HERE / "run" / "parallel", HERE / "results"
+REPO, NAME, NAMES = None, "parallel", {8: "Eight", 16: "Sixteen"}   # --repo sets REPO, NAME and RUN
 SINCE, N, MODEL = "2026-11-12T00:00:00Z", 8, "sonnet"
 BUDGET, AT_ONCE, STOP, CAP, WORST = 1, 4, 8, 10, 1.25  # WORST: one agent's budget plus one call past it
 VERDICT = {"merges": "merges the two changes without a conflict", "conflicts": "reports a conflict",
@@ -123,6 +135,25 @@ def described(text):
     return len(t) >= 150 and len(re.findall(r"[.!?](?:\s|$)", t)) >= 2
 
 
+DAYS = {}
+
+
+def day(pick, d):
+    """Pull requests merged into the repository on 2026-11-`d`, asked for once, tried up to four times."""
+    for attempt in range(4):
+        try:
+            if d not in DAYS:
+                DAYS[d] = json.loads(sh("gh", "pr", "list", "--repo", pick["repo"], "--state", "merged", "--base", pick["branch"],
+                                        "--limit", "1000", "--search", f"merged:2026-11-{d:02d}",
+                                        "--json", "number,title,body,mergedAt,additions,deletions,files,url"))
+                assert len(DAYS[d]) < 1000, "search results capped"
+            return DAYS[d]
+        except RuntimeError:
+            if attempt == 3:
+                raise
+            time.sleep(20)
+
+
 def plan():
     """The repository, base, package and tasks, by the rule. Cached: the run uses what the dry run printed."""
     f = RUN / "plan.json"
@@ -134,18 +165,18 @@ def plan():
         tree = gh(f"repos/{repo}/git/trees/{base}?recursive=1")
         assert not tree["truncated"], repo
         blobs = [x for x in tree["tree"] if x["type"] == "blob"]
-        py = Counter(x["path"].split("/")[0] for x in blobs if x["path"].endswith(".py") and "/" in x["path"])
+        py = Counter(x["path"].split("/")[0] for x in blobs if x["path"].endswith(".py") and "/" in x["path"]
+                     and "test" not in x["path"].split("/")[0].lower())  # the package is never the tests directory
         repos.append({"repo": repo, "branch": r["default_branch"], "base": base, "bytes": sum(x["size"] for x in blobs),
                       "files": len(blobs), "package": py.most_common(1)[0][0]})
     repos.sort(key=lambda x: x["bytes"])
-    pick = repos[0]
+    pick = next(r for r in repos if r["repo"] == REPO) if REPO else repos[0]
     tasks, considered, days = [], [], 0
     while len(tasks) < N:
         days += 3   # a window of whole days, widened until it holds N tasks
-        got = json.loads(sh("gh", "pr", "list", "--repo", pick["repo"], "--state", "merged", "--base", pick["branch"],
-                            "--limit", "1000", "--search", f"merged:{SINCE[:10]}..2026-11-{11 + days}",
-                            "--json", "number,title,body,mergedAt,additions,deletions,files,url"))
-        assert len(got) < 1000, "search results capped"
+        # One search per day: a busy repository's three days in one query times out at GitHub.
+        got = [p for d in range(int(SINCE[8:10]), min(11 + days, 30) + 1) for p in day(pick, d)]
+        assert days <= 21, "not enough tasks in November"
         tasks, considered = [], []
         for p in sorted((p for p in got if p["mergedAt"] >= SINCE), key=lambda p: (p["mergedAt"], p["number"])):
             src = [x["path"] for x in p["files"] if x["path"].endswith(".py") and "test" not in x["path"].lower()]
@@ -317,11 +348,12 @@ def report(out):
     """parallel.md from parallel.json."""
     url = f"https://github.com/{out['repo']}"
     cls = Counter(x["class"] for x in out["pairs"])
-    L = ["# Eight agents from one base commit", "",
+    L = [f"# {NAMES.get(len(out['tasks']), len(out['tasks']))} agents from one base commit", "",
          "Written by `bench/parallel.py` from `bench/results/parallel.json`. The rule is in the",
          f"script's docstring, committed in {out['rule_commit']} before any agent ran; the agents ran",
          f"from {out['run_commit']}.", "",
-         f"Repository: [{out['repo']}]({url}), the smallest checkout of the five in `frequency.json`.",
+         f"Repository: [{out['repo']}]({url}), " + ("named with `--repo`, one of the five in `frequency.json`."
+                                                    if REPO else "the smallest checkout of the five in `frequency.json`."),
          f"Base: [{out['base'][:10]}]({url}/commit/{out['base']}), the last commit on `{out['branch']}` before {SINCE}.",
          f"Package: `{out['package']}/`. PRs looked at in merge order: {len(out['considered'])}, kept {len(out['tasks'])}.", "",
          "| Repository | Checkout at its base (MB) | Files |", "| --- | --- | --- |",
@@ -359,7 +391,31 @@ def report(out):
             or "; ".join(f"`{y['path']}:{y['line']}` `{y['call'][:80]}` calls `{y['callee']}`" for y in x.get("changed", [])[:3]) \
             or ", ".join(f"`{c}`" for c in x.get("conflicts", []))
         L.append(f"| {' and '.join(x['pair'])} | {x['class']} | {'yes' if x['premise_flagged'] else 'no'} | {d or '-'} | {said} |")
-    (RESULTS / "parallel.md").write_text("\n".join(L) + "\n")
+    (RESULTS / f"{NAME}.md").write_text("\n".join(L) + "\n")
+
+
+def total():
+    """parallel-total.md: one row per --repo run."""
+    L = ["# Agents from one base commit, five repositories", "",
+         "Written by `bench/parallel.py --total` from the `parallel-<name>.json` files. One run of 16 agents on each.", "",
+         "| Repository | Agents that changed code | Pairs | Merge conflict | Merged cleanly, a call does not bind | "
+         "Merged cleanly, a new call reaches a function the other side changed | Neither | Premise flagged | "
+         "Pairs that changed the same function | Cost |", "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |"]
+    T = Counter()
+    for f in sorted(RESULTS.glob("parallel-*.json")):
+        o = json.loads(f.read_text())
+        c = Counter(x["class"] for x in o["pairs"])
+        row = {"agents": sum(bool(r.get("changed")) for r in o["runs"].values()), "pairs": len(o["pairs"]), "conflict": c["conflict"],
+               "broken": c["clean and broken"], "changed": c["clean, calls a changed function"], "unrelated": c["unrelated"],
+               "flagged": o["premise_flagged"], "same": sum(bool(x.get("overlaps")) for x in o["pairs"]), "cost": o["cost"]}
+        T.update(row)
+        same = row["same"] if "overlaps" in o["pairs"][0] else "not scored"
+        L.append(f"| [{o['repo']}](https://github.com/{o['repo']}) | {row['agents']} of {len(o['runs'])} | {row['pairs']} | {row['conflict']} | "
+                 f"{row['broken']} | {row['changed']} | {row['unrelated']} | {row['flagged']} | {same} | ${row['cost']:.2f} |")
+    L.append(f"| Total | {T['agents']} | {T['pairs']} | {T['conflict']} | {T['broken']} | {T['changed']} | {T['unrelated']} | "
+             f"{T['flagged']} | {T['same']} | ${T['cost']:.2f} |")
+    (RESULTS / "parallel-total.md").write_text("\n".join(L) + "\n")
+    print("\n".join(L))
 
 
 def self_check():
@@ -392,21 +448,33 @@ def self_check():
 
 
 def main():
+    global REPO, NAME, RUN, N, STOP, CAP
     ap = argparse.ArgumentParser()
     ap.add_argument("--dry", action="store_true", help="build everything and print the prompts; launch nothing")
     ap.add_argument("--check", action="store_true", help="offline self-test")
     ap.add_argument("--report", action="store_true", help="rewrite parallel.md from parallel.json")
     ap.add_argument("--overlaps", nargs="?", const=RUN, type=Path, metavar="RUN",
                     help="add to parallel.json the functions both branches of a pair changed, from the run's store; then --report")
+    ap.add_argument("--repo", help="one of the five repositories in frequency.json (the extension in the docstring)")
+    ap.add_argument("--n", type=int, default=8, help="tasks, with --repo")
+    ap.add_argument("--total", action="store_true", help="write parallel-total.md from the --repo runs")
     a = ap.parse_args()
     if a.check:
         return self_check()
+    if a.total:
+        return total()
+    if a.repo:
+        pilot = RUN
+        REPO, NAME, N = a.repo, "parallel-" + a.repo.split("/")[1].lower(), a.n
+        RUN, STOP, CAP = HERE / "run" / NAME, 18, 20
+        if a.overlaps == pilot:
+            a.overlaps = RUN
     if a.overlaps:
-        out = overlaps(a.overlaps, json.loads((RESULTS / "parallel.json").read_text()))
-        (RESULTS / "parallel.json").write_text(json.dumps(out, indent=1) + "\n")
+        out = overlaps(a.overlaps, json.loads((RESULTS / f"{NAME}.json").read_text()))
+        (RESULTS / f"{NAME}.json").write_text(json.dumps(out, indent=1) + "\n")
         return report(out)
     if a.report:
-        return report(json.loads((RESULTS / "parallel.json").read_text()))
+        return report(json.loads((RESULTS / f"{NAME}.json").read_text()))
     p = plan()
     print(f"{p['repo']} at {p['base']} ({p['bytes'] / 1e6:.0f} MB), package {p['package']}/, "
           f"{len(p['considered'])} PRs looked at, {len(p['tasks'])} kept")
@@ -424,9 +492,9 @@ def main():
     out = {**p, "rule_commit": rule, "run_commit": head, "fork": fork, "clone_main_untouched": untouched, "runs": runs, "pairs": pairs,
            "cost": sum(r.get("cost") or 0 for r in runs.values()),
            "totals": dict(Counter(x["class"] for x in pairs)), "premise_flagged": sum(x["premise_flagged"] for x in pairs)}
-    (RESULTS / "parallel.json").write_text(json.dumps(out, indent=1) + "\n")
+    (RESULTS / f"{NAME}.json").write_text(json.dumps(out, indent=1) + "\n")
     report(out)
-    keep = RESULTS / "parallel"
+    keep = RESULTS / NAME
     keep.mkdir(exist_ok=True)
     for b in wts:
         f = RUN / f"{b}.jsonl"
