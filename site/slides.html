@@ -105,15 +105,17 @@ body.idle { cursor: none; }
 #A, #B { --x: 28; --y: 9; --w: 44; }                /* hidden, they sit where the function is, and slide out of it */
 .p-fn #A, .p-fn #B { --y: 19; }
 .p-work #A, .p-graph #A { --x: 5; --y: 26; --w: 41; } .p-work #B, .p-graph #B, .p-tell #B { --x: 54; --y: 26; --w: 41; }
-.p-work #A, .p-work #B, .p-graph #A, .p-graph #B, .p-res #A, .p-res #B, .p-merged #B, .p-tell #B, #V2.on, .p-tell #M { opacity: 1; transform: none; filter: none; }
+.p-work #A, .p-work #B, .p-graph #A, .p-graph #B, .p-res #A, .p-res #B, .p-test #A, .p-test #B, .p-merged #B, .p-tell #B, #V2.on, .p-tell #M { opacity: 1; transform: none; filter: none; }
 .p-work #B { transition-delay: 0s, 0s, 0s, 0s, .15s, .15s, .15s; }
 .p-merged #A { opacity: 0; filter: none; transform: none; }
 #stage.f-mA #A { --x: 28; --y: 7; --w: 44; opacity: 0; transition-delay: 0s, 0s, 0s, 0s, 0s, .6s, 0s; }   /* A's field goes up into main */
 .p-merged #B { --x: 28; --y: 18.6; --w: 44; }
 .p-graph #A { --y: 27.5; } .p-graph #B { --x: 55; --y: 27.5; }
-.p-res #A, .p-res #B { --x: 5; }
+.p-res #A, .p-res #B, .p-test #A, .p-test #B { --x: 5; }
 .p-tell #B { --y: 20; }
 .p-res #A { --y: 11.5; --w: 44; } .p-res #B { --x: 51; --y: 11.5; --w: 44; }
+.p-test #A { --y: 9; --w: 44; } .p-test #B { --x: 51; --y: 9; --w: 44; }   /* a test that fails only in the merged code */
+.fold .file.pass { color: var(--good); opacity: 1; }
 #V2 { --x: 5; --y: 6.5; --w: 41; }
 #V2.on { transition-delay: .7s; }
 .f-q #A, .f-q #B, .f-q #F { border-color: var(--fg); transition-delay: 0s; }
@@ -148,6 +150,7 @@ body.idle { cursor: none; }
 #st { --x: 50; --y: 33; opacity: 1; display: grid; justify-items: center; z-index: 2; }
 .p-tell #st { --y: 36; }
 .p-work #st { --y: 40.6; }
+.p-test #st { --y: 26; }
 #st > pre, #q { opacity: 0; transition: opacity .3s; }
 #st > pre { grid-area: 1 / 1; }
 #stage #st > pre, #stage #q { padding: calc(var(--u) * 1) calc(var(--u) * 1.6); background: var(--glass-bg); border: 1px solid var(--glass-border); }
@@ -251,9 +254,11 @@ body.idle .ctl { opacity: 0; pointer-events: none; }
 
   <div id="A" class="act tile surface">
     <div class="grain g-blue" aria-hidden="true"></div><div class="grain g-red" aria-hidden="true"></div>
-    <p class="hd"><span class="alts"><span data-on="ag"><span class="clip">Edit by </span>Agent A</span><span data-on="h1">No warning</span><span data-on="h2">Told the function's name</span></span><small data-on="br">branch a</small></p>
+    <p class="hd"><span class="alts"><span data-on="ag"><span class="clip">Edit by </span>Agent A</span><span data-on="h1">No warning</span><span data-on="h2">Told the function's name</span><span data-on="tm">main</span></span><small data-on="br">branch a</small></p>
     <div class="fold" data-on="defA"><div><p class="sig"><code>def convert_weights(</code><i class="chip dots">…</i><i class="chip" id="Ap">input_dtype</i><i class="chip dots">…</i><code>)</code></p></div></div>
     <div class="fold" data-on="files"><div><p class="file">kernels.py</p></div></div>
+    <div class="fold" data-on="tm"><div><p class="sig"><code>total()</code><i class="chip">now returns cents</i></p></div></div>
+    <div class="fold" data-on="tp"><div><p class="file pass">✓ its tests pass</p></div></div>
     <div class="fold" data-on="a1 a2"><div>
       <div class="alts"><p class="big" data-on="a1"><span>0</span><small>of 90 passed</small></p><p class="big" data-on="a2"><span data-count="15.8">15.8</span><small>turns</small></p></div>
       <div class="glass sqs"><div data-on="a1" data-n="90" style="--c:var(--bad)"></div><div class="t" data-on="a2" data-n="15.8" style="--c:var(--fg)"></div></div>
@@ -261,9 +266,11 @@ body.idle .ctl { opacity: 0; pointer-events: none; }
   </div>
   <div id="B" class="act tile surface">
     <div class="grain g-purple" aria-hidden="true"></div><div class="grain g-red" aria-hidden="true"></div><div class="grain g-good" aria-hidden="true"></div>
-    <p class="hd"><span class="alts"><span data-on="ag"><span class="clip">Edit by </span>Agent B</span><span data-on="h1">Told by Premise</span><span data-on="h2">Told the exact calls, by Premise</span></span><small data-on="br">branch b</small></p>
+    <p class="hd"><span class="alts"><span data-on="ag"><span class="clip">Edit by </span>Agent B</span><span data-on="h1">Told by Premise</span><span data-on="h2">Told the exact calls, by Premise</span><span data-on="tm">branch task</span></span><small data-on="br">branch b</small></p>
     <div class="fold" data-on="callB"><div><p class="sig"><code>convert_weights(</code><i class="chip dots">…</i><i class="chip" id="Ba">input_dtype="bf16"</i><code>)</code></p></div></div>
     <div class="fold" data-on="files"><div><p class="file">cpu.py</p></div></div>
+    <div class="fold" data-on="tm"><div><p class="sig"><code>receipt()</code><i class="chip">new, expects a decimal</i></p></div></div>
+    <div class="fold" data-on="tp"><div><p class="file pass">✓ its tests pass</p></div></div>
     <div class="fold" data-on="b1 b2 a2"><div>
       <div class="alts"><p class="big" data-on="b1"><span data-count="89">89</span><small>of 90 passed</small></p><p class="big" data-on="b2"><span data-count="10.2">10.2</span><small>turns</small></p></div>
       <div class="glass sqs"><div data-on="b1" data-n="90" data-bad="1" style="--c:var(--good)"></div><div class="t" data-on="b2" data-n="10.2" style="--c:var(--good)"></div></div>
@@ -315,6 +322,11 @@ body.idle .ctl { opacity: 0; pointer-events: none; }
 <span class="add">✓ b is safe to merge into main: 3 stale edits fixed</span></pre>
     <pre class="typed" data-on="s3"><span class="cm">pytest test_cpu.py</span>
 <span class="add">1 passed</span></pre>
+    <pre class="typed" data-on="s6"><span class="cm">premise check --from-git --base main --tests pytest</span>
+<span class="del">2 tests pass on task and on main, and fail in the code git produces by merging them.</span>
+tests/test_cart.py::test_receipt: AssertionError
+  reaches shop/cart.py#receipt, changed on task
+  reaches shop/price.py#total, changed on main, through receipt</pre>
   </div>
 
   <iframe id="live" class="act" title="The examples page, live" data-src="graph.html#demo"></iframe>
@@ -337,6 +349,8 @@ body.idle .ctl { opacity: 0; pointer-events: none; }
     <p><span data-p="live" data-live="graph" data-note="This is that graph, live, at the step where the check runs. (The slides open step 8 and frame the drawing. No mouse needed.)">This is that graph, live, at the step where the check runs. </span><span data-live="rows" data-note="Relate, compiled to WebAssembly, runs the query here in the page: the same three rows. (The slides scroll to the query and its rows.)">Relate runs the query here in the page: the same three rows.</span></p>
     <p><span data-p="tell" data-do="! +ag +br +callB +hot +m1">So before the merge, Premise tells agent B </span><span data-do="+m2">what changed </span><span data-do="+m3">and which calls to fix.</span></p>
     <p><span data-do="-hot +fixB +fixed +s2">B fixes the three calls. </span><span data-p="merged" data-do="! +ag +br +callB +fixB +files +merged +cutF +noconf +ok +s3">Now the merge works.</span></p>
+    <p><span data-p="test" data-do="! +tm">Some breaks keep every call valid: main changes what a function returns, a branch adds code that uses it. </span><span data-do="+tp">Both pass their tests.</span></p>
+    <p><span data-do="+s6">Premise asks Relate which tests reach both changes, runs them on the merged code, and names the ones that fail only there.</span></p>
     <p><span data-p="res" data-do="! +lab1 +h1">Does it help? I replayed 9 real incidents with real agents, 90 runs per condition.</span></p>
     <p><span data-do="+a1">With no warning, 0 of 90 passed. </span><span data-do="+b1">Told by Premise, 89 of 90.</span></p>
     <p><span data-do="! +lab2 +h2 +a2">Both warnings work. Told only the function's name, the agent has to search. </span><span data-do="+b2">Premise names the exact calls: a third fewer turns.</span></p>
