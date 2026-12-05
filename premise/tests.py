@@ -79,7 +79,8 @@ def select(conn, root, show, ref, fork, sides, tree):
         new = [e for e in parse(tree, f)[0] if e["kind"] == "symbol" and e["name"] != "<module>" and e["vkey"] not in was]
         for e in new:
             # A class's span changes with any of its methods: the method is the changed function.
-            if not any(x["name"].startswith(e["name"] + ".") for x in new):
+            # A function that holds a changed nested def or class is itself changed: tests call it, not what is inside.
+            if not re.match(r"(\s*@.*\n)*\s*class\b", e["text"]) or not any(x["name"].startswith(e["name"] + ".") for x in new):
                 changed[e["vkey"]] = (e, {side for side in who if e["vkey"] in held[side]} or set(who))
     if len({s for _, who in changed.values() for s in who}) < 2:
         return [], False  # one side changed no function: no test can depend on both
@@ -268,7 +269,7 @@ def demo():
     (repo / "tests" / "test_suite.py").write_text("from suite import Suite\n\n\nclass TestSuite(Suite):\n    pass\n")
     for a in (["add", "-A"], ["commit", "-qm", "receipt"], ["checkout", "-q", "main"]):
         assert d.git(*a, cwd=repo).returncode == 0
-    (repo / "shop" / "price.py").write_text("def total(items):\n    return round(sum(items) * 100)\n")  # now in cents
+    (repo / "shop" / "price.py").write_text("def total(items):\n    def cents(x):\n        return round(x * 100)\n    return cents(sum(items))\n")  # now in cents, through a nested def
     for a in (["commit", "-qam", "cents"], ["checkout", "-q", "task"]):
         assert d.git(*a, cwd=repo).returncode == 0
     os.environ["PREMISE_STORE"] = str(repo.parent / "store")
