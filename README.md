@@ -224,7 +224,8 @@ A seeded test makes 4,525 mechanical changes to real functions in 13
 repositories and lets Python's own `Signature.bind()` say which ones break a
 call. The first run found 2,525 of 2,538 breaking changes and wrongly
 reported 109 of 1,987 harmless ones, which exposed four faults. After fixing
-them, on a second seed: 2,519 of 2,519 found and 0 of 1,986 wrongly reported
+them, on a second seed: 2,519 of 2,519 found and 0 of 1,986 wrongly reported,
+among calls the recorder can resolve
 ([`bench/results/seeded.md`](bench/results/seeded.md)).
 
 Sixteen agents started from one commit on each of five repositories, each

@@ -112,6 +112,7 @@ Built on those edits, so broken with them:
       <div><h3>After the fix</h3><p>On <a href="https://github.com/unshDee/premise/pull/2">pull request #2</a> the next commit merges the base and removes the argument. The check passes and the comment is replaced with one line saying nothing breaks now.</p></div>
       <div><h3>The graph is kept</h3><p>Each run uploads the Relate store it built. I downloaded it and queried it with the Relate CLI; it returned the three edits.</p></div>
     </div>
+    <p class="after rv"><a class="btn small" href="features.html#end-of-turn">See the warning an agent gets</a> <a class="btn small" href="features.html#tests">See a test that fails only in the merged code</a> <a class="btn small" href="docs.html#does-it-help">Read the evaluation</a></p>
     <p class="small after rv"><a href="docs.html#on-pull-requests">Workflow file and details, in the docs</a></p>
   </div>
 </section>
@@ -120,7 +121,7 @@ Built on those edits, so broken with them:
   <div class="glow" style="--glow-x: 70%; --glow-y: 30%" aria-hidden="true"></div>
   <div class="wrap">
     <div class="sec-head rv"><span class="label">Agent test</span><span class="note">Claude Sonnet, 9 real cases, 10 runs each</span></div>
-    <h2 id="evidence-h" class="rv">Without a warning, all 90 runs merged broken code. With&nbsp;Premise, 89 of 90 passed the merge&nbsp;checks.</h2>
+    <h2 id="evidence-h" class="rv">On nine real cases, all 90 runs without a warning merged broken code. With&nbsp;Premise, 89 of 90 passed the merge&nbsp;checks.</h2>
     <p class="lead rv">Agents worked on nine real cases from public repositories, each ten times with no notice, ten times with Premise's message, and ten times with a shorter notice I wrote by hand. The agents had file tools and git. A run could end three ways: the merged code worked, git reported a merge conflict, or git merged without a conflict and the code was broken. The agent told nothing has no reason to look at main, so its 0 of 90 is the no-warning baseline.<sup class="fn"><a href="#fn1" id="fnref1" aria-label="Footnote 1: what this test does not show">1</a></sup></p>
 
     <div class="results">

@@ -163,7 +163,7 @@ it against the changed function; Premise has no part in that answer. Then
 `premise check --from-git` runs on the branch, and for about a quarter of the
 cases in the other direction too.
 
-| Run | Breaking changes found | Changes that break nothing, reported as broken |
+| Run, on calls the recorder can resolve | Breaking changes found | Changes that break nothing, reported as broken |
 | --- | --- | --- |
 | First run | 2,525 of 2,538 | 109 of 1,987 |
 | Same cases, after four fixes | 2,538 of 2,538 | 0 of 1,987 |

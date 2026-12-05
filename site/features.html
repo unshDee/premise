@@ -157,7 +157,7 @@
     <div class="sec-head rv"><span class="label" id="list-h">Features</span><span class="note">Eleven. Click one to open its example</span></div>
     <div class="fxs">
     <details class="fx" id="end-of-turn">
-      <summary class="feat"><div class="grain g-teal" aria-hidden="true"></div><span class="num">01</span><h3>Told at the end of the turn which calls break</h3><p>Which of its calls rest on code main has since changed</p><span class="go" aria-hidden="true"></span></summary>
+      <summary class="feat"><div class="grain g-teal" aria-hidden="true"></div><span class="num">01</span><h3>Warn the agent which of its calls will break</h3><p>At the end of its turn: the calls that rest on code main has since changed</p><span class="go" aria-hidden="true"></span></summary>
       <div class="fx-body">
     <div class="sec-head rv"><span class="label">01 End of turn</span><span class="note">Example: <code>uv run premise demo</code>, steps 2 and 3</span></div>
     <h2 id="end-of-turn-h" class="rv">At the end of its turn, the agent is told which of its calls will break</h2>
@@ -203,7 +203,7 @@
       </div>
     </details>
     <details class="fx" id="other-order">
-      <summary class="feat"><div class="grain g-purple" aria-hidden="true"></div><span class="num">02</span><h3>Told in the other merge order too</h3><p>The agent that changed the function is told which callers on main break</p><span class="go" aria-hidden="true"></span></summary>
+      <summary class="feat"><div class="grain g-purple" aria-hidden="true"></div><span class="num">02</span><h3>Warn the agent that changed a function when its callers merge first</h3><p><code>premise check</code> reads the callers on main from git</p><span class="go" aria-hidden="true"></span></summary>
       <div class="fx-body">
     <div class="sec-head rv"><span class="label">02 Other merge order</span><span class="note">Example: <code>uv run premise demo</code>, step 5</span></div>
     <h2 id="other-order-h" class="rv">When the callers are merged first, the agent that changed the function is told</h2>
@@ -233,7 +233,7 @@
       </div>
     </details>
     <details class="fx" id="contract">
-      <summary class="feat"><div class="grain g-sand" aria-hidden="true"></div><span class="num">03</span><h3>Calls checked against the function's contract</h3><p>Parameters, defaults, raised errors and returned literals</p><span class="go" aria-hidden="true"></span></summary>
+      <summary class="feat"><div class="grain g-sand" aria-hidden="true"></div><span class="num">03</span><h3>Check whether existing calls still fit the changed function</h3><p>Parameters, defaults, raised errors and returned literals</p><span class="go" aria-hidden="true"></span></summary>
       <div class="fx-body">
     <div class="sec-head rv"><span class="label">03 What is checked</span><span class="note">Example: three of the real cases in the docs</span></div>
     <h2 id="contract-h" class="rv">Each call is checked against the function's contract, and three changes in its body are named too</h2>
@@ -255,7 +255,7 @@
       </div>
     </details>
     <details class="fx" id="tests">
-      <summary class="feat"><div class="grain g-blue" aria-hidden="true"></div><span class="num">04</span><h3>Tests run in the merged code</h3><p><code>premise check --tests</code>, on the tests that reach both sides' changes</p><span class="go" aria-hidden="true"></span></summary>
+      <summary class="feat"><div class="grain g-blue" aria-hidden="true"></div><span class="num">04</span><h3>Run the tests that reach both changes, on the merged code</h3><p>Relate picks the pytest tests that reach changes on both branches; Premise reports the ones that fail only in the merged code</p><span class="go" aria-hidden="true"></span></summary>
       <div class="fx-body">
     <div class="sec-head rv"><span class="label">04 Tests in the merged code</span><span class="note">Example: <code>uv run python -m premise.tests</code></span></div>
     <h2 id="tests-h" class="rv"><code>premise check --tests</code> runs the tests that reach both sides' changes, in the merged code</h2>
@@ -297,7 +297,7 @@
       </div>
     </details>
     <details class="fx" id="before-merge">
-      <summary class="feat"><div class="grain g-rust" aria-hidden="true"></div><span class="num">05</span><h3>Warned before either branch is merged</h3><p>Right after the edit, from edits recorded on other branches</p><span class="go" aria-hidden="true"></span></summary>
+      <summary class="feat"><div class="grain g-rust" aria-hidden="true"></div><span class="num">05</span><h3>Warn right after an edit, before either branch merges</h3><p>From edits recorded on other branches that call the version it replaced</p><span class="go" aria-hidden="true"></span></summary>
       <div class="fx-body">
     <div class="sec-head rv"><span class="label">05 Before either merge</span><span class="note">Examples: <code>uv run premise demo</code>, step 1, and the docs</span></div>
     <h2 id="before-merge-h" class="rv">Right after an edit changes a function, the agent is told who on other branches calls the old version</h2>
@@ -339,7 +339,7 @@
       </div>
     </details>
     <details class="fx" id="pull-requests">
-      <summary class="feat"><div class="grain g-slate" aria-hidden="true"></div><span class="num">06</span><h3>A check on pull requests</h3><p>A GitHub Action that rebuilds the record from git</p><span class="go" aria-hidden="true"></span></summary>
+      <summary class="feat"><div class="grain g-slate" aria-hidden="true"></div><span class="num">06</span><h3>Report breaking calls on pull requests</h3><p>A GitHub Action that rebuilds the record from git</p><span class="go" aria-hidden="true"></span></summary>
       <div class="fx-body">
     <div class="sec-head rv"><span class="label">06 Pull requests</span><span class="note">Example: the workflow file from the docs</span></div>
     <h2 id="pull-requests-h" class="rv">On a pull request, a GitHub Action rebuilds the record from git and runs the same check</h2>
@@ -370,7 +370,7 @@ jobs:
       </div>
     </details>
     <details class="fx" id="blame">
-      <summary class="feat"><div class="grain g-plum" aria-hidden="true"></div><span class="num">07</span><h3>Blame for agents</h3><p><code>premise blame</code>: the edit that wrote a line, its prompt, what it rested on</p><span class="go" aria-hidden="true"></span></summary>
+      <summary class="feat"><div class="grain g-plum" aria-hidden="true"></div><span class="num">07</span><h3>Trace a line back to the agent edit and prompt that wrote it</h3><p><code>premise blame</code>: the edit that wrote a line, its prompt, what it rested on</p><span class="go" aria-hidden="true"></span></summary>
       <div class="fx-body">
     <div class="sec-head rv"><span class="label">07 Blame</span><span class="note">Example: from the docs, on the demo repository</span></div>
     <h2 id="blame-h" class="rv"><code>premise blame</code> names the agent edit that wrote a line, its prompt, and what it rested on</h2>
@@ -398,7 +398,7 @@ jobs:
       </div>
     </details>
     <details class="fx" id="watch">
-      <summary class="feat"><div class="grain g-ocean" aria-hidden="true"></div><span class="num">08</span><h3>A local watch page</h3><p><code>premise watch</code>: each branch's edits, their code and the report</p><span class="go" aria-hidden="true"></span></summary>
+      <summary class="feat"><div class="grain g-ocean" aria-hidden="true"></div><span class="num">08</span><h3>Watch each branch's edits and the report on a local page</h3><p><code>premise watch</code>: the edits, the code of each, and the check's verdict</p><span class="go" aria-hidden="true"></span></summary>
       <div class="fx-body">
     <div class="sec-head rv"><span class="label">08 Watch page</span><span class="note">Example: the page at the last step of <code>uv run premise demo --watch</code></span></div>
     <h2 id="watch-h" class="rv"><code>premise watch</code> shows each branch's edits, their code and the report on a local page</h2>
@@ -437,7 +437,7 @@ group_size=GROUP_SIZE):</span></pre>
       </div>
     </details>
     <details class="fx" id="mcp">
-      <summary class="feat"><div class="grain g-green" aria-hidden="true"></div><span class="num">09</span><h3>Graph queries for agents</h3><p><code>premise mcp</code>: Cypher over the store through Relate's MCP server</p><span class="go" aria-hidden="true"></span></summary>
+      <summary class="feat"><div class="grain g-green" aria-hidden="true"></div><span class="num">09</span><h3>Let agents query the graph</h3><p><code>premise mcp</code>: Cypher over the store through Relate's MCP server</p><span class="go" aria-hidden="true"></span></summary>
       <div class="fx-body">
     <div class="sec-head rv"><span class="label">09 Graph queries</span><span class="note">Example: <code>premise/questions.cypher</code>, and a row from the docs</span></div>
     <h2 id="mcp-h" class="rv"><code>premise mcp</code> lets an agent query the graph mid-task, through Relate's own MCP server</h2>
@@ -462,7 +462,7 @@ ORDER BY branch, ts</pre>
       </div>
     </details>
     <details class="fx" id="team">
-      <summary class="feat"><div class="grain g-teal" aria-hidden="true"></div><span class="num">10</span><h3>One graph for a team</h3><p><code>premise team</code>: each machine's store pushed into one shared graph</p><span class="go" aria-hidden="true"></span></summary>
+      <summary class="feat"><div class="grain g-teal" aria-hidden="true"></div><span class="num">10</span><h3>Share one graph across machines</h3><p><code>premise team</code>: each machine's store pushed into one shared graph</p><span class="go" aria-hidden="true"></span></summary>
       <div class="fx-body">
     <div class="sec-head rv"><span class="label">10 One graph for a team</span><span class="note">Example: from the docs</span></div>
     <h2 id="team-h" class="rv"><code>premise team</code> pushes each machine's store into one shared graph, and agents on other machines are told</h2>
@@ -493,7 +493,7 @@ NEO4J_USERNAME=team NEO4J_PASSWORD=secret uv run premise team http://127.0.0.1:7
       </div>
     </details>
     <details class="fx" id="agents">
-      <summary class="feat"><div class="grain g-slate" aria-hidden="true"></div><span class="num">11</span><h3>Claude Code, agy and Codex CLI</h3><p>Hooks provided for each</p><span class="go" aria-hidden="true"></span></summary>
+      <summary class="feat"><div class="grain g-slate" aria-hidden="true"></div><span class="num">11</span><h3>Use it with Claude Code, agy or Codex CLI</h3><p>Hooks provided for each</p><span class="go" aria-hidden="true"></span></summary>
       <div class="fx-body">
     <div class="sec-head rv"><span class="label">11 Agents</span><span class="note">From the docs</span></div>
     <h2 id="agents-h" class="rv">Hooks are provided for Claude Code, agy and Codex CLI</h2>
