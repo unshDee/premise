@@ -39,14 +39,22 @@
   .uses .label { margin-right: 10px; color: var(--fg); }
   .ft h2 code { font-size: .82em; background: none; border: 0; padding: 0; }
   .ft .label code { font-size: 11px; letter-spacing: 0; text-transform: none; }
-  /* the feature list: the landing page's grain cards (.feat in site.css), shorter, each one a link to its section */
-  .toc .feat { min-height: 210px; display: grid; transition: border-color .2s; }
-  .toc .feat:hover, .toc .feat:has(a:focus-visible) { border-color: var(--fg); }
-  .toc .feat-copy { justify-content: center; padding: 26px 20px; }
-  .toc h3 { margin-top: 18px; font: 500 clamp(18px, 1.5vw, 21px)/1.25 var(--head); letter-spacing: -.025em; }
-  .toc h3 a { text-decoration: none; outline: none; } .toc h3 a::after { content: ""; position: absolute; inset: 0; z-index: 1; }
-  .toc p { margin-top: 10px; max-width: 24em; font-size: 14px; line-height: 1.45; color: var(--fg); }
-  .toc p code { font-size: .9em; background: none; border: 0; padding: 0; }
+  /* the feature list: one grain row per feature (.feat in site.css); clicking a row opens its example under it */
+  .fxs { display: grid; gap: 10px; }
+  .fx > summary { min-height: 0; list-style: none; cursor: pointer; display: grid; grid-template-columns: auto 1fr auto; gap: 4px 18px; align-items: center; padding: 22px 24px; transition: border-color .2s; }
+  .fx, .fx:last-of-type { border: 0; }
+  .fx > summary::after, .fx[open] > summary::after { width: auto; height: auto; border: 0; transform: none; }   /* site.css draws a chevron here; .feat needs it as its scrim */
+  .fx > summary:hover, .fx[open] > summary { border-color: var(--fg); }
+  .fx > summary:focus-visible { outline: 2px solid var(--fg); outline-offset: 3px; }
+  .fx summary .num { grid-row: 1 / 3; align-self: start; margin-top: 3px; }
+  .fx summary h3 { font: 500 clamp(18px, 1.6vw, 22px)/1.25 var(--head); letter-spacing: -.025em; }
+  .fx summary p { grid-column: 2; font-size: 14px; line-height: 1.45; color: var(--fg); }
+  .fx summary p code { font-size: .9em; background: none; border: 0; padding: 0; }
+  .fx .go { grid-column: 3; grid-row: 1 / 3; width: 10px; height: 10px; margin: 0 6px 4px; border-right: 1.5px solid var(--fg); border-bottom: 1.5px solid var(--fg); transform: rotate(45deg); transition: transform .2s; }
+  .fx[open] .go { transform: rotate(-135deg); margin-bottom: -4px; }
+  .fx-body { padding: var(--s-4) 0 var(--s-5); }
+  .fx-body h2 { font-size: clamp(24px, 2.6vw, 36px); }
+  .fx { scroll-margin-top: calc(var(--head-h) + 12px); }
   @media (max-width: 760px) { .ft .msg pre { font-size: 12.5px; } }
 /* phones: each table row becomes a block, each cell a line with its column name before it */
 @media (max-width: 600px) {
@@ -117,7 +125,6 @@
     <summary class="glass" aria-label="Sections menu"><span class="now" id="dock-now">Top</span><span class="burger" aria-hidden="true"></span></summary>
     <nav class="glass" aria-label="Sections">
       <a href="#top">Top</a>
-      <a href="#graph">The graph</a>
       <a href="#end-of-turn">End of turn</a>
       <a href="#other-order">Other merge order</a>
       <a href="#contract">What is checked</a>
@@ -129,6 +136,7 @@
       <a href="#mcp">Graph queries</a>
       <a href="#team">One graph for a team</a>
       <a href="#agents">Agents</a>
+      <a href="#graph">The graph</a>
     </nav>
   </details>
 </div>
@@ -146,41 +154,11 @@
 
 <section class="sec ft" id="list" aria-labelledby="list-h">
   <div class="wrap">
-    <div class="sec-head rv"><span class="label" id="list-h">Features</span><span class="note">Eleven, in the order below</span></div>
-    <div class="feat-list toc rv">
-      <article class="feat"><div class="grain g-teal" aria-hidden="true"></div><div class="feat-copy"><span class="num">01</span><h3><a href="#end-of-turn">Told at the end of the turn which calls break</a></h3><p>Which of its calls rest on code main has since changed</p></div></article>
-      <article class="feat"><div class="grain g-purple" aria-hidden="true"></div><div class="feat-copy"><span class="num">02</span><h3><a href="#other-order">Told in the other merge order too</a></h3><p>The agent that changed the function is told which callers on main break</p></div></article>
-      <article class="feat"><div class="grain g-sand" aria-hidden="true"></div><div class="feat-copy"><span class="num">03</span><h3><a href="#contract">Calls checked against the function's contract</a></h3><p>Parameters, defaults, raised errors and returned literals</p></div></article>
-      <article class="feat"><div class="grain g-blue" aria-hidden="true"></div><div class="feat-copy"><span class="num">04</span><h3><a href="#tests">Tests run in the merged code</a></h3><p><code>premise check --tests</code>, on the tests that reach both sides' changes</p></div></article>
-      <article class="feat"><div class="grain g-rust" aria-hidden="true"></div><div class="feat-copy"><span class="num">05</span><h3><a href="#before-merge">Warned before either branch is merged</a></h3><p>Right after the edit, from edits recorded on other branches</p></div></article>
-      <article class="feat"><div class="grain g-slate" aria-hidden="true"></div><div class="feat-copy"><span class="num">06</span><h3><a href="#pull-requests">A check on pull requests</a></h3><p>A GitHub Action that rebuilds the record from git</p></div></article>
-      <article class="feat"><div class="grain g-plum" aria-hidden="true"></div><div class="feat-copy"><span class="num">07</span><h3><a href="#blame">Blame for agents</a></h3><p><code>premise blame</code>: the edit that wrote a line, its prompt, what it rested on</p></div></article>
-      <article class="feat"><div class="grain g-ocean" aria-hidden="true"></div><div class="feat-copy"><span class="num">08</span><h3><a href="#watch">A local watch page</a></h3><p><code>premise watch</code>: each branch's edits, their code and the report</p></div></article>
-      <article class="feat"><div class="grain g-green" aria-hidden="true"></div><div class="feat-copy"><span class="num">09</span><h3><a href="#mcp">Graph queries for agents</a></h3><p><code>premise mcp</code>: Cypher over the store through Relate's MCP server</p></div></article>
-      <article class="feat"><div class="grain g-teal" aria-hidden="true"></div><div class="feat-copy"><span class="num">10</span><h3><a href="#team">One graph for a team</a></h3><p><code>premise team</code>: each machine's store pushed into one shared graph</p></div></article>
-      <article class="feat"><div class="grain g-slate" aria-hidden="true"></div><div class="feat-copy"><span class="num">11</span><h3><a href="#agents">Claude Code, agy and Codex CLI</a></h3><p>Hooks provided for each</p></div></article>
-    </div>
-  </div>
-</section>
-
-<section class="sec ft has-glow" id="graph" aria-labelledby="graph-h">
-  <div class="glow" style="--glow-x: 25%; --glow-y: 30%" aria-hidden="true"></div>
-  <div class="wrap">
-    <div class="sec-head rv"><span class="label">Relate</span><span class="note">Relate by Neo4j, embedded in the repository</span></div>
-    <h2 id="graph-h" class="rv">Every feature reads or writes a Relate graph of the agents' edits</h2>
-    <p class="lead rv">Premise records what agents read and edit into an embedded Relate graph inside the repository. Every check it makes is a Cypher query on that graph. The graph is a directory store at <code>.premise/store</code>, shared by every worktree of the repository, so a check on one branch sees what a session on another branch did.</p>
-    <div class="cols model rv" style="--cols: 4">
-      <div><span class="num">01</span><h3><code>RESTS_ON</code></h3><p>An edit rests on the version of each function it calls.</p></div>
-      <div><span class="num">02</span><h3><code>REPLACED</code>, <code>WROTE</code></h3><p>An edit replaced one version of a function and wrote the next.</p></div>
-      <div><span class="num">03</span><h3><code>CALLS</code></h3><p>Code calls code, version to version.</p></div>
-      <div><span class="num">04</span><h3><code>HAS</code></h3><p>The base branch has a version of each function at the fork point and now.</p></div>
-    </div>
-    <p class="small after rv">What Premise finds is stored as relationships too: <code>FLAGGED</code>, <code>BREAKS</code>, <code>WARNED</code>, <code>OVERLAPS</code> and <code>FAILS</code>. Each was added as a new relationship type, with no change to stored data. <a href="docs.html#what-the-graph-models">What the graph models, in the docs</a></p>
-  </div>
-</section>
-
-<section class="sec ft" id="end-of-turn" aria-labelledby="end-of-turn-h">
-  <div class="wrap">
+    <div class="sec-head rv"><span class="label" id="list-h">Features</span><span class="note">Eleven. Click one to open its example</span></div>
+    <div class="fxs">
+    <details class="fx" id="end-of-turn">
+      <summary class="feat"><div class="grain g-teal" aria-hidden="true"></div><span class="num">01</span><h3>Told at the end of the turn which calls break</h3><p>Which of its calls rest on code main has since changed</p><span class="go" aria-hidden="true"></span></summary>
+      <div class="fx-body">
     <div class="sec-head rv"><span class="label">01 End of turn</span><span class="note">Example: <code>uv run premise demo</code>, steps 2 and 3</span></div>
     <h2 id="end-of-turn-h" class="rv">At the end of its turn, the agent is told which of its calls will break</h2>
     <p class="lead rv">Agent a removes the <code>input_dtype</code> parameter of <code>convert_weights()</code>, and its branch is merged into main. Agent b wrote three calls that still pass it, in files a never touched. Git merges b without a conflict. When b's turn ends, Premise tells it what changed and which of its calls to update.</p>
@@ -222,11 +200,11 @@
       <figcaption>What <code>premise check</code> reports on branch b once a's branch is merged into main (step 2 of the demo), drawn from its output: each branch is a line and each mark one edit, with time running left to right.</figcaption>
     </figure>
     <p class="small after uses rv"><span class="label">In the graph</span>Each edit has a <code>RESTS_ON</code> edge to the version of each function it calls. <a href="https://github.com/unshDee/premise/blob/main/premise/stale.cypher"><code>premise/stale.cypher</code></a> returns every edit on the branch that rests on a version main has replaced since the fork, using the <code>HAS</code> snapshots of main at the fork and now. A second query walks <code>CALLS</code> edges back up to six hops to find <code>warm_up()</code>. Each finding is stored as a <code>FLAGGED</code> edge, so the agent is told once. <a href="docs.html#how-it-works">Docs: How it works</a></p>
-  </div>
-</section>
-
-<section class="sec ft" id="other-order" aria-labelledby="other-order-h">
-  <div class="wrap">
+      </div>
+    </details>
+    <details class="fx" id="other-order">
+      <summary class="feat"><div class="grain g-purple" aria-hidden="true"></div><span class="num">02</span><h3>Told in the other merge order too</h3><p>The agent that changed the function is told which callers on main break</p><span class="go" aria-hidden="true"></span></summary>
+      <div class="fx-body">
     <div class="sec-head rv"><span class="label">02 Other merge order</span><span class="note">Example: <code>uv run premise demo</code>, step 5</span></div>
     <h2 id="other-order-h" class="rv">When the callers are merged first, the agent that changed the function is told</h2>
     <p class="lead rv">The branch that changed a function can merge last, after callers of the old version reached main from another branch. <code>premise check</code> reads those callers from git and tells the agent that changed the function which callers on main its change breaks. In five of the eleven real cases the check flags, the pull request that changed the function merged last.</p>
@@ -252,11 +230,11 @@
     </div>
     <p class="small limits uses rv"><span class="label">Limits</span>It reports only while the base still holds the function as it was at the fork. Callers are told to the author only; whoever merged them into the base is not told.</p>
     <p class="small after uses rv"><span class="label">In the graph</span>Callers the base gained since the fork are read from git and stored as <code>CALLS</code> edges. One query returns each one that calls a version this branch <code>REPLACED</code>, and a caller that breaks is recorded as a <code>BREAKS</code> edge from the branch's edit to the caller's version. <a href="docs.html#how-it-works">Docs: How it works, step 7</a></p>
-  </div>
-</section>
-
-<section class="sec ft" id="contract" aria-labelledby="contract-h">
-  <div class="wrap">
+      </div>
+    </details>
+    <details class="fx" id="contract">
+      <summary class="feat"><div class="grain g-sand" aria-hidden="true"></div><span class="num">03</span><h3>Calls checked against the function's contract</h3><p>Parameters, defaults, raised errors and returned literals</p><span class="go" aria-hidden="true"></span></summary>
+      <div class="fx-body">
     <div class="sec-head rv"><span class="label">03 What is checked</span><span class="note">Example: three of the real cases in the docs</span></div>
     <h2 id="contract-h" class="rv">Each call is checked against the function's contract, and three changes in its body are named too</h2>
     <p class="lead rv">The contract is what a parser can read: a function's parameters, defaults, raised errors and returned literals. Three changes in a function's body are named only when a caller visibly depends on them. Each comes from a real case where git merged two pull requests cleanly and main broke.</p>
@@ -274,11 +252,11 @@
     </div>
     <p class="small limits uses rv"><span class="label">Limits</span>A change in what a function computes, or in an error raised further down, is not named; <a href="#tests">tests in the merged code</a> cover part of that. Calls are followed through imports, same-file names and methods on objects the code ties to a class by name; values returned from calls, dynamic dispatch and star imports are not followed. Function-level tracking is Python only; other files are tracked as one whole-file hash. <a href="docs.html#known-limits">Known limits</a></p>
     <p class="small after uses rv"><span class="label">In the graph</span>Each stale edit is stored as a <code>FLAGGED</code> edge, with its severity (<code>broken</code> or <code>changed</code>), to the version it was stale against. Only <code>broken</code> fails the check. <a href="docs.html#how-it-works">Docs: How it works, step 4</a></p>
-  </div>
-</section>
-
-<section class="sec ft" id="tests" aria-labelledby="tests-h">
-  <div class="wrap">
+      </div>
+    </details>
+    <details class="fx" id="tests">
+      <summary class="feat"><div class="grain g-blue" aria-hidden="true"></div><span class="num">04</span><h3>Tests run in the merged code</h3><p><code>premise check --tests</code>, on the tests that reach both sides' changes</p><span class="go" aria-hidden="true"></span></summary>
+      <div class="fx-body">
     <div class="sec-head rv"><span class="label">04 Tests in the merged code</span><span class="note">Example: <code>uv run python -m premise.tests</code></span></div>
     <h2 id="tests-h" class="rv"><code>premise check --tests</code> runs the tests that reach both sides' changes, in the merged code</h2>
     <p class="lead rv">A change in what a function does can leave every call fitting. Given a pytest command, the check asks the graph which test functions reach a function the base changed and a function the branch changed, runs those tests in a checkout of the tree git's merge produces, and runs each failing one again on each side alone. A test that fails only in the merged code is a finding. In the example below, main changes <code>total()</code> to return cents, and the branch adds <code>receipt()</code> and a test that expects a decimal amount. Every call still binds.</p>
@@ -316,11 +294,11 @@
     <p class="small limits rv">Run with <code>premise check --from-git --tests "python -m pytest"</code> on each PR's branch and the main it merged into, 5 December 2026. This is not a blind result: the first runs on inference-perf and NeMo RL selected tests that all passed, and the selection was fixed after reading why. The eight signature cases' tests have not been run.</p>
     <p class="small limits uses rv"><span class="label">Limits</span>Only pytest is supported. At most 200 tests and 300 files are taken, and a run is stopped after 30 minutes. A test that reaches the function only through a fixture or a callback is not picked. Without a test command, no test is run.</p>
     <p class="small after uses rv"><span class="label">In the graph</span>One Cypher 25 quantified path pattern over <code>CALLS</code>, <code>(t) (()-[:CALLS]-&gt;(m)){1,4} (c)</code>, picks the tests that reach a changed function through at most four calls. Each test that fails only in the merged code gets a <code>FAILS</code> edge to the versions it reaches. <a href="docs.html#tests-in-the-merged-code">Docs: Tests in the merged code</a></p>
-  </div>
-</section>
-
-<section class="sec ft" id="before-merge" aria-labelledby="before-merge-h">
-  <div class="wrap">
+      </div>
+    </details>
+    <details class="fx" id="before-merge">
+      <summary class="feat"><div class="grain g-rust" aria-hidden="true"></div><span class="num">05</span><h3>Warned before either branch is merged</h3><p>Right after the edit, from edits recorded on other branches</p><span class="go" aria-hidden="true"></span></summary>
+      <div class="fx-body">
     <div class="sec-head rv"><span class="label">05 Before either merge</span><span class="note">Examples: <code>uv run premise demo</code>, step 1, and the docs</span></div>
     <h2 id="before-merge-h" class="rv">Right after an edit changes a function, the agent is told who on other branches calls the old version</h2>
     <p class="lead rv">Every worktree records into one store, so while agent a edits a function, the store already holds agent b's edits that call it, though b has not merged. The hook answers next to the edit's result. The edit is never blocked.</p>
@@ -358,11 +336,11 @@
     </div>
     <p class="small limits uses rv"><span class="label">Limits</span>In agy, the <code>PostToolUse</code> hook cannot return context, so agy agents are not warned. The agent on the other branch is not told at that moment. Callers recorded after the edit are reported by the end-of-turn check once one branch is merged. The same-function notice is a text merge of one function, the way git merges it, not a check that the combined code works.</p>
     <p class="small after uses rv"><span class="label">In the graph</span>The query <code>OTHERS</code> in <a href="https://github.com/unshDee/premise/blob/main/premise/check.py"><code>premise/check.py</code></a> finds edits on other branches with a <code>RESTS_ON</code> edge to a version this branch <code>REPLACED</code>. A <code>WARNED</code> edge records each caller the agent was told about, so it is told once. For the same-function notice, the graph holds the text of the version both started from and of each branch's latest, and an <code>OVERLAPS</code> edge records the notice. <a href="docs.html#warned-before-either-branch-is-merged">Docs: Warned before either branch is merged</a></p>
-  </div>
-</section>
-
-<section class="sec ft" id="pull-requests" aria-labelledby="pull-requests-h">
-  <div class="wrap">
+      </div>
+    </details>
+    <details class="fx" id="pull-requests">
+      <summary class="feat"><div class="grain g-slate" aria-hidden="true"></div><span class="num">06</span><h3>A check on pull requests</h3><p>A GitHub Action that rebuilds the record from git</p><span class="go" aria-hidden="true"></span></summary>
+      <div class="fx-body">
     <div class="sec-head rv"><span class="label">06 Pull requests</span><span class="note">Example: the workflow file from the docs</span></div>
     <h2 id="pull-requests-h" class="rv">On a pull request, a GitHub Action rebuilds the record from git and runs the same check</h2>
     <p class="lead rv">A pull request's runner never saw the agents work. <code>premise check --from-git</code> sends every Python file the branch changed since it forked through the recorder as one edit, into a new Relate store, and runs the usual check. The Action fails the pull request, posts the report as a comment, and replaces the comment with one line once the calls are fixed.</p>
@@ -389,11 +367,11 @@ jobs:
     <p class="small limits rv">The comment it posted on <a href="https://github.com/unshDee/premise/pull/1">pull request #1</a> is shown on the <a href="index.html#pr">landing page</a>.</p>
     <p class="small limits uses rv"><span class="label">Limits</span>It sees less than the hooks do: one edit per file, no prompts, and no warning while the agent is still working. On a pull request from a fork the token is read-only, so the comment is skipped with a warning; that case was not run.</p>
     <p class="small after uses rv"><span class="label">In the graph</span>The Relate store built on the runner is uploaded as the <code>premise-graph</code> artifact, which <code>relate -d</code> can query. The artifact from pull request #1, queried that way, returned the three edits that rest on <code>convert_weights</code>. <a href="docs.html#on-pull-requests">Docs: On pull requests</a></p>
-  </div>
-</section>
-
-<section class="sec ft" id="blame" aria-labelledby="blame-h">
-  <div class="wrap">
+      </div>
+    </details>
+    <details class="fx" id="blame">
+      <summary class="feat"><div class="grain g-plum" aria-hidden="true"></div><span class="num">07</span><h3>Blame for agents</h3><p><code>premise blame</code>: the edit that wrote a line, its prompt, what it rested on</p><span class="go" aria-hidden="true"></span></summary>
+      <div class="fx-body">
     <div class="sec-head rv"><span class="label">07 Blame</span><span class="note">Example: from the docs, on the demo repository</span></div>
     <h2 id="blame-h" class="rv"><code>premise blame</code> names the agent edit that wrote a line, its prompt, and what it rested on</h2>
     <p class="lead rv">For a line of code it shows the recorded edit that wrote it, the prompt that edit belongs to, and each function the code calls, with whether main still holds the version the agent saw. It calls no model.</p>
@@ -417,11 +395,11 @@ jobs:
     </div>
     <p class="small limits uses rv"><span class="label">Limits</span>The match is exact. If the code was changed by hand, by an unrecorded tool, or before recording started, blame says "no recorded edit wrote this version". The unit is the whole function, class, top-level code or file, not a single line inside it.</p>
     <p class="small after uses rv"><span class="label">In the graph</span>One read-only Cypher query (<code>BLAME</code> in <a href="https://github.com/unshDee/premise/blob/main/premise/check.py"><code>premise/check.py</code></a>) goes from the version on disk along <code>WROTE</code> to the edit, <code>MADE</code> and <code>ASKED</code> to its session and prompt, and <code>RESTS_ON</code> and <code>FLAGGED</code> to what it called. It opens the store read-only, so it never blocks a recording hook. <a href="docs.html#blame-for-agents">Docs: Blame for agents</a></p>
-  </div>
-</section>
-
-<section class="sec ft" id="watch" aria-labelledby="watch-h">
-  <div class="wrap">
+      </div>
+    </details>
+    <details class="fx" id="watch">
+      <summary class="feat"><div class="grain g-ocean" aria-hidden="true"></div><span class="num">08</span><h3>A local watch page</h3><p><code>premise watch</code>: each branch's edits, their code and the report</p><span class="go" aria-hidden="true"></span></summary>
+      <div class="fx-body">
     <div class="sec-head rv"><span class="label">08 Watch page</span><span class="note">Example: the page at the last step of <code>uv run premise demo --watch</code></span></div>
     <h2 id="watch-h" class="rv"><code>premise watch</code> shows each branch's edits, their code and the report on a local page</h2>
     <p class="lead rv">Three panels: the branch's recorded edits, the selected edit's code as a diff, and what <code>premise check</code> reports for that branch. It reads the store every second and a half, so edits appear as agents make them. <code>uv run premise demo --watch</code> replays the demo on the same page, one step at a time.</p>
@@ -456,11 +434,11 @@ group_size=GROUP_SIZE):</span></pre>
     </figure>
     <p class="small limits uses rv"><span class="label">Limits</span>The store keeps text for Python functions, classes and top-level code, so an edit to any other file reads "No recorded text for this edit". Only branches that have, or had, a stale edit are listed. The server runs on <code>127.0.0.1</code> and the page loads nothing from the network.</p>
     <p class="small after uses rv"><span class="label">In the graph</span>The diff is built from the text the recorder stored for each version an edit <code>WROTE</code> and <code>REPLACED</code>. Everything on the page comes from the same check that <code>premise</code> prints. <a href="docs.html#watch-page">Docs: Watch page</a></p>
-  </div>
-</section>
-
-<section class="sec ft" id="mcp" aria-labelledby="mcp-h">
-  <div class="wrap">
+      </div>
+    </details>
+    <details class="fx" id="mcp">
+      <summary class="feat"><div class="grain g-green" aria-hidden="true"></div><span class="num">09</span><h3>Graph queries for agents</h3><p><code>premise mcp</code>: Cypher over the store through Relate's MCP server</p><span class="go" aria-hidden="true"></span></summary>
+      <div class="fx-body">
     <div class="sec-head rv"><span class="label">09 Graph queries</span><span class="note">Example: <code>premise/questions.cypher</code>, and a row from the docs</span></div>
     <h2 id="mcp-h" class="rv"><code>premise mcp</code> lets an agent query the graph mid-task, through Relate's own MCP server</h2>
     <p class="lead rv"><code>premise mcp</code> starts Relate's MCP server on the repository's store, read-only, over stdio. It has two tools, <code>read_cypher</code> and <code>get_schema</code>, and nothing it serves can write. Six saved questions say when to ask each one; the agent sends a question unchanged, with its parameters.</p>
@@ -481,11 +459,11 @@ ORDER BY branch, ts</pre>
     </div>
     <p class="small limits uses rv"><span class="label">Limits</span>It needs the Relate CLI, which the <code>relate-db</code> package does not include. A function is matched by name, so same-named functions in different files all appear (<code>defined_in</code> tells them apart). The example configuration is for Claude Code; there is none yet for Codex CLI or agy.</p>
     <p class="small after uses rv"><span class="label">In the graph</span>The server is Relate's own <code>relate serve</code> with its MCP surface; <code>premise mcp</code> finds the store and starts it, and follows a recorder's writes as they land. The other saved questions are <code>reaches</code>, <code>stale</code>, <code>who_wrote</code>, <code>branch_edits</code> and <code>findings</code>. <a href="docs.html#graph-queries-for-agents">Docs: Graph queries for agents</a></p>
-  </div>
-</section>
-
-<section class="sec ft" id="team" aria-labelledby="team-h">
-  <div class="wrap">
+      </div>
+    </details>
+    <details class="fx" id="team">
+      <summary class="feat"><div class="grain g-teal" aria-hidden="true"></div><span class="num">10</span><h3>One graph for a team</h3><p><code>premise team</code>: each machine's store pushed into one shared graph</p><span class="go" aria-hidden="true"></span></summary>
+      <div class="fx-body">
     <div class="sec-head rv"><span class="label">10 One graph for a team</span><span class="note">Example: from the docs</span></div>
     <h2 id="team-h" class="rv"><code>premise team</code> pushes each machine's store into one shared graph, and agents on other machines are told</h2>
     <p class="lead rv">Each machine records into its own store, so two people's agents cannot see each other's edits until one branch is fetched. <code>premise team</code> copies the store with <code>relate clone</code>, removes prompt text from the copy, and pushes it with <code>relate push</code> into a shared graph: a store served by <code>relate serve</code>, or a Neo4j or Aura database. Set <code>PREMISE_TEAM</code> and the end-of-turn hook does the same.</p>
@@ -512,11 +490,11 @@ NEO4J_USERNAME=team NEO4J_PASSWORD=secret uv run premise team http://127.0.0.1:7
     <p class="small limits rv">In a run with two real agent sessions on two separate clones (<code>bench/live_team.py</code>), with nothing merged and neither branch fetched, both agents were told at the end of their turn.</p>
     <p class="small limits uses rv"><span class="label">Limits</span><code>relate serve</code> has no TLS, so the example reaches it through an SSH tunnel. Neo4j Aura was run once; a self-managed Neo4j server has not been tried. Everyone who can read the shared graph can read each function's recorded source text.</p>
     <p class="small after uses rv"><span class="label">In the graph</span><code>relate push</code> merges the copies on the uniqueness constraints the recorder declares. A function version is keyed by a hash of its text, so the same version recorded on two machines becomes one node, which joins the two machines' edits. One query then finds an edit on this branch that <code>RESTS_ON</code> a version an edit on another branch <code>REPLACED</code>. <a href="docs.html#one-graph-for-a-team">Docs: One graph for a team</a></p>
-  </div>
-</section>
-
-<section class="sec ft" id="agents" aria-labelledby="agents-h">
-  <div class="wrap">
+      </div>
+    </details>
+    <details class="fx" id="agents">
+      <summary class="feat"><div class="grain g-slate" aria-hidden="true"></div><span class="num">11</span><h3>Claude Code, agy and Codex CLI</h3><p>Hooks provided for each</p><span class="go" aria-hidden="true"></span></summary>
+      <div class="fx-body">
     <div class="sec-head rv"><span class="label">11 Agents</span><span class="note">From the docs</span></div>
     <h2 id="agents-h" class="rv">Hooks are provided for Claude Code, agy and Codex CLI</h2>
     <p class="lead rv">Each was checked live with real agents: the stale call was flagged, the agent was told, and it fixed the call.</p>
@@ -532,6 +510,25 @@ NEO4J_USERNAME=team NEO4J_PASSWORD=secret uv run premise team http://127.0.0.1:7
     </div>
     <p class="small limits uses rv"><span class="label">Limits</span>agy agents are not warned right after an edit. Edits made through Bash are recorded in Claude Code only. The warning goes to whichever agent next ends a turn in that worktree, which may not be the session that made the edits.</p>
     <p class="small after uses rv"><span class="label">In the graph</span>All three hooks run the same recorder into the same store at <code>.premise/store</code>. agy's and Codex's payloads are converted first: agy sends no file content before an edit, so the recorder rebuilds it, and Codex's <code>apply_patch</code> is split into per-file edits. <a href="docs.html#which-agents">Docs: Which agents</a></p>
+      </div>
+    </details>
+    </div>
+  </div>
+</section>
+
+<section class="sec ft has-glow" id="graph" aria-labelledby="graph-h">
+  <div class="glow" style="--glow-x: 25%; --glow-y: 30%" aria-hidden="true"></div>
+  <div class="wrap">
+    <div class="sec-head rv"><span class="label">Relate</span><span class="note">Relate by Neo4j, embedded in the repository</span></div>
+    <h2 id="graph-h" class="rv">Every feature reads or writes a Relate graph of the agents' edits</h2>
+    <p class="lead rv">Premise records what agents read and edit into an embedded Relate graph inside the repository. Every check it makes is a Cypher query on that graph. The graph is a directory store at <code>.premise/store</code>, shared by every worktree of the repository, so a check on one branch sees what a session on another branch did.</p>
+    <div class="cols model rv" style="--cols: 4">
+      <div><span class="num">01</span><h3><code>RESTS_ON</code></h3><p>An edit rests on the version of each function it calls.</p></div>
+      <div><span class="num">02</span><h3><code>REPLACED</code>, <code>WROTE</code></h3><p>An edit replaced one version of a function and wrote the next.</p></div>
+      <div><span class="num">03</span><h3><code>CALLS</code></h3><p>Code calls code, version to version.</p></div>
+      <div><span class="num">04</span><h3><code>HAS</code></h3><p>The base branch has a version of each function at the fork point and now.</p></div>
+    </div>
+    <p class="small after rv">What Premise finds is stored as relationships too: <code>FLAGGED</code>, <code>BREAKS</code>, <code>WARNED</code>, <code>OVERLAPS</code> and <code>FAILS</code>. Each was added as a new relationship type, with no change to stored data. <a href="docs.html#what-the-graph-models">What the graph models, in the docs</a></p>
   </div>
 </section>
 
@@ -590,5 +587,16 @@ NEO4J_USERNAME=team NEO4J_PASSWORD=secret uv run premise team http://127.0.0.1:7
   </div>
   <div class="giant" aria-hidden="true"><svg class="pm"><use href="#leaf"/></svg>premise.</div>
 </footer>
+<script>
+// a link to a feature (#tests) opens that feature's row, or the row holding the target, then scrolls to it
+(function () {
+  function go() {
+    var el = location.hash.length > 1 && document.getElementById(location.hash.slice(1)), d = el && el.closest('details.fx');
+    if (d && !d.open) { d.open = true; el.scrollIntoView(); }
+  }
+  addEventListener('hashchange', go); addEventListener('DOMContentLoaded', go);
+  document.addEventListener('click', function (e) { var a = e.target.closest('a[href^="#"]'); if (a && a.getAttribute('href') === location.hash) go(); });
+})();
+</script>
 </body>
 </html>
