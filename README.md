@@ -12,13 +12,13 @@
   <a href="https://premise.anshdawda.me">Website</a> · <a href="https://premise.anshdawda.me/docs">Docs</a> · <a href="https://youtu.be/ViRytzQ2sSs">Video</a> · built for the <a href="https://relate.devpost.com/">Relate by Neo4j Hackathon</a>
 </p>
 
-I ran real agents on nine real cases from public repositories, three runs
-each. Told nothing, all 27 runs merged without a conflict and left the code
+I ran real agents on nine real cases from public repositories, ten runs
+each. Told nothing, all 90 runs merged without a conflict and left the code
 broken; that agent has no reason to look at the main branch, so this is the
 starting point and not a result. Told by Premise which calls to fix, the
-agent merged main and the code worked in all 27. Told only which function had
-changed, in a notice I wrote by hand for each case, it also worked in all 27,
-in half again as many turns and at 1.7 times the cost per run
+agent merged main and the code worked in 89 of 90. Told only which function
+had changed, in a notice I wrote by hand for each case, it worked in 87 of 90,
+in half again as many turns and at 1.8 times the cost per run
 ([details](#does-it-help)).
 
 ## Where to look first
@@ -184,20 +184,24 @@ repository, see [Using it on your own repo](https://premise.anshdawda.me/docs#us
 
 ## Does it help?
 
-Nine real cases of this from public repositories, three runs each (Claude
+Nine real cases of this from public repositories, ten runs each (Claude
 Sonnet, with file tools and git). The table shows whether the code worked
 after the merge.
 
 | What the agent is told | Works | Merge conflict | Merges cleanly, broken | Cost per run |
 | --- | --- | --- | --- | --- |
-| Nothing | 0 of 27 | 0 | 27 | $0.03 |
-| Only which name changed (written by hand) | 27 of 27 | 0 | 0 | $0.12 |
-| Premise's briefing | 27 of 27 | 0 | 0 | $0.07 |
+| Nothing | 0 of 90 | 0 | 90 | $0.03 |
+| Only which name changed (written by hand) | 87 of 90 | 0 | 3 | $0.11 |
+| Premise's briefing | 89 of 90 | 0 | 1 | $0.06 |
 
 Nothing sends the plain notice today; it measures what the detail in
 Premise's message adds, which here is fewer turns and lower cost, not a
-better outcome. In an earlier test where the agents could not run git, 19 of
-27 briefed runs worked, 7 ended in a merge conflict and 1 merged broken.
+measurably better outcome: 89 against 87 of 90 is too close to tell apart.
+With a smaller model (Claude Haiku) the briefing worked in 85 of 90 runs and
+the plain notice in 77.
+In the same test with agents that could not run git, 63 of 90 briefed runs
+worked (22 merge conflicts, 5 merged broken) against 50 of 90 with the plain
+notice (31 conflicts, 9 merged broken).
 
 Replaying twelve real cases, the check flagged the call that broke in 11 of 12.
 Three of the eleven are caught by contract parts I wrote after reading those
@@ -210,6 +214,31 @@ about 1 in 15, added a call to a function the other side had changed. One of
 the 530 merged without a conflict and left the main branch broken: vllm #61798
 used three classes that #61452 had removed, and main stayed broken for 5.7
 hours. Every case is linked in the docs.
+
+Counted earlier, inside those same pull requests: in 24 of them a call
+stopped binding when the PR took in the default branch, 58 calls in all, and
+every one was fixed before the PR merged. That is the moment Premise tells
+the agent.
+
+A seeded test makes 4,525 mechanical changes to real functions in 13
+repositories and lets Python's own `Signature.bind()` say which ones break a
+call. The first run found 2,525 of 2,538 breaking changes and wrongly
+reported 109 of 1,987 harmless ones, which exposed four faults. After fixing
+them, on a second seed: 2,519 of 2,519 found and 0 of 1,986 wrongly reported
+([`bench/results/seeded.md`](bench/results/seeded.md)).
+
+Sixteen agents started from one commit on each of five repositories, each
+with an unrelated task: in 600 pairs of branches, none conflicted, none left
+a call that does not bind, and Premise reported nothing as broken
+([`bench/results/parallel-total.md`](bench/results/parallel-total.md)).
+
+`premise check --tests "uv run pytest"` also runs the tests the graph says
+reach both sides' changes, in the code git's merge produces, for a change in
+what a function does where every call still fits. On three real cases of
+that kind, one of them the case the contract check misses, it reported the
+test that broke main each time, after two fixes to the selection that I made
+on seeing it miss
+([docs](https://premise.anshdawda.me/docs#tests-in-the-merged-code)).
 
 Two real Claude Code sessions, run through the hooks once in each merge order
 ([`bench/live.py`](bench/live.py)): both times the agent that had not merged was

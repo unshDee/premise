@@ -16,10 +16,10 @@ callers are merged first, Premise tells the agent that changed the function
 which callers on the base its change breaks.
 
 In a test with real agents on nine real cases from public repositories,
-all 27 runs with no notice merged without a conflict and left the code
-broken. With Premise's briefing, the merged code worked in all 27. With a
-plain "this function changed" notice that I wrote by hand it also worked in
-all 27, in half again as many turns and at 1.7 times the cost
+all 90 runs with no notice merged without a conflict and left the code
+broken. With Premise's briefing, the merged code worked in 89 of 90. With a
+plain "this function changed" notice that I wrote by hand it worked in
+87 of 90, in half again as many turns and at 1.8 times the cost
 ([details](#does-it-help)).
 
 ![Three edits on branch b use a function whose signature changed on main](media/docs/report-stale.svg)
@@ -83,8 +83,9 @@ query.
 ## Does it help?
 
 Four measurements on real code, then five runs of real Claude Code sessions
-with the hooks on. The third and fourth measurements count how often this
-happens.
+with the hooks on. The first also has a seeded test of 4,525 mechanical
+changes on 13 repositories. The third and fourth measurements count how
+often this happens.
 
 **1. Real cases.** I searched merged pull requests for fixes that
 describe a semantic merge conflict, and kept the twelve Python cases where the
@@ -97,6 +98,8 @@ into and asks whether Premise's check names the call that broke.
 | --- | --- | --- |
 | Flagged the call that broke | 11 of 12 | [vllm #63711](https://github.com/vllm-project/vllm/pull/63711) (parameter removed), [vllm #61798](https://github.com/vllm-project/vllm/pull/61798) (three classes removed), [weave #7021](https://github.com/wandb/weave/pull/7021) (helper moved), [RekAI #16](https://github.com/shizukutanaka/RekAI/pull/16) (argument added to a method), [abicheck #1903](https://github.com/abicheck/abicheck/pull/1903) (function removed), [hermes-plugin-plow #135](https://github.com/plow-pbc/hermes-plugin-plow/pull/135) (argument added), [SkyRL #610](https://github.com/NovaSky-AI/SkyRL/pull/610) (class removed), [jentic-one #1742](https://github.com/jentic/jentic-one/pull/1742) (parameter removed by #1746), [NeMo RL #3391](https://github.com/NVIDIA-NeMo/RL/pull/3391) (a test asserts on a mock the arguments `setup` used to pass), [LitServe #758](https://github.com/Lightning-AI/LitServe/pull/758) (a test puts 4-item tuples into a queue that `prefill` now unpacks into 5), [cosmos-rl #709](https://github.com/nvidia-cosmos/cosmos-rl/pull/709) (a test calls `handle_shutdown` on a `SimpleNamespace`, built in a helper, that lacks an attribute the method now reads) |
 | Missed | 1 of 12 | [inference-perf #629](https://github.com/kubernetes-sigs/inference-perf/pull/629) (a test compares a returned list, on an object whose class is chosen at run time) |
+
+The missed case is found by the separate [test-based check](#tests-in-the-merged-code), which runs the tests the graph selects in the merged code; it needs a test command and is off by default.
 
 Eight of the eleven it catches are changes to how a function is called or
 whether it exists. The other three are changes in what a function does that the
@@ -145,6 +148,49 @@ lists and the summary are in
 [`bench/results/false-alarms/`](../bench/results/false-alarms/false-alarms.md).
 The per-PR rows are not committed; the script writes them again.
 
+**Seeded changes.** Twelve real cases cannot say how much of ordinary Python
+the check reads correctly, so [`bench/seeded.py`](../bench/seeded.py) makes
+its own. None of these breaks happened; the script made each one. In each of
+the same 13 repositories, at a pinned commit, it picks 60 calls to a function
+in another file. For each call, one branch copies the call into a new file
+and the other makes one mechanical change to the function: five kinds that
+break the call (a parameter removed, a required one added, a keyword
+parameter renamed, the function removed, the function renamed) and four
+that do not (a parameter with a default added, a positional parameter
+renamed, a statement that does nothing added, the docstring changed). A call
+is counted as broken when Python's own `inspect.Signature.bind()` rejects
+it against the changed function; Premise has no part in that answer. Then
+`premise check --from-git` runs on the branch, and for about a quarter of the
+cases in the other direction too.
+
+| Run | Breaking changes found | Changes that break nothing, reported as broken |
+| --- | --- | --- |
+| First run | 2,525 of 2,538 | 109 of 1,987 |
+| Same cases, after four fixes | 2,538 of 2,538 | 0 of 1,987 |
+| A second seed, drawn after the fixes | 2,519 of 2,519 | 0 of 1,986 |
+
+The first run found four faults in Premise, and I fixed each one: a call
+through an import alias was not graded; a class was graded by its `class`
+line and not by its `__init__` (all 109 wrong reports); a class longer than
+8,000 characters was stored cut off, so its `__init__` could not be read; and
+a module-level function whose first parameter is named `cls` or `self` lost
+that parameter when called through its module. The second row is the same
+cases again, so it is not a blind number. The third row is: a different seed
+picks different calls, and none of the fixes had seen them. In the other
+direction that seed gave 636 of 636 found and 0 of 511 wrongly reported. A
+case takes 0.31 s at the median, recording and check together. After the
+fixes the false-alarm run above was repeated and is unchanged: 583 PRs, no
+notice.
+
+What the seeded test does not show: how often such a break happens, and
+anything about a change in what a function does. Each seeded call sits alone
+in a new file, which is simpler than a call inside a long function. The
+calls are ones the recorder can resolve; across the 13 repositories it
+resolves 66% of calls by bare name to another file and 23% of calls through
+an attribute. Every case is in
+[`bench/results/seeded.json`](../bench/results/seeded.json), the tables in
+[`bench/results/seeded.md`](../bench/results/seeded.md).
+
 **2. Real agents, with and without.** [`bench/agents.py`](../bench/agents.py)
 takes nine of the eleven cases the check catches. NeMo RL and cosmos-rl are
 left out: in both, every call still fits and a test breaks on what the
@@ -153,7 +199,7 @@ tests, which need torch and ray. The agent's branch holds the PR as it really
 merged and main holds the base it merged into, so in five cases (abicheck,
 hermes, SkyRL, jentic-one, LitServe) the agent is the function's author and
 gets the other direction's briefing. The agent (Claude Sonnet) gets one
-closing turn, three ways, three runs each. Then main is merged into its
+closing turn, three ways, ten runs each. Then main is merged into its
 branch, unless the agent already merged it, and a fixed judge scans the
 merged code for calls the function no longer accepts and for names that are
 gone. In LitServe every call still fits, so there the judge also runs the
@@ -161,19 +207,40 @@ repository's own loop tests on the merged code.
 
 The agent has file tools and git (`merge`, `status`, `diff`, `log`, `show`,
 `add`, `commit`), and no other shell command, so it can merge main and cannot
-run tests (30 November 2026, 81 runs, $5.70):
+run tests (30 November and 4 to 5 December 2026, 270 runs, $18.43):
 
 | What the agent is told | Works after the merge | Merge conflict | Merges cleanly, broken | Turns | Cost per run |
 | --- | --- | --- | --- | --- | --- |
-| Nothing | 0 of 27 | 0 | 27 | 3.6 | $0.03 |
-| Only which name changed (written by hand) | 27 of 27 | 0 | 0 | 15.6 | $0.12 |
-| Premise's briefing | 27 of 27 | 0 | 0 | 10.4 | $0.07 |
+| Nothing | 0 of 90 | 0 | 90 | 3.8 | $0.03 |
+| Only which name changed (written by hand) | 87 of 90 | 0 | 3 | 15.8 | $0.11 |
+| Premise's briefing | 89 of 90 | 0 | 1 | 10.2 | $0.06 |
 
-Every told agent merged main into its branch and changed the code that
-needed it, in both conditions; one plain-notice run fixed it without merging.
-With the briefing a run took two thirds of the turns and 59% of the cost of
-the plain notice. One agent that was told nothing merged main anyway and
-changed nothing.
+With the briefing, 89 of 90 agents merged main into their branch and changed
+the code that needed it. With the plain notice 84 did; three more fixed the
+code without merging. The four told runs that failed (three plain, one
+briefed) changed no code; one of them had merged main. I have the transcript
+of one, a plain-notice run on jentic-one: the agent wrote its merge as
+`git -C <path> merge main`, a form the test's command list refuses, and
+stopped with the fix described and not applied. The other three transcripts
+were overwritten by a later run, so I do not know why those stopped. With
+the briefing a run took 65% of the turns and 57% of the cost of the plain
+notice. Five agents that were told nothing merged main anyway and changed
+nothing.
+
+The same test with a smaller model, Claude Haiku (5 December 2026, 270 runs,
+$3.43):
+
+| What the agent is told | Works after the merge | Merge conflict | Merges cleanly, broken | Turns | Cost per run |
+| --- | --- | --- | --- | --- | --- |
+| Nothing | 0 of 90 | 0 | 90 | 9.6 | $0.004 |
+| Only which name changed (written by hand) | 77 of 90 | 6 | 7 | 29.4 | $0.024 |
+| Premise's briefing | 85 of 90 | 1 | 4 | 19.4 | $0.010 |
+
+With Haiku the briefing worked in 8 more runs than the plain notice, in two
+thirds of the turns. Most of the difference is one case, SkyRL: 8 of 10 with
+the briefing, 3 of 10 with the plain notice. In five cases both worked in all
+10 runs. Haiku often fixed the code without merging main (21 of the 77
+plain-notice runs that worked, 2 of the 85 briefed).
 
 I wrote the plain notice by hand for each case; nothing sends such a notice
 today, and to send one something would still have to detect the change, so
@@ -182,41 +249,44 @@ exists. It is "`name` changed on main" or, where the agent is the
 function's author, "main has gained code that calls `name`, which this branch
 changed".
 
-The nine cases, with runs that worked out of 3. The first pair of columns is
-the test above; the second is an earlier test (16 and 30 November 2026) in
-which the agent had file tools only and could not run git:
+The nine cases, with runs that worked out of 10. The first pair of columns is
+the test above; the second is the same test (16 November to 4 December 2026,
+270 runs, $29.53) in which the agent had file tools only and could not run
+git:
 
 | Case | What changed | With git: plain / Premise | Without git: plain / Premise |
 | --- | --- | --- | --- |
-| [vllm #63711](https://github.com/vllm-project/vllm/pull/63711) | a parameter was removed | 3 / 3 | 3 / 2 (1 conflict) |
-| [vllm #61798](https://github.com/vllm-project/vllm/pull/61798) | three classes were removed | 3 / 3 | 2 (1 conflict) / 3 |
-| [weave #7021](https://github.com/wandb/weave/pull/7021) | a helper was moved | 3 / 3 | 1 (2 conflicts) / 2 (1 conflict) |
-| [RekAI #16](https://github.com/shizukutanaka/RekAI/pull/16) | a required parameter was added | 3 / 3 | 3 / 3 |
-| [abicheck #1903](https://github.com/abicheck/abicheck/pull/1903) | a function was removed | 3 / 3 | 3 / 3 |
-| [hermes-plugin-plow #135](https://github.com/plow-pbc/hermes-plugin-plow/pull/135) | a required parameter was added | 3 / 3 | 2 (1 merged broken) / 3 |
-| [SkyRL #610](https://github.com/NovaSky-AI/SkyRL/pull/610) | a class was removed | 3 / 3 | 0 (1 conflict, 2 merged broken) / 0 (3 conflicts) |
-| [jentic-one #1746](https://github.com/jentic/jentic-one/pull/1746) | a parameter was replaced | 3 / 3 | 0 (3 conflicts) / 0 (2 conflicts, 1 merged broken) |
-| [LitServe #730](https://github.com/Lightning-AI/LitServe/pull/730) | a function unpacks 5 values, not 4 | 3 / 3 | 3 / 3 |
+| [vllm #63711](https://github.com/vllm-project/vllm/pull/63711) | a parameter was removed | 10 / 10 | 7 (3 conflicts) / 9 (1 conflict) |
+| [vllm #61798](https://github.com/vllm-project/vllm/pull/61798) | three classes were removed | 10 / 9 (1 merged broken) | 7 (3 conflicts) / 10 |
+| [weave #7021](https://github.com/wandb/weave/pull/7021) | a helper was moved | 8 (2 merged broken) / 10 | 1 (9 conflicts) / 8 (2 conflicts) |
+| [RekAI #16](https://github.com/shizukutanaka/RekAI/pull/16) | a required parameter was added | 10 / 10 | 9 (1 conflict) / 10 |
+| [abicheck #1903](https://github.com/abicheck/abicheck/pull/1903) | a function was removed | 10 / 10 | 10 / 10 |
+| [hermes-plugin-plow #135](https://github.com/plow-pbc/hermes-plugin-plow/pull/135) | a required parameter was added | 10 / 10 | 6 (4 merged broken) / 8 (2 merged broken) |
+| [SkyRL #610](https://github.com/NovaSky-AI/SkyRL/pull/610) | a class was removed | 10 / 10 | 0 (5 conflicts, 5 merged broken) / 0 (10 conflicts) |
+| [jentic-one #1746](https://github.com/jentic/jentic-one/pull/1746) | a parameter was replaced | 9 (1 merged broken) / 10 | 0 (10 conflicts) / 0 (9 conflicts, 1 merged broken) |
+| [LitServe #730](https://github.com/Lightning-AI/LitServe/pull/730) | a function unpacks 5 values, not 4 | 10 / 10 | 10 / 8 (2 merged broken) |
 
-Without git the totals were: nothing 0 of 27 worked; plain notice 17 worked,
-7 conflicts, 3 merged broken, 24.6 turns and $0.21 a run; briefing 19 worked,
-7 conflicts, 1 merged broken, 12.7 turns and $0.11 a run. In SkyRL and
+Without git the totals were: nothing 0 of 90 worked; plain notice 50 worked,
+31 conflicts, 9 merged broken, 25.2 turns and $0.21 a run; briefing 63 worked,
+22 conflicts, 5 merged broken, 11.0 turns and $0.09 a run. In SkyRL and
 jentic-one the fix means editing a test that exists only on main. Without
 git the agent could not merge main first, so it copied the test into its
 branch and both sides added the file, or, in the one briefed run that merged
 broken, changed nothing and wrote that the fix needs `git merge main`. With
-git all of those runs worked. Raw rows:
+git those two cases worked in 39 of 40 told runs. Raw rows:
 [`bench/results/agents-git.jsonl`](../bench/results/agents-git.jsonl) and
 [`bench/results/agents.jsonl`](../bench/results/agents.jsonl).
 
 What this test does not show:
 
 - That the briefing makes the merged code work more often than a plain
-  notice. With git both did in all 27 runs; the difference measured is turns
-  and cost.
+  notice. With git it was 89 of 90 against 87 of 90, which is too close to
+  tell apart; the difference measured is turns and cost. With Haiku it was
+  85 against 77, and without git (Sonnet) 63 against 50. Those two point the
+  same way, and I have not tested whether they could be chance.
 - The judge checks that calls bind and removed names are gone. Except in
   LitServe, it does not run tests or check behaviour.
-- Three runs per cell, one model, nine cases.
+- Ten runs per cell, two models from one family, nine cases.
 - The agent cannot run tests.
 - An earlier run swapped roles in abicheck, hermes and SkyRL, so that every
   agent was the caller's side. It scored 19 of 21 with the briefing, 10 with a
@@ -311,6 +381,34 @@ The five repositories are blobless clones. The Python files each PR needs are
 fetched in one request per 100 PRs, which came to 1.8 GB on disk against about
 7 GB for full clones. The five ran side by side in 15 to 42 minutes each.
 
+**Inside the PR, before the merge.** The count above sees only breaks that
+reached the default branch. [`bench/inside.py`](../bench/inside.py) counts
+the same event earlier, in the same 8,146 PRs: each time a PR took in the
+default branch, by a merge or by a force-push onto a newer base, did one of
+its calls stop binding, or one of the default branch's calls to a function
+the PR had changed? It uses the same rule and the same detector.
+
+| Repository | Merged PRs | PRs that merged the default branch in | Calls that stopped binding | Fixed inside the PR | Still there at the merge |
+| --- | --- | --- | --- | --- | --- |
+| vllm-project/vllm | 1,120 | 1,046 | 32 in 11 PRs | 32 | 0 |
+| home-assistant/core | 1,728 | 470 | 14 in 7 PRs | 14 | 0 |
+| BerriAI/litellm | 1,450 | 486 | 10 in 4 PRs | 10 | 0 |
+| unslothai/unsloth | 1,751 | 334 | 2 in 2 PRs | 2 | 0 |
+| NousResearch/hermes-agent | 2,097 | 24 | 0 | 0 | 0 |
+| Total | 8,146 | 2,360 | 58 in 24 PRs | 58 | 0 |
+
+So in these two weeks the situation arose in 24 PRs and reached the default
+branch in one. In all 58 the author fixed the call before the PR merged, at
+the median in the next commit and within 0.5 hours; the slowest took 146.6
+hours. 45 of the 58 calls are in test files. This is the point where Premise
+tells the agent: after the base moved and before the merge.
+
+What this count does not include: force-pushed commits GitHub no longer
+serves (809 push events on litellm, 381 on hermes-agent, 128 on vllm), so
+those are undercounted; PRs that were never merged; and everything listed
+under the count above. I read 11 of the 58 by hand and all 11 were real.
+Every case is in [`bench/results/inside.md`](../bench/results/inside.md).
+
 **4. Eight agents from one base commit.** The count above is of PRs that people
 wrote over days, each from its own base. Premise is for several agents that
 start from the same commit at the same time. I had no data for that, so I ran
@@ -371,6 +469,36 @@ What this pilot does not show:
   All started from the same commit and Premise was silent, so the order does
   not change the result.
 - The detector's own limits, listed under the count above.
+
+**Sixteen agents on each of five repositories.** After the pilot I extended
+the rule, and committed the extension before any agent ran: 16 tasks, not 8,
+on each of the five repositories, chosen the same way, each from the last
+commit on its default branch before 12 November 2026. That is 80 agents, of
+which 78 changed code, and 120 pairs of branches per repository.
+
+| Repository | Agents that changed code | Pairs | Merge conflict | Merged cleanly, a call does not bind | Merged cleanly, a new call reaches a function the other side changed | Pairs that changed the same function |
+| --- | --- | --- | --- | --- | --- | --- |
+| home-assistant/core | 16 of 16 | 120 | 0 | 0 | 0 | 0 |
+| NousResearch/hermes-agent | 15 of 16 | 120 | 0 | 0 | 1 | 0 |
+| BerriAI/litellm | 15 of 16 | 120 | 0 | 0 | 0 | 0 |
+| unslothai/unsloth | 16 of 16 | 120 | 0 | 0 | 0 | 0 |
+| vllm-project/vllm | 16 of 16 | 120 | 0 | 0 | 0 | 1 |
+| Total | 78 of 80 | 600 | 0 | 0 | 1 | 1 |
+
+No pair of the 600 left a call that does not bind, and none conflicted. One
+pair added a call to a function the other changed, and the call still binds.
+One pair changed the same function. `premise check` on every pair reported
+nothing as broken, which agrees with the detector. On its first scoring it
+reported one vllm pair as broken, wrongly: a class graded by its `class`
+line, one of the faults the seeded test found. With that fixed it reports
+none, and both answers are kept in the result files. The 80 runs cost $12.19.
+
+This says that agents given unrelated tasks across a large package rarely
+collide in this way: 0 in 600 pairs here. The cases above, and the 24 PRs in
+two weeks, are where it does happen: work in the same area, over a base that
+keeps moving. The limits of the pilot apply here too. Tables per repository
+are in [`bench/results/parallel-total.md`](../bench/results/parallel-total.md)
+and the files beside it.
 
 **5. Real Claude Code sessions, with the hooks on.** These runs use the
 demo's example, not a real repository. Each script builds the demo's fixture
@@ -684,6 +812,7 @@ The commands below are written without that prefix: run each as
 | `premise` | The report for the branch checked out here, against `main`. Exit 1 if a `broken` finding is open, in either direction, 2 if the branches cannot be compared |
 | `premise --base develop --branch feature-x` | Same, for another base or branch |
 | `premise check --json` | The same result for scripts and CI. `--strict` also fails on any open finding, not only `broken` ones |
+| `premise check --tests "uv run pytest"` | Also runs the tests that reach both sides' changes, in the code git's merge produces. See [Tests in the merged code](#tests-in-the-merged-code) |
 | `premise watch` | The live page for this repository. `--port`, `--no-open` |
 | `premise demo` | The example described above. `--watch` replays it in the live page |
 | `premise blame path:line` | Which recorded edit wrote this code, the prompt behind it, and what it rested on. `--history`, `--json` |
@@ -749,6 +878,76 @@ the comment is skipped with a warning; that case was not run.
 
 It sees less than the hooks do: one edit per file, no prompts, and no
 warning while the agent is still working.
+
+### Tests in the merged code
+
+The contract names a change in how a function is called. It does not name
+most changes in what a function does. `premise check --tests COMMAND` covers
+part of that gap by running tests, and it uses the graph to pick which ones.
+
+1. From git it takes the functions the base changed since the fork and the
+   functions the branch changed.
+2. It records the files of git's merged tree that mention those functions,
+   and asks the graph which test functions reach a changed function on each
+   side through at most four calls. This is one Cypher 25 quantified path
+   pattern over `CALLS`, `(t) (()-[:CALLS]->(m)){1,4} (c)`.
+3. Only tests that reach a change on both sides are kept: a test that reaches
+   one side only was already run by that side.
+4. It runs those tests with your command in a checkout of the merged tree.
+   Each one that fails is run again on the base alone and on the branch alone.
+5. A test that fails in the merged code and passes on both sides is a finding:
+   `premise check` exits 1 and names it, and the agent is told once. Each such
+   test gets a `FAILS` edge in the graph to the versions it reaches.
+
+`COMMAND` is a pytest command, such as `pytest` or `uv run pytest`; Premise
+adds the test ids and reads pytest's summary lines. `PREMISE_TESTS` sets it
+for the hooks, and the Action takes it as `tests: "uv run pytest"`. Without
+it no test is run and nothing else changes.
+
+`uv run python -m premise.tests` builds a small repository where one branch
+changes `total()` to return cents and the other adds `receipt()` and a test
+that expects a decimal amount. Every call still binds, so the contract check
+reports nothing; the selected test fails in the merged code only, and the
+check exits 1.
+
+Limits: pytest only. At most 200 tests and 300 files are taken, and a run is
+stopped after 30 minutes. The tests run in a plain copy of each tree, in the
+environment your command gives them; a package that has to be built or
+installed before it imports is not handled. A test is picked only when the
+graph has a chain of calls from it to both changes: a call the recorder
+cannot resolve breaks the chain, and a test that reaches the function only
+through a fixture or a callback is not picked. A test method that a test
+class inherits from a suite class is run under each test class that lists the
+suite as a direct base.
+
+On real cases (5 December 2026). Four of the twelve cases are changes in
+what a function does, where every call still fits. I ran
+`premise check --from-git --tests "python -m pytest"` on each PR's branch
+and the main it merged into, in an environment with that repository's
+dependencies:
+
+| Case | Tests the graph selected | Fail only in the merged code | Time |
+| --- | --- | --- | --- |
+| [inference-perf #629](https://github.com/kubernetes-sigs/inference-perf/pull/629), the case the contract check misses | 119 | 1: `test_vllm_client.py::TestVLLMClient::test_supported_apis_and_metric_metadata`, the test that broke main | 16 s |
+| [LitServe #730](https://github.com/Lightning-AI/LitServe/pull/730) | 5 | 1: `test_loops.py::test_default_continuous_batching_prefill`, the test that broke main | 6 s |
+| [NeMo RL #3391](https://github.com/NVIDIA-NeMo/RL/pull/3391) | 98 (search cut at 300 files) | 2: `test_grpo.py::test_setup_initializes_noncolocated_dynamo_with_nemo_gym` and `test_setup_starts_nemo_gym_for_trtllm`, both asserting the old arguments of `spinup_nemo_gym_actor` | 82 s |
+| [cosmos-rl #709](https://github.com/nvidia-cosmos/cosmos-rl/pull/709) | not run | its package needs NVIDIA's NCCL library to import, which a Mac does not have | |
+
+In each of the three, the check exits 1, names the test and lists the
+changed functions it reaches on each side. On the other PR of the NeMo RL
+pair (#3668, merged first) 29 selected tests pass, and on LitServe #758 no
+test reaches both sides.
+
+This is not a blind result. The first run on inference-perf selected 86
+tests, all passed, and the check reported nothing: the test is defined in a
+suite class in a file pytest does not collect and runs through a subclass in
+another file. I added inherited test methods to the selection. The first run
+on NeMo RL selected 90 tests, all passed: `setup()` holds a nested function
+that main changed, and the selection counted only the nested function as
+changed, which no test calls. A function that holds a changed nested
+definition now counts as changed itself. Both faults are in
+`uv run python -m premise.tests`. I have not run the eight signature cases'
+tests.
 
 ## Warned before either branch is merged
 
@@ -1332,6 +1531,7 @@ writing flat out, no write was lost
 (:ToolCall)-[:FLAGGED {severity, ts, by, told}]->(:SymbolVersion)      stale against this version
 (:ToolCall)-[:BREAKS {callee, ts, told}]->(:SymbolVersion)             this edit's change to `callee` breaks this caller on the base
 (:ToolCall)-[:WARNED {callee, told}]->(:SymbolVersion)                 this edit's agent was told about this caller on another branch
+(:SymbolVersion)-[:FAILS {branch, ts, message, told}]->(:SymbolVersion)      this test fails only in the merged code and reaches this changed version
 (:ToolCall)-[:OVERLAPS {branch, verdict, told}]->(:SymbolVersion)      this edit's agent was told that `branch` holds this version of the same function
 (:SymbolVersion)-[:CALLS]->(:SymbolVersion)                            which version of the code calls which
 ```
@@ -1536,9 +1736,13 @@ What Relate gives Premise that the SQL version would have to build:
 - **The query has the same shape as the rule.** Each `MATCH` line is one part
   of the rule: an edit rests on a version, the fork had one version of that
   function, main now has another.
-- **New kinds of fact need no migration.** `FLAGGED`, `BREAKS`, `WARNED` and
-  `OVERLAPS` were each added as a relationship type, with no change to stored
-  data.
+- **New kinds of fact need no migration.** `FLAGGED`, `BREAKS`, `WARNED`,
+  `OVERLAPS` and `FAILS` were each added as a relationship type, with no
+  change to stored data.
+- **Which tests to run is a path query.** `premise check --tests` picks the
+  tests that reach a changed function through up to four calls with one
+  quantified path pattern over `CALLS`
+  ([Tests in the merged code](#tests-in-the-merged-code)).
 - **An agent can ask its own questions.** `relate serve` puts `get_schema` and
   `read_cypher` on any store over MCP with no code from this repo, and a path
   question an agent writes is a line or two.
@@ -1711,7 +1915,14 @@ not be the session that made the edits.
   version the graph has for it.
 - The store keeps up to 64,000 characters of a function's text, and 8,000 of
   a class or top-level code. A longer function's merge cannot be previewed
-  and is listed as `unknown`.
+  and is listed as `unknown`. A longer class keeps its `class` line and its
+  own `__init__`, which is what a call to the class binds to; a change
+  elsewhere in such a class reads as no change to the class itself, and its
+  methods are tracked on their own.
+- A change in what a function does, with every call still fitting, is found
+  only by `premise check --tests`, and only when a test reaches both sides'
+  changes through calls the recorder resolves. See
+  [Tests in the merged code](#tests-in-the-merged-code).
 - The grading in git's merge looks the called function up at the same file
   and name; a call that the merge points at another function keeps its first
   grading.

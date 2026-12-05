@@ -44,7 +44,7 @@
 .result .tick { width: 44px; height: 44px; margin-left: auto; fill: color-mix(in srgb, var(--good) 22%, transparent); stroke: var(--good); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
 .result .glass { margin-top: 24px; padding: 16px 18px; }
 .result .glass p { font-size: 14.5px; line-height: 1.5; margin-top: 12px; }
-.runs { display: grid; grid-template-columns: repeat(27, minmax(0, 11px)); gap: 3px; }
+.runs { display: grid; grid-template-columns: repeat(30, minmax(0, 11px)); gap: 3px; }
 .runs i { aspect-ratio: 1; }
 .sq { display: inline-block; width: 11px; height: 11px; flex: none; }
 .runs .ok, .sq.ok { background: var(--good); }

@@ -118,51 +118,51 @@ Built on those edits, so broken with them:
 <section class="sec has-glow" id="evidence" aria-labelledby="evidence-h">
   <div class="glow" style="--glow-x: 70%; --glow-y: 30%" aria-hidden="true"></div>
   <div class="wrap">
-    <div class="sec-head rv"><span class="label">Agent test</span><span class="note">Claude Sonnet, 9 real cases, 3 runs each</span></div>
-    <h2 id="evidence-h" class="rv">Without a warning, all 27 runs merged broken code. With&nbsp;Premise, all 27 passed the merge&nbsp;checks.</h2>
-    <p class="lead rv">Agents worked on nine real cases from public repositories, each three times with no notice, three times with Premise's message, and three times with a shorter notice I wrote by hand. The agents had file tools and git. A run could end three ways: the merged code worked, git reported a merge conflict, or git merged without a conflict and the code was broken. The agent told nothing has no reason to look at main, so its 0 of 27 is the no-warning baseline.<sup class="fn"><a href="#fn1" id="fnref1" aria-label="Footnote 1: what this test does not show">1</a></sup></p>
+    <div class="sec-head rv"><span class="label">Agent test</span><span class="note">Claude Sonnet, 9 real cases, 10 runs each</span></div>
+    <h2 id="evidence-h" class="rv">Without a warning, all 90 runs merged broken code. With&nbsp;Premise, 89 of 90 passed the merge&nbsp;checks.</h2>
+    <p class="lead rv">Agents worked on nine real cases from public repositories, each ten times with no notice, ten times with Premise's message, and ten times with a shorter notice I wrote by hand. The agents had file tools and git. A run could end three ways: the merged code worked, git reported a merge conflict, or git merged without a conflict and the code was broken. The agent told nothing has no reason to look at main, so its 0 of 90 is the no-warning baseline.<sup class="fn"><a href="#fn1" id="fnref1" aria-label="Footnote 1: what this test does not show">1</a></sup></p>
 
     <div class="results">
       <article class="result surface rv">
         <div class="grain g-red" data-density=".4" data-alpha=".45" data-ink=".3" data-clump=".3" aria-hidden="true"></div>
         <h3>No warning, the baseline</h3>
-        <p class="big"><span class="n">0</span><span class="of">of 27 passed<br>the merge checks</span></p>
+        <p class="big"><span class="n">0</span><span class="of">of 90 passed<br>the merge checks</span></p>
         <div class="glass">
-          <div class="runs" role="img" aria-label="27 runs broken"><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i></div>
-          <p>All 27 merged without a conflict, and the merged code was broken.</p>
+          <div class="runs" role="img" aria-label="90 runs broken"><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i></div>
+          <p>All 90 merged without a conflict, and the merged code was broken.</p>
         </div>
       </article>
       <article class="result best surface rv">
         <div class="grain g-good" data-density=".4" data-alpha=".45" data-ink=".3" data-clump=".3" aria-hidden="true"></div>
         <h3>Told by <span class="by-premise"><svg class="pm" aria-hidden="true"><use href="#leaf"/></svg>Premise</span></h3>
-        <p class="big"><span class="n">27</span><span class="of">of 27 passed<br>the merge checks</span></p>
+        <p class="big"><span class="n">89</span><span class="of">of 90 passed<br>the merge checks</span></p>
         <div class="glass">
-          <div class="runs" role="img" aria-label="27 runs worked"><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i></div>
-          <p>In all 27 the agent merged main into its branch and changed the code that needed it.</p>
+          <div class="runs" role="img" aria-label="89 runs worked, 1 broken"><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="no"></i></div>
+          <p>In 89 the agent merged main into its branch and changed the code that needed it. In one it changed nothing.</p>
         </div>
       </article>
     </div>
     <p class="key rv" aria-hidden="true"><span><i class="sq ok"></i>merged code works</span><span><i class="sq no"></i>merged without a conflict, broken</span></p>
     <h2 class="second rv">Premise names the exact calls, and the agent took a third fewer turns.</h2>
-    <p class="lead rv">A notice with only the function's name also worked in all 27 runs. Premise's message lists the calls to change, so the agent does not have to search for them.</p>
+    <p class="lead rv">A notice with only the function's name worked in 87 of 90 runs, which is too close to Premise's 89 to tell apart. Premise's message lists the calls to change, so the agent does not have to search for them.</p>
 
     <div class="results">
       <article class="result surface rv">
         <div class="grain g-slate" data-density=".4" data-alpha=".45" data-ink=".3" data-clump=".3" aria-hidden="true"></div>
         <h3>Told only the function's name</h3>
-        <p class="big dec"><span class="n">15.6</span><span class="of">turns a run</span></p>
+        <p class="big dec"><span class="n">15.8</span><span class="of">turns a run</span></p>
         <div class="glass">
           <p class="cmp-bar" aria-hidden="true"><i style="--w:1"></i></p>
-          <p>27 of 27 passed the merge checks. $0.12 a run.</p>
+          <p>87 of 90 passed the merge checks. $0.11 a run.</p>
         </div>
       </article>
       <article class="result best surface rv">
         <div class="grain g-good" data-density=".4" data-alpha=".45" data-ink=".3" data-clump=".3" aria-hidden="true"></div>
         <h3>Told by <span class="by-premise"><svg class="pm" aria-hidden="true"><use href="#leaf"/></svg>Premise</span></h3>
-        <p class="big dec"><span class="n">10.4</span><span class="of">turns a run</span></p>
+        <p class="big dec"><span class="n">10.2</span><span class="of">turns a run</span></p>
         <div class="glass">
-          <p class="cmp-bar mine" aria-hidden="true"><i style="--w:.667"></i></p>
-          <p>27 of 27 passed the merge checks. $0.07 a run, about 40% less.</p>
+          <p class="cmp-bar mine" aria-hidden="true"><i style="--w:.646"></i></p>
+          <p>89 of 90 passed the merge checks. $0.06 a run, about 43% less.</p>
         </div>
       </article>
     </div>
@@ -447,7 +447,7 @@ edits written against the old version:
 <section class="notes" id="notes" aria-label="Footnotes">
   <div class="wrap">
     <ol>
-      <li id="fn1"><b>What the agent test does not show.</b> It does not show that Premise's message makes the merged code work more often than a plain notice: with git, both did in all 27 runs, and the difference measured is turns and cost. The judge checks that calls bind and removed names are gone; in one case (LitServe) it also runs the repository's tests, and in the others it does not check behaviour. Three runs per cell, one model (Claude Sonnet), nine cases (nine of the eleven the check names; the other two need torch and ray to judge). The agents cannot run tests. In an earlier test where the agents could not run git, 19 of 27 runs told by Premise worked, 7 ended in a merge conflict and 1 merged broken. The agent told nothing has no reason to look at main, so its result is the baseline, not a finding. The agent's earlier work is replayed into the graph, not recorded from a live session. <a href="#fnref1" aria-label="Back to the text">↩</a></li>
+      <li id="fn1"><b>What the agent test does not show.</b> It does not show that Premise's message makes the merged code work more often than a plain notice: with git it was 89 of 90 against 87 of 90, which is too close to tell apart, and the difference measured is turns and cost. The judge checks that calls bind and removed names are gone; in one case (LitServe) it also runs the repository's tests, and in the others it does not check behaviour. Ten runs per cell; with a second, smaller model (Claude Haiku) it was 85 of 90 with Premise's message and 77 of 90 with the plain notice, nine cases (nine of the eleven the check names; the other two need torch and ray to judge). The agents cannot run tests. In the same test with agents that could not run git, 63 of 90 runs told by Premise worked, 22 ended in a merge conflict and 5 merged broken; with the plain notice 50 worked, 31 ended in a conflict and 9 merged broken. The agent told nothing has no reason to look at main, so its result is the baseline, not a finding. The agent's earlier work is replayed into the graph, not recorded from a live session. <a href="#fnref1" aria-label="Back to the text">↩</a></li>
       <li id="fn2"><b>What it does not follow.</b> It follows calls through imports and same-file names, and method calls where the code ties the object to a class by name, including methods that class inherits through the bases its <code>class</code> statement names. Values returned from calls, dynamic dispatch and star imports are not followed yet. <a href="docs.html#known-limits">Known limits</a> <a href="#fnref2" aria-label="Back to the text">↩</a></li>
       <li>Relate, Neo4j and their logos are trademarks of Neo4j, Inc., used here only to identify the product. Premise is an independent hackathon entry and is not endorsed by Neo4j.</li>
     </ol>

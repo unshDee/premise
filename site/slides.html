@@ -187,8 +187,13 @@ body.idle { cursor: none; }
 .sqs i { flex: none; width: calc(var(--u) * 1.05); height: 100%; background: var(--c); opacity: 0; transform: scale(.3); }
 .sqs .on i { opacity: 1; transform: none; transition: opacity .3s ease, transform .4s var(--ez); transition-delay: calc(var(--i) * 45ms + .5s); }
 .sqs .t i { width: calc(var(--u) * 1.9 * var(--k, 1)); }
+/* 90 run squares: three rows of 30 */
+.sqs > div:not(.t) { flex-wrap: wrap; height: auto; align-content: start; }
+.sqs > div:not(.t) i { width: calc((100% - var(--u) * .28 * 29) / 30); height: auto; aspect-ratio: 1; }
+.sqs > div:not(.t).on i { transition-delay: calc(var(--i) * 12ms + .5s); }
+.sqs > .t { align-self: center; }
 
-#tie { --x: 50; --y: 40.4; color: var(--fg); font-size: calc(var(--u) * 1.25); }
+#tie { --x: 50; --y: 43; color: var(--fg); font-size: calc(var(--u) * 1.25); }
 #tie.on { opacity: 1; transition-delay: 0s, 0s, 0s, 0s, 0s, 1.2s, 0s; }
 #links { --x: 50; --y: 37.6; display: flex; gap: calc(var(--u) * 1); white-space: nowrap; z-index: 3; pointer-events: none; }
 #links .btn { min-height: calc(var(--u) * 3.4); padding: 0 calc(var(--u) * 1.7); gap: calc(var(--u) * .7); font-size: calc(var(--u) * 1.15); }
@@ -242,7 +247,7 @@ body.idle .ctl { opacity: 0; pointer-events: none; }
     <p class="sig"><code>convert_weights(</code><i class="chip dots">…</i><i class="chip dots">…</i><code>)</code></p>
   </div>
 
-  <p id="lab" class="act cx alts lab"><span data-on="lab1">9 replayed incidents · 27 runs per condition</span><span data-on="lab2">Turns a run</span></p>
+  <p id="lab" class="act cx alts lab"><span data-on="lab1">9 replayed incidents · 90 runs per condition</span><span data-on="lab2">Turns a run</span></p>
 
   <div id="A" class="act tile surface">
     <div class="grain g-blue" aria-hidden="true"></div><div class="grain g-red" aria-hidden="true"></div>
@@ -250,8 +255,8 @@ body.idle .ctl { opacity: 0; pointer-events: none; }
     <div class="fold" data-on="defA"><div><p class="sig"><code>def convert_weights(</code><i class="chip dots">…</i><i class="chip" id="Ap">input_dtype</i><i class="chip dots">…</i><code>)</code></p></div></div>
     <div class="fold" data-on="files"><div><p class="file">kernels.py</p></div></div>
     <div class="fold" data-on="a1 a2"><div>
-      <div class="alts"><p class="big" data-on="a1"><span>0</span><small>of 27 passed</small></p><p class="big" data-on="a2"><span data-count="15.6">15.6</span><small>turns</small></p></div>
-      <div class="glass sqs"><div data-on="a1" data-n="27" style="--c:var(--bad)"></div><div class="t" data-on="a2" data-n="15.6" style="--c:var(--fg)"></div></div>
+      <div class="alts"><p class="big" data-on="a1"><span>0</span><small>of 90 passed</small></p><p class="big" data-on="a2"><span data-count="15.8">15.8</span><small>turns</small></p></div>
+      <div class="glass sqs"><div data-on="a1" data-n="90" style="--c:var(--bad)"></div><div class="t" data-on="a2" data-n="15.8" style="--c:var(--fg)"></div></div>
     </div></div>
   </div>
   <div id="B" class="act tile surface">
@@ -260,8 +265,8 @@ body.idle .ctl { opacity: 0; pointer-events: none; }
     <div class="fold" data-on="callB"><div><p class="sig"><code>convert_weights(</code><i class="chip dots">…</i><i class="chip" id="Ba">input_dtype="bf16"</i><code>)</code></p></div></div>
     <div class="fold" data-on="files"><div><p class="file">cpu.py</p></div></div>
     <div class="fold" data-on="b1 b2 a2"><div>
-      <div class="alts"><p class="big" data-on="b1"><span data-count="27">27</span><small>of 27 passed</small></p><p class="big" data-on="b2"><span data-count="10.4">10.4</span><small>turns</small></p></div>
-      <div class="glass sqs"><div data-on="b1" data-n="27" style="--c:var(--good)"></div><div class="t" data-on="b2" data-n="10.4" style="--c:var(--good)"></div></div>
+      <div class="alts"><p class="big" data-on="b1"><span data-count="89">89</span><small>of 90 passed</small></p><p class="big" data-on="b2"><span data-count="10.2">10.2</span><small>turns</small></p></div>
+      <div class="glass sqs"><div data-on="b1" data-n="90" data-bad="1" style="--c:var(--good)"></div><div class="t" data-on="b2" data-n="10.2" style="--c:var(--good)"></div></div>
     </div></div>
   </div>
 
@@ -313,7 +318,7 @@ body.idle .ctl { opacity: 0; pointer-events: none; }
   </div>
 
   <iframe id="live" class="act" title="The examples page, live" data-src="graph.html#demo"></iframe>
-  <p id="tie" class="act cx lab" data-on="a2">Both warnings passed the merge checks in 27/27 runs</p>
+  <p id="tie" class="act cx lab" data-on="a2">Passed the merge checks: 87 of 90 with the name only, 89 of 90 with Premise</p>
   <p id="links" class="act cx" data-on="links"><a class="btn" href="graph.html#demo">This example</a><a class="btn ghost" href="graph.html">All examples</a><a class="btn ghost" href="docs.html">Docs</a><a class="btn ghost" href="https://github.com/unshDee/premise"><svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg>GitHub</a></p>
   <p id="home" class="act cx" data-on="links" aria-live="off"></p>
 
@@ -332,8 +337,8 @@ body.idle .ctl { opacity: 0; pointer-events: none; }
     <p><span data-p="live" data-live="graph" data-note="This is that graph, live, at the step where the check runs. (The slides open step 8 and frame the drawing. No mouse needed.)">This is that graph, live, at the step where the check runs. </span><span data-live="rows" data-note="Relate, compiled to WebAssembly, runs the query here in the page: the same three rows. (The slides scroll to the query and its rows.)">Relate runs the query here in the page: the same three rows.</span></p>
     <p><span data-p="tell" data-do="! +ag +br +callB +hot +m1">So before the merge, Premise tells agent B </span><span data-do="+m2">what changed </span><span data-do="+m3">and which calls to fix.</span></p>
     <p><span data-do="-hot +fixB +fixed +s2">B fixes the three calls. </span><span data-p="merged" data-do="! +ag +br +callB +fixB +files +merged +cutF +noconf +ok +s3">Now the merge works.</span></p>
-    <p><span data-p="res" data-do="! +lab1 +h1">Does it help? I replayed 9 real incidents with real agents, 27 runs per condition.</span></p>
-    <p><span data-do="+a1">With no warning, 0 of 27 passed. </span><span data-do="+b1">Told by Premise, all 27.</span></p>
+    <p><span data-p="res" data-do="! +lab1 +h1">Does it help? I replayed 9 real incidents with real agents, 90 runs per condition.</span></p>
+    <p><span data-do="+a1">With no warning, 0 of 90 passed. </span><span data-do="+b1">Told by Premise, 89 of 90.</span></p>
     <p><span data-do="! +lab2 +h2 +a2">Both warnings work. Told only the function's name, the agent has to search. </span><span data-do="+b2">Premise names the exact calls: a third fewer turns.</span></p>
     <p class="c"><span data-p="end" data-do="!">Every edit rests on a premise. Built on Relate.</span><span data-do="+links" data-note="Say nothing. This is for people who open the page themselves: the buttons, and the homepage opens after 15 seconds."></span></p>
   </div>
@@ -373,7 +378,7 @@ body.idle .ctl { opacity: 0; pointer-events: none; }
   // One square for every run, or for every turn (the last one cut to the fraction).
   document.querySelectorAll('.sqs [data-n]').forEach(function (d) {
     var n = parseFloat(d.dataset.n);
-    for (var i = 0; i < Math.ceil(n); i++) { var q = document.createElement('i'); q.style.setProperty('--i', i); if (i + 1 > n) q.style.setProperty('--k', (n - i).toFixed(2)); d.appendChild(q); }
+    for (var i = 0; i < Math.ceil(n); i++) { var q = document.createElement('i'); q.style.setProperty('--i', i); if (i + 1 > n) q.style.setProperty('--k', (n - i).toFixed(2)); if (i >= n - (d.dataset.bad || 0)) q.style.background = 'var(--bad)'; d.appendChild(q); }
   });
   // Each word of a phrase is its own piece, so a phrase comes in word by word.
   beats.forEach(function (sp) {
