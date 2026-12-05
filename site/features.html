@@ -70,6 +70,22 @@
 .wp pre { font-size: 12px; overflow-x: auto; margin: 0 0 12px; } .wp p { margin: 0 0 8px; }
 .wp p.verdict { font: 600 20px var(--head); color: var(--good); }
 @media (max-width: 860px) { .wp { grid-template-columns: 1fr; } .wp > div + div { border-left: 0; border-top: 1px solid var(--hair); } }
+/* what the agent is told, laid out: sentence, the function before and after, the files and functions, what to do */
+.tm { margin-top: 14px; color: var(--fg-glass); font-size: 14px; line-height: 1.5; }
+.tm p, .tm dl, .tm dd { margin: 0; } .tm code { background: none; border: 0; padding: 0; font-size: .92em; }
+.tm .sum { font: 600 clamp(17px, 1.7vw, 21px)/1.3 var(--head); color: var(--fg); } .tm .sub { margin-top: 6px; }
+.tm .ran { margin-bottom: 12px; color: var(--fg-3); } .tm .sum code { font-weight: 500; }
+.tm .box { margin-top: 16px; border: 1px solid var(--hair); border-radius: 10px; }
+.tm .box > * { padding: 12px 14px; } .tm .box > * + * { border-top: 1px solid var(--hair); }
+.tm .what { color: var(--fg); } .tm .fail code { margin-right: 10px; overflow-wrap: anywhere; }
+.tm .sig { display: grid; grid-template-columns: max-content 1fr; gap: 8px 18px; }
+.tm dt, .tm .h { color: var(--fg-3); font-size: 12.5px; } .tm dd { min-width: 0; overflow-wrap: anywhere; color: var(--fg); } .tm dd code { font-size: 12.5px; }
+.tm mark { background: none; color: var(--bad); text-decoration: line-through; }
+.tm .rows { list-style: none; margin: 6px 0 0; padding: 0; font: 12.5px var(--mono); } .tm .h + .rows { margin-top: 6px; } .tm div > .rows:first-child { margin-top: 0; }
+.tm .rows li { display: flex; flex-wrap: wrap; gap: 0 16px; padding: 3px 0; } .tm .rows .f { color: var(--fg); min-width: 11em; } .tm .rows .fn { color: var(--fg-3); overflow-wrap: anywhere; }
+.tm pre { margin-top: 8px; font-size: 13px; overflow-x: auto; }
+.tm .fix { margin-top: 16px; color: var(--fg); }
+@media (max-width: 600px) { .tm .sig { grid-template-columns: 1fr; gap: 2px; } .tm .sig dd { margin-bottom: 8px; } .tm .rows .f { min-width: 0; } }
 </style>
 </head>
 <body data-ambient>
@@ -168,21 +184,19 @@
       <div class="grain g-teal" aria-hidden="true"></div>
       <div class="msg glass">
         <p class="label">Message to agent b at the end of its turn (demo step 3, frame left out)</p>
-        <pre class="bare" data-lang="text">Premise: 3 edits on branch b rest on code that has since changed on main.
-Git merges the two branches without a conflict, so no other check reports this.
-
-kernels.py#convert_weights on main no longer takes `input_dtype`
-  when the edits were written: <span class="del">def convert_weights(backend, weights, scale, input_dtype, group_size=GROUP_SIZE):</span>
-  on main now:                 <span class="add">def convert_weights(backend, weights, scale, group_size=GROUP_SIZE):</span>
-  edits written against the old version:
-    cpu.py (serve_on_cpu)
-    width_log.py (log_width)
-    test_cpu.py (test_cpu_conversion_keeps_every_weight)
-
-Code on this branch that calls the edits above, and so depends on the old version too:
-    warmup.py (warm_up, through log_width)
-
-The code listed above will be wrong once b merges into main. Bringing main into b (git merge main) and then updating those call sites resolves it.</pre>
+        <div class="tm">
+          <p class="sum">Premise: 3 edits on branch b rest on code that has since changed on main.</p>
+          <p class="sub">Git merges the two branches without a conflict, so no other check reports this.</p>
+          <div class="box">
+            <p class="what"><code>kernels.py#convert_weights</code> on main no longer takes <code>input_dtype</code></p>
+            <dl class="sig"><dt>when the edits were written</dt><dd><code data-lang="python">def convert_weights(backend, weights, scale, <mark>input_dtype, </mark>group_size=GROUP_SIZE):</code></dd><dt>on main now</dt><dd><code data-lang="python">def convert_weights(backend, weights, scale, group_size=GROUP_SIZE):</code></dd></dl>
+            <div><p class="h">edits written against the old version</p><ul class="rows"><li><span class="f">cpu.py</span><span class="fn">serve_on_cpu</span></li><li><span class="f">width_log.py</span><span class="fn">log_width</span></li><li><span class="f">test_cpu.py</span><span class="fn">test_cpu_conversion_keeps_every_weight</span></li></ul></div>
+          </div>
+          <div class="box">
+            <div><p class="h">Code on this branch that calls the edits above, and so depends on the old version too</p><ul class="rows"><li><span class="f">warmup.py</span><span class="fn">warm_up, through log_width</span></li></ul></div>
+          </div>
+          <p class="fix">The code listed above will be wrong once b merges into main. Bringing main into b (<code>git merge main</code>) and then updating those call sites resolves it.</p>
+        </div>
       </div>
     </div>
     <figure class="result-shot surface rv">
@@ -220,18 +234,16 @@ The code listed above will be wrong once b merges into main. Bringing main into 
       <div class="grain g-purple" aria-hidden="true"></div>
       <div class="msg glass">
         <p class="label">Message to agent a when b's branch is merged first (demo step 5, frame left out)</p>
-        <pre class="bare" data-lang="text">Premise: 1 function changed on branch a is called the old way by code that has since been merged into main.
-Git merges the two branches without a conflict, so no other check reports this.
-
-kernels.py#convert_weights on a no longer takes `input_dtype`
-  on main, as its callers were written: <span class="del">def convert_weights(backend, weights, scale, input_dtype, group_size=GROUP_SIZE):</span>
-  on a now: <span class="add">def convert_weights(backend, weights, scale, group_size=GROUP_SIZE):</span>
-  callers on main written against the old version:
-    cpu.py (serve_on_cpu)
-    test_cpu.py (test_cpu_conversion_keeps_every_weight)
-    width_log.py (log_width)
-
-The callers listed above will be wrong once a merges into main. Bringing main into a (git merge main) and then updating those callers, or keeping the old way of calling it working, resolves it.</pre>
+        <div class="tm">
+          <p class="sum">Premise: 1 function changed on branch a is called the old way by code that has since been merged into main.</p>
+          <p class="sub">Git merges the two branches without a conflict, so no other check reports this.</p>
+          <div class="box">
+            <p class="what"><code>kernels.py#convert_weights</code> on a no longer takes <code>input_dtype</code></p>
+            <dl class="sig"><dt>on main, as its callers were written</dt><dd><code data-lang="python">def convert_weights(backend, weights, scale, <mark>input_dtype, </mark>group_size=GROUP_SIZE):</code></dd><dt>on a now</dt><dd><code data-lang="python">def convert_weights(backend, weights, scale, group_size=GROUP_SIZE):</code></dd></dl>
+            <div><p class="h">callers on main written against the old version</p><ul class="rows"><li><span class="f">cpu.py</span><span class="fn">serve_on_cpu</span></li><li><span class="f">test_cpu.py</span><span class="fn">test_cpu_conversion_keeps_every_weight</span></li><li><span class="f">width_log.py</span><span class="fn">log_width</span></li></ul></div>
+          </div>
+          <p class="fix">The callers listed above will be wrong once a merges into main. Bringing main into a (<code>git merge main</code>) and then updating those callers, or keeping the old way of calling it working, resolves it.</p>
+        </div>
       </div>
     </div>
     <p class="small limits uses rv"><span class="label">Limits</span>It reports only while the base still holds the function as it was at the fork. Callers are told to the author only; whoever merged them into the base is not told.</p>
@@ -270,17 +282,19 @@ The callers listed above will be wrong once a merges into main. Bringing main in
       <div class="grain g-blue" aria-hidden="true"></div>
       <div class="msg glass">
         <p class="label">Message to the agent, printed by <code>uv run python -m premise.tests</code></p>
-        <pre class="bare" data-lang="text">Premise: 2 tests pass on task and on main, and fail in the code git produces by merging them. Every call fits; what a function does changed.
-
-<span class="del">tests/test_cart.py::test_receipt: AssertionError: assert '350.00' == ...</span>
-  reaches shop/cart.py#receipt, changed on task
-  reaches shop/price.py#total, changed on main, through receipt
-
-<span class="del">tests/test_suite.py::TestSuite::test_suite_receipt: AssertionError</span>
-  reaches shop/cart.py#receipt, changed on task
-  reaches shop/price.py#total, changed on main, through receipt
-
-Bringing main into task (git merge main) and then making the code listed above agree resolves it.</pre>
+        <div class="tm">
+          <p class="sum">Premise: 2 tests pass on task and on main, and fail in the code git produces by merging them.</p>
+          <p class="sub">Every call fits; what a function does changed.</p>
+          <div class="box">
+            <p class="what fail"><code>tests/test_cart.py::test_receipt</code> <span class="del">AssertionError: assert '350.00' == ...</span></p>
+            <div><ul class="rows"><li><span class="f">reaches shop/cart.py#receipt</span><span class="fn">changed on task</span></li><li><span class="f">reaches shop/price.py#total</span><span class="fn">changed on main, through receipt</span></li></ul></div>
+          </div>
+          <div class="box">
+            <p class="what fail"><code>tests/test_suite.py::TestSuite::test_suite_receipt</code> <span class="del">AssertionError</span></p>
+            <div><ul class="rows"><li><span class="f">reaches shop/cart.py#receipt</span><span class="fn">changed on task</span></li><li><span class="f">reaches shop/price.py#total</span><span class="fn">changed on main, through receipt</span></li></ul></div>
+          </div>
+          <p class="fix">Bringing main into task (<code>git merge main</code>) and then making the code listed above agree resolves it.</p>
+        </div>
       </div>
     </div>
     <div class="table-wrap rv">
@@ -310,28 +324,32 @@ Bringing main into task (git merge main) and then making the code listed above a
       <div class="grain g-rust" aria-hidden="true"></div>
       <div class="msg glass">
         <p class="label">Message to agent a right after its edit (demo step 1, frame left out)</p>
-        <pre class="bare" data-lang="text">Premise: this edit changed kernels.py#convert_weights. Recorded edits on 1 other branch, not merged yet, call the version it replaced.
-  when those edits were written: <span class="del">def convert_weights(backend, weights, scale, input_dtype, group_size=GROUP_SIZE):</span>
-  after this edit:               <span class="add">def convert_weights(backend, weights, scale, group_size=GROUP_SIZE):</span>
-  convert_weights() no longer takes `input_dtype`
-  on branch b:
-    cpu.py (serve_on_cpu)
-    test_cpu.py (test_cpu_conversion_keeps_every_weight)
-    width_log.py (log_width)
-
-These callers will not work with the new version once their branches and this one meet. Keep the old way of calling it working, or go ahead knowing they will need updating.</pre>
+        <div class="tm">
+          <p class="sum">Premise: this edit changed <code>kernels.py#convert_weights</code>. Recorded edits on 1 other branch, not merged yet, call the version it replaced.</p>
+          <div class="box">
+            <dl class="sig"><dt>when those edits were written</dt><dd><code data-lang="python">def convert_weights(backend, weights, scale, <mark>input_dtype, </mark>group_size=GROUP_SIZE):</code></dd><dt>after this edit</dt><dd><code data-lang="python">def convert_weights(backend, weights, scale, group_size=GROUP_SIZE):</code></dd></dl>
+            <p class="what"><code>convert_weights()</code> no longer takes <code>input_dtype</code></p>
+            <div><p class="h">on branch b</p><ul class="rows"><li><span class="f">cpu.py</span><span class="fn">serve_on_cpu</span></li><li><span class="f">test_cpu.py</span><span class="fn">test_cpu_conversion_keeps_every_weight</span></li><li><span class="f">width_log.py</span><span class="fn">log_width</span></li></ul></div>
+          </div>
+          <p class="fix">These callers will not work with the new version once their branches and this one meet. Keep the old way of calling it working, or go ahead knowing they will need updating.</p>
+        </div>
       </div>
       <div class="msg glass">
         <p class="label">When both branches changed the same function (docs, a <code>bench/checks.py</code> scenario)</p>
-        <pre class="bare" data-lang="text">Premise: branch b has also changed plan() in plan.py since you both started from the same version.
-Git would merge the two changes without a conflict. The merged function, which neither branch has run:
-    def plan(blocks):
-        free = blocks - 3
-        reserve = 1
-        pad = 0
-        left = free - reserve
-        return max(left, 0)
-Check that your change still makes sense in that combined function.</pre>
+        <div class="tm">
+          <p class="sum">Premise: branch b has also changed <code>plan()</code> in <code>plan.py</code> since you both started from the same version.</p>
+          <p class="sub">Git would merge the two changes without a conflict.</p>
+          <div class="box">
+            <p class="h">The merged function, which neither branch has run</p>
+            <pre class="bare" data-lang="python">def plan(blocks):
+    free = blocks - 3
+    reserve = 1
+    pad = 0
+    left = free - reserve
+    return max(left, 0)</pre>
+          </div>
+          <p class="fix">Check that your change still makes sense in that combined function.</p>
+        </div>
       </div>
     </div>
     <p class="small limits uses rv"><span class="label">Limits</span>In agy, the <code>PostToolUse</code> hook cannot return context, so agy agents are not warned. The agent on the other branch is not told at that moment. Callers recorded after the edit are reported by the end-of-turn check once one branch is merged. The same-function notice is a text merge of one function, the way git merges it, not a check that the combined code works.</p>
@@ -379,13 +397,18 @@ jobs:
       <div class="grain g-plum" aria-hidden="true"></div>
       <div class="msg glass">
         <p class="label">From the docs</p>
-        <pre class="bare" data-lang="text">$ uv run premise blame test_cpu.py:6
-test_cpu.py:6  test_cpu_conversion_keeps_every_weight()  lines 4-6
-  written by Write sess-b_05 · 2026-11-17 23:57 · branch b · session sess-b
-  asked: “Serve 8-bit weights on the CPU path and log the width each layer is served at.”
-  rests on:
-    kernels.py  convert_weights()  changed on main since: <span class="del">no longer takes `input_dtype` (broken)</span>
-  ✗ premise check flagged this: this edit rests on code that changed. Run `premise check` for what is still open.</pre>
+        <div class="tm">
+          <p class="ran"><code>$ uv run premise blame test_cpu.py:6</code></p>
+          <p class="sum"><code>test_cpu.py:6</code> <code>test_cpu_conversion_keeps_every_weight()</code> lines 4-6</p>
+          <div class="box">
+            <dl class="sig">
+              <dt>written by</dt><dd>Write sess-b_05 · 2026-11-17 23:57 · branch b · session sess-b</dd>
+              <dt>asked</dt><dd class="q">“Serve 8-bit weights on the CPU path and log the width each layer is served at.”</dd>
+              <dt>rests on</dt><dd>kernels.py convert_weights() changed on main since: <span class="del">no longer takes `input_dtype` (broken)</span></dd>
+            </dl>
+          </div>
+          <p class="fix"><span class="del">✗</span> premise check flagged this: this edit rests on code that changed. Run <code>premise check</code> for what is still open.</p>
+        </div>
       </div>
     </div>
     <p class="small limits uses rv"><span class="label">Limits</span>The match is exact. If the code was changed by hand, by an unrecorded tool, or before recording started, blame says "no recorded edit wrote this version". The unit is the whole function, class, top-level code or file, not a single line inside it.</p>
@@ -472,13 +495,14 @@ NEO4J_USERNAME=team NEO4J_PASSWORD=secret uv run premise team http://127.0.0.1:7
       </div>
       <div class="msg glass">
         <p class="label">On the machine of the agent that wrote two callers (docs)</p>
-        <pre class="bare" data-lang="text">Premise: branch a changed kernels.py#convert_weights. Recorded edits on 1 other branch, not merged yet, call the version it replaced.
-  when those edits were written: <span class="del">def convert_weights(backend, weights, scale, input_dtype, group_size=GROUP_SIZE):</span>
-  on branch a now:               <span class="add">def convert_weights(backend, weights, scale, group_size=GROUP_SIZE):</span>
-  convert_weights() no longer takes `input_dtype`
-  on branch b (this branch):
-    cpu.py (serve_on_cpu)
-    width_log.py (log_width)</pre>
+        <div class="tm">
+          <p class="sum">Premise: branch a changed <code>kernels.py#convert_weights</code>. Recorded edits on 1 other branch, not merged yet, call the version it replaced.</p>
+          <div class="box">
+            <dl class="sig"><dt>when those edits were written</dt><dd><code data-lang="python">def convert_weights(backend, weights, scale, <mark>input_dtype, </mark>group_size=GROUP_SIZE):</code></dd><dt>on branch a now</dt><dd><code data-lang="python">def convert_weights(backend, weights, scale, group_size=GROUP_SIZE):</code></dd></dl>
+            <p class="what"><code>convert_weights()</code> no longer takes <code>input_dtype</code></p>
+            <div><p class="h">on branch b (this branch)</p><ul class="rows"><li><span class="f">cpu.py</span><span class="fn">serve_on_cpu</span></li><li><span class="f">width_log.py</span><span class="fn">log_width</span></li></ul></div>
+          </div>
+        </div>
       </div>
     </div>
     <p class="small limits rv">In a run with two real agent sessions on two separate clones (<code>bench/live_team.py</code>), with nothing merged and neither branch fetched, both agents were told at the end of their turn.</p>
