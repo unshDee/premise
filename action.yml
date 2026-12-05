@@ -7,6 +7,12 @@ inputs:
   strict:
     description: Also fail when only a function's body changed
     default: "false"
+  tests:
+    description: >-
+      A pytest command, such as "uv run pytest". The tests the graph says reach both the base's
+      changes and the pull request's are run in the code git's merge produces, and one that fails
+      only there fails the check. Empty: no test is run.
+    default: ""
   comment:
     description: >-
       Post the report as a comment on the pull request when the check fails.
@@ -25,6 +31,7 @@ runs:
       shell: bash
       env:
         STRICT: ${{ inputs.strict }}
+        PREMISE_TESTS: ${{ inputs.tests }}
       run: |
         # The caller checks out the pull request's head with full history (see the docs).
         git fetch --quiet origin "$GITHUB_BASE_REF"

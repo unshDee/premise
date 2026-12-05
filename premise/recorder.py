@@ -201,8 +201,18 @@ def parse(src, suffix, rel):
                 body = d.child_by_field_name("body")
                 # Signature = decorators + header, whitespace-insensitive.
                 header = b" ".join(src[c.start_byte:body.start_byte].split())
+                kept = c.text
+                if d.type == "class_definition" and len(kept) > TEXT_CAP:
+                    # A class too long to keep whole keeps its header and its own __init__: that is what a
+                    # call to the class binds to (contract.of). ponytail: the rest of the body is not kept,
+                    # so a change elsewhere in such a class reads as no change to the class itself; its
+                    # methods are symbols of their own.
+                    init = next((m for m in body.children for f in [m.child_by_field_name("definition") or m]
+                                 if f.type == "function_definition" and text(f.child_by_field_name("name")) == "__init__"), None)
+                    if init is not None:
+                        kept = src[c.start_byte:body.start_byte].rstrip() + b"\n" + src[src.rfind(b"\n", 0, init.start_byte) + 1:init.end_byte]
                 e = entry(name, c.start_point[0] + 1, c.end_point[0] + 1, sha(c.text),
-                          sha(header), "symbol", scan(c, set(), imports["binds"].setdefault(name, {})), c.text,
+                          sha(header), "symbol", scan(c, set(), imports["binds"].setdefault(name, {})), kept,
                           FUNCTION_CAP if d.type == "function_definition" else TEXT_CAP)
                 out.append(e)
                 walk(body, name + ".")
@@ -428,13 +438,16 @@ def tell(root, branch, p, decision="block", since=0):
         return False
     try:
         from . import check, report
-        result = check.check(root, branch, base, tell=True)
+        # PREMISE_TESTS: a pytest command; tests that reach both sides' changes are run in git's merged code.
+        result = check.check(root, branch, base, tell=True, tests=os.environ.get("PREMISE_TESTS"))
+        failed = (result["tests"] or {}).get("untold", [])
         # A caller this turn already heard about from warn(), right after the edit, is not said twice.
         said = {(r["symbol"], r["caller"]) for r in check.read(root, check.WARNED_THIS_TURN, {
             "sid": p.get("session_id"), "since": since})} if result["untold_breaks"] else set()
         breaks = [f for f in result["untold_breaks"] if (f["symbol"], f["ckey"]) not in said]
         both = result["untold_overlaps"]  # another branch changed a function this one changed, since this one's edit
-        reason = report.agent_message(result, result["untold"], breaks, both) if result["untold"] or breaks or both else ""
+        reason = report.agent_message(result, result["untold"], breaks, both, failed) \
+            if result["untold"] or breaks or both or failed else ""
         if os.environ.get("PREMISE_TEAM"):  # the graph every machine pushes to; see team.py
             try:
                 from . import team

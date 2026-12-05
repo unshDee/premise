@@ -18,6 +18,10 @@ def _tree(text):
     try:
         return ast.parse(textwrap.dedent(text))
     except (SyntaxError, ValueError, RecursionError):
+        pass
+    try:  # a method with a line at column 0 (inside a string) cannot be dedented: parse it where it is
+        return ast.Module(ast.parse("if 1:\n" + text).body[0].body, []) if text[:1] in (" ", "\t") else None
+    except (SyntaxError, ValueError, RecursionError):
         return None
 
 
@@ -77,11 +81,15 @@ def header(text):
 
 def of(text):
     """Contract of the function whose source is `text`, or None if it is not
-    one parseable function (a class, a module body, a truncated span).
+    one parseable function (a module body, a truncated span). A class with an
+    `__init__` of its own has that method's contract, since calling the class
+    calls it; `shape` is still the whole class. A class without one: None.
     ponytail: explicit returns only; falling off the end is not counted as
     returning None, and a raise caught inside the same function still counts."""
     tree = _tree(text)
-    fn = tree.body[0] if tree and tree.body else None
+    top = fn = tree.body[0] if tree and tree.body else None
+    if isinstance(fn, ast.ClassDef):
+        fn = next((n for n in fn.body if isinstance(n, ast.FunctionDef) and n.name == "__init__"), None)
     if not isinstance(fn, (ast.FunctionDef, ast.AsyncFunctionDef)):
         return None
     returns, raises, gen = set(), set(), False
@@ -125,14 +133,15 @@ def of(text):
     defaults = dict(zip(pos[len(pos) - len(a.defaults):], map(ast.unparse, a.defaults)))
     defaults.update({p.arg: ast.unparse(d) for p, d in zip(a.kwonlyargs, a.kw_defaults) if d})
     bound = pos[:1] == ["self"]
+    first = pos[0] if pos[:1] in (["self"], ["cls"]) and top is fn else None  # see _for()
     if pos[:1] in (["self"], ["cls"]):
         pos = pos[1:]
     return {"returns": sorted(returns), "raises": sorted(raises), "defaults": defaults,
             "params": pos, "kwonly": [p.arg for p in a.kwonlyargs],
             "vararg": bool(a.vararg), "kwarg": bool(a.kwarg), "generator": gen,
-            "passes": passes, "unpacks": unpacks, "self": bound,
+            "passes": passes, "unpacks": unpacks, "self": bound, "first": first,
             "reads": _reads(own, params | ({"self"} if bound else set())),
-            "shape": ast.dump(fn), "own": own}
+            "shape": ast.dump(top), "own": own}
 
 
 def _reads(own, params):
@@ -262,7 +271,15 @@ def returned(old, new):
 
 
 def _calls(tree, leaf):
-    return [n for n in ast.walk(tree) if isinstance(n, ast.Call) and _leaf(n.func) == leaf]
+    """Calls to `leaf`: a name, or a tuple of names (the function's own and what a caller's file imports it as)."""
+    names = (leaf,) if isinstance(leaf, str) else leaf
+    return [n for n in ast.walk(tree) if isinstance(n, ast.Call) and _leaf(n.func) in names]
+
+
+def _for(call, c):
+    """Contract `c` as this call binds to it. A first parameter named `self` or `cls` is left out of
+    a contract, as for a method; a call by bare name (`f(x)`) is to a plain function, which takes it."""
+    return {**c, "params": [c["first"], *c["params"]]} if c.get("first") and isinstance(call.func, ast.Name) else c
 
 
 def calls(text, leaf):
@@ -273,6 +290,7 @@ def calls(text, leaf):
 
 def fits(call, c):
     """Does this call still bind to the parameters in contract `c`?"""
+    c = _for(call, c)
     if any(isinstance(a, ast.Starred) for a in call.args) or any(k.arg is None for k in call.keywords):
         return True  # *args / **kwargs at the call site: cannot tell
     given = {k.arg for k in call.keywords}
@@ -290,7 +308,7 @@ def shifted(call, old, new):
     rename in place is not a shift."""
     if any(isinstance(a, ast.Starred) for a in call.args):
         return False  # cannot tell which positions it fills
-    o, w = old["params"], new["params"]
+    o, w = _for(call, old)["params"], _for(call, new)["params"]
     return any(a != b and (a in w or b in o) for a, b in list(zip(o, w))[:len(call.args)])
 
 
@@ -513,12 +531,12 @@ def uses(tree, leaf, ch, defs=None):
     return deref and ch["name"] == "None" and ch["change"] == "added"
 
 
-def verdict(old_text, new_text, callers, leaf, helpers=(), written=None):
+def verdict(old_text, new_text, callers, leaf, helpers=(), written=None, plain=False):
     """(verdict, changes) for a callee that went from old_text to new_text
     (None = removed) under code in `callers` (source texts) that calls `leaf`.
     `helpers` are source texts of functions in the callers' files that they
     call (a test's helper that builds a stub object or fills a queue); they are
-    read only for that.
+    read only for that. `plain`: the callee is a module-level function.
     `written`: when `callers` is code git's merge produced, the callers as they
     were written against old_text. A call in `callers` that is not one of
     theirs came in from the side that changed the function, written against
@@ -534,11 +552,14 @@ def verdict(old_text, new_text, callers, leaf, helpers=(), written=None):
     unknown            not one parseable function on both sides
     None               only formatting or comments changed
     """
+    name = leaf if isinstance(leaf, str) else leaf[0]
     if new_text is None:
-        return "broken", [{"part": "removed", "name": leaf, "change": "removed", "text": "was removed"}]
+        return "broken", [{"part": "removed", "name": name, "change": "removed", "text": "was removed"}]
     old, new = of(old_text), of(new_text)
     if not old or not new:
         return "unknown", []
+    if plain:  # a module-level function: a first parameter named `self` or `cls` is an ordinary one (see _for)
+        old, new = ({**c, "params": [c["first"], *c["params"]], "first": None} if c["first"] else c for c in (old, new))
     if old["shape"] == new["shape"]:
         return None, []
     trees = [t for t in map(_tree, callers) if t]
@@ -548,7 +569,7 @@ def verdict(old_text, new_text, callers, leaf, helpers=(), written=None):
         was, now = set(old["params"] + old["kwonly"]), set(new["params"] + new["kwonly"])
         text = "; ".join([f"no longer takes `{p}`" for p in sorted(was - now)]
                          + [f"now requires `{p}`" for p in sorted(now - was) if p not in new["defaults"]])
-        return "broken", [{"part": "params", "name": leaf, "change": "changed",
+        return "broken", [{"part": "params", "name": name, "change": "changed",
                            "text": text or "takes its arguments differently"}]
     changes = diff(old, new)
     found = [n for t in trees + [t for t in map(_tree, helpers) if t] for n in ast.walk(t)
@@ -684,6 +705,9 @@ def demo():
     assert verdict(was, now, ["def t(job):\n    job.run(SimpleNamespace(a=1))\n"], "run")[0] == "changed"
     assert verdict(was, now, ["def t(job):\n    job.run(cfg=SimpleNamespace(a=1, b=2))\n"], "run")[0] == "touched"
     assert verdict("class A:\n    pass\n", "class A:\n    x = 1\n", [], "A")[0] == "unknown"
+    # a module-level function whose first parameter is named `cls`, called through its module
+    o, n, g = "def f(cls, x):\n    return x\n", "def f(cls):\n    return 1\n", ["def g():\n    return m.f(C, 1)\n"]
+    assert verdict(o, n, g, "f", plain=True)[0] == "broken" and verdict(o, n, g, "f")[0] != "broken"
     assert header("@cache\nasync def f(\n    a,  # first\n    b=(1, 2),\n) -> int:\n    return a\n") == "async def f(a, b=(1, 2)) -> int:"
     print("contract checks passed")
 

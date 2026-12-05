@@ -238,20 +238,29 @@ def snapshot(conn, name, commit, show, paths):
     conn.execute(SNAPSHOT, {"name": name, "syms": syms})
 
 
-def grade(severity, symbol, old, new, texts, helpers=()):
+def aliases(src, leaf):
+    """Other names the file with content `src` (bytes or None) imports `leaf` under: `from m import leaf as x`."""
+    return tuple(sorted(local for local, (_, name, _) in recorder.parse(src, ".py", "")[1]["from"].items()
+                        if name == leaf and local != leaf))
+
+
+def grade(severity, symbol, old, new, texts, helpers=(), also=()):
     """(verdict, [what changed]) for `symbol` going from source `old` to `new`
     under callers with source `texts`, which call the functions with source
-    `helpers`; see contract.verdict."""
+    `helpers`; see contract.verdict. `also`: other names the callers' file
+    imports the function under (aliases())."""
     if severity in ("removed", "file"):
         return "broken", []
-    leaf = symbol.rsplit("#", 1)[-1].rsplit(".", 1)[-1]
-    v, changes = contract.verdict(old or "", new, texts, leaf, helpers)
+    leaf = (symbol.rsplit("#", 1)[-1].rsplit(".", 1)[-1], *also)
+    plain = "." not in symbol.rsplit("#", 1)[-1]
+    v, changes = contract.verdict(old or "", new, texts, leaf, helpers, plain=plain)
     if v == "unknown" and new:  # a span too long to store whole: the header still says how it is called
-        stub = [contract.header(t) + "\n    pass\n" for t in (old or "", new)]
-        if contract.verdict(*stub, texts, leaf)[0] == "broken":
-            v, changes = contract.verdict(*stub, texts, leaf)
-    if v == "unknown":  # a class, or a header that does not parse: fall back to the header comparison
-        v = "broken" if severity == "signature" else "touched"
+        stub = [contract.header(t) + "\n    pass\n" for t in (old or "", new)]  # (a class's stub has no __init__: still unknown)
+        if contract.verdict(*stub, texts, leaf, plain=plain)[0] == "broken":
+            v, changes = contract.verdict(*stub, texts, leaf, plain=plain)
+    if v == "unknown":  # a class without __init__, a cut span, a header that does not parse: go by the header,
+        # but only for a caller: an edit that only replaced the old version itself (no `texts`) calls nothing
+        v = "broken" if severity == "signature" and texts else "touched"
     return v, [c["text"] for c in changes]
 
 
@@ -309,9 +318,9 @@ def regrade(show, old, symbol, caller_file, callers, helpers=(), written=None):
     the merge re-points elsewhere (a moved function, a changed import) is not
     resolved again, so it keeps the first grading."""
     path, _, name = symbol.partition("#")
-    leaf = name.rsplit(".", 1)[-1]
     if name.startswith("<"):  # a whole file or module code: no call to grade
         return None
+    leaf = (name.rsplit(".", 1)[-1], *aliases(show(caller_file), name.rsplit(".", 1)[-1]))
 
     def spans(p):
         """{name: source} with each span's whole lines: a method's first line keeps its indent, which the
@@ -328,10 +337,11 @@ def regrade(show, old, symbol, caller_file, callers, helpers=(), written=None):
     new = (here if path == caller_file else spans(path)).get(name)
     if new is None and not any(contract.calls(t, leaf) for t in texts):
         return None, []  # gone, and the merged callers no longer call it
-    v, changes = contract.verdict(old or "", new, texts, leaf, [here[h] for h in helpers if h in here], written)
+    plain = "." not in name
+    v, changes = contract.verdict(old or "", new, texts, leaf, [here[h] for h in helpers if h in here], written, plain)
     if v == "unknown" and new:  # as grade(): the headers still say how it is called
         v, changes = contract.verdict(*[contract.header(t) + "\n    pass\n" for t in (old or "", new)], texts, leaf,
-                                      written=written)
+                                      written=written, plain=plain)
     return None if v == "unknown" else (v, [c["text"] for c in changes])
 
 
@@ -413,8 +423,10 @@ def breaks(conn, root, show, branch, now, fork, base_commit, fork_commit, ts, me
         new = current(symbol)
         severity = "removed" if not new else "signature" if new["sig"] != sig else "body"
         helpers = [dict(h) for h in conn.execute(HELPERS, {"callers": [key]})]  # of the caller version on the base
-        v, changes = grade(severity, symbol, was, new and new["text"], [text], [h["text"] for h in helpers])
-        if not new and not contract.calls(text, symbol.rsplit("#", 1)[-1].rsplit(".", 1)[-1]):
+        leaf = symbol.rsplit("#", 1)[-1].rsplit(".", 1)[-1]
+        also = aliases(show(base_commit, caller_file), leaf)
+        v, changes = grade(severity, symbol, was, new and new["text"], [text], [h["text"] for h in helpers], also)
+        if not new and not contract.calls(text, (leaf, *also)):
             v = None  # removed, and this caller no longer calls it
         v, changes, _ = confirm(v, changes, merged, was, symbol, caller_file, [caller], [h["name"] for h in helpers], [text])
         return severity, new and new["text"], v, changes
@@ -521,7 +533,7 @@ def warn(conn, root, edits, base):
     return innermost(out, lambda r: (r["name"], r["symbol"], r["branch"], r["file"]))
 
 
-def check(cwd, branch=None, base="main", tell=False):
+def check(cwd, branch=None, base="main", tell=False, tests=None):
     """Edits on `branch` (default: the one checked out in `cwd`) that rest on code `base` has changed.
 
     Every stale edit found is recorded as a FLAGGED edge, so the result also
@@ -534,12 +546,15 @@ def check(cwd, branch=None, base="main", tell=False):
     produces by merging the base into the branch (confirm()). When its calls fit
     there it keeps the merged verdict, which is not told, and `fits_after_merge`
     is True. When that merge conflicts, the first grading stands.
+    With `tests` (a pytest command), the tests the graph says reach both sides'
+    changes are run in that merged code; see tests.py. `tests` in the result is
+    then {command, ran, failed, untold, cut}, or {skipped: why}.
     """
     root, main_root, current = recorder.git_context(Path(cwd).resolve())
     branch = branch or current
     out = {"branch": branch, "base": base, "findings": [], "resolved": [], "indirect": [], "built_on": [], "untold": [], "edits": [],
            "breaks": [], "breaks_resolved": [], "untold_breaks": [], "overlaps": [], "untold_overlaps": [],
-           "error": None, "breaking": 0, "recorded": 0}
+           "error": None, "breaking": 0, "recorded": 0, "tests": None}
     base_commit = (git(root, "rev-parse", "--verify", "--quiet", f"{base}^{{commit}}") or b"").decode().strip()
     fork_commit = (git(root, "merge-base", base, branch) or b"").decode().strip()
     if not base_commit or not fork_commit:
@@ -585,8 +600,11 @@ def check(cwd, branch=None, base="main", tell=False):
             cur = f.pop("cur")
             texts = [dict(r) for r in conn.execute(CALLERS, {"edit": f["edit"], "names": f["callers"] or []})]
             helpers = [dict(r) for r in conn.execute(HELPERS, {"callers": [r["key"] for r in texts]})]
+            # The caller's file as the branch holds it, for the names it imports the function under.
+            src = (root / f["file"]).read_bytes() if branch == current and (root / f["file"]).is_file() else show(branch, f["file"])
             f["verdict"], f["changes"] = grade(f["severity"], f["symbol"], f["rested_on"], f["now"],
-                                               [r["text"] for r in texts], [h["text"] for h in helpers])
+                                               [r["text"] for r in texts], [h["text"] for h in helpers],
+                                               aliases(src, f["symbol"].rsplit("#", 1)[-1].rsplit(".", 1)[-1]))
             # Still open while the base holds what it was flagged against (or still lacks the symbol).
             live = f["fixes"] or (cur is None if removed else cur == f["target"])
             f["fits_after_merge"] = False
@@ -637,6 +655,12 @@ def check(cwd, branch=None, base="main", tell=False):
             conn.execute(TOLD, {"branch": branch, "ids": [f["edit"] for f in out["untold"]], "ts": ts})
             out["untold_breaks"] = [f for f in out["breaks"] if not f["told"]]
             conn.execute(TOLD_BREAKS, {"branch": branch, "callers": [f["ckey"] for f in out["untold_breaks"]], "ts": ts})
+        if tests:  # picked here, run once the store is released: a test run must not hold the writer's lock
+            from . import tests as by_test
+            tree, sides = merged() and built[0][0], {"base": base_commit}
+            if tree:
+                sides["branch"] = recorder.worktree_tree(root) if branch == current else branch
+                picked = by_test.select(conn, root, show, f"merged:{base}:{branch}", fork_commit, sides, tree)
         branches = sorted({branch} | {c["branch"] for f in seen.values() for c in f["changed_by"]})
         out["edits"] = [dict(r) for r in conn.execute(EDITS, {"branches": branches})]
         out["recorded"] = sum(e["branch"] == branch for e in out["edits"])  # 0: this branch was never seen editing
@@ -653,6 +677,14 @@ def check(cwd, branch=None, base="main", tell=False):
                                                        capture_output=True).returncode)
     out.update(base_commit=base_commit, fork_commit=fork_commit, base_ts=int(landed) * 10**9,
                merges_cleanly=clean)  # None: git too old to say
+    if tests and not tree:
+        out["tests"] = {"skipped": "git cannot merge the two without a conflict, so there is no merged code to test"}
+    elif tests:
+        try:
+            out["tests"] = {**by_test.run(root, tests, picked[0], sides, tree, recorder.store_path(main_root), branch, tell),
+                            "cut": picked[1]}
+        except (RuntimeError, OSError, subprocess.SubprocessError) as e:
+            out["tests"] = {"skipped": str(e)}
     return out
 
 

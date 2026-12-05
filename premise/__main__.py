@@ -38,6 +38,9 @@ def main():
     ap.add_argument("--json", action="store_true", help="check, blame: print the result as JSON")
     ap.add_argument("--history", action="store_true", help="blame: also list every recorded edit to the symbol")
     ap.add_argument("--from-git", action="store_true", help="check: first rebuild the record from the branch's diff (for CI, where no session was recorded)")
+    ap.add_argument("--tests", metavar="COMMAND", default=os.environ.get("PREMISE_TESTS"),
+                    help='check: a pytest command, e.g. "pytest"; the tests that reach both sides\' changes are run in '
+                         "git's merged code (or PREMISE_TESTS)")
     ap.add_argument("--strict", action="store_true", help="check: body-only changes also fail")
     ap.add_argument("--watch", action="store_true", help="demo: open the live page and replay the example there")
     ap.add_argument("--port", type=int, default=7373, help="watch: port on 127.0.0.1 (default 7373)")
@@ -121,14 +124,15 @@ def main():
             except RuntimeError as e:
                 print(f"premise check --from-git: {e}", file=sys.stderr)
                 return 2
-        result = check.check(cwd, args.branch, args.base)
+        result = check.check(cwd, args.branch, args.base, tests=args.tests)
         if args.json:
             print(json.dumps(result, indent=2))
         else:
             con.print(report.render(result))
         if result["error"]:
             return 2
-        broken = result["breaking"] or any(f["verdict"] == "broken" for f in result["breaks"])
+        broken = result["breaking"] or any(f["verdict"] == "broken" for f in result["breaks"]) \
+            or any(f["only_merged"] for f in (result["tests"] or {}).get("failed", ()))
         return 1 if broken or (args.strict and (result["findings"] or result["breaks"])) else 0
 
 

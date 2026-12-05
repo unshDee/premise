@@ -187,13 +187,44 @@ def render_overlaps(result):
     return parts
 
 
+def render_tests(result):
+    """What `premise check --tests` found (tests.py). A list of renderables, empty without --tests."""
+    t, base, branch = result.get("tests"), result["base"], result["branch"]
+    if not t:
+        return []
+    if t.get("skipped"):
+        return [Text(f"! Tests were not run: {t['skipped']}", style="yellow")]
+    found = [f for f in t["failed"] if f["only_merged"]]
+    more = "; the search for tests was cut short" if t["cut"] else ""
+    if not found:
+        parts = [Text(f"✓ {plural(t['ran'], 'test')} that reach{'es' * (t['ran'] == 1)} both sides' changes "
+                      f"pass{'es' * (t['ran'] == 1)} in git's merge of {base} into {branch}{more}." if t["ran"] else
+                      f"No test reaches both a function {base} changed and code {branch} changed{more}.", style="dim")]
+    else:
+        parts = [Text(f"✗ {plural(len(found), 'test')} of the {t['ran']} that reach both sides' changes "
+                      f"fail{'s' * (len(found) == 1)} only in git's merge of {base} into {branch}{more}", "bold red"),
+                 Text("  Every call fits. What a function does changed.", style="dim")]
+    for f in found:
+        parts += [Text(""), Text.assemble((f["id"], "bold"), ("  " + f["message"], "dim"))]
+        for x in f["reaches"]:
+            who = base if x["side"] == ["base"] else branch if x["side"] == ["branch"] else f"{base} and {branch}"
+            parts.append(Text.assemble("    reaches ", (short(x["symbol"]), "bold"), f" in {x['symbol'].partition('#')[0]}, changed on {who}",
+                                       (" → ".join(["", *[n.split(".")[-1] + "()" for n in x["through"]]]), "dim")))
+    for f in t["failed"]:
+        if not f["only_merged"]:
+            parts.append(Text(f"  {f['id']} also fails on {' and '.join(base if s == 'base' else branch for s in f['fails_on'])} "
+                              "alone, so the merge is not what breaks it.", style="dim"))
+    return parts
+
+
 def render(result):
     """The whole report as one rich renderable."""
     if result["error"]:
         return Text(f"! {result['error']}", style="yellow")
-    both = render_overlaps(result)
+    both, by_test = render_overlaps(result), render_tests(result)
     head = _render({**result, "findings": [f for f in result["findings"] if not f.get("overlap")]})
-    return Group(head, Text(""), *both) if both else head
+    extra = [x for part in (both, by_test) if part for x in (Text(""), *part)]
+    return Group(head, *extra) if extra else head
 
 
 def _render(result):
@@ -330,14 +361,17 @@ def render_blame(result):
     return Group(*parts)
 
 
-def agent_message(result, findings, breaks=(), overlaps=()):
+def agent_message(result, findings, breaks=(), overlaps=(), failed=()):
     """Plain text for the agent at the end of its turn. Facts only; no stored prompt text.
     `findings` are this branch's edits that rest on code the base changed;
     `breaks` are functions this branch changed that the base's new code calls;
-    `overlaps` are functions another branch has also changed (overlap.find)."""
+    `overlaps` are functions another branch has also changed (overlap.find);
+    `failed` are tests that fail only in the merged code (tests.run)."""
+    from . import tests
     return "\n\n".join(filter(None, [findings and stale_message(result, findings),
                                       breaks and breaks_message(result, breaks),
-                                      overlaps and overlap.message(overlaps)]))
+                                      overlaps and overlap.message(overlaps),
+                                      failed and tests.message(result, failed)]))
 
 
 def warn_message(rows):
