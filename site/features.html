@@ -39,16 +39,14 @@
   .uses .label { margin-right: 10px; color: var(--fg); }
   .ft h2 code { font-size: .82em; background: none; border: 0; padding: 0; }
   .ft .label code { font-size: 11px; letter-spacing: 0; text-transform: none; }
-  /* the feature list: two columns of rows, read down the left column then the right */
-  .toc { list-style: none; margin: 0; padding: 0; columns: 2; column-gap: var(--s-4); }
-  .toc li { break-inside: avoid; border-bottom: 1px solid var(--hair); }
-  .toc a { display: grid; grid-template-columns: auto 1fr auto; column-gap: 16px; row-gap: 2px; align-items: baseline; padding: 14px 8px; text-decoration: none; }
-  .toc .t { font: 500 16px/1.35 var(--sans); color: var(--fg); }
-  .toc .d { grid-column: 2; font-size: 13.5px; line-height: 1.45; color: var(--fg-3); }
-  .toc .d code { font-size: .92em; background: none; border: 0; padding: 0; color: var(--fg-2); }
-  .toc .go { grid-column: 3; grid-row: 1; color: var(--fg-3); }
-  .toc a:hover, .toc a:focus-visible { background: rgba(var(--ink-rgb), .06); } .toc a:hover .go { color: var(--fg); }
-  @media (max-width: 760px) { .toc { columns: 1; } }
+  /* the feature list: the landing page's grain cards (.feat in site.css), shorter, each one a link to its section */
+  .toc .feat { min-height: 210px; display: grid; transition: border-color .2s; }
+  .toc .feat:hover, .toc .feat:has(a:focus-visible) { border-color: var(--fg); }
+  .toc .feat-copy { justify-content: center; padding: 26px 20px; }
+  .toc h3 { margin-top: 18px; font: 500 clamp(18px, 1.5vw, 21px)/1.25 var(--head); letter-spacing: -.025em; }
+  .toc h3 a { text-decoration: none; outline: none; } .toc h3 a::after { content: ""; position: absolute; inset: 0; z-index: 1; }
+  .toc p { margin-top: 10px; max-width: 24em; font-size: 14px; line-height: 1.45; color: var(--fg); }
+  .toc p code { font-size: .9em; background: none; border: 0; padding: 0; }
   @media (max-width: 760px) { .ft .msg pre { font-size: 12.5px; } }
 /* phones: each table row becomes a block, each cell a line with its column name before it */
 @media (max-width: 600px) {
@@ -149,19 +147,19 @@
 <section class="sec ft" id="list" aria-labelledby="list-h">
   <div class="wrap">
     <div class="sec-head rv"><span class="label" id="list-h">Features</span><span class="note">Eleven, in the order below</span></div>
-    <ol class="toc rv">
-      <li><a href="#end-of-turn"><span class="num">01</span><span class="t">Told at the end of the turn which calls break</span><span class="d">Which of its calls rest on code main has since changed</span><span class="go" aria-hidden="true">↓</span></a></li>
-      <li><a href="#other-order"><span class="num">02</span><span class="t">Told in the other merge order too</span><span class="d">The agent that changed the function is told which callers on main break</span><span class="go" aria-hidden="true">↓</span></a></li>
-      <li><a href="#contract"><span class="num">03</span><span class="t">Calls checked against the function's contract</span><span class="d">Parameters, defaults, raised errors and returned literals</span><span class="go" aria-hidden="true">↓</span></a></li>
-      <li><a href="#tests"><span class="num">04</span><span class="t">Tests run in the merged code</span><span class="d"><code>premise check --tests</code>, on the tests that reach both sides' changes</span><span class="go" aria-hidden="true">↓</span></a></li>
-      <li><a href="#before-merge"><span class="num">05</span><span class="t">Warned before either branch is merged</span><span class="d">Right after the edit, from edits recorded on other branches</span><span class="go" aria-hidden="true">↓</span></a></li>
-      <li><a href="#pull-requests"><span class="num">06</span><span class="t">A check on pull requests</span><span class="d">A GitHub Action that rebuilds the record from git</span><span class="go" aria-hidden="true">↓</span></a></li>
-      <li><a href="#blame"><span class="num">07</span><span class="t">Blame for agents</span><span class="d"><code>premise blame</code>: the edit that wrote a line, its prompt, what it rested on</span><span class="go" aria-hidden="true">↓</span></a></li>
-      <li><a href="#watch"><span class="num">08</span><span class="t">A local watch page</span><span class="d"><code>premise watch</code>: each branch's edits, their code and the report</span><span class="go" aria-hidden="true">↓</span></a></li>
-      <li><a href="#mcp"><span class="num">09</span><span class="t">Graph queries for agents</span><span class="d"><code>premise mcp</code>: Cypher over the store through Relate's MCP server</span><span class="go" aria-hidden="true">↓</span></a></li>
-      <li><a href="#team"><span class="num">10</span><span class="t">One graph for a team</span><span class="d"><code>premise team</code>: each machine's store pushed into one shared graph</span><span class="go" aria-hidden="true">↓</span></a></li>
-      <li><a href="#agents"><span class="num">11</span><span class="t">Claude Code, agy and Codex CLI</span><span class="d">Hooks provided for each</span><span class="go" aria-hidden="true">↓</span></a></li>
-    </ol>
+    <div class="feat-list toc rv">
+      <article class="feat"><div class="grain g-teal" aria-hidden="true"></div><div class="feat-copy"><span class="num">01</span><h3><a href="#end-of-turn">Told at the end of the turn which calls break</a></h3><p>Which of its calls rest on code main has since changed</p></div></article>
+      <article class="feat"><div class="grain g-purple" aria-hidden="true"></div><div class="feat-copy"><span class="num">02</span><h3><a href="#other-order">Told in the other merge order too</a></h3><p>The agent that changed the function is told which callers on main break</p></div></article>
+      <article class="feat"><div class="grain g-sand" aria-hidden="true"></div><div class="feat-copy"><span class="num">03</span><h3><a href="#contract">Calls checked against the function's contract</a></h3><p>Parameters, defaults, raised errors and returned literals</p></div></article>
+      <article class="feat"><div class="grain g-blue" aria-hidden="true"></div><div class="feat-copy"><span class="num">04</span><h3><a href="#tests">Tests run in the merged code</a></h3><p><code>premise check --tests</code>, on the tests that reach both sides' changes</p></div></article>
+      <article class="feat"><div class="grain g-rust" aria-hidden="true"></div><div class="feat-copy"><span class="num">05</span><h3><a href="#before-merge">Warned before either branch is merged</a></h3><p>Right after the edit, from edits recorded on other branches</p></div></article>
+      <article class="feat"><div class="grain g-slate" aria-hidden="true"></div><div class="feat-copy"><span class="num">06</span><h3><a href="#pull-requests">A check on pull requests</a></h3><p>A GitHub Action that rebuilds the record from git</p></div></article>
+      <article class="feat"><div class="grain g-plum" aria-hidden="true"></div><div class="feat-copy"><span class="num">07</span><h3><a href="#blame">Blame for agents</a></h3><p><code>premise blame</code>: the edit that wrote a line, its prompt, what it rested on</p></div></article>
+      <article class="feat"><div class="grain g-ocean" aria-hidden="true"></div><div class="feat-copy"><span class="num">08</span><h3><a href="#watch">A local watch page</a></h3><p><code>premise watch</code>: each branch's edits, their code and the report</p></div></article>
+      <article class="feat"><div class="grain g-green" aria-hidden="true"></div><div class="feat-copy"><span class="num">09</span><h3><a href="#mcp">Graph queries for agents</a></h3><p><code>premise mcp</code>: Cypher over the store through Relate's MCP server</p></div></article>
+      <article class="feat"><div class="grain g-teal" aria-hidden="true"></div><div class="feat-copy"><span class="num">10</span><h3><a href="#team">One graph for a team</a></h3><p><code>premise team</code>: each machine's store pushed into one shared graph</p></div></article>
+      <article class="feat"><div class="grain g-slate" aria-hidden="true"></div><div class="feat-copy"><span class="num">11</span><h3><a href="#agents">Claude Code, agy and Codex CLI</a></h3><p>Hooks provided for each</p></div></article>
+    </div>
   </div>
 </section>
 
