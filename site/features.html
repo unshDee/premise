@@ -1,0 +1,514 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Premise features: every edit rests on a premise</title>
+<meta name="description" content="What Premise does, one feature at a time: each with a real example, the part of the Relate graph it uses, and a link to its section of the docs.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Premise">
+<meta property="og:title" content="Premise features: every edit rests on a premise">
+<meta property="og:description" content="What Premise does, one feature at a time: each with a real example, the part of the Relate graph it uses, and a link to its section of the docs.">
+<meta name="theme-color" content="#151515">
+<script>try{var t=localStorage.getItem('theme');if(t==='light'||(!t&&matchMedia('(prefers-color-scheme: light)').matches))document.documentElement.classList.add('light')}catch(e){}</script>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23060c0e'/%3E%3Cg transform='translate(5 5) scale(.6875)' fill='%23faf8f5'%3E%3Cg transform='scale(.5)' fill='%23faf8f5'%3E%3Cpath d='M32 44C32 50 29.5 55 24.5 58.5' fill='none' stroke='%23faf8f5' stroke-width='5' stroke-linecap='round'/%3E%3Cellipse transform='rotate(-72 32 45)' cx='32' cy='33' rx='6' ry='13'/%3E%3Cellipse transform='rotate(-29 32 45)' cx='32' cy='28.5' rx='6.8' ry='17.5'/%3E%3Cellipse transform='rotate(13 32 45)' cx='32' cy='30.5' rx='6.5' ry='15.5'/%3E%3Cellipse transform='rotate(55 32 45)' cx='32' cy='35' rx='5.4' ry='11'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&family=Manrope:wght@500;600&display=swap">
+<link rel="stylesheet" href="site.css?v=12">
+<link rel="stylesheet" href="home.css?v=15">
+<script src="site.js?v=8" defer></script>
+<script src="grain.js?v=3" defer></script>
+<script src="theme.js?v=2" defer></script>
+<script src="hl.js?v=1" defer></script>
+<script defer src="https://cloud.umami.is/script.js" data-website-id="3a5c079c-5683-4315-8137-1b86cdb63f6b" data-domains="premise.anshdawda.me"></script>
+<style>
+  /* This page only; everything else is site.css and home.css. */
+  .hero.short { min-height: 0; padding: calc(var(--head-h) + 96px) 0 24px; }
+  .hero.short h1 { max-width: 12em; }
+  .ft.sec { padding-top: var(--s-6); }
+  .ft h2 { font-size: clamp(28px, 3.3vw, 46px); line-height: 1.06; max-width: 20em; }
+  .ft .lead { margin-top: var(--s-3); max-width: 46em; }
+  .ft .msg { width: 100%; max-width: 940px; }
+  .ft .stage { margin-top: var(--s-4); }
+  .ft .msg + .msg { margin-top: 0; }
+  .ft .result-shot { margin-top: 16px; }
+  .ft .result-shot figcaption { max-width: 60em; }
+  .ft .dirs, .ft .table-wrap { margin-top: var(--s-4); }
+  .ft .limits { margin-top: 24px; max-width: 52em; }
+  .uses .label { margin-right: 10px; color: var(--fg); }
+  .ft h2 code { font-size: .82em; background: none; border: 0; padding: 0; }
+  .ft .label code { font-size: 11px; letter-spacing: 0; text-transform: none; }
+  .toc h3 { font-size: 15px; }
+  .toc h3 a { text-decoration: none; }
+  .toc h3 a:hover { text-decoration: underline; }
+  .toc .num { margin-bottom: 14px; }
+  @media (max-width: 760px) { .ft .msg pre { font-size: 12.5px; } }
+/* phones: each table row becomes a block, each cell a line with its column name before it */
+@media (max-width: 600px) {
+  table.stack thead { display: none; }
+  table.stack tr { display: block; padding: 12px 0; border-bottom: 1px solid var(--hair); }
+  table.stack td { display: block; padding: 2px 0; border: 0; overflow-wrap: anywhere; }
+  table.stack td[data-h]::before { content: attr(data-h) ": "; color: var(--fg-3); }
+}
+</style>
+</head>
+<body data-ambient>
+<a class="skip" href="#main">Skip to content</a>
+
+<svg width="0" height="0" style="position: absolute" aria-hidden="true" focusable="false">
+  <symbol id="leaf" viewBox="0 0 32 32"><g transform="scale(.5)" fill="currentColor"><path d="M32 44C32 50 29.5 55 24.5 58.5" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round"/><ellipse transform="rotate(-72 32 45)" cx="32" cy="33" rx="6" ry="13"/><ellipse transform="rotate(-29 32 45)" cx="32" cy="28.5" rx="6.8" ry="17.5"/><ellipse transform="rotate(13 32 45)" cx="32" cy="30.5" rx="6.5" ry="15.5"/><ellipse transform="rotate(55 32 45)" cx="32" cy="35" rx="5.4" ry="11"/></g></symbol>
+</svg>
+
+<header class="site-head">
+  <div class="wrap">
+    <a class="brand" href="./" aria-label="Premise, home"><svg class="pm" aria-hidden="true"><use href="#leaf"/></svg>premise</a>
+    <nav class="site-nav" aria-label="Site">
+      <a class="pg" href="features.html" aria-current="page">Features</a>
+      <a class="pg" href="docs.html">Docs</a>
+      <a class="pg" href="graph.html">Examples</a>
+      <a class="pg opt" href="https://github.com/unshDee/premise"><svg viewBox="0 0 16 16" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg>GitHub</a>
+    </nav>
+    <button class="theme-toggle" type="button" role="switch" aria-checked="false" aria-label="Switch to light theme" title="Switch to light theme"><span class="knob"><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5" fill="currentColor"/><path stroke="currentColor" stroke-width="2.4" stroke-linecap="round" d="M12 1.8v2.4M12 19.8v2.4M1.8 12h2.4M19.8 12h2.4M4.8 4.8l1.7 1.7M17.5 17.5l1.7 1.7M4.8 19.2l1.7-1.7M17.5 6.5l1.7-1.7"/></svg></span></button>
+  </div>
+</header>
+
+<div class="dock" id="dock">
+  <details>
+    <summary class="glass" aria-label="Sections menu"><span class="now" id="dock-now">Top</span><span class="burger" aria-hidden="true"></span></summary>
+    <nav class="glass" aria-label="Sections">
+      <a href="#top">Top</a>
+      <a href="#graph">The graph</a>
+      <a href="#end-of-turn">End of turn</a>
+      <a href="#other-order">Other merge order</a>
+      <a href="#contract">What is checked</a>
+      <a href="#tests">Tests in the merged code</a>
+      <a href="#before-merge">Before either merge</a>
+      <a href="#pull-requests">Pull requests</a>
+      <a href="#blame">Blame</a>
+      <a href="#watch">Watch page</a>
+      <a href="#mcp">Graph queries</a>
+      <a href="#team">One graph for a team</a>
+      <a href="#agents">Agents</a>
+    </nav>
+  </details>
+</div>
+
+<main id="main">
+
+<section class="hero short surface" id="top" aria-labelledby="h1">
+  <div class="hero-bg" aria-hidden="true"><div class="grain g-slate" data-field></div></div>
+  <div class="wrap hero-in">
+    <h1 id="h1">What Premise does</h1>
+    <p class="hero-sub">Each feature below has a real example, copied from the docs or printed by a command, and names the part of the Relate graph it uses.</p>
+    <p class="hero-cta"><a class="btn" href="docs.html">Docs</a><a class="btn ghost" href="graph.html">Examples</a></p>
+  </div>
+</section>
+
+<section class="sec ft" id="list" aria-labelledby="list-h">
+  <div class="wrap">
+    <div class="sec-head rv"><span class="label" id="list-h">Features</span><span class="note">Eleven, in the order below</span></div>
+    <div class="cols toc rv" style="--cols: 4">
+      <div><span class="num">01</span><h3><a href="#end-of-turn">Told at the end of the turn which calls break</a></h3></div>
+      <div><span class="num">02</span><h3><a href="#other-order">Told in the other merge order too</a></h3></div>
+      <div><span class="num">03</span><h3><a href="#contract">Calls checked against the function's contract</a></h3></div>
+      <div><span class="num">04</span><h3><a href="#tests">Tests run in the merged code</a></h3></div>
+      <div><span class="num">05</span><h3><a href="#before-merge">Warned before either branch is merged</a></h3></div>
+      <div><span class="num">06</span><h3><a href="#pull-requests">A check on pull requests</a></h3></div>
+      <div><span class="num">07</span><h3><a href="#blame">Blame for agents</a></h3></div>
+      <div><span class="num">08</span><h3><a href="#watch">A local watch page</a></h3></div>
+      <div><span class="num">09</span><h3><a href="#mcp">Graph queries for agents</a></h3></div>
+      <div><span class="num">10</span><h3><a href="#team">One graph for a team</a></h3></div>
+      <div><span class="num">11</span><h3><a href="#agents">Claude Code, agy and Codex CLI</a></h3></div>
+    </div>
+  </div>
+</section>
+
+<section class="sec ft has-glow" id="graph" aria-labelledby="graph-h">
+  <div class="glow" style="--glow-x: 25%; --glow-y: 30%" aria-hidden="true"></div>
+  <div class="wrap">
+    <div class="sec-head rv"><span class="label">Relate</span><span class="note">Relate by Neo4j, embedded in the repository</span></div>
+    <h2 id="graph-h" class="rv">Every feature reads or writes a Relate graph of the agents' edits</h2>
+    <p class="lead rv">Premise records what agents read and edit into an embedded Relate graph inside the repository. Every check it makes is a Cypher query on that graph. The graph is a directory store at <code>.premise/store</code>, shared by every worktree of the repository, so a check on one branch sees what a session on another branch did.</p>
+    <div class="cols model rv" style="--cols: 4">
+      <div><span class="num">01</span><h3><code>RESTS_ON</code></h3><p>An edit rests on the version of each function it calls.</p></div>
+      <div><span class="num">02</span><h3><code>REPLACED</code>, <code>WROTE</code></h3><p>An edit replaced one version of a function and wrote the next.</p></div>
+      <div><span class="num">03</span><h3><code>CALLS</code></h3><p>Code calls code, version to version.</p></div>
+      <div><span class="num">04</span><h3><code>HAS</code></h3><p>The base branch has a version of each function at the fork point and now.</p></div>
+    </div>
+    <p class="small after rv">What Premise finds is stored as relationships too: <code>FLAGGED</code>, <code>BREAKS</code>, <code>WARNED</code>, <code>OVERLAPS</code> and <code>FAILS</code>. Each was added as a new relationship type, with no change to stored data. <a href="docs.html#what-the-graph-models">What the graph models, in the docs</a></p>
+  </div>
+</section>
+
+<section class="sec ft" id="end-of-turn" aria-labelledby="end-of-turn-h">
+  <div class="wrap">
+    <div class="sec-head rv"><span class="label">01 End of turn</span><span class="note">Example: <code>uv run premise demo</code>, steps 2 and 3</span></div>
+    <h2 id="end-of-turn-h" class="rv">At the end of its turn, the agent is told which of its calls will break</h2>
+    <p class="lead rv">Agent a removes the <code>input_dtype</code> parameter of <code>convert_weights()</code>, and its branch is merged into main. Agent b wrote three calls that still pass it, in files a never touched. Git merges b without a conflict. When b's turn ends, Premise tells it what changed and which of its calls to update.</p>
+    <div class="stage told surface rv">
+      <div class="grain g-teal" aria-hidden="true"></div>
+      <div class="msg glass">
+        <p class="label">Message to agent b at the end of its turn (demo step 3, frame left out)</p>
+        <pre class="bare" data-lang="text">Premise: 3 edits on branch b rest on code that has since changed on main.
+Git merges the two branches without a conflict, so no other check reports this.
+
+kernels.py#convert_weights on main no longer takes `input_dtype`
+  when the edits were written: <span class="del">def convert_weights(backend, weights, scale, input_dtype, group_size=GROUP_SIZE):</span>
+  on main now:                 <span class="add">def convert_weights(backend, weights, scale, group_size=GROUP_SIZE):</span>
+  edits written against the old version:
+    cpu.py (serve_on_cpu)
+    width_log.py (log_width)
+    test_cpu.py (test_cpu_conversion_keeps_every_weight)
+
+Code on this branch that calls the edits above, and so depends on the old version too:
+    warmup.py (warm_up, through log_width)
+
+The code listed above will be wrong once b merges into main. Bringing main into b (git merge main) and then updating those call sites resolves it.</pre>
+      </div>
+    </div>
+    <figure class="result-shot surface rv">
+      <div class="grain g-sand" aria-hidden="true"></div>
+      <div class="glass shot-frame">
+        <img src="media/docs/report-stale.svg" width="1531" height="709" loading="lazy" alt="Three edits on branch b use a function whose signature changed on main">
+      </div>
+      <figcaption>The report <code>premise check</code> prints on branch b once a's branch is merged into main (step 2 of the demo). Each branch is a line and each node one edit: ◆ the change that broke something, ✗ an edit written against the old version, ▲ an edit built on one of those. Image from the docs.</figcaption>
+    </figure>
+    <p class="small after uses rv"><span class="label">In the graph</span>Each edit has a <code>RESTS_ON</code> edge to the version of each function it calls. <a href="https://github.com/unshDee/premise/blob/main/premise/stale.cypher"><code>premise/stale.cypher</code></a> returns every edit on the branch that rests on a version main has replaced since the fork, using the <code>HAS</code> snapshots of main at the fork and now. A second query walks <code>CALLS</code> edges back up to six hops to find <code>warm_up()</code>. Each finding is stored as a <code>FLAGGED</code> edge, so the agent is told once. <a href="docs.html#how-it-works">Docs: How it works</a></p>
+  </div>
+</section>
+
+<section class="sec ft" id="other-order" aria-labelledby="other-order-h">
+  <div class="wrap">
+    <div class="sec-head rv"><span class="label">02 Other merge order</span><span class="note">Example: <code>uv run premise demo</code>, step 5</span></div>
+    <h2 id="other-order-h" class="rv">When the callers are merged first, the agent that changed the function is told</h2>
+    <p class="lead rv">The branch that changed a function can merge last, after callers of the old version reached main from another branch. <code>premise check</code> reads those callers from git and tells the agent that changed the function which callers on main its change breaks. In five of the eleven real cases the check flags, the pull request that changed the function merged last.</p>
+    <div class="cols dirs rv" style="--cols: 2">
+      <div><h3>A's branch is merged first</h3><p>B is told what changed and which of its files still call the old version.</p></div>
+      <div><h3>B's branch is merged first</h3><p>A is told which callers on the base its change breaks.</p></div>
+    </div>
+    <div class="stage told surface rv">
+      <div class="grain g-purple" aria-hidden="true"></div>
+      <div class="msg glass">
+        <p class="label">Message to agent a when b's branch is merged first (demo step 5, frame left out)</p>
+        <pre class="bare" data-lang="text">Premise: 1 function changed on branch a is called the old way by code that has since been merged into main.
+Git merges the two branches without a conflict, so no other check reports this.
+
+kernels.py#convert_weights on a no longer takes `input_dtype`
+  on main, as its callers were written: <span class="del">def convert_weights(backend, weights, scale, input_dtype, group_size=GROUP_SIZE):</span>
+  on a now: <span class="add">def convert_weights(backend, weights, scale, group_size=GROUP_SIZE):</span>
+  callers on main written against the old version:
+    cpu.py (serve_on_cpu)
+    test_cpu.py (test_cpu_conversion_keeps_every_weight)
+    width_log.py (log_width)
+
+The callers listed above will be wrong once a merges into main. Bringing main into a (git merge main) and then updating those callers, or keeping the old way of calling it working, resolves it.</pre>
+      </div>
+    </div>
+    <p class="small limits uses rv"><span class="label">Limits</span>It reports only while the base still holds the function as it was at the fork. Callers are told to the author only; whoever merged them into the base is not told.</p>
+    <p class="small after uses rv"><span class="label">In the graph</span>Callers the base gained since the fork are read from git and stored as <code>CALLS</code> edges. One query returns each one that calls a version this branch <code>REPLACED</code>, and a caller that breaks is recorded as a <code>BREAKS</code> edge from the branch's edit to the caller's version. <a href="docs.html#how-it-works">Docs: How it works, step 7</a></p>
+  </div>
+</section>
+
+<section class="sec ft" id="contract" aria-labelledby="contract-h">
+  <div class="wrap">
+    <div class="sec-head rv"><span class="label">03 What is checked</span><span class="note">Example: three of the real cases in the docs</span></div>
+    <h2 id="contract-h" class="rv">Each call is checked against the function's contract, and three changes in its body are named too</h2>
+    <p class="lead rv">The contract is what a parser can read: a function's parameters, defaults, raised errors and returned literals. Three changes in a function's body are named only when a caller visibly depends on them. Each comes from a real case where git merged two pull requests cleanly and main broke.</p>
+    <div class="cols dirs rv" style="--cols: 3">
+      <div><h3><a href="https://github.com/NVIDIA-NeMo/RL/pull/3391">NeMo RL #3391</a>: arguments it passes</h3><p><code>setup</code> now passes <code>tokenizer</code> to <code>spinup_nemo_gym_actor</code>, and the PR's test asserts the old arguments on a mock of it.</p></div>
+      <div><h3><a href="https://github.com/Lightning-AI/LitServe/pull/758">LitServe #758</a>: values it unpacks</h3><p><code>prefill</code> now unpacks 5 values from its queue, and the PR's test puts 4-item tuples in it.</p></div>
+      <div><h3><a href="https://github.com/nvidia-cosmos/cosmos-rl/pull/709">cosmos-rl #709</a>: an attribute it reads</h3><p><code>handle_shutdown</code> now calls <code>self._shutdown_payload_data_packers()</code>, and the PR's test calls it through the class on a <code>SimpleNamespace</code> that its helper <code>_worker</code> builds without one.</p></div>
+    </div>
+    <div class="cases rv" style="margin-top: var(--s-5)">
+      <p class="statement" data-light>Replaying twelve real breaks from public repositories, <b>the check named the call that broke in 11&nbsp;of&nbsp;12.</b></p>
+      <div>
+        <div class="runs big-runs" role="img" aria-label="11 of 12 cases flagged, 1 missed"><i class="hit"></i><i class="hit"></i><i class="hit"></i><i class="hit"></i><i class="hit"></i><i class="hit"></i><i class="hit"></i><i class="hit"></i><i class="hit"></i><i class="hit"></i><i class="hit"></i><i class="miss"></i></div>
+        <p class="small">Three of the eleven are caught by contract parts I wrote after reading those cases, so this is not a blind test; on 1,950 other merged pull requests the check raised no notice at all. <a href="docs.html#does-it-help">Method, cases and raw rows</a></p>
+      </div>
+    </div>
+    <p class="small limits uses rv"><span class="label">Limits</span>A change in what a function computes, or in an error raised further down, is not named; <a href="#tests">tests in the merged code</a> cover part of that. Calls are followed through imports, same-file names and methods on objects the code ties to a class by name; values returned from calls, dynamic dispatch and star imports are not followed. Function-level tracking is Python only; other files are tracked as one whole-file hash. <a href="docs.html#known-limits">Known limits</a></p>
+    <p class="small after uses rv"><span class="label">In the graph</span>Each stale edit is stored as a <code>FLAGGED</code> edge, with its severity (<code>broken</code> or <code>changed</code>), to the version it was stale against. Only <code>broken</code> fails the check. <a href="docs.html#how-it-works">Docs: How it works, step 4</a></p>
+  </div>
+</section>
+
+<section class="sec ft" id="tests" aria-labelledby="tests-h">
+  <div class="wrap">
+    <div class="sec-head rv"><span class="label">04 Tests in the merged code</span><span class="note">Example: <code>uv run python -m premise.tests</code></span></div>
+    <h2 id="tests-h" class="rv"><code>premise check --tests</code> runs the tests that reach both sides' changes, in the merged code</h2>
+    <p class="lead rv">A change in what a function does can leave every call fitting. Given a pytest command, the check asks the graph which test functions reach a function the base changed and a function the branch changed, runs those tests in a checkout of the tree git's merge produces, and runs each failing one again on each side alone. A test that fails only in the merged code is a finding. In the example below, main changes <code>total()</code> to return cents, and the branch adds <code>receipt()</code> and a test that expects a decimal amount. Every call still binds.</p>
+    <div class="stage told surface rv">
+      <div class="grain g-blue" aria-hidden="true"></div>
+      <div class="msg glass">
+        <p class="label">Message to the agent, printed by <code>uv run python -m premise.tests</code></p>
+        <pre class="bare" data-lang="text">Premise: 2 tests pass on task and on main, and fail in the code git produces by merging them. Every call fits; what a function does changed.
+
+<span class="del">tests/test_cart.py::test_receipt: AssertionError: assert '350.00' == ...</span>
+  reaches shop/cart.py#receipt, changed on task
+  reaches shop/price.py#total, changed on main, through receipt
+
+<span class="del">tests/test_suite.py::TestSuite::test_suite_receipt: AssertionError</span>
+  reaches shop/cart.py#receipt, changed on task
+  reaches shop/price.py#total, changed on main, through receipt
+
+Bringing main into task (git merge main) and then making the code listed above agree resolves it.</pre>
+      </div>
+    </div>
+    <div class="table-wrap rv">
+      <table class="stack">
+        <caption class="sr">premise check --from-git --tests on real cases, 5 December 2026</caption>
+        <thead><tr><th scope="col">Real case</th><th scope="col">Tests the graph selected</th><th scope="col">Fail only in the merged code</th><th scope="col">Time</th></tr></thead>
+        <tbody>
+          <tr><td><a href="https://github.com/kubernetes-sigs/inference-perf/pull/629">inference-perf #629</a>, the case the contract check misses</td><td data-h="Tests the graph selected">119</td><td data-h="Fail only in the merged code">1: <code>test_vllm_client.py::TestVLLMClient::test_supported_apis_and_metric_metadata</code>, the test that broke main</td><td data-h="Time">16 s</td></tr>
+          <tr><td><a href="https://github.com/Lightning-AI/LitServe/pull/730">LitServe #730</a></td><td data-h="Tests the graph selected">5</td><td data-h="Fail only in the merged code">1: <code>test_loops.py::test_default_continuous_batching_prefill</code>, the test that broke main</td><td data-h="Time">6 s</td></tr>
+          <tr><td><a href="https://github.com/NVIDIA-NeMo/RL/pull/3391">NeMo RL #3391</a></td><td data-h="Tests the graph selected">98 (search cut at 300 files)</td><td data-h="Fail only in the merged code">2: <code>test_grpo.py::test_setup_initializes_noncolocated_dynamo_with_nemo_gym</code> and <code>test_setup_starts_nemo_gym_for_trtllm</code>, both asserting the old arguments of <code>spinup_nemo_gym_actor</code></td><td data-h="Time">82 s</td></tr>
+          <tr><td><a href="https://github.com/nvidia-cosmos/cosmos-rl/pull/709">cosmos-rl #709</a></td><td data-h="Tests the graph selected">not run</td><td data-h="Fail only in the merged code">its package needs NVIDIA's NCCL library to import, which a Mac does not have</td><td data-h="Time"></td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="small limits rv">Run with <code>premise check --from-git --tests "python -m pytest"</code> on each PR's branch and the main it merged into, 5 December 2026. This is not a blind result: the first runs on inference-perf and NeMo RL selected tests that all passed, and the selection was fixed after reading why. The eight signature cases' tests have not been run.</p>
+    <p class="small limits uses rv"><span class="label">Limits</span>Only pytest is supported. At most 200 tests and 300 files are taken, and a run is stopped after 30 minutes. A test that reaches the function only through a fixture or a callback is not picked. Without a test command, no test is run.</p>
+    <p class="small after uses rv"><span class="label">In the graph</span>One Cypher 25 quantified path pattern over <code>CALLS</code>, <code>(t) (()-[:CALLS]-&gt;(m)){1,4} (c)</code>, picks the tests that reach a changed function through at most four calls. Each test that fails only in the merged code gets a <code>FAILS</code> edge to the versions it reaches. <a href="docs.html#tests-in-the-merged-code">Docs: Tests in the merged code</a></p>
+  </div>
+</section>
+
+<section class="sec ft" id="before-merge" aria-labelledby="before-merge-h">
+  <div class="wrap">
+    <div class="sec-head rv"><span class="label">05 Before either merge</span><span class="note">Examples: <code>uv run premise demo</code>, step 1, and the docs</span></div>
+    <h2 id="before-merge-h" class="rv">Right after an edit changes a function, the agent is told who on other branches calls the old version</h2>
+    <p class="lead rv">Every worktree records into one store, so while agent a edits a function, the store already holds agent b's edits that call it, though b has not merged. The hook answers next to the edit's result. The edit is never blocked.</p>
+    <div class="stage told surface rv">
+      <div class="grain g-rust" aria-hidden="true"></div>
+      <div class="msg glass">
+        <p class="label">Message to agent a right after its edit (demo step 1, frame left out)</p>
+        <pre class="bare" data-lang="text">Premise: this edit changed kernels.py#convert_weights. Recorded edits on 1 other branch, not merged yet, call the version it replaced.
+  when those edits were written: <span class="del">def convert_weights(backend, weights, scale, input_dtype, group_size=GROUP_SIZE):</span>
+  after this edit:               <span class="add">def convert_weights(backend, weights, scale, group_size=GROUP_SIZE):</span>
+  convert_weights() no longer takes `input_dtype`
+  on branch b:
+    cpu.py (serve_on_cpu)
+    test_cpu.py (test_cpu_conversion_keeps_every_weight)
+    width_log.py (log_width)
+
+These callers will not work with the new version once their branches and this one meet. Keep the old way of calling it working, or go ahead knowing they will need updating.</pre>
+      </div>
+      <div class="msg glass">
+        <p class="label">When both branches changed the same function (docs, a <code>bench/checks.py</code> scenario)</p>
+        <pre class="bare" data-lang="text">Premise: branch b has also changed plan() in plan.py since you both started from the same version.
+Git would merge the two changes without a conflict. The merged function, which neither branch has run:
+    def plan(blocks):
+        free = blocks - 3
+        reserve = 1
+        pad = 0
+        left = free - reserve
+        return max(left, 0)
+Check that your change still makes sense in that combined function.</pre>
+      </div>
+    </div>
+    <p class="small limits uses rv"><span class="label">Limits</span>In agy, the <code>PostToolUse</code> hook cannot return context, so agy agents are not warned. The agent on the other branch is not told at that moment. Callers recorded after the edit are reported by the end-of-turn check once one branch is merged. The same-function notice is a text merge of one function, the way git merges it, not a check that the combined code works.</p>
+    <p class="small after uses rv"><span class="label">In the graph</span>The query <code>OTHERS</code> in <a href="https://github.com/unshDee/premise/blob/main/premise/check.py"><code>premise/check.py</code></a> finds edits on other branches with a <code>RESTS_ON</code> edge to a version this branch <code>REPLACED</code>. A <code>WARNED</code> edge records each caller the agent was told about, so it is told once. For the same-function notice, the graph holds the text of the version both started from and of each branch's latest, and an <code>OVERLAPS</code> edge records the notice. <a href="docs.html#warned-before-either-branch-is-merged">Docs: Warned before either branch is merged</a></p>
+  </div>
+</section>
+
+<section class="sec ft" id="pull-requests" aria-labelledby="pull-requests-h">
+  <div class="wrap">
+    <div class="sec-head rv"><span class="label">06 Pull requests</span><span class="note">Example: the workflow file from the docs</span></div>
+    <h2 id="pull-requests-h" class="rv">On a pull request, a GitHub Action rebuilds the record from git and runs the same check</h2>
+    <p class="lead rv">A pull request's runner never saw the agents work. <code>premise check --from-git</code> sends every Python file the branch changed since it forked through the recorder as one edit, into a new Relate store, and runs the usual check. The Action fails the pull request, posts the report as a comment, and replaces the comment with one line once the calls are fixed.</p>
+    <div class="stage told surface rv">
+      <div class="grain g-slate" aria-hidden="true"></div>
+      <div class="msg glass">
+        <p class="label">Workflow file, from the docs</p>
+        <pre class="bare" data-lang="yaml">name: premise
+on: pull_request
+jobs:
+  premise:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+      - uses: unshDee/premise@main</pre>
+      </div>
+    </div>
+    <p class="small limits rv">The comment it posted on <a href="https://github.com/unshDee/premise/pull/1">pull request #1</a> is shown on the <a href="index.html#pr">landing page</a>.</p>
+    <p class="small limits uses rv"><span class="label">Limits</span>It sees less than the hooks do: one edit per file, no prompts, and no warning while the agent is still working. On a pull request from a fork the token is read-only, so the comment is skipped with a warning; that case was not run.</p>
+    <p class="small after uses rv"><span class="label">In the graph</span>The Relate store built on the runner is uploaded as the <code>premise-graph</code> artifact, which <code>relate -d</code> can query. The artifact from pull request #1, queried that way, returned the three edits that rest on <code>convert_weights</code>. <a href="docs.html#on-pull-requests">Docs: On pull requests</a></p>
+  </div>
+</section>
+
+<section class="sec ft" id="blame" aria-labelledby="blame-h">
+  <div class="wrap">
+    <div class="sec-head rv"><span class="label">07 Blame</span><span class="note">Example: from the docs, on the demo repository</span></div>
+    <h2 id="blame-h" class="rv"><code>premise blame</code> names the agent edit that wrote a line, its prompt, and what it rested on</h2>
+    <p class="lead rv">For a line of code it shows the recorded edit that wrote it, the prompt that edit belongs to, and each function the code calls, with whether main still holds the version the agent saw. It calls no model.</p>
+    <div class="stage told surface rv">
+      <div class="grain g-plum" aria-hidden="true"></div>
+      <div class="msg glass">
+        <p class="label">From the docs</p>
+        <pre class="bare" data-lang="text">$ uv run premise blame test_cpu.py:6
+test_cpu.py:6  test_cpu_conversion_keeps_every_weight()  lines 4-6
+  written by Write sess-b_05 · 2026-11-17 23:57 · branch b · session sess-b
+  asked: “Serve 8-bit weights on the CPU path and log the width each layer is served at.”
+  rests on:
+    kernels.py  convert_weights()  changed on main since: <span class="del">no longer takes `input_dtype` (broken)</span>
+  ✗ premise check flagged this: this edit rests on code that changed. Run `premise check` for what is still open.</pre>
+      </div>
+    </div>
+    <p class="small limits uses rv"><span class="label">Limits</span>The match is exact. If the code was changed by hand, by an unrecorded tool, or before recording started, blame says "no recorded edit wrote this version". The unit is the whole function, class, top-level code or file, not a single line inside it.</p>
+    <p class="small after uses rv"><span class="label">In the graph</span>One read-only Cypher query (<code>BLAME</code> in <a href="https://github.com/unshDee/premise/blob/main/premise/check.py"><code>premise/check.py</code></a>) goes from the version on disk along <code>WROTE</code> to the edit, <code>MADE</code> and <code>ASKED</code> to its session and prompt, and <code>RESTS_ON</code> and <code>FLAGGED</code> to what it called. It opens the store read-only, so it never blocks a recording hook. <a href="docs.html#blame-for-agents">Docs: Blame for agents</a></p>
+  </div>
+</section>
+
+<section class="sec ft" id="watch" aria-labelledby="watch-h">
+  <div class="wrap">
+    <div class="sec-head rv"><span class="label">08 Watch page</span><span class="note">Example: screenshot from the docs, <code>uv run premise demo --watch</code></span></div>
+    <h2 id="watch-h" class="rv"><code>premise watch</code> shows each branch's edits, their code and the report on a local page</h2>
+    <p class="lead rv">Three panels: the branch's recorded edits, the selected edit's code as a diff, and what <code>premise check</code> reports for that branch. It reads the store every second and a half, so edits appear as agents make them. <code>uv run premise demo --watch</code> replays the demo on the same page, one step at a time.</p>
+    <figure class="result-shot surface rv">
+      <div class="grain g-ocean" aria-hidden="true"></div>
+      <div class="glass shot-frame">
+        <img src="media/docs/watch-fixed.png" width="1440" height="860" loading="lazy" alt="premise watch at the last step: the fix to test_cpu.py as a diff, and the Premise panel saying branch b is safe to merge">
+      </div>
+      <figcaption>The last step of the demo: the fix to <code>test_cpu.py</code> as a diff, and the Premise panel saying branch b is safe to merge.</figcaption>
+    </figure>
+    <p class="small limits uses rv"><span class="label">Limits</span>The store keeps text for Python functions, classes and top-level code, so an edit to any other file reads "No recorded text for this edit". Only branches that have, or had, a stale edit are listed. The server runs on <code>127.0.0.1</code> and the page loads nothing from the network.</p>
+    <p class="small after uses rv"><span class="label">In the graph</span>The diff is built from the text the recorder stored for each version an edit <code>WROTE</code> and <code>REPLACED</code>. Everything on the page comes from the same check that <code>premise</code> prints. <a href="docs.html#watch-page">Docs: Watch page</a></p>
+  </div>
+</section>
+
+<section class="sec ft" id="mcp" aria-labelledby="mcp-h">
+  <div class="wrap">
+    <div class="sec-head rv"><span class="label">09 Graph queries</span><span class="note">Example: <code>premise/questions.cypher</code>, and a row from the docs</span></div>
+    <h2 id="mcp-h" class="rv"><code>premise mcp</code> lets an agent query the graph mid-task, through Relate's own MCP server</h2>
+    <p class="lead rv"><code>premise mcp</code> starts Relate's MCP server on the repository's store, read-only, over stdio. It has two tools, <code>read_cypher</code> and <code>get_schema</code>, and nothing it serves can write. Six saved questions say when to ask each one; the agent sends a question unchanged, with its parameters.</p>
+    <div class="stage told surface rv">
+      <div class="grain g-green" aria-hidden="true"></div>
+      <div class="msg glass">
+        <p class="label">The question <code>rests_on</code> from <a href="https://github.com/unshDee/premise/blob/main/premise/questions.cypher"><code>premise/questions.cypher</code></a>, comments left out</p>
+        <pre class="bare" data-lang="cypher">MATCH (e:ToolCall)-[d:RESTS_ON]-&gt;(v:SymbolVersion {name: $name})
+OPTIONAL MATCH (q:Prompt {id: e.prompt})
+RETURN e.branch AS branch, e.id AS edit, e.ts AS ts, e.tool AS tool, e.path AS file,
+       d.callers AS callers, d.via AS via, v.path AS defined_in, v.hash AS version, q.text AS prompt
+ORDER BY branch, ts</pre>
+      </div>
+      <div class="msg glass">
+        <p class="label">One row it returns for <code>convert_weights</code> on the demo's store (docs)</p>
+        <pre class="bare" data-lang="json">{"branch": "b", "edit": "sess-b_03", "file": "cpu.py", "callers": ["serve_on_cpu"], "via": "import", "defined_in": "kernels.py", "version": "0ab0e847497032f9", "prompt": "Serve 8-bit weights on the CPU path and log the width each layer is served at.", "tool": "Edit", "ts": 1795698590024977000}</pre>
+      </div>
+    </div>
+    <p class="small limits uses rv"><span class="label">Limits</span>It needs the Relate CLI, which the <code>relate-db</code> package does not include. A function is matched by name, so same-named functions in different files all appear (<code>defined_in</code> tells them apart). The example configuration is for Claude Code; there is none yet for Codex CLI or agy.</p>
+    <p class="small after uses rv"><span class="label">In the graph</span>The server is Relate's own <code>relate serve</code> with its MCP surface; <code>premise mcp</code> finds the store and starts it, and follows a recorder's writes as they land. The other saved questions are <code>reaches</code>, <code>stale</code>, <code>who_wrote</code>, <code>branch_edits</code> and <code>findings</code>. <a href="docs.html#graph-queries-for-agents">Docs: Graph queries for agents</a></p>
+  </div>
+</section>
+
+<section class="sec ft" id="team" aria-labelledby="team-h">
+  <div class="wrap">
+    <div class="sec-head rv"><span class="label">10 One graph for a team</span><span class="note">Example: from the docs</span></div>
+    <h2 id="team-h" class="rv"><code>premise team</code> pushes each machine's store into one shared graph, and agents on other machines are told</h2>
+    <p class="lead rv">Each machine records into its own store, so two people's agents cannot see each other's edits until one branch is fetched. <code>premise team</code> copies the store with <code>relate clone</code>, removes prompt text from the copy, and pushes it with <code>relate push</code> into a shared graph: a store served by <code>relate serve</code>, or a Neo4j or Aura database. Set <code>PREMISE_TEAM</code> and the end-of-turn hook does the same.</p>
+    <div class="stage told surface rv">
+      <div class="grain g-teal" aria-hidden="true"></div>
+      <div class="msg glass">
+        <p class="label">Commands (docs)</p>
+        <pre class="bare" data-lang="bash">relate serve -d /srv/premise-shared --http 7474 --auth team:secret     # once, on the shared machine
+ssh -N -L 7474:127.0.0.1:7474 shared-machine &amp;                          # on each developer's machine
+NEO4J_USERNAME=team NEO4J_PASSWORD=secret uv run premise team http://127.0.0.1:7474</pre>
+      </div>
+      <div class="msg glass">
+        <p class="label">On the machine of the agent that wrote two callers (docs)</p>
+        <pre class="bare" data-lang="text">Premise: branch a changed kernels.py#convert_weights. Recorded edits on 1 other branch, not merged yet, call the version it replaced.
+  when those edits were written: <span class="del">def convert_weights(backend, weights, scale, input_dtype, group_size=GROUP_SIZE):</span>
+  on branch a now:               <span class="add">def convert_weights(backend, weights, scale, group_size=GROUP_SIZE):</span>
+  convert_weights() no longer takes `input_dtype`
+  on branch b (this branch):
+    cpu.py (serve_on_cpu)
+    width_log.py (log_width)</pre>
+      </div>
+    </div>
+    <p class="small limits rv">In a run with two real agent sessions on two separate clones (<code>bench/live_team.py</code>), with nothing merged and neither branch fetched, both agents were told at the end of their turn.</p>
+    <p class="small limits uses rv"><span class="label">Limits</span><code>relate serve</code> has no TLS, so the example reaches it through an SSH tunnel. Neo4j Aura was run once; a self-managed Neo4j server has not been tried. Everyone who can read the shared graph can read each function's recorded source text.</p>
+    <p class="small after uses rv"><span class="label">In the graph</span><code>relate push</code> merges the copies on the uniqueness constraints the recorder declares. A function version is keyed by a hash of its text, so the same version recorded on two machines becomes one node, which joins the two machines' edits. One query then finds an edit on this branch that <code>RESTS_ON</code> a version an edit on another branch <code>REPLACED</code>. <a href="docs.html#one-graph-for-a-team">Docs: One graph for a team</a></p>
+  </div>
+</section>
+
+<section class="sec ft" id="agents" aria-labelledby="agents-h">
+  <div class="wrap">
+    <div class="sec-head rv"><span class="label">11 Agents</span><span class="note">From the docs</span></div>
+    <h2 id="agents-h" class="rv">Hooks are provided for Claude Code, agy and Codex CLI</h2>
+    <p class="lead rv">Each was checked live with real agents: the stale call was flagged, the agent was told, and it fixed the call.</p>
+    <div class="table-wrap rv">
+      <table class="stack">
+        <thead><tr><th scope="col">Agent</th><th scope="col">Hook configuration</th><th scope="col">Checked live on</th></tr></thead>
+        <tbody>
+          <tr><td>Claude Code</td><td data-h="Hook configuration"><a href="https://github.com/unshDee/premise/blob/main/hooks/settings.example.json"><code>hooks/settings.example.json</code></a> to <code>.claude/settings.json</code></td><td data-h="Checked live on">2.1.322</td></tr>
+          <tr><td>agy (Antigravity CLI)</td><td data-h="Hook configuration"><a href="https://github.com/unshDee/premise/blob/main/hooks/agy-hooks.example.json"><code>hooks/agy-hooks.example.json</code></a> to <code>.agents/hooks.json</code></td><td data-h="Checked live on">1.4.12</td></tr>
+          <tr><td>Codex CLI</td><td data-h="Hook configuration"><a href="https://github.com/unshDee/premise/blob/main/hooks/codex-hooks.example.json"><code>hooks/codex-hooks.example.json</code></a> to <code>.codex/hooks.json</code>. Its file reads are shell commands and are not recorded</td><td data-h="Checked live on">0.169</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="small limits uses rv"><span class="label">Limits</span>agy agents are not warned right after an edit. Edits made through Bash are recorded in Claude Code only. The warning goes to whichever agent next ends a turn in that worktree, which may not be the session that made the edits.</p>
+    <p class="small after uses rv"><span class="label">In the graph</span>All three hooks run the same recorder into the same store at <code>.premise/store</code>. agy's and Codex's payloads are converted first: agy sends no file content before an edit, so the recorder rebuilds it, and Codex's <code>apply_patch</code> is split into per-file edits. <a href="docs.html#which-agents">Docs: Which agents</a></p>
+  </div>
+</section>
+
+<section class="sec ft" id="try" aria-labelledby="try-h">
+  <div class="wrap">
+    <div class="sec-head rv"><span class="label" id="try-h">Try it</span><span class="note">macOS or Linux, Python 3.12, uv, git</span></div>
+    <div class="rv" style="display: grid; gap: 10px; max-width: 760px">
+      <div class="cmd"><code data-lang="bash">git clone https://github.com/unshDee/premise &amp;&amp; cd premise</code><button class="copy" type="button" title="Copy the command">Copy</button></div>
+      <div class="cmd"><code data-lang="bash">uv sync --python 3.12</code><button class="copy" type="button" title="Copy the command">Copy</button></div>
+      <div class="cmd"><code data-lang="bash">uv run premise demo --watch</code><button class="copy" type="button" title="Copy the command">Copy</button></div>
+    </div>
+    <p class="small after rv">The demo's sessions are replayed hook payloads, not live agents. <a href="docs.html#using-it-on-your-own-repo">Using it on your own repo</a></p>
+  </div>
+</section>
+
+<section class="notes" id="notes" aria-label="Notes">
+  <div class="wrap">
+    <ol>
+      <li>Relate, Neo4j and their logos are trademarks of Neo4j, Inc., used here only to identify the product. Premise is an independent hackathon entry and is not endorsed by Neo4j.</li>
+    </ol>
+  </div>
+</section>
+
+</main>
+
+<footer class="site-foot">
+  <div class="wrap foot">
+    <div>
+      <p>Built for the <a href="https://relate.devpost.com/">Relate by Neo4j Hackathon</a>. Co-written with Claude Code, directed and reviewed by <a href="https://github.com/unshDee">me</a>.</p>
+    </div>
+    <div>
+      <h2>Project</h2>
+      <ul>
+        <li><a href="https://github.com/unshDee/premise">GitHub</a></li>
+        <li><a href="features.html">Features</a></li>
+        <li><a href="docs.html">Docs</a></li>
+        <li><a href="graph.html">Examples</a></li>
+        <li><a href="https://github.com/unshDee/premise/blob/main/LICENSE">MIT license</a></li>
+      </ul>
+    </div>
+    <div>
+      <h2>Built with</h2>
+      <ul>
+        <li><a href="https://relatedb.ai/">Relate</a></li>
+        <li><a href="https://tree-sitter.github.io/">tree-sitter</a></li>
+        <li><a href="https://rich.readthedocs.io/">Rich</a></li>
+      </ul>
+    </div>
+    <div>
+      <h2>This page</h2>
+      <ul>
+        <li><a href="#list">All features</a></li>
+        <li><a href="#top">Back to top</a></li>
+      </ul>
+    </div>
+  </div>
+  <div class="giant" aria-hidden="true"><svg class="pm"><use href="#leaf"/></svg>premise.</div>
+</footer>
+</body>
+</html>

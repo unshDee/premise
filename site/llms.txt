@@ -17,6 +17,7 @@ Things to know before citing it:
 ## Docs
 
 - [Documentation](docs.md): the full documentation as one Markdown file (the same text renders at [docs.html](docs.html)): what it does, the evidence and its limits, how it works, setup, and known limits
+- [Features](features.html): each thing Premise does, from the end-of-turn message to `premise team`, with a real example, the part of the Relate graph it uses, and a link to its section of the documentation
 - [Start here](docs.html#start-here): one command with no API key, `uv run premise demo`, and the lines to look for in its output
 - [Does it help?](docs.html#does-it-help): four measurements on real code (a replay of twelve real cases, the agent test, a count over 8,146 merged pull requests, eight agents from one base commit) and five runs of real Claude Code sessions, how they were run, and what they do not show
 - [How it works](docs.html#how-it-works): record, link, check, grade, follow the chain, tell and track

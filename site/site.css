@@ -253,7 +253,7 @@ details > :not(summary) { padding-bottom: 22px; color: var(--fg-2); }
 .site-nav a svg { margin-right: 7px; }
 .site-head .btn { margin-left: 0; }
 @media (max-width: 1020px) { .site-nav .in-page { display: none; } }
-@media (max-width: 430px) { .site-nav .opt { display: none; } }
+@media (max-width: 600px) { .site-nav .opt { display: none; } }   /* GitHub: also in the footer */
 @media (max-width: 520px) { .site-nav a { padding: 0 8px; } .site-head .btn { padding: 0 12px; } .site-head .wrap { gap: 8px; } .brand { font-size: 21px; } }
 
 /* ---- theme switch ------------------------------------------------------------------------------------------ */

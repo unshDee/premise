@@ -1397,9 +1397,9 @@ branches meet, where `premise check` takes over.
 
 Limits:
 
-- It does not grade each call the way `premise check` does. It says whether a
-  function's parameters or only its body changed; `premise check` stays the
-  judge once the other branch is fetched.
+- It grades each call from the text in the shared graph, not in the code
+  git's merge produces; `premise check` stays the judge once the other branch
+  is fetched.
 - One shared graph per repository: functions are keyed by path.
 - `relate push` targets anything that speaks the Neo4j HTTP Query API. A
   shared Relate store is run on every `bench/team.py` run; Neo4j Aura was run
