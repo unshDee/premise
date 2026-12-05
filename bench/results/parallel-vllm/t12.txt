@@ -1,0 +1,49 @@
+  Grep {"pattern": "_cached_apply_hf_processor|unlimited_ocr2|bypass|v1 only", "path": "./wt-t12/vllm/model_executor/models/unlimited_ocr.py", "output_mode": "content"}
+    -> 51:(which always crops) is cached, while multi-image requests bypass the cache and
+52:are recomputed fresh -- see `_cached_apply_hf_processor` below. This keeps the
+132:        if getattr(self.get_hf_config().text_config, "unlimited_ocr2", False):
+151:            if getattr(self.get_hf_config().text_config, "unlimited_ocr2", False)
+202:    per-image output depend on the request's image count -- bypasses the
+239:                        self.info.get_hf_config().text_config, "unlimited_ocr2", False
+268:                    self.info.get_hf_config().text_config, "unlimited_ocr2", False
+280:    def
+  Read {"file_path": "./wt-t12/vllm/model_executor/models/unlimited_ocr.py", "offset": 44, "limit": 14}
+    -> 44	Multi-image requests fall back to non-crop mode: crop ("gundam") mode is only
+45	used for single-image input. DeepSeek-OCR does *not* have this restriction.
+46	
+47	Because that fallback makes the per-image processor output depend on *how many*
+48	images are in the request, it breaks the assumption behind vLLM's per-item
+49	multimodal processing cache (`MultiModalProcessorOnlyCache`). We handle this
+50	the same way `DeepseekVL2MultiModalProcessor` does: only the single-image case
+51	(which always crops) is cached, while multi-image requests bypass the cache and
+52	are recomputed fresh -- see
+  Read {"file_path": "./wt-t12/vllm/model_executor/models/unlimited_ocr.py", "offset": 196, "limit": 100}
+    -> 196	
+197	class UnlimitedOCRMultiModalProcessor(DeepseekOCRMultiModalProcessor):
+198	    """Multimodal processor for Unlimited-OCR.
+199	
+200	    Disables crop mode for multi-image requests (to stay consistent with
+201	    `UnlimitedOCRProcessor.tokenize_with_images`), and -- since that makes the
+202	    per-image output depend on the request's image count -- bypasses the
+203	    per-item processing cache for multi-image requests, exactly like
+204	    `DeepseekVL2MultiModalProcessor`.
+205	
+206	    DeepSeek-OCR does *not* apply either of these.
+207	    """
+208	
+209	    def _get_prompt_updates(
+21
+  Edit {"replace_all": false, "file_path": "./wt-t12/vllm/model_executor/models/unlimited_ocr.py", "old_string": "        # The processor logic differs for single-image (crop) vs multi-image\n        # (no crop) requests. The processing cache assumes per-item output is\n        # invariant of how many images are passed per prompt, so we only cache\n        # the single-image case and recompute multi-image requests fresh.\n        if inputs.mm_data_items.get_count(\"image\", strict=False) > 1:", "new_string": "        # In v1 the processor l
+    -> The file ./wt-t12/vllm/model_executor/models/unlimited_ocr.py has been updated successfully.
+  Edit {"replace_all": false, "file_path": "./wt-t12/vllm/model_executor/models/unlimited_ocr.py", "old_string": "    per-image output depend on the request's image count -- bypasses the\n    per-item processing cache for multi-image requests, exactly like\n    `DeepseekVL2MultiModalProcessor`.\n\n    DeepSeek-OCR does *not* apply either of these.", "new_string": "    per-image output depend on the request's image count -- bypasses the\n    per-item processing cache for multi-image requests, exactly like\n    `DeepseekVL2MultiModalProcessor
+    -> The file ./wt-t12/vllm/model_executor/models/unlimited_ocr.py has been updated successfully.
+  Edit {"replace_all": false, "file_path": "./wt-t12/vllm/model_executor/models/unlimited_ocr.py", "old_string": "are recomputed fresh -- see `_cached_apply_hf_processor` below. This keeps the\nprocessing cache consistent (verified by `test_processing_correctness`).", "new_string": "are recomputed fresh -- see `_cached_apply_hf_processor` below. This keeps the\nprocessing cache consistent (verified by `test_processing_correctness`).\nThis applies to v1 only; v2 crops every page independently and caches each page."}
+    -> The file ./wt-t12/vllm/model_executor/models/unlimited_ocr.py has been updated successfully.
+
+ASSISTANT: Unlimited-OCR-2 multi-page requests now go through the processor cache, one entry per page. I haven't run any tests or the processor benchmarks, and I didn't add the PR's test file. Nothing is committed.
+
+The change is in `vllm/model_executor/models/unlimited_ocr.py`. `_cached_apply_hf_processor` now skips the "more than one image, bypass the cache" rule when `text_config.unlimited_ocr2` is set. That is the same check `_get_prompt_updates` and `_get_mm_hashes` already use. Unlimited-OCR v1 still bypasses the cache for multi-image prompts.
+
+I also updated the module docstring, the class docstring and the comment above `_cached_apply_hf_processor`. They now say the bypass is v1 only and that v2 caches each page.
+
+Resending cached pages by UUID only still requires those pages to be in the cache already.

@@ -1,0 +1,81 @@
+  Grep {"pattern": "blake2b|usedforsecurity", "path": "./wt-t1", "glob": "litellm/**/*.py", "output_mode": "content"}
+    -> litellm/router_utils/kubernetes_pod_discovery.py:439:            hashlib.blake2b(f"{session_id}\x00".encode(), digest_size=8) if session_id is not None else None
+litellm/proxy/mcp_server/db.py:698:            hashlib.blake2b(f"mcp_identifier:{normalized}".encode(), digest_size=8).digest(),
+litellm/proxy/mcp_server/db.py:2519:        hashlib.blake2b(f"{user_id}:{server_id}".encode(), digest_size=8).digest(),
+litellm/integrations/s3_v2.py:494:            hashlib.md5(json_string.encode("utf-8"), usedforsecurity=False).digest()
+litellm/proxy/auth/password_policy.py:127:    # usedforsecurity=False:
+  Read {"file_path": "./wt-t1/litellm/proxy/mcp_server/db.py", "offset": 685, "limit": 20}
+    -> 685	    return await _find_mcp_server_identifier_conflict(
+686	        _mcp_server_table_actions(prisma_client),
+687	        server_name=server_name,
+688	        alias=alias,
+689	        exclude_server_id=exclude_server_id,
+690	    )
+691	
+692	
+693	def _mcp_identifier_lock_keys(*identifiers: str | None) -> tuple[int, ...]:
+694	    """Deterministic advisory-lock keys for the lowercased identifiers, sorted
+695	    so concurrent requests for the same pair always lock in the same order."""
+696	    return tuple(
+697	        int.from_bytes(
+698	            hashlib.blake2b(f"mcp_identifier:{normalized
+  Read {"file_path": "./wt-t1/litellm/proxy/mcp_server/db.py", "offset": 2505, "limit": 25}
+    -> 2505	    server_id: str,
+2506	    updates: dict[str, str],
+2507	    allowed_names: Iterable[str],
+2508	) -> dict[str, str]:
+2509	    """Merge ``updates`` into the user's stored env vars for ``server_id`` and
+2510	    return the resulting set.
+2511	
+2512	    The read-modify-write runs inside a transaction guarded by a
+2513	    ``(user_id, server_id)`` advisory lock so two concurrent writes from the
+2514	    same user can't drop one update. Names outside ``allowed_names`` are pruned,
+2515	    so an admin retiring a user-scoped variable also clears its stored value.
+2516	    """
+2517	    allowed:
+  Read {"file_path": "./wt-t1/litellm/llms/oci/common_utils.py", "offset": 98, "limit": 15}
+    -> 98	
+99	def sha256_base64(data: bytes) -> str:
+100	    # SHA-256 is used here to compute the x-content-sha256 header required by the
+101	    # OCI HTTP signing specification (RSA-SHA256 request signing), not for password
+102	    # or secret hashing.  This is the correct and mandated algorithm for this purpose.
+103	    # See: https://docs.oracle.com/en-us/iaas/Content/API/Concepts/signingrequests.htm
+104	    #
+105	    # ``usedforsecurity=False`` declares non-security intent to static analyzers
+106	    # (CodeQL ``py/weak-sensitive-data-hashing``) — without it the request body
+107	    # gets flag
+  Grep {"pattern": "fips_mode", "path": "./wt-t1/litellm", "output_mode": "content", "head_limit": 15}
+    -> litellm/llms/custom_httpx/http_handler.py:342:                "fips_mode: cipher list '%s' has no TLS 1.2 suite without RSA key exchange or ChaCha20, "
+litellm/proxy/common_utils/encrypt_decrypt_utils.py:109:            f"With general_settings.fips_mode on, {SALT_KEY_ENV_VAR} must be at least 32 bytes of hex, such as "
+litellm/proxy/mcp_server/outbound_credentials/bridge_credentials.py:20:from litellm.proxy.common_utils.fips import fips_mode_active
+litellm/proxy/mcp_server/outbound_credentials/bridge_credentials.py:67:    When general_settings.fips_mode is on, both keys come from :func:`derive
+  Bash {"command": "grep -n \"fips\" litellm/proxy/mcp_server/db.py | head; grep -n \"^from litellm.proxy\\|^import hashlib\" litellm/proxy/mcp_server/db.py | head"}
+    -> 3:import hashlib
+19:from litellm.proxy._types import (
+29:from litellm.proxy.common_utils.encrypt_decrypt_utils import (  # noqa: F401  # legacy module exports
+38:from litellm.proxy.mcp_server.oauth_identity_binding import (
+43:from litellm.proxy.mcp_server.oauth_utils import (
+46:from litellm.proxy.utils import PrismaClient
+  Bash {"command": "python3 - <<'E'\np='litellm/proxy/mcp_server/db.py'\ns=open(p).read()\ns=s.replace(\"from litellm.proxy.mcp_server.oauth_identity_binding import (\",\"from litellm.proxy.common_utils.fips import fips_mode_active\\nfrom litellm.proxy.mcp_server.oauth_identity_binding import (\",1)\ns=s.replace('''def _mcp_identifier_lock_keys(''','''def _advisory_lock_key(value: str) -> int:\n    \"\"\"Signed 64-bit Postgres advisory-lock key. BLAKE2b is refused on a FIPS Python, so in fips_mode\n    the key is the first 8 bytes of SHA-256.\"\"\"\n    data = value.encode()\n    digest = hashlib.sha
+    ->     Used as a fallback when OCI omits ``id`` (always the case for the OCI
+    Cohere protocol, occasionally the case for OCI GENERIC streaming chunks).
+    A random ``uuid4`` per chunk would cause downstream stream-merging
+    consumers — which key off the tool-call ``id`` — to treat re-emissions of
+    the same logical call (e.g. terminal consolidation chunks, retries) as
+    distinct calls. A content-derived digest stays stable across identical
+    re-emissions while differing across truly distinct calls.
+    """
+    digest: Final = hashlib.sha256(
+        f"{position}|{name}|{arguments}".en
+
+ASSISTANT: I made the change but haven't run it. The import check failed because `dotenv` isn't installed here, so none of it has been tested.
+
+- **MCP lock keys** (`litellm/proxy/mcp_server/db.py`): I added a small helper, `_advisory_lock_key`, that both lock-key call sites now use.
+  - With `fips_mode` on, the key is the first 8 bytes of SHA-256, read as a signed 64-bit integer.
+  - Without `fips_mode`, it is the same BLAKE2b key as before.
+  - The `fips_mode` check uses `fips_mode_active()` from `litellm/proxy/common_utils/fips.py`.
+- **OCI body digest** (`litellm/llms/oci/common_utils.py`): `sha256_base64` no longer passes `usedforsecurity=False`. I also removed the comment that explained that flag. The bytes are unchanged.
+
+I left `usedforsecurity=False` in `litellm/llms/oci/chat/generic.py`, which uses it for the synthesized tool-call ID. That isn't the request-signature digest, so I didn't treat it as part of this change. Say if you want it changed too.
+
+Nothing is committed.

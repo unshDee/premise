@@ -1,0 +1,190 @@
+  Grep {"pattern": "Glm5NextMegaMoEExperts|MEGA_MOE_BF16", "output_mode": "files_with_matches"}
+    -> Found 6 files
+vllm/models/glm5next/nvidia/mega_moe.py
+vllm/models/glm5next/common/model.py
+vllm/model_executor/layers/fused_moe/deep_gemm_mega_moe.py
+tests/models/qwen4_exp/test_mega_moe.py
+tests/models/glm5next/test_mega_moe.py
+tests/kernels/moe/test_deep_gemm_mega_moe.py
+  Read {"file_path": "./wt-t10/vllm/models/glm5next/nvidia/mega_moe.py"}
+    -> 1	# SPDX-License-Identifier: Apache-2.0
+2	# SPDX-FileCopyrightText: Copyright contributors to the vLLM project
+3	"""GLM-5.3-Flash adapter for the DeepGEMM MegaMoE kernel."""
+4	
+5	import torch
+6	from torch import nn
+7	
+8	from vllm.config import VllmConfig
+9	from vllm.logger import init_logger
+10	from vllm.model_executor.layers.fused_moe.deep_gemm_mega_moe import (
+11	    MEGA_MOE_MXFP8,
+12	    DeepGemmMegaMoEExperts,
+13	    MegaMoEWeightSpec,
+14	)
+15	from vllm.model_executor.layers.quantization.utils.mxfp8_utils import (
+16	    requant_block_fp8_to_ue8m0,
+17	)
+18	
+19	logger = init_logger(__name
+  Grep {"pattern": "MEGA_MOE_BF16|class |def finalize_mega_moe_weights|weight_block_size", "path": "./wt-t10/vllm/model_executor/layers/fused_moe/deep_gemm_mega_moe.py", "output_mode": "content"}
+    -> 43:class MegaMoEActivation:
+86:class MegaMoEWeightSpec:
+122:class MegaMoEWeightFormat:
+169:MEGA_MOE_BF16 = MegaMoEWeightFormat(
+180:    for fmt in (MEGA_MOE_MXFP4, MEGA_MOE_MXFP8, MEGA_MOE_NVFP4, MEGA_MOE_BF16)
+231:class DeepGemmMegaMoEExperts(nn.Module):
+
+ASSISTANT: Now the usage sites in model.py.
+  Grep {"pattern": "Glm5NextMegaMoEExperts|weight_block_size|requantize_block_fp8|finalize_mega_moe_weights|MegaMoE|mega_moe|scale_inv|raise ", "path": "./wt-t10/vllm/models/glm5next/common/model.py", "output_mode": "content"}
+    -> 174:        raise NotImplementedError(
+215:            raise ValueError(
+256:            raise ValueError(
+291:        self.use_mega_moe = (
+295:        if config.n_shared_experts is not None and not self.use_mega_moe:
+299:        # MegaMoE owns the shared-expert weights itself.
+303:            or self.use_mega_moe
+320:        if self.use_mega_moe:
+321:            self._init_mega_moe_experts(vllm_config, config, quant_config, prefix)
+353:    def _init_mega_moe_experts(
+360:        """DeepGEMM FP8xFP8 MegaMoE: the kernel dispatches, runs the routed and
+362:        from vllm.model_executor.layer
+  Read {"file_path": "./wt-t10/vllm/model_executor/layers/fused_moe/deep_gemm_mega_moe.py", "offset": 160, "limit": 30}
+    -> 160	MEGA_MOE_NVFP4 = MegaMoEWeightFormat(
+161	    name="nvfp4",
+162	    mma_type="nvfp4",
+163	    kernel="nvfp4_mega_moe",
+164	    routed=_NVFP4_WEIGHT,
+165	    shared=(_MXFP8_WEIGHT, _BF16_WEIGHT),
+166	    hidden_quant=kNvfp4DynamicToken,
+167	    activations=frozenset({"swiglu"}),
+168	)
+169	MEGA_MOE_BF16 = MegaMoEWeightFormat(
+170	    name="bf16",
+171	    mma_type="bf16xbf16",
+172	    kernel="bf16_mega_moe",
+173	    routed=_BF16_WEIGHT,
+174	    shared=(_BF16_WEIGHT,),
+175	    hidden_quant=None,
+176	    activations=frozenset({"swiglu"}),
+177	)
+178	MEGA_MOE_WEIGHT_FORMATS = {
+179	    fmt.name: 
+  Read {"file_path": "./wt-t10/vllm/models/glm5next/common/model.py", "offset": 285, "limit": 130}
+    -> 285	        self.physical_expert_end = (
+286	            self.physical_expert_start + self.n_local_physical_experts
+287	        )
+288	
+289	        swiglu_limit = config.swiglu_limit
+290	        vllm_config = get_current_vllm_config()
+291	        self.use_mega_moe = (
+292	            vllm_config.kernel_config.moe_backend in NATIVE_MEGA_MOE_BACKENDS
+293	        )
+294	        self.is_fused_shared_expert_enabled = False
+295	        if config.n_shared_experts is not None and not self.use_mega_moe:
+296	            self.is_fused_shared_expert_enabled = resolve_layer_fused_shared_expert(
+297	         
+  Bash {"command": "grep -n \"Unquantized\\|quant_config\" vllm/models/glm5next/common/model.py | head -20; grep -n \"weight_format\\|_load_weight\\|def weight_loader\" vllm/model_executor/layers/fused_moe/deep_gemm_mega_moe.py | head -40; grep -n \"quant\\|def test\\|Glm5NextMegaMoEExperts(\" tests/models/glm5next/test_mega_moe.py | head -40"}
+    -> 185:        quant_config: QuantizationConfig | None = None,
+201:            quant_config=quant_config,
+209:            quant_config=quant_config,
+237:        quant_config: QuantizationConfig | None = None,
+297:                quant_config, prefix
+313:                quant_config=quant_config,
+321:            self._init_mega_moe_experts(vllm_config, config, quant_config, prefix)
+332:            quant_config=quant_config,
+357:        quant_config: QuantizationConfig | None,
+378:        weight_block_size = getattr(quant_config, "weight_block_size", None)
+467:        quant_config = vllm_config.qua
+  Read {"file_path": "./wt-t10/vllm/model_executor/layers/fused_moe/deep_gemm_mega_moe.py", "offset": 395, "limit": 60}
+    -> 395	
+396	    def _kernel_fuses_shared_experts(self, spec: MegaMoEWeightSpec) -> bool:
+397	        from vllm.utils.deep_gemm import _import_deep_gemm
+398	
+399	        deep_gemm = _import_deep_gemm()
+400	        fmt = self.weight_format
+401	        buffer_api = "get_symm_buffer_for_mega_moe"
+402	        block_m_api = "get_block_m_for_mega_moe"
+403	        if fmt.uses_nvfp4_api:
+404	            buffer_api = "NVFP4SymmBuffer"
+405	            block_m_api = "get_block_m_for_nvfp4_mega_moe"
+406	        try:
+407	            api = {
+408	                *signature(getattr(deep_gemm, buffer_api)).paramet
+  Bash {"command": "python3 - <<'EOF'\np='vllm/models/glm5next/nvidia/mega_moe.py'\ns=open(p).read()\ns=s.replace(\"\"\"    MEGA_MOE_MXFP8,\n\"\"\",\"\"\"    MEGA_MOE_BF16,\n    MEGA_MOE_MXFP8,\n\"\"\")\ns=s.replace('''    \"\"\"MXFP8 MegaMoE experts loaded from GLM-5.3-Flash's block-FP8 checkpoint.\n''','''    \"\"\"MegaMoE experts for GLM-5.3-Flash.\n\n    With `weight_block_size=None` (an unquantized checkpoint) the experts run\n    the `MEGA_MOE_BF16` format: BF16 shards load straight into the kernel\n    layout and nothing is requantized. Otherwise they are MXFP8 experts loaded\n    from the blo
+    ->  vllm/models/glm5next/common/model.py    | 11 +++++++----
+ vllm/models/glm5next/nvidia/mega_moe.py | 21 +++++++++++++++++----
+ 2 files changed, 24 insertions(+), 8 deletions(-)
+        check_deep_gemm_mega_moe_supported(device, hidden_size, intermediate_size)
+
+        self.prefix = prefix
+        self.capture_fn: Callable[[torch.Tensor], None] | None = None
+        self.num_experts = num_experts
+        self.num_local_experts = num_local_experts
+        self.experts_start_idx = experts_start_idx
+        self.experts_end_idx = experts_start_idx + num_local_experts
+        self.num_logical_exper
+  Bash {"command": "sed -n 170,200p tests/models/glm5next/test_mega_moe.py; sed -n 100,135p tests/models/glm5next/test_mega_moe.py"}
+    -> def _routed(experts):
+    return (*experts.l1_weights, *experts.l2_weights)
+
+
+@pytest.mark.parametrize("first", ["weight", "weight_scale_inv"])
+def test_weight_update_split_across_calls(first):
+    """A weight update may send weights and block scales in separate
+    load_weights calls. The finish step rejects a shard still missing its
+    other half and requantizes each shard once both are in."""
+    experts = _experts()
+    _load_shuffled(experts, _checkpoint(seed=0), seed=0)
+    experts.requantize_block_fp8()
+
+    ckpt = _checkpoint(seed=1)
+    second = "weight_scale_inv" if first == "weight
+
+ASSISTANT: Adding a BF16 test, then running the test file.
+  Bash {"command": "cat >> tests/models/glm5next/test_mega_moe.py <<'EOF'\n\n\ndef test_bf16_checkpoint_loads_without_block_scales():\n    \"\"\"An unquantized checkpoint uses the BF16 format: no block-scale staging,\n    shards load as they are and the finish step is a no-op.\"\"\"\n    vllm_config = SimpleNamespace(\n        scheduler_config=SimpleNamespace(max_num_batched_tokens=64),\n        compilation_config=SimpleNamespace(static_forward_context={}),\n    )\n    experts = Glm5NextMegaMoEExperts(\n        vllm_config,  # type: ignore[arg-type]\n        num_experts=NUM_EXPERTS,\n        num_loca
+    -> This Bash command contains multiple operations. The following part requires approval: cat <<'EOF'
+
+
+def test_bf16_checkpoint_loads_without_block_scales():
+"""An unquantized checkpoint uses the BF16 format: no block-scale staging,
+shards load as they are and the finish step is a no-op."""
+vllm_config = SimpleNamespace(
+scheduler_config=SimpleNamespace(max_num_batched_tokens=64),
+compilation_config=SimpleNamespace(static_forward_context={}),
+)
+experts = Glm5NextMegaMoEExperts(
+vllm_config, # type: ignore[arg-type]
+num_experts=NUM_EXPERTS,
+num_local_experts=2,
+experts_start_idx=2,
+top_k=2,
+hidden
+
+ASSISTANT: I'll use the Read/Edit tools instead for the test append.
+  Bash {"command": "wc -l tests/models/glm5next/test_mega_moe.py && tail -5 tests/models/glm5next/test_mega_moe.py"}
+    ->      277 tests/models/glm5next/test_mega_moe.py
+    finish_reload(model, model_config, device)  # type: ignore[arg-type]
+
+    _assert_layout(_routed(experts), _expected_routed(ckpt))
+    _assert_layout(_shared(experts), _expected_shared(shared_ckpt))
+    assert {n: p.data_ptr() for n, p in experts.named_parameters()} == storage
+  Edit {"replace_all": false, "file_path": "./wt-t10/tests/models/glm5next/test_mega_moe.py", "old_string": "    assert {n: p.data_ptr() for n, p in experts.named_parameters()} == storage", "new_string": "    assert {n: p.data_ptr() for n, p in experts.named_parameters()} == storage\n\n\ndef test_bf16_checkpoint_loads_without_block_scales():\n    \"\"\"An unquantized checkpoint uses the BF16 format: no block-scale staging,\n    shards load as they are and the finish step is a no-op.\"\"\"\n    vllm_config = SimpleNamespace(\n        schedul
+    -> The file ./wt-t10/tests/models/glm5next/test_mega_moe.py has been updated successfully.
+  Bash {"command": "python -m pytest tests/models/glm5next/test_mega_moe.py -q 2>&1 | tail -15"}
+    -> This Bash command contains multiple operations. The following part requires approval: python -m pytest tests/models/glm5next/test_mega_moe.py -q 2>&1
+  Bash {"command": "python -m pytest tests/models/glm5next/test_mega_moe.py -q"}
+    -> This command requires approval
+
+ASSISTANT: I made the change, but I couldn't run the tests. The sandbox blocked every `pytest` invocation, so the new test and the existing ones are unverified. Nothing is committed.
+
+- **`vllm/models/glm5next/nvidia/mega_moe.py`:** `Glm5NextMegaMoEExperts` now accepts `weight_block_size=None`.
+  - **Format:** with `None` it uses `MEGA_MOE_BF16`. Otherwise it stays on `MEGA_MOE_MXFP8` as before.
+  - **BF16 path:** it skips the block-scale staging, and `requantize_block_fp8` returns immediately.
+  - **Loading:** BF16 shards, including the fused shared expert, load directly through the existing loaders.
+- **`vllm/models/glm5next/common/model.py`:**
+  - **Backend selection:** `_init_mega_moe_experts` now treats a missing `quant_config` as a BF16 checkpoint. It passes `weight_block_size=None` through.
+  - **Other quantized checkpoints:** a `quant_config` without `weight_block_size` still raises `NotImplementedError`, with an updated message.
+  - **Block-FP8:** that path is unchanged.
+- **`tests/models/glm5next/test_mega_moe.py`:** I added `test_bf16_checkpoint_loads_without_block_scales`. It checks the BF16 format is chosen and that no scale-staging parameters exist. It also checks that routed shards load and that the finish step does nothing.
+
+To check it, run `python -m pytest tests/models/glm5next/test_mega_moe.py -q`.

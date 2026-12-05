@@ -1,0 +1,114 @@
+  Grep {"pattern": "last_segment|part_recv", "path": "./wt-t7/homeassistant/components/stream/hls.py", "output_mode": "content"}
+    -> 107:            if (last_segment := self._segments[-1]).parts:
+108:                last_segment.duration = sum(
+109:                    part.duration for part in last_segment.parts
+300:        if track.last_segment is None:
+303:            (last_segment := track.last_segment)
+304:            and hls_msn == last_segment.sequence
+306:            >= len(last_segment.parts)
+314:            (last_segment := track.last_segment)
+315:            and hls_msn == last_segment.sequence
+316:            and hls_part >= len(last_segment.parts)
+318:            if not await track.part_recv(
+328:        if hls_
+  Read {"file_path": "./wt-t7/homeassistant/components/stream/hls.py", "offset": 295, "limit": 60}
+    -> 295	            hls_part = int(hls_part)
+296	
+297	        while hls_msn > track.last_sequence:
+298	            if not await track.recv():
+299	                return self.not_found(blocking_request, track.target_duration)
+300	        if track.last_segment is None:
+301	            return self.not_found(blocking_request, 0)
+302	        if (
+303	            (last_segment := track.last_segment)
+304	            and hls_msn == last_segment.sequence
+305	            and hls_part
+306	            >= len(last_segment.parts)
+307	            - 1
+308	            + track.stream_settings.hls_advance_part_limit
+  Edit {"replace_all": false, "file_path": "./wt-t7/homeassistant/components/stream/hls.py", "old_string": "        if track.last_segment is None:\n            return self.not_found(blocking_request, 0)\n        if (\n            (last_segment := track.last_segment)\n            and hls_msn == last_segment.sequence\n            and hls_part\n            >= len(last_segment.parts)\n            - 1\n            + track.stream_settings.hls_advance_part_limit\n        ):\n            return self.bad_request(blocking_request, track.target_durati
+    -> The file ./wt-t7/homeassistant/components/stream/hls.py has been updated successfully.
+  Grep {"pattern": "^async def test_hls_max_segments|^from|^import|part_recv|cleanup", "path": "./wt-t7/tests/components/stream/test_ll_hls.py", "output_mode": "content"}
+    -> 3:import asyncio
+4:from collections import deque
+5:from http import HTTPStatus
+6:import itertools
+7:import math
+8:import re
+9:from urllib.parse import urlparse
+11:from aiohttp import web
+12:from dateutil import parser
+13:import pytest
+14:from pytest_homeassistant.typing import ClientSessionGenerator
+16:from homeassistant.components.stream import create_stream
+17:from homeassistant.components.stream.const import (
+25:from homeassistant.components.stream.core import Part
+26:from homeassistant.core import HomeAssistant
+27:from homeassistant.setup import async_setup_component
+29:from .common impor
+
+ASSISTANT: Let me look at an existing test to model the new one.
+  Grep {"pattern": "^async def test_ll_hls_playlist_bad_msn_part", "path": "./wt-t7/tests/components/stream/test_ll_hls.py", "output_mode": "content", "-A": 50}
+    -> 394:async def test_ll_hls_playlist_bad_msn_part(
+395-    hass: HomeAssistant, hls_stream, stream_worker_sync
+396-) -> None:
+397-    """Test some playlist requests with invalid _HLS_msn/_HLS_part."""
+398-
+399-    async def _handler_bad_request(request):
+400-        raise web.HTTPBadRequest
+401-
+402-    await async_setup_component(
+403-        hass,
+404-        DOMAIN,
+405-        {
+406-            "stream": {
+407-                CONF_LL_HLS: True,
+408-                CONF_SEGMENT_DURATION: SEGMENT_DURATION,
+409-                CONF_PART_DURATION: TEST_PART_DURATION,
+410-            }
+411-      
+  Read {"file_path": "./wt-t7/tests/components/stream/test_ll_hls.py", "offset": 440, "limit": 60}
+    -> 440	    complete_segment(segment)
+441	
+442	    segment = create_segment(sequence=1)
+443	    hls.put(segment)
+444	    remaining_parts = create_parts(SEQUENCE_BYTES)
+445	    num_completed_parts = len(remaining_parts) // 2
+446	    for part in remaining_parts[:num_completed_parts]:
+447	        segment.async_add_part(part, 0)
+448	
+449	    # If the _HLS_msn is greater than the Media Sequence Number of the last
+450	    # Media Segment in the current Playlist plus two, or if the _HLS_part
+451	    # exceeds the last Partial Segment in the current Playlist by the
+452	    # Advance Part Limit, then the s
+  Grep {"pattern": "def cleanup|def part_put|def put", "path": "./wt-t7/homeassistant/components/stream", "output_mode": "content", "-A": 12}
+    -> homeassistant/components/stream/core.py:341:    def part_put(self) -> None:
+homeassistant/components/stream/core.py-342-        """Set event signalling the latest part segment."""
+homeassistant/components/stream/core.py-343-        # Start idle timeout when we start receiving data
+homeassistant/components/stream/core.py-344-        self._part_event.set()
+homeassistant/components/stream/core.py-345-        self._part_event.clear()
+homeassistant/components/stream/core.py-346-
+homeassistant/components/stream/core.py-347-    async def recv(self) -> bool:
+homeassistant/components/stream/core.py-348
+
+ASSISTANT: Add the test after the bad_msn_part test.
+  Edit {"replace_all": false, "file_path": "./wt-t7/tests/components/stream/test_ll_hls.py", "old_string": "    stream_worker_sync.resume()\n\n\nasync def test_ll_hls_playlist_rollover_part(", "new_string": "    stream_worker_sync.resume()\n\n\nasync def test_ll_hls_playlist_cleanup_while_waiting(\n    hass: HomeAssistant, hls_stream, stream_worker_sync\n) -> None:\n    \"\"\"Test a held part request returns not found when the output is cleaned up.\"\"\"\n\n    await async_setup_component(\n        hass,\n        DOMAIN,\n        {\n       
+    -> The file ./wt-t7/tests/components/stream/test_ll_hls.py has been updated successfully.
+  Bash {"command": "ruff format tests/components/stream/test_ll_hls.py homeassistant/components/stream/hls.py; python -m pytest tests/components/stream/test_ll_hls.py -q -k \"cleanup_while or bad_msn\" 2>&1 | tail -8"}
+    -> This Bash command contains multiple operations. The following part requires approval: ruff format tests/components/stream/test_ll_hls.py homeassistant/components/stream/hls.py; python -m pytest tests/components/stream/test_ll_hls.py -q -k "cleanup_while or bad_msn" 2>&1
+  Bash {"command": "python -m pytest tests/components/stream/test_ll_hls.py -q -k \"cleanup_while or bad_msn\" 2>&1 | tail -8"}
+    -> This Bash command contains multiple operations. The following part requires approval: python -m pytest tests/components/stream/test_ll_hls.py -q -k "cleanup_while or bad_msn" 2>&1
+  Bash {"command": "python -m pytest tests/components/stream/test_ll_hls.py -q -k \"cleanup_while or bad_msn\""}
+    -> This command requires approval
+
+ASSISTANT: I made the fix and added a test, but I couldn't run the test or the formatter. Bash commands (`ruff format`, `pytest`) were blocked for approval, so the new test is unverified.
+
+**Fix**, in `homeassistant/components/stream/hls.py`:
+- The playlist handler now keeps the last segment in a local `last_segment` variable and refreshes it after each `part_recv`.
+- If the segment is gone once the wait ends, it returns not found. Before, it raised `AttributeError` on `last_segment.sequence`.
+
+**Test**, in `tests/components/stream/test_ll_hls.py`: `test_ll_hls_playlist_cleanup_while_waiting` holds a part request, cleans up the HLS output, signals one more part, and expects a 404.
+
+The `asyncio.create_task(hls_client.get(...))` line in the new test is probably over the line-length limit, since `ruff format` didn't run. Please run `ruff format` on both files, then `pytest tests/components/stream/test_ll_hls.py`.
+
+Nothing is committed.

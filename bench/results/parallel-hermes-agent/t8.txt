@@ -1,0 +1,77 @@
+  Grep {"pattern": "kv_dtype_factor|ctk|def profile_from_gguf|flash_attention", "path": "./wt-t8", "glob": "hermes_cli/local_runtime/**/*.py", "output_mode": "content"}
+    -> hermes_cli/local_runtime/estimator.py:138:def profile_from_gguf(header: GGUFHeader) -> ModelProfile:
+hermes_cli/local_runtime/estimator.py:185:def kv_dtype_factor(flash_attention: bool) -> float:
+hermes_cli/local_runtime/estimator.py:188:    return (_Q8_BYTES_PER_ELEM / _F16_BYTES_PER_ELEM) if flash_attention else 1.0
+hermes_cli/local_runtime/estimator.py:191:def ctx_bytes(profile: ModelProfile, window: int, *, flash_attention: bool = True) -> int:
+hermes_cli/local_runtime/estimator.py:195:    factor = kv_dtype_factor(flash_attention)
+hermes_cli/local_runtime/estimator.py:217:def footprint_byt
+  Read {"file_path": "./wt-t8/hermes_cli/local_runtime/estimator.py", "offset": 90, "limit": 115}
+    -> 90	    # decoding keeps.
+91	    recurrent_state_bytes: int = 0
+92	
+93	    @property
+94	    def window_compute_bytes(self) -> int:
+95	        return _WINDOW_COMPUTE_BYTES.get(self.architecture, 0)
+96	
+97	    @property
+98	    def per_token_kv_f16(self) -> int:
+99	        """Uncapped per-token KV cost (full + SWA share)."""
+100	        return sum(b for kind, b in self.layers if kind != LayerKind.RECURRENT)
+101	
+102	    @property
+103	    def recurrent_layer_count(self) -> int:
+104	        return sum(1 for kind, _ in self.layers if kind == LayerKind.RECURRENT)
+105	
+106	
+107	@dataclass
+108	class Har
+  Read {"file_path": "./wt-t8/hermes_cli/local_runtime/context_policy.py", "offset": 290, "limit": 25}
+    -> 290	    return []  # dense: fit's back-to-front layer cut is the only axis
+291	
+292	
+293	def launch_args(profile: ModelProfile, decision: WindowDecision, *, flash_attention: bool = True,
+294	                mtp_capable: bool = False, mtp_draft_depth: int = 3, uma: bool = False,
+295	                mtp_prefill: bool = False) -> list[str]:
+296	    """Per-model launch flags from a window decision. Explicit -c puts fit into
+297	    spill-weights-and-hold-ctx; q8 KV cache wherever flash attention exists; -ot placement on
+298	    spilled configs — DISCRETE cards only."""
+299	    args = ["-c", str(de
+  Bash {"command": "cd ./wt-t8/hermes_cli/local_runtime && python - <<'E'\np='estimator.py'\ns=open(p).read()\ns=s.replace(\"\"\"    recurrent_state_bytes: int = 0\n\n    @property\n    def window_compute_bytes\"\"\",\"\"\"    recurrent_state_bytes: int = 0\n    # q8_0 KV blocks are 32 wide: false when any attention head dim isn't a multiple of 32.\n    kv_q8_ok: bool = True\n\n    @property\n    def window_compute_bytes\"\"\",1)\ns=s.replace(\"\"\"    return ModelProfile(\n        name=header.path,\"\"\",\"\"\"    dims = (dk, dv, h
+    -> This Bash command contains multiple operations. The following part requires approval: cd ./wt-t8/hermes_cli/local_runtime && python - <<'E'
+p='estimator.py'
+s=open(p).read()
+s=s.replace("""    recurrent_state_bytes: int = 0
+
+    @property
+    def window_compute_bytes""","""    recurrent_state_bytes: int = 0
+    # q8_0 KV blocks are 32 wide: false when any attention head dim isn't a multiple of 32.
+    kv_q8_ok: bool = True
+
+    @property
+    def window_compute_bytes""",1)
+s=s.replace("""    return ModelProfile(
+        name=h
+
+ASSISTANT: Compound command was blocked; I'll do the edits with the Edit tool instead.
+  Edit {"replace_all": false, "file_path": "./wt-t8/hermes_cli/local_runtime/estimator.py", "old_string": "    recurrent_state_bytes: int = 0\n\n    @property\n    def window_compute_bytes", "new_string": "    recurrent_state_bytes: int = 0\n    # q8_0 KV blocks are 32 wide: false when any attention head dim isn't a multiple of 32.\n    kv_q8_ok: bool = True\n\n    @property\n    def window_compute_bytes"}
+    -> The file ./wt-t8/hermes_cli/local_runtime/estimator.py has been updated successfully.
+  Edit {"replace_all": false, "file_path": "./wt-t8/hermes_cli/local_runtime/estimator.py", "old_string": "    return ModelProfile(\n        name=header.path,", "new_string": "    kv_dims = (dk, dv, header.key_length_swa, header.value_length_swa)\n    kv_q8_ok = dk > 0 and dv > 0 and all(d == 0 or d % 32 == 0 for d in kv_dims)\n\n    return ModelProfile(\n        kv_q8_ok=kv_q8_ok,\n        name=header.path,"}
+    -> The file ./wt-t8/hermes_cli/local_runtime/estimator.py has been updated successfully.
+  Edit {"replace_all": false, "file_path": "./wt-t8/hermes_cli/local_runtime/estimator.py", "old_string": "def kv_dtype_factor(flash_attention: bool) -> float:\n    \"\"\"q8_0 with FA (every backend we ship); f16 on exotic non-FA fallbacks \u2014 the 64K guarantee\n    stands either way, the physics check just prices the doubled KV.\"\"\"\n    return (_Q8_BYTES_PER_ELEM / _F16_BYTES_PER_ELEM) if flash_attention else 1.0", "new_string": "def kv_dtype_factor(flash_attention: bool, kv_q8_ok: bool = True) -> float:\n    \"\"\"q8_0 with 
+    -> The file ./wt-t8/hermes_cli/local_runtime/estimator.py has been updated successfully.
+  Edit {"replace_all": false, "file_path": "./wt-t8/hermes_cli/local_runtime/estimator.py", "old_string": "    factor = kv_dtype_factor(flash_attention)", "new_string": "    factor = kv_dtype_factor(flash_attention, profile.kv_q8_ok)"}
+    -> The file ./wt-t8/hermes_cli/local_runtime/estimator.py has been updated successfully.
+  Edit {"replace_all": false, "file_path": "./wt-t8/hermes_cli/local_runtime/context_policy.py", "old_string": "        args += [\"-ctk\", \"q8_0\", \"-ctv\", \"q8_0\", \"-fa\", \"on\"]", "new_string": "        kv_type = \"q8_0\" if profile.kv_q8_ok else \"f16\"\n        args += [\"-ctk\", kv_type, \"-ctv\", kv_type, \"-fa\", \"on\"]"}
+    -> The file ./wt-t8/hermes_cli/local_runtime/context_policy.py has been updated successfully.
+  Bash {"command": "python -m pytest -q tests/hermes_cli/test_context_policy.py tests/hermes_cli/test_local_runtime_gguf_swa.py 2>&1 | tail -3"}
+    -> This Bash command contains multiple operations. The following part requires approval: python -m pytest -q tests/hermes_cli/test_context_policy.py tests/hermes_cli/test_local_runtime_gguf_swa.py 2>&1
+
+ASSISTANT: I've made the change but haven't run any tests. The pytest call needed approval and wasn't approved, so none of it is verified.
+
+- **`estimator.py`:** `ModelProfile` has a new `kv_q8_ok` field, defaulting to `True`. `profile_from_gguf` sets it to true only when `head_dim_k` and `head_dim_v` are positive and divisible by 32. The SWA key/value lengths must also be divisible by 32, or absent (zero).
+- **`kv_dtype_factor`:** it now takes `kv_q8_ok` (default `True`) and gives the q8 discount only when flash attention is on and `kv_q8_ok` is true. Otherwise the KV is priced at the f16 rate. `ctx_bytes` passes `profile.kv_q8_ok` through.
+- **`context_policy.py`:** `launch_args` emits `-ctk f16 -ctv f16 -fa on` when `kv_q8_ok` is false. Models with standard head dims still get `q8_0`, so their flags and pricing are unchanged.
+
+I did not add `tests/hermes_cli/test_local_runtime_kv_q8.py`, the five-test file the PR describes.
+
+You can check it with `python -m pytest -q tests/hermes_cli/test_context_policy.py tests/hermes_cli/test_local_runtime_gguf_swa.py`. Nothing is committed.

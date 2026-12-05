@@ -1,0 +1,59 @@
+  Grep {"pattern": "_build_swa_decode_tables|VERIFY_TRIM", "path": "./wt-t9", "output_mode": "content", "glob": "*.py"}
+    -> tests/kernels/attention/test_rocm_aiter_fa.py:1208:        AiterFlashAttentionMetadataBuilder._build_swa_decode_tables(
+vllm/v1/attention/backends/rocm_aiter_fa.py:548:    def _build_swa_decode_tables(
+vllm/v1/attention/backends/rocm_aiter_fa.py:679:                    self._build_swa_decode_tables(
+  Read {"file_path": "./wt-t9/vllm/v1/attention/backends/rocm_aiter_fa.py", "offset": 540, "limit": 60}
+    -> 540	                    2,
+541	                    vllm_config.scheduler_config.max_num_batched_tokens,
+542	                    *kv_sharing_shape,
+543	                ),
+544	                dtype=self.model_config.dtype,
+545	                device=device,
+546	            )
+547	
+548	    def _build_swa_decode_tables(
+549	        self,
+550	        block_table: torch.Tensor,
+551	        seq_lens: torch.Tensor,
+552	        num_decodes: int,
+553	        max_seq_len: int,
+554	    ) -> tuple[torch.Tensor | None, torch.Tensor | None, int]:
+555	        """Trim the decode block table to the sliding windo
+  Grep {"pattern": "query_start_loc", "path": "./wt-t9/tests/kernels/attention/test_rocm_aiter_fa.py", "output_mode": "content"}
+    -> No matches found
+  Edit {"replace_all": false, "file_path": "./wt-t9/vllm/v1/attention/backends/rocm_aiter_fa.py", "old_string": "        first_block = torch.clamp(lens - window, min=0) // self.block_size\n        index = (first_block.to(torch.int64)[:, None] + self._swa_block_offsets).clamp_(\n            max=block_table.shape[1] - 1\n        )\n        swa_block_table = self._swa_block_table[:num_decodes]\n        torch.gather(block_table[:num_decodes], 1, index, out=swa_block_table)\n        swa_seq_lens = self._swa_seq_lens[:num_decodes]\n        swa_se
+  Grep {"pattern": "paged_attention_v1|query_start_loc|cu_seqlens_q", "path": "./wt-t9/tests/kernels/attention/test_rocm_aiter_fa.py", "output_mode": "content"}
+    -> The file ./wt-t9/vllm/v1/attention/backends/rocm_aiter_fa.py has been updated successfully.
+    -> 263:        cu_seqlens_q=cu_query_lens,
+451:        cu_seqlens_q=cu_query_lens,
+615:        cu_seqlens_q=cu_query_lens,
+1010:        cu_seqlens_q=cu_query_lens,
+1118:        cu_seqlens_q=cu_query_lens,
+1229:    torch.ops.aiter.paged_attention_v1(
+  Read {"file_path": "./wt-t9/tests/kernels/attention/test_rocm_aiter_fa.py", "offset": 1195, "limit": 70}
+    -> 1195	    num_window_blocks = (window + block_size - 1) // block_size + 1
+1196	    builder = SimpleNamespace(
+1197	        aot_sliding_window=(window - 1, 0),
+1198	        block_size=block_size,
+1199	        _swa_block_table=torch.zeros(
+1200	            (num_seqs, num_window_blocks), dtype=torch.int32, device=device
+1201	        ),
+1202	        _swa_seq_lens=torch.zeros(num_seqs, dtype=torch.int32, device=device),
+1203	        _swa_block_offsets=torch.arange(
+1204	            num_window_blocks, dtype=torch.int64, device=device
+1205	        ),
+1206	    )
+1207	    swa_table, swa_lens, swa_max_le
+  Edit {"replace_all": false, "file_path": "./wt-t9/tests/kernels/attention/test_rocm_aiter_fa.py", "old_string": "        torch.arange(num_seqs, device=device, dtype=torch.int32),\n        swa_lens,", "new_string": "        # The kernel reads entry i + 1 to skip rows whose query length is not\n        # 1, so pass num_seqs + 1 entries sliced to num_seqs, as the backend\n        # does with query_start_loc[:num_decodes].\n        torch.arange(num_seqs + 1, device=device, dtype=torch.int32)[:num_seqs],\n        swa_lens,"}
+    -> The file ./wt-t9/tests/kernels/attention/test_rocm_aiter_fa.py has been updated successfully.
+
+ASSISTANT: I made both changes from the PR, but I haven't run anything. The code needs ROCm/AITER, and this machine is macOS.
+
+- **`vllm/v1/attention/backends/rocm_aiter_fa.py`, `_build_swa_decode_tables`:**
+  - The clamp now runs in place.
+  - The int64 cast is dropped, because `_swa_block_offsets` is already int64.
+  - The rebased seq lens are written straight into the persistent buffer with `torch.sub(lens, first_block, alpha=block_size, out=...)`.
+  - That gives the 7-op sequence `sub, clamp_, floor_divide, add, clamp_, gather, sub`.
+- **`tests/kernels/attention/test_rocm_aiter_fa.py`:** in `test_aiter_paged_decode_over_window_trimmed_block_table_matches_reference`, `query_start_loc` is now `torch.arange(num_seqs + 1)[:num_seqs]`. That fixes the out-of-bounds read at entry `i + 1`.
+
+I didn't commit anything.

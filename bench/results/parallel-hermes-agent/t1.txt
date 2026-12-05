@@ -1,0 +1,104 @@
+  Grep {"pattern": "_tui_signal_handler|_viewer_disconnected|_detach_on_exit|_is_gateway_viewer|def _tui_shutdown|cli_close", "path": "./wt-t1/hermes_cli/cli_tui_runtime_mixin.py", "output_mode": "content"}
+    -> 237:    def _tui_signal_handler(self, signum, frame):
+463:            _signal.signal(_signal.SIGTERM, self._tui_signal_handler)
+465:                _signal.signal(_signal.SIGHUP, self._tui_signal_handler)
+509:    def _tui_shutdown(self):
+519:                self._detach_on_exit and _gateway_owns_session_end(self.agent)):
+543:                self._session_db.end_session(_closing_sid, "cli_close")
+  Grep {"pattern": "_is_gateway_viewer|_viewer_disconnected|_detach_on_exit", "path": "./wt-t1", "glob": "*.py", "output_mode": "content", "head_limit": 40}
+    -> hermes_cli/cli_tui_runtime_mixin.py:519:                self._detach_on_exit and _gateway_owns_session_end(self.agent)):
+hermes_cli/cli_init_mixin.py:512:        self._detach_on_exit = False  # Ctrl+D mid-turn: leave the gateway turn running (LC-6b)
+hermes_cli/cli_tui_mixin.py:1122:            self._should_exit, self._detach_on_exit = True, bool(self._agent_running)
+tests/hermes_cli/test_gateway_session_end_ownership.py:143:    assert cli._should_exit is True and cli._detach_on_exit is False
+tests/hermes_cli/test_gateway_session_end_ownership.py:157:    assert cli._should_exit is False and cli
+  Read {"file_path": "./wt-t1/hermes_cli/cli_tui_runtime_mixin.py", "offset": 225, "limit": 50}
+    -> 225	                    # A barge-in capture already owns the mic and submits the interruption itself.
+226	                    if self._voice_barge_capture.is_set():
+227	                        return
+228	                    self._voice_start_recording()
+229	                    self._app.invalidate()
+230	                except Exception as e:
+231	                    _cprint(f"{_DIM}{t('cli.voice.autorestart_failed', error=e)}{_RST}")
+232	            threading.Thread(target=_restart_recording, daemon=True).start()
+233	
+234	        with suppress(Exception):
+235	            self._drain_process_no
+  Read {"file_path": "./wt-t1/hermes_cli/cli_tui_runtime_mixin.py", "offset": 505, "limit": 50}
+    -> 505	        if self.agent:
+506	            return self.agent.session_id
+507	        return self.session_id if getattr(self, "_gateway_session_open", False) else None
+508	
+509	    def _tui_shutdown(self):
+510	        """Teardown after the app exits: interrupt agent, stop voice/pet, persist + close session, cleanup, exit summary."""
+511	        from cli import _DIM, _RST, _cprint, _invoke_interrupted_session_end, _run_cleanup, set_approval_callback, set_secret_capture_callback, set_sudo_password_callback
+512	        self._should_exit = True
+513	        self._pet_stop_anim()
+514	        # Without
+  Grep {"pattern": "GatewaySessionStore|def _gateway_owns_session_end", "path": "./wt-t1/hermes_cli", "output_mode": "content", "head_limit": 20}
+    -> hermes_cli/gateway_session_store.py:61:class GatewaySessionStore:
+hermes_cli/gateway_session_store.py:552:    return GatewaySessionStore()
+hermes_cli/cli_init_mixin.py:458:        from hermes_cli.gateway_session_store import GatewaySessionStore
+hermes_cli/cli_init_mixin.py:460:        if getattr(self, "_gateway_session_open", False) or not isinstance(store, GatewaySessionStore):
+hermes_cli/cli_init_mixin.py:484:        from hermes_cli.gateway_session_store import GatewaySessionStore
+hermes_cli/cli_init_mixin.py:486:        if not isinstance(store, GatewaySessionStore) or not getattr(self, "_ga
+  Edit {"replace_all": false, "file_path": "./wt-t1/hermes_cli/cli_tui_runtime_mixin.py", "old_string": "        if self._agent_running:\n            _interrupt_agent_for_signal(self.agent, signum)\n        # Prefer", "new_string": "        if self._is_gateway_viewer():\n            # A lost terminal detaches like a dropped socket: no interrupt, no end_session. The owner's\n            # orphan close ends the idle row and never stops the session's background subagents.\n            self._viewer_disconnected = True\n            self.
+    -> The file ./wt-t1/hermes_cli/cli_tui_runtime_mixin.py has been updated successfully.
+  Edit {"replace_all": false, "file_path": "./wt-t1/hermes_cli/cli_tui_runtime_mixin.py", "old_string": "    def _tui_signal_handler(self, signum, frame):", "new_string": "    def _is_gateway_viewer(self) -> bool:\n        \"\"\"True when the session store is a gateway store, i.e. a gateway owns the session.\"\"\"\n        from hermes_cli.gateway_session_store import GatewaySessionStore\n        return isinstance(getattr(self, \"_session_db\", None), GatewaySessionStore)\n\n    def _tui_signal_handler(self, signum, frame):"}
+    -> The file ./wt-t1/hermes_cli/cli_tui_runtime_mixin.py has been updated successfully.
+  Edit {"replace_all": false, "file_path": "./wt-t1/hermes_cli/cli_tui_runtime_mixin.py", "old_string": "        if self._session_db and _closing_sid:\n            try:\n                self._session_db.end_session(_closing_sid, \"cli_close\")\n            except (Exception, KeyboardInterrupt) as e:\n                logger.debug(\"Could not close session in DB: %s\", e)", "new_string": "        if self._session_db and _closing_sid:\n            if not getattr(self, \"_viewer_disconnected\", False):\n                try:\n           
+    -> The file ./wt-t1/hermes_cli/cli_tui_runtime_mixin.py has been updated successfully.
+  Edit {"replace_all": false, "file_path": "./wt-t1/hermes_cli/cli_init_mixin.py", "old_string": "        self._detach_on_exit = False ", "new_string": "        self._viewer_disconnected = False  # SIGHUP/SIGTERM on a gateway viewer: detach, never end_session\n        self._detach_on_exit = False"}
+    -> The file ./wt-t1/hermes_cli/cli_init_mixin.py has been updated successfully.
+  Bash {"command": "sed -n 1,60p tests/hermes_cli/test_gateway_session_end_ownership.py"}
+    -> """A gateway-backed classic CLI leaves the end of its session to the gateway.
+
+Regression for #134889 LC-2. The CLI's ``end_session`` (exit, ``/new``) detaches with an ``end_reason``
+and the gateway, which owns the agent, the memory manager and the Relay scope, runs
+``on_session_finalize`` (tests/gateway/test_viewer_close_lifecycle.py). Firing it in the CLI process as
+well finalized every session twice, once in a process that holds none of that state; and the CLI's
+mid-turn ``on_session_end`` duplicated the one the gateway's interrupted turn fires.
+"""
+from types import SimpleNamespace
+from un
+  Bash {"command": "cat > tests/hermes_cli/test_cli_hangup_detach.py <<'EOF'\n\"\"\"A lost terminal (SIGHUP/SIGTERM) detaches a gateway viewer instead of closing the session.\"\"\"\nimport signal\nfrom unittest.mock import MagicMock, patch\n\nimport pytest\n\npytestmark = pytest.mark.skipif(not hasattr(signal, \"SIGHUP\"), reason=\"posix only\")\n\nfrom hermes_cli.gateway_session_store import GatewaySessionStore\n\n\ndef _cli(gateway):\n    import cli as cli_mod\n    c = cli_mod.HermesCLI()\n    c._session_db = MagicMock(spec=GatewaySessionStore) if gateway else MagicMock()\n    c._agent_running = Tr
+    -> This Bash command contains multiple operations. The following part requires approval: cat <<'EOF'
+"""A lost terminal (SIGHUP/SIGTERM) detaches a gateway viewer instead of closing the session."""
+import signal
+from unittest.mock import MagicMock, patch
+
+import pytest
+
+pytestmark = pytest.mark.skipif(not hasattr(signal, "SIGHUP"), reason="posix only")
+
+from hermes_cli.gateway_session_store import GatewaySessionStore
+
+
+def _cli(gateway):
+import cli as cli_mod
+c = cli_mod.HermesCLI()
+c._session_db = MagicMock(spec=GatewaySessionStore) if gateway else MagicMock()
+c._agent_running = True
+c.agent = M
+
+ASSISTANT: Writing the new test file with the Write tool, then running the tests.
+  Write {"file_path": "./wt-t1/tests/hermes_cli/test_cli_hangup_detach.py", "content": "\"\"\"A lost terminal (SIGHUP/SIGTERM) detaches a gateway viewer instead of closing the session.\"\"\"\nimport signal\nfrom unittest.mock import MagicMock, patch\n\nimport pytest\n\nfrom hermes_cli.gateway_session_store import GatewaySessionStore\n\npytestmark = pytest.mark.skipif(not hasattr(signal, \"SIGHUP\"), reason=\"posix only\")\n\n\ndef _cli(gateway):\n    import cli as cli_mod\n    c = cli_mod.HermesCLI()\n    c._session_db = MagicMock(sp
+    -> File created successfully at: ./wt-t1/tests/hermes_cli/test_cli_hangup_detach.py (file state is current in your context — no need to Read it back)
+  Bash {"command": "python -m pytest tests/hermes_cli/test_cli_hangup_detach.py tests/hermes_cli/test_gateway_session_end_ownership.py tests/hermes_cli/test_exit_watchdog_signal_arm.py -q 2>&1 | tail -8"}
+    -> This Bash command contains multiple operations. The following part requires approval: python -m pytest tests/hermes_cli/test_cli_hangup_detach.py tests/hermes_cli/test_gateway_session_end_ownership.py tests/hermes_cli/test_exit_watchdog_signal_arm.py -q 2>&1
+  Bash {"command": "python -m pytest tests/hermes_cli/test_cli_hangup_detach.py tests/hermes_cli/test_gateway_session_end_ownership.py tests/hermes_cli/test_exit_watchdog_signal_arm.py -q"}
+    -> This command requires approval
+
+ASSISTANT: The change is made but untested: I couldn't run pytest because the command needs approval, and nothing is committed.
+
+**What changed**
+- **Signal handler** (`hermes_cli/cli_tui_runtime_mixin.py`): on SIGHUP/SIGTERM in a gateway viewer, `_tui_signal_handler` now sets `_viewer_disconnected` and `_detach_on_exit` instead of interrupting the turn. CLI-local sessions still interrupt as before. A small `_is_gateway_viewer()` helper checks whether the store is a `GatewaySessionStore`.
+- **Shutdown** (same file): `_tui_shutdown` skips `end_session(..., "cli_close")` when `_viewer_disconnected` is set. The gateway's orphan close then takes over once the socket drops.
+- **Init** (`hermes_cli/cli_init_mixin.py`): `_viewer_disconnected` is initialised to `False`.
+- **Tests** (new `tests/hermes_cli/test_cli_hangup_detach.py`): SIGHUP and SIGTERM on a gateway viewer send no interrupt and set the detach flags. A CLI-local hangup still interrupts.
+
+The new tests cover only the signal handler. They don't exercise `_tui_shutdown`, so the "no `end_session`" and idle-hangup cases from the PR description aren't tested.
+
+Run this to check it:
+`python -m pytest tests/hermes_cli/test_cli_hangup_detach.py tests/hermes_cli/test_gateway_session_end_ownership.py tests/hermes_cli/test_exit_watchdog_signal_arm.py -q`
+
+I can run it myself if you approve the command.

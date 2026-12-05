@@ -1,0 +1,310 @@
+  Grep {"pattern": "agentic|websearch|web_search", "path": "./wt-t14/litellm/llms/custom_httpx", "output_mode": "files_with_matches"}
+    -> Found 1 file
+litellm/llms/custom_httpx/llm_http_handler.py
+  Grep {"pattern": "agentic", "path": "./wt-t14/litellm/llms/custom_httpx/llm_http_handler.py", "output_mode": "content"}
+    -> 49:from litellm.litellm_core_utils.agentic_followup_kwargs import build_agentic_followup_kwargs
+50:from litellm.litellm_core_utils.agentic_loop_refusal import (
+57:from litellm.litellm_core_utils.agentic_loop_settings import (
+59:    validated_max_agentic_loops,
+66:from litellm.litellm_core_utils.chat_completion_agentic_loop import (
+69:    run_chat_completion_agentic_hooks,
+404:    agentic_loop_params: ReadOnly[AgenticLoopParams]
+880:        # Call agentic chat completion hooks
+881:        final_response: Final = await self._call_agentic_chat_completion_hooks(
+2615:        kwargs_for_agentic:
+  Read {"file_path": "./wt-t14/litellm/llms/custom_httpx/llm_http_handler.py", "offset": 6405, "limit": 215}
+    -> 6405	        Returns the response from agentic loop, or None if no hook runs.
+6406	        """
+6407	        from litellm._logging import verbose_logger
+6408	        from litellm.integrations.custom_logger import CustomLogger
+6409	
+6410	        callbacks: Final = litellm.callbacks + (logging_obj.dynamic_success_callbacks or [])
+6411	        tools: Final = anthropic_messages_optional_request_params.get("tools", [])
+6412	        depth, max_loops, fingerprints = self._get_agentic_loop_settings(kwargs=kwargs)
+6413	
+6414	        hook_kwargs: Final = {
+6415	            **with_caller_tool_choice(
+6416
+
+ASSISTANT: There's existing first-round billing machinery. Let me look at it.
+  Grep {"pattern": "def bill_first_round_on_failure|first_round", "path": "./wt-t14/litellm", "output_mode": "content", "head_limit": 40}
+    -> litellm/responses/main.py:71:    first_round_billed_on_failure,
+litellm/responses/main.py:466:    first_round_breakdown: Final = logging_obj.cost_breakdown if isinstance(logging_obj, LiteLLMLoggingObj) else None
+litellm/responses/main.py:475:        with first_round_billed_on_failure(logging_obj, response):
+litellm/responses/main.py:516:                    chains_on_first_round: Final = not LiteLLM_Proxy_MCP_Handler.is_persistence_disabled(
+litellm/responses/main.py:524:                        preserve_reasoning=not chains_on_first_round,
+litellm/responses/main.py:546:                         
+  Grep {"pattern": "def (async_)?(success_handler|_record|record_)\\w*|\\.id = |\"id\"\\] = ", "path": "./wt-t14/litellm/litellm_core_utils/litellm_logging.py", "output_mode": "content"}
+    -> 1301:    def record_agentic_loop_params(self, params: AgenticLoopParams) -> None:
+1304:    def record_applied_timeout(self, timeout: float | Timeout) -> None:
+2356:    def _recorded_response_cost(self, cost: float | None) -> float | None:
+2388:    def _record_zero_cost_diagnostic(
+2755:    def record_finalized_cost(self, finalized: FinalizedCost) -> None:
+2759:    def record_partial_usage_for_failure(
+2766:    def record_failure_after_earlier_rounds(
+2786:    def record_billed_rounds_for_failure(self, spend: BilledRoundsSpend) -> None:
+2888:    def record_continued_partial(self, usage: Usage, 
+  Grep {"pattern": "litellm_call_id|logging_obj", "path": "./wt-t14/litellm/integrations/websearch_interception/handler.py", "output_mode": "content"}
+    -> 127:def _caller_model(model: str, logging_obj: "LiteLLMLoggingObj | None", kwargs: Mapping[str, object]) -> str:
+129:        "agentic_loop_params": logging_obj.model_call_details.get("agentic_loop_params", {}) if logging_obj else {}
+968:        logging_obj: "LiteLLMLoggingObj | None",
+989:            logging_obj=logging_obj,
+1002:        logging_obj: "LiteLLMLoggingObj | None",
+1013:                logging_obj=logging_obj,
+1025:                logging_obj=logging_obj,
+1038:            logging_obj=logging_obj,
+1160:        logging_obj: "LiteLLMLoggingObj | None",
+1182:            logging_obj=lo
+  Read {"file_path": "./wt-t14/litellm/litellm_core_utils/litellm_logging.py", "offset": 5380, "limit": 210}
+    -> 5380	        and usage on the chunk itself. Build the equivalent non-streaming
+5381	        response so cost calculation and spend tracking see one shape.
+5382	        """
+5383	        if result.event_type == "interaction.completed" and result.interaction is not None:
+5384	            return InteractionsAPIResponse.model_validate(result.interaction)
+5385	        if result.status == "completed":
+5386	            return InteractionsAPIResponse.model_validate(
+5387	                result.model_dump(
+5388	                    exclude={
+5389	                        "event_type",
+5390	               
+  Read {"file_path": "./wt-t14/litellm/llms/custom_httpx/llm_http_handler.py", "offset": 6136, "limit": 82}
+    -> 6136	    async def _execute_anthropic_agentic_plan(
+6137	        self,
+6138	        plan: AgenticLoopPlan,
+6139	        model: str,
+6140	        messages: list[dict],
+6141	        anthropic_messages_optional_request_params: dict,
+6142	        logging_obj: "LiteLLMLoggingObj",
+6143	        kwargs: dict,
+6144	        depth: int,
+6145	        max_loops: int,
+6146	        fingerprints: Sequence[str],
+6147	        fingerprint: str,
+6148	        stream: bool = False,
+6149	        callback: Optional["CustomLogger"] = None,
+6150	    ) -> object:
+6151	        from litellm.anthropic_interface import mes
+  Grep {"pattern": "_provider_response_id|def _is_first|first_response|\\[\"id\"\\]|get\\(\"id\"\\)", "path": "./wt-t14/litellm/litellm_core_utils/litellm_logging.py", "output_mode": "content"}
+    -> 620:def _provider_response_id(source: object) -> str | None:
+621:    candidate: Final = source.get("id") if isinstance(source, dict) else getattr(source, "id", None)
+1203:            model_id = info.get("id")
+5499:        provider_response_id: Final = _provider_response_id(raw_body)
+5558:        served_id: Final = _provider_response_id(result)
+8011:        id = response_obj.get("id") or kwargs.get("litellm_call_id")
+  Grep {"pattern": "_call_agentic_completion_hooks|success_handler|logging_obj\\.", "path": "./wt-t14/litellm/llms/custom_httpx/llm_http_handler.py", "output_mode": "content", "head_limit": 60}
+    -> 484:    _raw_id: Final = _model_info.get("id") or logging_obj.get_router_model_id() or ""
+502:    logging_obj.pre_call(
+614:    logging_obj.pre_call(
+982:            logging_obj.pre_call(
+992:                logging_obj.model_call_details["websearch_interception_converted_stream"] = True
+1227:        logging_obj.post_call(
+1369:        logging_obj.post_call(
+1459:        logging_obj.pre_call(
+1617:        logging_obj.pre_call(
+1779:            logging_obj.pre_call(
+1916:            logging_obj.pre_call(  # pyright: ignore[reportUnknownMemberType]  # Logging.pre_call is untyped
+2062:        log
+  Read {"file_path": "./wt-t14/litellm/llms/custom_httpx/llm_http_handler.py", "offset": 2790, "limit": 110}
+    -> 2790	            api_key=api_key,
+2791	            model=model,
+2792	            timeout=applied_timeout,
+2793	            rebuild_without_native_output=rebuild_without_native_output,
+2794	        )
+2795	
+2796	        # used for logging + cost tracking
+2797	        logging_obj.model_call_details["httpx_response"] = response
+2798	        logging_obj.model_call_details["response_headers"] = dict(response.headers)
+2799	
+2800	        initial_response: AsyncIterator | AnthropicMessagesResponse
+2801	        if stream:
+2802	            from litellm.llms.anthropic.messages.native.streaming_iterator im
+  Grep {"pattern": "_provider_response_id|internal_sub_call|def log_first|first_call|sub_call", "path": "./wt-t14/litellm", "output_mode": "content", "glob": "!**/litellm_logging.py", "head_limit": 40}
+    -> litellm/responses/mcp/chat_completions_handler.py:13:from litellm._internal_context import internal_sub_call
+litellm/responses/mcp/chat_completions_handler.py:679:    with internal_sub_call(logging_obj.litellm_call_id if isinstance(logging_obj, LiteLLMLoggingObj) else None):
+litellm/responses/mcp/chat_completions_handler.py:736:        with internal_sub_call(logging_obj.litellm_call_id if isinstance(logging_obj, LiteLLMLoggingObj) else None):
+litellm/responses/main.py:19:from litellm._internal_context import internal_sub_call
+litellm/responses/main.py:458:    with internal_sub_call(logging_obj
+
+ASSISTANT: Status: I'm tracing where the first round's spend payload takes its ID, because that's where the follow-up's ID leaks in. Next I'm checking the logging module's handling of `agentic_loop_params`.
+  Grep {"pattern": "agentic_loop_params|first_round_payload|AgenticLoopParams|initial_response", "path": "./wt-t14/litellm/litellm_core_utils/litellm_logging.py", "output_mode": "content"}
+    -> 198:    AgenticLoopParams,
+1301:    def record_agentic_loop_params(self, params: AgenticLoopParams) -> None:
+1302:        self.model_call_details["agentic_loop_params"] = params
+  Grep {"pattern": "record_agentic_loop_params", "path": "./wt-t14/litellm", "output_mode": "content"}
+    -> litellm/responses/main.py:1604:        litellm_logging_obj.record_agentic_loop_params(AgenticLoopParams(model=model))
+litellm/main.py:1452:def _record_agentic_loop_params(
+litellm/main.py:1457:    logging_obj.record_agentic_loop_params(
+litellm/main.py:5931:        _record_agentic_loop_params(
+litellm/litellm_core_utils/litellm_logging.py:1301:    def record_agentic_loop_params(self, params: AgenticLoopParams) -> None:
+  Grep {"pattern": "success_handler|async_log_success|record_served|_log_first|log_first", "path": "./wt-t14/litellm", "glob": "**/{websearch_interception,anthropic}/**/*.py", "output_mode": "content", "head_limit": 40}
+    -> litellm/llms/anthropic/messages/native/streaming_iterator.py:29:from litellm.proxy.pass_through_endpoints.success_handler import (
+litellm/llms/anthropic/messages/native/streaming_iterator.py:522:        # chunk rather than falling back to end_time in async_success_handler.
+litellm/llms/anthropic/messages/native/streaming_iterator.py:528:            passthrough_success_handler_obj=GLOBAL_PASS_THROUGH_SUCCESS_HANDLER_OBJ,
+litellm/llms/anthropic/messages/native/streaming_iterator.py:565:            passthrough_success_handler_obj=GLOBAL_PASS_THROUGH_SUCCESS_HANDLER_OBJ,
+  Read {"file_path": "./wt-t14/litellm/integrations/websearch_interception/handler.py", "offset": 1455, "limit": 110}
+    -> 1455	
+1456	    async def _build_anthropic_request_patch(
+1457	        self,
+1458	        model: str,
+1459	        messages: list[dict],
+1460	        tool_calls: list[dict],
+1461	        thinking_blocks: list[dict],
+1462	        anthropic_messages_optional_request_params: dict,
+1463	        logging_obj: "LiteLLMLoggingObj | None",
+1464	        kwargs: dict,
+1465	    ) -> tuple[AgenticLoopRequestPatch, tuple[SearchOutcome, ...]]:
+1466	        """
+1467	        Execute litellm.search() and build follow-up request patch.
+1468	        """
+1469	
+1470	        # Extract search queries from tool_use blo
+  Grep {"pattern": "streamed_anthropic_message_id|served_rounds|ServedRound\\b", "path": "./wt-t14/litellm", "output_mode": "content", "head_limit": 40}
+    -> litellm/litellm_core_utils/agentic_followup_failure.py:6:ServedRound: TypeAlias = tuple[Usage, float]
+litellm/litellm_core_utils/agentic_followup_failure.py:13:    served_rounds: tuple[ServedRound, ...]
+litellm/litellm_core_utils/agentic_followup_failure.py:21:def mark_agentic_followup_failure(error: BaseException, served_rounds: tuple[ServedRound, ...]) -> None:
+litellm/litellm_core_utils/agentic_followup_failure.py:22:    setattr(error, _MARK_ATTRIBUTE, _FollowUpMark(served_rounds))
+litellm/litellm_core_utils/agentic_followup_failure.py:29:def rounds_served_before(error: BaseException) -> tu
+  Grep {"pattern": "logging_obj", "path": "./wt-t14/litellm/llms/anthropic/experimental_pass_through/messages/transformation.py", "output_mode": "content"}
+    -> Path does not exist: ./wt-t14/litellm/llms/anthropic/experimental_pass_through/messages/transformation.py. Note: your current working directory is ./wt-t14.
+  Grep {"pattern": "\\bid\\b.*(follow|final|hidden)|\"id\"", "path": "./wt-t14/litellm/integrations/websearch_interception/handler.py", "output_mode": "content", "head_limit": 30}
+    -> 439:                    "id": tool_use_id,
+452:            "id": f"msg_{uuid.uuid4()}",
+1480:                verbose_logger.debug("WebSearchInterception: Tool call %s has no query", tool_call["id"])
+1928:                verbose_logger.debug("WebSearchInterception: Tool call %s has no query", tool_call.get("id"))
+  Grep {"pattern": "success_handler|\\.id\\b|agentic", "path": "./wt-t14/litellm/llms/anthropic/messages", "output_mode": "content", "glob": "*.py", "head_limit": 30}
+    -> litellm/llms/anthropic/messages/responses_adapters/transformation.py:777:                        id=item.call_id or item.id or "",
+litellm/llms/anthropic/messages/responses_adapters/transformation.py:833:            id=response.id,
+litellm/llms/anthropic/messages/stream_assembly.py:749:        assembled.id = message_id
+litellm/llms/anthropic/messages/safeguards.py:160:            "tool_uses": {use.id: _final_verdict(use, verdicts) for use in tool_uses},
+litellm/llms/anthropic/messages/safeguards.py:217:        return {tool_use.id: _verdict_for(parsed.verdicts.get(tool_use.id)) for tool_use in 
+  Grep {"pattern": "def (_)?(handle|log)\\w*|success_handler|post_call", "path": "./wt-t14/litellm/llms/anthropic/messages/native", "output_mode": "content", "head_limit": 30}
+    -> litellm/llms/anthropic/messages/native/streaming_iterator.py:29:from litellm.proxy.pass_through_endpoints.success_handler import (
+litellm/llms/anthropic/messages/native/streaming_iterator.py:514:    async def _handle_streaming_logging(self, collected_chunks: list[bytes], *, stream_teardown: bool = False):
+litellm/llms/anthropic/messages/native/streaming_iterator.py:522:        # chunk rather than falling back to end_time in async_success_handler.
+litellm/llms/anthropic/messages/native/streaming_iterator.py:528:            passthrough_success_handler_obj=GLOBAL_PASS_THROUGH_SUCCESS_HANDLER_OBJ
+
+ASSISTANT: Status: still locating where the non-streaming first call is logged. I'm reading the native handler around its agentic setup.
+  Read {"file_path": "./wt-t14/litellm/llms/anthropic/messages/native/handler.py", "offset": 685, "limit": 60}
+    -> 685	    )
+686	
+687	    metadata = validate_anthropic_api_metadata(metadata)
+688	
+689	    local_vars: Final = locals()
+690	    is_async: Final = kwargs.pop("is_async", False)
+691	    # Use provided client or create a new one
+692	    litellm_logging_obj: Final[LiteLLMLoggingObj] = kwargs.get("litellm_logging_obj")
+693	
+694	    # Store original model name before get_llm_provider strips the provider prefix
+695	    # This is needed by agentic hooks (e.g., websearch_interception) to make follow-up requests
+696	    original_model: Final = model
+697	
+698	    litellm_params: Final = GenericLiteLLMParam
+  Grep {"pattern": "is_internal_sub_call|_provider_response_id|def _first_round|first.*response_id", "path": "./wt-t14/litellm", "output_mode": "content", "head_limit": 20}
+    -> litellm/responses/main.py:546:                            response_id=response.id if chains_on_first_round else previous_response_id,
+litellm/responses/mcp/chat_stream_round_billing.py:238:    def _first_round_held_alone(self) -> _FirstRound | None:
+litellm/litellm_core_utils/litellm_logging.py:620:def _provider_response_id(source: object) -> str | None:
+litellm/litellm_core_utils/litellm_logging.py:5499:        provider_response_id: Final = _provider_response_id(raw_body)
+litellm/litellm_core_utils/litellm_logging.py:5558:        served_id: Final = _provider_response_id(result)
+litellm/llms/v
+  Read {"file_path": "./wt-t14/litellm/litellm_core_utils/litellm_logging.py", "offset": 2750, "limit": 60}
+    -> 2750	        self.record_partial_usage_for_failure(
+2751	            usage, raw_cost, observation=self.model_call_details["_accounting_usage_observed"]
+2752	        )
+2753	        return self.prepared_cost
+2754	
+2755	    def record_finalized_cost(self, finalized: FinalizedCost) -> None:
+2756	        self.finalized_cost = finalized
+2757	        self.model_call_details["response_cost"] = finalized.amount
+2758	
+2759	    def record_partial_usage_for_failure(
+2760	        self, usage: Usage, response_cost: float, *, observation: UsageObservation = UsageObservation.KNOWN
+2761	    ) -> None:
+2762	   
+  Read {"file_path": "./wt-t14/litellm/litellm_core_utils/litellm_logging.py", "offset": 2930, "limit": 40}
+    -> 2930	        self.model_call_details["response_cost"] = own_cost + failed_attempts_cost
+2931	        if self.cost_breakdown is not None:
+2932	            self.cost_breakdown = _with_failed_attempts_cost(self.cost_breakdown, own_cost, failed_attempts_cost)
+2933	
+2934	    def claim_stream_failure_report(self) -> bool:
+2935	        if self._stream_failure_claimed:
+2936	            return False
+2937	        self._stream_failure_claimed = True
+2938	        return True
+2939	
+2940	    def served_round(self, response: object) -> ServedRound | None:
+2941	        usage: Final = get_usage_object(completi
+  Grep {"pattern": "first_round_response|_first_response|first_round_logged|initial_response|logging_obj.*(success|async_success)", "path": "./wt-t14/litellm", "glob": "{utils.py,anthropic_interface/**,litellm_core_utils/*agentic*,integrations/websearch_interception/*}", "output_mode": "content", "head_limit": 20}
+    -> litellm/litellm_core_utils/chat_completion_agentic_loop.py:239:    dynamic: Final = getattr(logging_obj, "dynamic_success_callbacks", None) or []
+litellm/utils.py:1301:    logging_obj: LiteLLMLoggingObject | None = None  # rebind-ok: set to the real object further down on success
+litellm/utils.py:1676:        logging_obj.handle_sync_success_callbacks_for_async_calls(
+litellm/utils.py:1701:    if not logging_obj.claim_async_success_log():
+litellm/utils.py:1708:            logging_obj.handle_sync_success_callbacks_for_async_calls(
+litellm/utils.py:1711:        logging_obj.mark_async_success_log_
+  Grep {"pattern": "class _FirstRound|logging_obj\\.(model_call_details|success|async)", "path": "./wt-t14/litellm/integrations/websearch_interception", "output_mode": "content", "head_limit": 20}
+    -> litellm/integrations/websearch_interception/handler.py:129:        "agentic_loop_params": logging_obj.model_call_details.get("agentic_loop_params", {}) if logging_obj else {}
+litellm/integrations/websearch_interception/handler.py:1517:                "agentic_loop_params": logging_obj.model_call_details.get("agentic_loop_params", {})
+  Bash {"command": "grep -n \"bill_first_round_on_failure\" -r litellm | grep \"def \\|import\" ; sed -n 40,120p litellm/litellm_core_utils/chat_completion_agentic_loop.py"}
+    -> litellm/litellm_core_utils/chat_completion_agentic_loop.py:64:async def bill_first_round_on_failure(
+    stashed_stream_options,
+)
+from litellm.types.utils import (
+    ChatCompletionMessageCustomToolCall,
+    ChatCompletionMessageToolCall,
+    ModelResponse,
+)
+from litellm.utils import CustomStreamWrapper
+
+_DispatchResult: Final = TypeVar("_DispatchResult")
+
+_FOLLOWUP_INTERNAL_PARAMS: Final = frozenset(
+    (
+        "acompletion",
+        "litellm_logging_obj",
+        "custom_llm_provider",
+        "model_alias_map",
+        "stream_response",
+        "custom_prompt_dict",
+        "_agentic
+  Bash {"command": "sed -n 615,630p litellm/litellm_core_utils/litellm_logging.py; sed -n 745,752p litellm/litellm_core_utils/litellm_logging.py; grep -rn \"def native_messages_reported_cost\" -A14 litellm | head -30"}
+    -> def _without_guardrail_information(metadata: Mapping[str, object]) -> Mapping[str, object]:
+    return {key: value for key, value in metadata.items() if key != _GUARDRAIL_INFORMATION_KEY}
+
+
+def _provider_response_id(source: object) -> str | None:
+    candidate: Final = source.get("id") if isinstance(source, dict) else getattr(source, "id", None)
+    return candidate if isinstance(candidate, str) and candidate else None
+
+
+def mask_api_base_credentials(api_base: str) -> str:
+    if "key=" not in api_base:
+        return api_base
+    key_end: Final = api_base.find("key=") + 4
+    return api_base[
+  Bash {"command": "python3 - <<'E'\np='litellm/litellm_core_utils/litellm_logging.py'\ns=open(p).read()\ns=s.replace(\"\"\"    streamed_anthropic_message_id: str | None = None\n\"\"\",\"\"\"    streamed_anthropic_message_id: str | None = None\n    agentic_first_round_response: dict[str, object] | None = None\n\"\"\",1)\ns=s.replace(\"\"\"    def record_bridged_model_response(self, response\"\"\",\"\"\"    def record_agentic_first_round_response(self, response: object) -> None:\n        \\\"\\\"\\\"The upstream body of the model call an agentic follow-up replaces, so this request's own\n        spend
+    ->  litellm/litellm_core_utils/litellm_logging.py | 13 +++++++++++--
+ litellm/llms/custom_httpx/llm_http_handler.py |  2 ++
+ 2 files changed, 13 insertions(+), 2 deletions(-)
+            return self._translate_responses_api_response_to_model_response(result)
+
+        raw_body: Final[object] = (
+            self.agentic_first_round_response if self.agentic_first_round_response is not None else result
+        )
+        served_body: Final = _LITELLM_PARAMS.validate_python(raw_body) if isinstance(raw_body, dict) else None
+        reported_cost: Final = native_messages_reported_cost(
+            serve
+
+ASSISTANT: Status: the fix is in place. It records the first-round body before the follow-up runs, and the logger now reads the ID and cost from it. I'm running a quick import check and the existing tests.
+  Bash {"command": "python -c \"import litellm.llms.custom_httpx.llm_http_handler\" 2>&1 | tail -3; timeout 400 python -m pytest tests/test_litellm/integrations/websearch_interception -q -x 2>&1 | tail -4", "timeout": 450000}
+    -> This Bash command contains multiple operations. The following parts require approval: python -c "import litellm.llms.custom_httpx.llm_http_handler" 2>&1, tail -3; timeout 400 python -m pytest tests/test_litellm/integrations/websearch_interception -q -x 2>&1
+
+ASSISTANT: I couldn't verify the change: the import and test commands needed approval and didn't run. The edits are in the working tree and nothing is committed.
+
+The cause is that the outer request's first-round log took its ID and cost from the final follow-up body. Its token counts came from the first call's HTTP response. So the first round's row carried the follow-up's ID and collided with the follow-up's own row.
+
+The fix has two parts:
+- **`litellm/llms/custom_httpx/llm_http_handler.py`:** in the non-streaming web-search path, the first-round body is recorded on the logging object just before the follow-up request runs.
+- **`litellm/litellm_core_utils/litellm_logging.py`:** a new `record_agentic_first_round_response` method stores that body. The Messages response logger then reads the ID, usage and reported cost from it instead of from the follow-up body. Requests with no follow-up are unchanged.
+
+I haven't added a regression test. I also haven't checked the streaming path, which this change doesn't touch.
+
+To check it, run `python -c "import litellm.llms.custom_httpx.llm_http_handler"` and `pytest tests/test_litellm/integrations/websearch_interception`.

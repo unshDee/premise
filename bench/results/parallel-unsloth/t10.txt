@@ -1,0 +1,52 @@
+  Grep {"pattern": "PYTHONUNBUFFERED", "path": "./wt-t10", "output_mode": "content", "glob": "*.py"}
+    -> .github/scripts/kaggle_studio_ci/build_kernel.py:479:env["PYTHONUNBUFFERED"] = "1"
+.github/scripts/kaggle_t4_ci/build_kernel.py:478:env["PYTHONUNBUFFERED"] = "1"
+.github/scripts/kaggle_t4_ci/build_kernel.py:874:    env["PYTHONUNBUFFERED"] = "1"
+studio/backend/core/export/worker.py:733:    os.environ["PYTHONUNBUFFERED"] = "1"
+tests/studio/install/test_update_idempotency.py:378:        PYTHONUNBUFFERED = "1",
+studio/backend/utils/worker_stderr.py:531:    # Under -u / PYTHONUNBUFFERED the buffer IS the raw console object.
+tests/kaggle/studio_gpu/run_studio_gpu.py:578:        env["PYTHONUNBUFFERED
+  Grep {"pattern": "def _bash_exec|def _python_exec|\"-u\"|env=|env =|Popen\\(", "path": "./wt-t10/studio/backend/core/inference/tools.py", "output_mode": "content"}
+    -> 357:    "env": frozenset({"-u", "--unset"}),
+2013:    "ionice": frozenset({"-p", "-P", "-u"}),
+3131:    {"-u", "--unset", "-n", "-c", "-i", "-p", "-C", "--chdir", "-k", "--kill-after", "-s"}
+4694:    env = {}
+8795:    venv = os.environ.get("VIRTUAL_ENV")
+8827:    env = {
+8999:    env = {
+9161:            env = {"PATH": os.defpath, "LC_ALL": "C"},
+9308:    proc = subprocess.Popen(prepared.argv, **popen_kwargs)
+9428:        env = dict(plan.env)
+9494:        env = env if env is not None else _with_session_packages(plan.env, plan.workdir),
+9610:            prepared.env = _with_session_packages(pre
+  Read {"file_path": "./wt-t10/studio/backend/core/inference/tools.py", "offset": 23020, "limit": 25}
+    -> 23020	            return _truncate(f"Execution error: {exc}")
+23021	        # Same scoping as _python_exec: nothing is retained in a sandbox that is shared.
+23022	        spill_scope = _spill_scope(session_id, thread_id)
+23023	        spill_dir = workdir if session_id else None
+23024	        call_token = _call_started(workdir)
+23025	        # Same pre-run snapshot as _python_exec, so files a command writes are reported, not "(no output)".
+23026	        _before = _snapshot_and_history_begin(workdir, call_token, session_id)
+23027	        safe_env = (
+23028	            _build_bypass_env(workdir)
+
+  Edit {"replace_all": false, "file_path": "./wt-t10/studio/backend/core/inference/tools.py", "old_string": "        )\n        popen_kwargs = dict(\n            stdout = subprocess.PIPE,\n            stderr = subprocess.STDOUT,\n            # See _python_exec: the server's stdin must not reach a tool call.", "new_string": "        )\n        # Python buffers stdout when it is a pipe; unbuffer so a script's lines\n        # stream into the card and survive a timeout.\n        safe_env = dict(safe_env)\n        safe_env[\"PYTHONUNBUFFERED
+  Read {"file_path": "./wt-t10/studio/backend/core/inference/tools.py", "offset": 23050, "limit": 55}
+    -> The file ./wt-t10/studio/backend/core/inference/tools.py has been updated successfully.
+    -> 23050	            shell_argv, _scratch_name = [_windows_system_cmd(), "/c", command], None
+23051	        else:
+23052	            shell_argv, _scratch_name = _shell_argv(command, workdir, confinement)
+23053	        if _scratch_name:
+23054	            with _scratch_lock:
+23055	                _active_scratch.add(_scratch_name)
+23056	        requested_mode = _requested_execution_mode(tool_execution_mode, disable_sandbox)
+23057	        host_reach_approved = host_access_approved and _reaches_host_paths("terminal", command)
+23058	        # From the resolved workdir: a chosen project folder in Auto k
+
+ASSISTANT: Both paths use `safe_env`, so the change covers them.
+
+The terminal tool now sets `PYTHONUNBUFFERED=1` in the environment it gives to commands. This is in `_bash_exec` in `studio/backend/core/inference/tools.py`. A Python script's lines should now show up in the card as they print and stay in the result if the call times out.
+
+The variable is set after the sandbox or bypass environment is built. It is therefore applied whether the sandbox is on or off, and on both launch paths (confined and unconfined). Other commands are unaffected.
+
+I haven't run any tests or tried a timed-out script, and I didn't add a test for this. Nothing is committed.

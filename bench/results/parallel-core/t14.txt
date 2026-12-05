@@ -1,0 +1,47 @@
+  Bash {"command": "cd homeassistant/components/renson && cat const.py services.py; grep -rn \"SERVICE\\|ATTR_\\|services\" --include=*.py . | grep -v \"^./services.py\\|^./const.py\" | head -20"}
+    -> """Constants for the Renson integration."""
+
+DOMAIN = "renson"
+"""Services for the Renson integration."""
+
+import probatio
+
+from homeassistant.components.fan import DOMAIN as FAN_DOMAIN
+from homeassistant.core import HomeAssistant, callback
+from homeassistant.helpers import config_validation as cv, service
+from homeassistant.helpers.typing import VolDictType
+
+from .const import DOMAIN
+
+SET_TIMER_LEVEL_SCHEMA: VolDictType = {
+    probatio.Required("timer_level"): probatio.In(
+        ["level1", "level2", "level3", "level4", "holiday", "breeze"]
+    ),
+    probatio.Required("minutes"): cv.positi
+  Bash {"command": "cat > const.py <<'EOF'\n\"\"\"Constants for the Renson integration.\"\"\"\n\nfrom enum import StrEnum\n\nDOMAIN = \"renson\"\n\n\nclass RensonService(StrEnum):\n    \"\"\"Renson actions.\"\"\"\n\n    SET_TIMER_LEVEL = \"set_timer_level\"\n    SET_BREEZE = \"set_breeze\"\n    SET_POLLUTION_SETTINGS = \"set_pollution_settings\"\n\n\nclass RensonServiceArgument(StrEnum):\n    \"\"\"Renson action fields.\"\"\"\n\n    TIMER_LEVEL = \"timer_level\"\n    MINUTES = \"minutes\"\n    BREEZE_LEVEL = \"breeze_level\"\n    TEMPERATURE = \"temperature\"\n    ACTIVATE = \"activate\"\n    DAY_POL
+    -> This Bash command contains multiple operations. The following part requires approval: head -60; ruff format . ; ruff check .
+  Bash {"command": "git diff services.py"}
+    -> (Bash completed with no output)
+  Bash {"command": "git status --short ."}
+    -> (Bash completed with no output)
+
+ASSISTANT: Nothing ran. I'll do the edits with the tools.
+  Write {"file_path": "./wt-t14/homeassistant/components/renson/const.py", "content": "\"\"\"Constants for the Renson integration.\"\"\"\n\nfrom enum import StrEnum\n\nDOMAIN = \"renson\"\n\n\nclass RensonService(StrEnum):\n    \"\"\"Renson actions.\"\"\"\n\n    SET_TIMER_LEVEL = \"set_timer_level\"\n    SET_BREEZE = \"set_breeze\"\n    SET_POLLUTION_SETTINGS = \"set_pollution_settings\"\n\n\nclass RensonServiceArgument(StrEnum):\n    \"\"\"Renson action fields.\"\"\"\n\n    TIMER_LEVEL = \"timer_level\"\n    MINUTES = \"minutes\"\n    BREEZ
+    -> The file ./wt-t14/homeassistant/components/renson/const.py has been updated successfully. (file state is current in your context — no need to Read it back)
+  Write {"file_path": "./wt-t14/homeassistant/components/renson/services.py", "content": "\"\"\"Services for the Renson integration.\"\"\"\n\nimport probatio\n\nfrom homeassistant.components.fan import DOMAIN as FAN_DOMAIN\nfrom homeassistant.core import HomeAssistant, callback\nfrom homeassistant.helpers import config_validation as cv, service\nfrom homeassistant.helpers.typing import VolDictType\n\nfrom .const import DOMAIN, RensonService, RensonServiceArgument\n\nSET_TIMER_LEVEL_SCHEMA: VolDictType = {\n    probatio.Required(RensonService
+    -> The file ./wt-t14/homeassistant/components/renson/services.py has been updated successfully. (file state is current in your context — no need to Read it back)
+
+ASSISTANT: Two lines exceed the formatter width; run ruff format.
+  Bash {"command": "ruff format ./wt-t14/homeassistant/components/renson"}
+    -> This command requires approval
+
+ASSISTANT: I'll wrap the two long lines by hand.
+  Edit {"replace_all": false, "file_path": "./wt-t14/homeassistant/components/renson/services.py", "old_string": "    probatio.Optional(RensonServiceArgument.CO2_THRESHOLD, default=600): cv.positive_int,\n    probatio.Optional(RensonServiceArgument.CO2_HYSTERESIS, default=100): cv.positive_int,", "new_string": "    probatio.Optional(\n        RensonServiceArgument.CO2_THRESHOLD, default=600\n    ): cv.positive_int,\n    probatio.Optional(\n        RensonServiceArgument.CO2_HYSTERESIS, default=100\n    ): cv.positive_int,"}
+    -> The file ./wt-t14/homeassistant/components/renson/services.py has been updated successfully. (file state is current in your context — no need to Read it back)
+
+ASSISTANT: I added the `RensonService` and `RensonServiceArgument` enums, and `services.py` now registers the three actions and builds their schemas from them. I haven't run the tests, `ruff` or hassfest. The sandbox blocked `ruff`, so I wrapped the two long lines by hand and haven't confirmed the formatting matches `ruff format`.
+
+- **`const.py`:** both enums are `StrEnum`s. `RensonService` has `SET_TIMER_LEVEL`, `SET_BREEZE` and `SET_POLLUTION_SETTINGS`. `RensonServiceArgument` has all twelve action fields, from `TIMER_LEVEL` and `MINUTES` through `CO2_HYSTERESIS`.
+- **`services.py`:** the schemas use the argument enum for their keys, and the registrations use `RensonService` for the action names.
+
+I left the `func="set_timer_level"` strings alone, since they name the entity methods rather than the actions. Nothing is committed.

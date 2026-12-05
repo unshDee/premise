@@ -1,0 +1,142 @@
+  Grep {"pattern": "transformer_config_variants|transformer_config_overrides_for|inspect_checkpoint", "path": "./wt-t16", "glob": "*.py", "output_mode": "content", "head_limit": 60}
+    -> studio/backend/hub/services/models/catalog_classification.py:541:            from core.inference.diffusion_content import inspect_checkpoint
+studio/backend/hub/services/models/catalog_classification.py:542:            needles.append(inspect_checkpoint(str(path)).family)
+studio/backend/tests/test_diffusion_single_file_krea2_hunyuanimage.py:22:    transformer_config_overrides_for,
+studio/backend/tests/test_diffusion_single_file_krea2_hunyuanimage.py:607:    assert transformer_config_overrides_for(fam, distilled, base) == HY_DISTILLED
+studio/backend/tests/test_diffusion_single_file_krea2_hunyuani
+  Read {"path": "./wt-t16/studio/backend/core/inference/diffusion.py", "offset": 10085, "limit": 50}
+    -> <tool_use_error>InputValidationError: Read failed due to the following issues:
+The required parameter `file_path` is missing
+An unexpected parameter `path` was provided</tool_use_error>
+  Read {"path": "./wt-t16/studio/backend/core/inference/diffusion_families.py", "offset": 865, "limit": 30}
+    -> <tool_use_error>InputValidationError: Read failed due to the following issues:
+The required parameter `file_path` is missing
+An unexpected parameter `path` was provided</tool_use_error>
+  Read {"path": "./wt-t16/studio/backend/core/inference/diffusion_families.py", "offset": 2320, "limit": 50}
+    -> <tool_use_error>InputValidationError: Read failed due to the following issues:
+The required parameter `file_path` is missing
+An unexpected parameter `path` was provided</tool_use_error>
+  Grep {"pattern": "name=\"flux1\"|FLUX_1|\"flux1\"|FLUX\\.1-schnell", "path": "./wt-t16/studio/backend/core/inference/diffusion_families.py", "output_mode": "content"}
+    -> 411:    ("black-forest-labs/FLUX.1-schnell", "text_encoder/model.safetensors", "clip_l"),
+412:    ("black-forest-labs/FLUX.1-schnell", "text_encoder_2/model.safetensors.index.json", "t5xxl"),
+414:        "black-forest-labs/FLUX.1-schnell",
+419:        "black-forest-labs/FLUX.1-schnell",
+488:        # FLUX.1-schnell is ComfyUI's FLOW-type FluxSchnell (ModelSamplingDiscreteFlow, shift 1.0).
+492:            for prefix in ("flux.1", "flux1", "flux-1", "flux")
+497:            preview_factors = "flux1",
+511:        base_repo = "black-forest-labs/FLUX.1-schnell",
+520:            for prefix in ("flux.
+  Read {"file_path": "./wt-t16/studio/backend/core/inference/diffusion.py", "offset": 10085, "limit": 50}
+  Read {"file_path": "./wt-t16/studio/backend/core/inference/diffusion_families.py", "offset": 505, "limit": 50}
+    -> 505	        checkpoint_variants = ("flux1-schnell", "flux1-krea-dev", "flux1-dev"),
+506	        filter_reduction_configs_archs = _FLUX1_REDUCTION_RACE_ARCHS,
+507	        cudnn_benchmark = False,
+508	        pipeline_class = "FluxPipeline",
+509	        uses_negative_prompt = False,
+510	        transformer_class = "FluxTransformer2DModel",
+511	        base_repo = "black-forest-labs/FLUX.1-schnell",
+512	        # ComfyUI fixed mu 1.15 for dev / Krea; schnell first (a dev GGUF may resolve to its base). Keys name the model: paths match too.
+513	        comfy_flow_shift_variants = tuple(
+514	       
+  Read {"file_path": "./wt-t16/studio/backend/core/inference/diffusion_families.py", "offset": 870, "limit": 20}
+    -> 10085	                                    logger = logger,
+10086	                                )
+10087	                                _dequantize_gguf_outside_linears(
+10088	                                    getattr(pipe, fam.denoiser_attr), dtype, logger
+10089	                                )
+10090	                            else:
+10091	                                pipe = pipeline_cls.from_single_file(
+10092	                                    single_file_path, **sf_pipe_kwargs
+10093	                                )
+10094	                                # The base repo's scheduler 
+    -> 870	        comfy_flow_shift = 3.1,  # ComfyUI ModelSamplingAuraFlow 3.1 (Qwen-Image-Edit 2511 template)
+871	        comfy_flow_shift_variants = (
+872	            ("qwen-image-edit-2511", 3.1),
+873	            ("qwen-image-edit-2509", 3.0),
+874	            ("qwen-image-edit", 3.0),
+875	        ),
+876	        # Only the 2511 config sets zero_cond_t; on 2509 / original Edit it renders oversaturated, off-identity images.
+877	        transformer_config_variants = (
+878	            ("qwen-image-edit-2511", ()),
+879	            ("qwen-image-edit-2509", (("zero_cond_t", False),)),
+880	            ("q
+  Read {"file_path": "./wt-t16/studio/backend/core/inference/diffusion_families.py", "offset": 2320, "limit": 50}
+    -> 2320	        for row in rows or ():
+2321	            if row[0] in needle:
+2322	                return row
+2323	    return None
+2324	
+2325	
+2326	def family_for_checkpoint(fam: Any, *identifiers: Optional[str]) -> Any:
+2327	    """``fam`` with the condition-image limit of the checkpoint ``identifiers`` name (``max_condition_images_variants``),
+2328	    so status, admission and both engines read the loaded checkpoint's limit off the family they hold."""
+2329	    row = _first_variant(getattr(fam, "max_condition_images_variants", ()), identifiers)
+2330	    if row is None or row[1] == getattr(fam, "
+  Read {"file_path": "./wt-t16/studio/backend/core/inference/diffusion_families.py", "offset": 2296, "limit": 28}
+    -> 2296	    ("minimax-h3-image", 6, 1.0),
+2297	    ("minimax_h3_image", 6, 1.0),
+2298	    ("minimaxh3image", 6, 1.0),
+2299	    ("h3-image", 6, 1.0),
+2300	    # MOSS-Image: the SFT and Base t2i templates both run 25 steps at CFG 2.5.
+2301	    ("moss-image", 25, 2.5),
+2302	    ("moss_image", 25, 2.5),
+2303	    ("mossimage", 25, 2.5),
+2304	    # SDXL-Turbo: 1 step, CFG 1. "sdxl-turbo" must precede "sdxl".
+2305	    ("sdxl-turbo", 1, 0.0),
+2306	    ("stable-diffusion-xl", 25, 7.0),
+2307	    ("sdxl", 25, 7.0),
+2308	    # Keyed by base repo: a bare "anima" would match Animagine XL (SDXL) files first.
+23
+  Read {"file_path": "./wt-t16/studio/backend/core/inference/diffusion_content.py", "offset": 725, "limit": 15}
+    -> 725	        return
+726	    message = refusal_for(path, page)
+727	    if message:
+728	        raise ValueError(message)
+729	
+730	
+731	def content_variant_hint(repo_id: Optional[str], filename: Optional[str]) -> Optional[str]:
+732	    """Defaults / flow-shift key a local pick's header implies (``flux.1-dev`` / ``-schnell``), or None.
+733	    Callers put it AFTER the file name and BEFORE the folder path and base repo (FLUX.1's base is
+734	    schnell, which would hand a renamed dev file 4 steps)."""
+735	    path = local_pick_file(repo_id, filename)
+736	    return inspect_checkpoint(path).variant 
+  Grep {"pattern": "flux1-dev|flux1-schnell|FLUX1_", "path": "./wt-t16/studio/backend/core/inference/diffusion_content.py", "output_mode": "content"}
+    -> No matches found
+  Grep {"pattern": "flux\\.1-(dev|schnell|krea)", "path": "./wt-t16/studio/backend/core/inference/diffusion_content.py", "output_mode": "content"}
+    -> 60:    variant: Optional[str] = None  # flux.1-schnell vs flux.1-dev
+293:                "variant": "flux.1-dev" if "guidance_in" in tops else "flux.1-schnell",
+441:            **{**info.__dict__, "variant": "flux.1-dev" if guided else "flux.1-schnell"}
+732:    """Defaults / flow-shift key a local pick's header implies (``flux.1-dev`` / ``-schnell``), or None.
+
+ASSISTANT: Adding the FLUX.1 config variants, then wiring the header variant into the single-file branch.
+  Edit {"replace_all": false, "file_path": "./wt-t16/studio/backend/core/inference/diffusion_families.py", "old_string": "        prequant_repos = (\n            (\"int8\", \"unsloth/FLUX.1-schnell-FP8\"),\n            (\"fp8\", \"unsloth/FLUX.1-schnell-FP8\"),\n        ),\n        # Checkpoints baked from the dev", "new_string": "        # The base is schnell (no guidance embedder); dev / Krea-dev files carry guidance_in weights that diffusers\n        # drops (or fails on) unless the config enables guidance_embeds. Schnell first, as ab
+    -> The file ./wt-t16/studio/backend/core/inference/diffusion_families.py has been updated successfully.
+  Edit {"replace_all": false, "file_path": "./wt-t16/studio/backend/core/inference/diffusion.py", "old_string": "                                    fam, gguf_filename, repo_id, display_repo_id, base\n                                ),\n                            }\n                            # Before the prefix shim", "new_string": "                                    fam,\n                                    # The file's own header variant first: the config follows its tensors, not its name.\n                                    inspe
+  Grep {"pattern": "diffusion_content import|^from \\.diffusion_content|inspect_checkpoint", "path": "./wt-t16/studio/backend/core/inference/diffusion.py", "output_mode": "content"}
+    -> The file ./wt-t16/studio/backend/core/inference/diffusion.py has been updated successfully.
+    -> 52:from .diffusion_content import (
+10119:                                    inspect_checkpoint(single_file_path).variant
+  Read {"file_path": "./wt-t16/studio/backend/core/inference/diffusion.py", "offset": 52, "limit": 12}
+    -> 52	from .diffusion_content import (
+53	    assert_local_pick_is_dit,
+54	    content_variant_hint,
+55	    local_pick_file,
+56	    whole_pipeline_gguf_family,
+57	)
+58	from .diffusion_gguf_pipeline import load_whole_pipeline_gguf, whole_pipeline_gguf_resident_mib
+59	from .diffusion_init_buffers import install_single_file_fp32_buffers
+60	from . import hub_reachability
+61	from .diffusion_families import (
+62	    SMALL_DIT_BF16_WHEN_RESIDENT,
+63	    small_dit_rule_excludes,
+  Edit {"replace_all": false, "file_path": "./wt-t16/studio/backend/core/inference/diffusion.py", "old_string": "    content_variant_hint,\n    local_pick_file,", "new_string": "    content_variant_hint,\n    inspect_checkpoint,\n    local_pick_file,"}
+    -> The file ./wt-t16/studio/backend/core/inference/diffusion.py has been updated successfully.
+  Bash {"command": "cd studio/backend && python3 -m py_compile core/inference/diffusion.py core/inference/diffusion_families.py && echo ok"}
+    -> ok
+
+ASSISTANT: I made both changes, but I didn't run any tests or load a model. Both edited files compile. I didn't add `test_diffusion_flux1_guidance_config.py`, and nothing is committed.
+
+- **FLUX.1 variants:** The FLUX.1 family in `diffusion_families.py` now has `transformer_config_variants`. `guidance_embeds` is `True` for dev and Krea-dev and `False` for schnell. The rows use the same name prefixes as the existing flow-shift rows.
+- **Single-file branch:** In `diffusion.py`, the single-file branch now passes `inspect_checkpoint(single_file_path).variant` first to `transformer_config_overrides_for`. It only does this when `single_file_path` is set. I also imported `inspect_checkpoint` there.
+
+The base repo stays schnell, so companion downloads, prequant choices and the scheduler are unchanged.

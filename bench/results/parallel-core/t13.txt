@@ -1,0 +1,44 @@
+  Bash {"command": "grep -n \"has_service\" -B3 -A12 homeassistant/components/rainmachine/services.py"}
+    -> 290-            async_unrestrict_watering,
+291-        ),
+292-    ):
+293:        if hass.services.has_service(DOMAIN, service_name):
+294-            continue
+295-        hass.services.async_register(
+296-            DOMAIN,
+297-            service_name,
+298-            method,
+299-            schema=schema,
+300-            description_placeholders={
+301-                "api_url": API_URL_REFERENCE,
+302-            },
+303-        )
+304-
+305-    entity_services: tuple[tuple[str, VolDictType | None, str], ...] = (
+  Edit {"replace_all": false, "file_path": "./wt-t13/homeassistant/components/rainmachine/services.py", "old_string": "        if hass.services.has_service(DOMAIN, service_name):\n            continue\n        hass", "new_string": "        hass"}
+    -> The file ./wt-t13/homeassistant/components/rainmachine/services.py has been updated successfully.
+  Bash {"command": "sed -n 295,330p homeassistant/components/rainmachine/services.py"}
+    ->             service_name,
+            method,
+            schema=schema,
+            description_placeholders={
+                "api_url": API_URL_REFERENCE,
+            },
+        )
+
+    entity_services: tuple[tuple[str, VolDictType | None, str], ...] = (
+        ("start_program", None, "async_start_program"),
+        (
+            "start_zone",
+            {
+                probatio.Optional(
+                    CONF_DEFAULT_ZONE_RUN_TIME, default=DEFAULT_ZONE_RUN
+                ): cv.positive_int
+            },
+            "async_start_zone",
+        ),
+        ("stop_program", None, "asyn
+
+ASSISTANT: I removed the `has_service` check in `homeassistant/components/rainmachine/services.py`, so each RainMachine action is now registered unconditionally. I didn't run any tests or commit.
+
+The loop now just calls `hass.services.async_register` for every entry. The `DOMAIN` import is still used by the registration calls.

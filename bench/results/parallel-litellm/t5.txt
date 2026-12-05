@@ -1,0 +1,59 @@
+  Grep {"pattern": "TRAFFIC_DROP|_traffic_change|ResourceWindow", "output_mode": "files_with_matches"}
+    -> No files found
+  Grep {"pattern": "traffic_drop|TRAFFIC_|traffic_change|class .*Window", "-i": true, "output_mode": "files_with_matches", "glob": "*.py"}
+    -> Found 92 files
+tests/unit/test_vcr_classification.py
+tests/unit/test_router/core/test_selection_characterization_strategies.py
+tests/unit/test_router/core/test_selection.py
+tests/unit/test_model_prices_and_context_window.py
+tests/unit/test_cost_calculator.py
+tests/unit/router_utils/test_cooldown_handlers.py
+tests/unit/router_strategy/test_complexity_router.py
+tests/unit/router_strategy/switchyard_router/test_switchyard_router.py
+tests/unit/proxy/spend_tracking/test_spend_tracking_utils.py
+tests/unit/proxy/management_endpoints/test_auto_router_endpoints.py
+tests/unit/proxy/hooks/test_unit_test_
+
+ASSISTANT: Too broad; search for the alerts feature.
+  Bash {"command": "grep -rIl -i \"traffic\" --include=*.py --include=*.sql --include=*.md . 2>/dev/null | grep -v node_modules | grep -i -E \"alert|perform\" | head -20"}
+    -> (eval):1: no matches found: --include=*.py
+  Bash {"command": "grep -rIl -i \"traffic\" litellm tests 2>/dev/null | grep -i -E \"alert|perform|sweep\" | head -20; grep -rIl \"_traffic_\" litellm tests | head"}
+    -> litellm/integrations/SlackAlerting/Readme.md
+tests/e2e/perf/setup/performance_test_case.py
+litellm/cost_calculator.py
+tests/unit/proxy/guardrails/guardrail_hooks/test_model_armor.py
+tests/unit/proxy/spend_tracking/test_spend_tracking_utils.py
+tests/unit/proxy/hooks/test_unit_test_max_model_budget_limiter.py
+tests/unit/proxy/management_endpoints/test_auto_router_endpoints.py
+tests/unit/enterprise/enterprise_callbacks/test_secret_detection.py
+tests/unit/integrations/test_shadow_eval_logger.py
+tests/unit/test_vcr_classification.py
+tests/unit/test_router/core/test_selection_characterization_strate
+  Bash {"command": "grep -rIl -E \"TRAFFIC_DROP|traffic_drop|_traffic_change|class ResourceWindow\" . --exclude-dir=node_modules --exclude-dir=.git 2>/dev/null | head"}
+    -> (Bash completed with no output)
+  Bash {"command": "grep -rIli -E \"performance.?alert|alert_rules|baseline_requests|PerformanceAlert\" . --exclude-dir=node_modules --exclude-dir=.git 2>/dev/null | head; git log --oneline | head -3"}
+    -> ./tests/integration/management/test_model_rename_propagation.py
+./tests/rust-python-harness/shared/parity/compare.py
+8fb1a5b9 premise hooks
+43daa259 feat(guardrails): write guardrail changes to the audit log (#51118)
+  Bash {"command": "grep -rIl -E \"LiteLLM_.*Alert|/alerts\" litellm schema.prisma litellm/proxy/schema.prisma 2>/dev/null | head; git branch -a | head"}
+    -> litellm/proxy/common_utils/proxy_rate_limit_error.py
+litellm/proxy/_experimental/out/_next/static/chunks/2fy3rfrh_1i4o.js
++ main
++ t1
++ t10
++ t11
++ t12
++ t13
++ t14
++ t15
++ t16
++ t2
+
+ASSISTANT: I couldn't make this change because the code it modifies isn't in this checkout, and I haven't edited any files.
+
+I searched the tree for the names the PR describes: `TRAFFIC_DROP_*`, `_traffic_change`, `ResourceWindow`, a performance-alerts module, and a `/alerts` endpoint. None of them exist here. The branch is `t5`, at `8fb1a5b9`, on top of `43daa259`, the guardrails audit-log commit. The PR reads as if it builds on a performance-alerts feature that was merged separately, and the `main` ref I could see doesn't include it either.
+
+Rebuilding that feature from the description would mean inventing the detection logic, SQL and tests, which wouldn't match what the PR actually changes.
+
+Could you point me to the branch or commit that has the performance-alerts code, such as the parent PR's branch or a newer `main`? Once it's checked out, or I'm told which ref to use, I'll make the change. That means renaming `_traffic_change` to `_traffic_spike` with spike-only logic, removing the drop constants, `ResourceWindow.exists` and the drop-only joins, and updating the tests.

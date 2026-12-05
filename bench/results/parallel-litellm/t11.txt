@@ -1,0 +1,272 @@
+  Grep {"pattern": "gen_ai_latest_experimental|response\\.model|RESPONSE_MODEL", "path": "litellm/integrations/opentelemetry.py", "output_mode": "content"}
+    -> 2628:                    key=SpanAttributes.LLM_RESPONSE_MODEL.value,
+  Read {"file_path": "./wt-t11/litellm/integrations/opentelemetry.py", "offset": 2590, "limit": 60}
+    -> 2590	
+2591	            if optional_params.get("user"):
+2592	                self.safe_set_attribute(
+2593	                    span=span,
+2594	                    key=SpanAttributes.LLM_USER.value,
+2595	                    value=optional_params.get("user"),
+2596	                )
+2597	
+2598	            # The unique identifier for the LLM call.
+2599	            # Completions have a provider response ID (e.g. "chatcmpl-xxx"),
+2600	            # but Embeddings and Image-gen responses do not.  Fall back to
+2601	            # the litellm call ID so every call type can be correlated
+2602	            
+  Grep {"pattern": "gen_ai_latest_experimental|GEN_AI_RESPONSE_MODEL|def _get_response_model|response_model", "path": "litellm/integrations", "output_mode": "content", "glob": "**/*otel*/**,**/opentelemetry*.py"}
+    -> litellm/integrations/opentelemetry.py:2620:            response_model: Final = routed_model_name(
+litellm/integrations/opentelemetry.py:2625:            if response_model:
+litellm/integrations/opentelemetry.py:2629:                    value=response_model,
+litellm/integrations/otel/model/metadata.py:182:    response_model: str | None
+litellm/integrations/otel/model/metadata.py:208:            response_model=routed_model_name(as_str(response.get("model")), model_group, decision),
+litellm/integrations/otel/mappers/langtrace.py:27:        "gen_ai.response.model": lambda d: d.response_model or Non
+  Bash {"command": "cd litellm/integrations/otel; grep -rn \"def routed_model_name\" -A30 .; sed -n 165,230p model/metadata.py; grep -rn \"latest_experimental\\|STABILITY_OPT_IN\" ./wt-t11/litellm | head"}
+    -> ./routing.py:68:def routed_model_name(model: _Model, requested_model: object, decision: object) -> _Model | str:
+./routing.py-69-    """The model an auto router picked when ``model`` is only the name the caller requested, else ``model``."""
+./routing.py-70-    fields: Final = as_str_mapping(decision)
+./routing.py-71-    routed: Final = fields.get("routed_model") if fields is not None else None
+./routing.py-72-    if model and model == requested_model and isinstance(routed, str) and routed:
+./routing.py-73-        return routed
+./routing.py-74-    return model
+            # ``provider_model`` i
+  Read {"file_path": "./wt-t11/litellm/integrations/opentelemetry.py", "offset": 2525, "limit": 66}
+    -> 2525	                self.safe_set_attribute(
+2526	                    span=span,
+2527	                    key=SpanAttributes.LLM_REQUEST_MODEL.value,
+2528	                    value=kwargs.get("model"),
+2529	                )
+2530	
+2531	            # The LLM request type
+2532	            self.safe_set_attribute(
+2533	                span=span,
+2534	                key=SpanAttributes.LLM_REQUEST_TYPE.value,
+2535	                value=standard_logging_payload["call_type"],
+2536	            )
+2537	
+2538	            # The Generative AI Provider: Azure, OpenAI, etc.
+2539	            provider_name: 
+  Bash {"command": "cd ./wt-t11; grep -n \"_response_field\" litellm/integrations/opentelemetry.py | head -3; grep -n \"model_map_information\\|\\\"model\\\"\\|custom_llm_provider\" litellm/types/utils.py | grep -n \"StandardLoggingPayload\\|model\" | head -20"}
+    -> 137:def _response_field(response_obj: object, key: str) -> object:
+146:    return _response_field(response_obj, "usage")
+2603:            response_id = _response_field(response_obj, "id") or standard_logging_payload.get("id")
+1:174:    llm_provider_not_provided = "Unmapped LLM provider for this endpoint. You passed model={model}, custom_llm_provider={custom_llm_provider}. Check supported provider and route: https://docs.litellm.ai/docs/providers"
+3:2464:            "model": model,
+4:2657:        "model": response["model"],
+10:3970:    model_map_information: StandardLoggingModelInformation
+11:4
+  Bash {"command": "cd ./wt-t11; grep -rn \"_response_ms\\|original_response_model\\|provider_response_model\\|upstream_model\" litellm --include=*.py | head; sed -n 2495,2530p litellm/integrations/opentelemetry.py"}
+    -> (eval):1: no matches found: --include=*.py
+                )
+
+            self._set_inference_identity_attributes(
+                span=span,
+                standard_logging_payload=standard_logging_payload,
+                litellm_params=litellm_params,
+            )
+            # Cost breakdown tracking
+            cache_view: Final = _CACHE_HIT_VIEW.validate_python(standard_logging_payload)
+            cache_hit: Final = cache_view.get("cache_hit") is True
+            cost_breakdown: Final[CostBreakdown | None] = standard_logging_payload.get("cost_breakdown")
+            if cost_breakdown:
+
+ASSISTANT: I'm checking where the proxy restamps the response model, so I know which field holds the provider's real model name.
+  Bash {"command": "cd ./wt-t11; grep -rn \"_hidden_params\\[.model.\\]\\|\\.model = \\|\\\"model\\\"\\] = \" litellm/proxy/common_request_processing.py litellm/litellm_core_utils/llm_response_utils/response_metadata.py litellm/litellm_core_utils/streaming_handler.py litellm/proxy/utils.py | head -20; sed -n 130,146p litellm/integrations/opentelemetry.py"}
+    -> litellm/proxy/common_request_processing.py:575:        partial_response.model = wrapper_model
+litellm/proxy/common_request_processing.py:1915:        response_obj["model"] = requested_model
+litellm/proxy/common_request_processing.py:2740:        self.data["model"] = resolve_inference_model(
+litellm/proxy/common_request_processing.py:2763:            self.data["model"] = global_then_key_alias_target(prepared_model, user_api_key_dict)
+litellm/proxy/common_request_processing.py:2889:            self.data["model"] = llm_router.registry().resolve(
+litellm/proxy/common_request_processing.py:3000:   
+  Bash {"command": "cd ./wt-t11; sed -n 1895,1920p litellm/proxy/common_request_processing.py; grep -rn \"model_group\" litellm/litellm_core_utils/llm_response_utils/response_metadata.py | head; grep -n \"response_model\\|provider_model\" litellm/types/utils.py | head"}
+    ->     # Check if this is an Azure Model Router request - if so, preserve the actual model used
+    if is_azure_model_router_request(requested_model, hidden_params):
+        verbose_proxy_logger.debug(
+            "%s: Azure Model Router detected - preserving actual model used from response instead of overriding to router model.",
+            log_context,
+        )
+        return response_obj
+
+    unchanged_response: Final = response_obj
+    if isinstance(response_obj, dict):
+        if "model" not in response_obj:
+            return unchanged_response
+        downstream_model = response_obj.get(
+  Bash {"command": "cd ./wt-t11; sed -n 1920,1950p litellm/proxy/common_request_processing.py; sed -n 555,580p litellm/proxy/common_request_processing.py; grep -n \"def get_standard_logging_object_payload\" litellm/litellm_core_utils/litellm_logging.py; grep -n \"StandardLoggingHiddenParams(\" -A25 litellm/types/utils.py | head -5; grep -n \"class StandardLoggingHiddenParams\" -A30 litellm/types/utils.py"}
+    ->     downstream_model = getattr(response_obj, "model", None)
+    if downstream_model != requested_model:
+        verbose_proxy_logger.debug(
+            "%s: response model mismatch - requested=%r downstream=%r. Overriding response.model to requested model.",
+            log_context,
+            requested_model,
+            downstream_model,
+        )
+
+    if isinstance(response_obj, ExtractionResponse):
+        return response_obj.model_copy(update={"model": requested_model})
+
+    try:
+        setattr(response_obj, "model", requested_model)
+    except Exception as e:
+        verbose_proxy_logg
+  Bash {"command": "cd ./wt-t11; grep -rn \"model_group\" litellm/litellm_core_utils/llm_response_utils/*.py litellm/litellm_core_utils/streaming_handler.py | head -15; grep -n \"_hidden_params\\|_response_ms\" litellm/integrations/opentelemetry.py | head"}
+    -> (Bash completed with no output)
+  Bash {"command": "cd ./wt-t11; grep -rn \"\\.model = \\|\\[\\\"model\\\"\\] = \" litellm/router.py litellm/router_utils/*.py litellm/main.py litellm/litellm_core_utils/litellm_logging.py | head -20; grep -n \"ALIAS\\|alias\" litellm/litellm_core_utils/streaming_handler.py | head"}
+    -> litellm/router_utils/fallback_event_handlers.py:924:                kwargs["model"] = mg
+litellm/main.py:1297:        model_response.model = model
+litellm/main.py:5278:    model_response.model = model
+litellm/main.py:8273:                    text_completion_response["model"] = response.get("model", None)
+litellm/litellm_core_utils/litellm_logging.py:826:        self.model = model
+litellm/litellm_core_utils/litellm_logging.py:1265:            self.model = model
+litellm/litellm_core_utils/litellm_logging.py:1696:            self.model_call_details["model"] = model
+litellm/litellm_core_utils/lite
+  Bash {"command": "cd ./wt-t11; sed -n 1870,1894p litellm/proxy/common_request_processing.py; grep -n \"_override_response_model\\|def .*requested_model\" litellm/proxy/common_request_processing.py | head; sed -n 5570,5590p litellm/litellm_core_utils/litellm_logging.py"}
+    ->                 "%s: fallback detected (attempted_fallbacks=%d), preserving actual model used instead of overriding to requested model.",
+                log_context,
+                attempted_fallbacks,
+            )
+            return response_obj
+
+        # For fastest_response batch completions, use the winning model's group
+        # name rather than the comma-separated list the client sent.
+        if hidden_params.get("fastest_response_batch_completion"):
+            winning_model: Final = fallback_headers.get("x-litellm-model-group")
+            if winning_model:
+                verbos
+  Bash {"command": "cd ./wt-t11; sed -n 1825,1869p litellm/proxy/common_request_processing.py; grep -n \"hidden_params\" litellm/litellm_core_utils/litellm_logging.py | sed -n 1,12p; grep -n \"hidden_params\" litellm/integrations/opentelemetry.py | head -3"}
+    ->     return AzureFoundryModelInfo.is_model_router_call(model=model, hidden_params=hidden_params)
+
+
+_is_azure_model_router_request: Final = is_azure_model_router_request
+
+
+def _override_openai_response_model(
+    *,
+    response_obj: _ResponseT,
+    requested_model: str,
+    log_context: str,
+    return_raw_model_name: bool = False,
+) -> _ResponseT:
+    """
+    Force the OpenAI-compatible `model` field in the response to match what the client requested.
+
+    LiteLLM internally prefixes some provider/deployment model identifiers (e.g. `hosted_vllm/...`).
+    That internal identifier should not be
+  Bash {"command": "cd ./wt-t11; grep -rn \"litellm_model_name\" litellm --include=\"*.py\" | grep -v \"^litellm/proxy/_experimental\" | head; grep -n \"_override_openai_response_model(\" litellm/proxy/*.py | head"}
+    -> litellm/types/integrations/prometheus.py:211:    v2_LITELLM_MODEL_NAME = "litellm_model_name"
+litellm/types/integrations/prometheus.py:1087:    litellm_model_name: str | None = None
+litellm/types/utils.py:3558:    litellm_model_name: str | None  # the model name sent to the provider by litellm
+litellm/proxy/spend_tracking/spend_management_endpoints.py:2495:                _litellm_model_name: Final = _litellm_params.get("model")
+litellm/proxy/spend_tracking/spend_management_endpoints.py:2505:                    model=_litellm_model_name,
+litellm/proxy/proxy_server.py:7591:                litel
+  Bash {"command": "cd ./wt-t11; grep -rn \"litellm_model_name\" litellm/litellm_core_utils litellm/router* litellm/main.py litellm/llms | head -5; sed -n 3735,3765p litellm/proxy/common_request_processing.py; grep -n \"StandardLoggingHiddenParams\" litellm/litellm_core_utils/litellm_logging.py | head"}
+    -> litellm/litellm_core_utils/llm_response_utils/response_metadata.py:177:                litellm_model_name=model,
+litellm/litellm_core_utils/llm_response_utils/response_metadata.py:185:            "litellm_model_name": model,
+litellm/litellm_core_utils/litellm_logging.py:2177:        litellm_model_name: str | None = None,
+litellm/litellm_core_utils/litellm_logging.py:2226:                    litellm_model_name=litellm_model_name,
+litellm/litellm_core_utils/litellm_logging.py:2249:        model_value: Final = litellm_model_name or self.model
+            _guardrail_entries_for_headers(request_met
+  Bash {"command": "cd ./wt-t11; sed -n 7425,7450p litellm/litellm_core_utils/litellm_logging.py; grep -n \"def get_hidden_params_dict\" -A15 litellm/litellm_core_utils/add_retry_fallback_headers.py; grep -n \"requested_model\\|\\.model\\b\" litellm/proxy/common_request_processing.py | sed -n 1,60p | grep -i \"stream\\|chunk\""}
+    ->     ) -> StandardLoggingHiddenParams:
+        clean_hidden_params: Final = StandardLoggingHiddenParams(
+            model_id=None,
+            cache_key=None,
+            api_base=None,
+            response_cost=None,
+            additional_headers=None,
+            litellm_overhead_time_ms=None,
+            batch_models=None,
+            batch_successful_requests=None,
+            batch_failed_requests=None,
+            litellm_model_name=None,
+            usage_object=None,
+        )
+        if hidden_params is not None:
+            for key in StandardLoggingHiddenParams.__annotations__:
+   
+  Bash {"command": "cd ./wt-t11; grep -rn \"_override_openai_response_model\\|override_response_model\" litellm --include=\"*.py\" | grep -v \"def \\|^litellm/proxy/_exp\" | head"}
+    -> litellm/proxy/common_request_processing.py:3747:            response = _override_openai_response_model(  # rebind-ok: a frozen response comes back as a copy
+  Bash {"command": "cd ./wt-t11; grep -n \"model\" litellm/proxy/common_request_processing.py | grep -in \"chunk\\|stream\" | head -20"}
+    -> 10:311:from litellm.proxy.anthropic_endpoints.streaming_model_restamp import (
+18:473:def _assembled_model_came_from_a_later_chunk(chunks: Sequence[object], assembled_model: object) -> bool:
+19:474:    """Report whether stream_chunk_builder picked a model the first chunk did not carry.
+20:476:    Azure Model Router puts the routed model on the chunks after the first one, and the
+21:484:    first_chunk_model: Final = (
+22:485:        first_chunk.get("model") if isinstance(first_chunk, dict) else getattr(first_chunk, "model", None)
+23:488:        isinstance(first_chunk_model, str)
+26:491:       
+
+ASSISTANT: Still working: non-streaming is mapped. I'm now tracing the streaming path, where the chunks get the alias stamped on them.
+  Bash {"command": "cd ./wt-t11; sed -n 1,60p litellm/proxy/anthropic_endpoints/streaming_model_restamp.py | head -80; grep -rn \"model_group\\|requested_model\\|public_model\" litellm/litellm_core_utils/streaming_handler.py | head"}
+    -> """
+Restamp the public ``model`` on the Anthropic Messages ``message_start`` event, the only
+stream event carrying a model, so streamed responses report the requested model like
+non-streaming ones do.
+
+Chunks reach the serializer either as already-encoded SSE frames (``bytes``/``str``, the
+provider passthrough path) or as event dicts (fake-stream and agentic paths).
+"""
+
+import json
+import re
+from collections.abc import Mapping
+from typing import Final
+
+from pydantic import TypeAdapter, ValidationError
+
+from litellm.llms.custom_httpx.sse_lines import split_sse_lines_keepends
+
+_MESSAGE_START_EV
+  Bash {"command": "cd ./wt-t11; sed -n 150,195p litellm/litellm_core_utils/llm_response_utils/response_metadata.py; grep -n \"update_response_metadata\" -B3 -A8 litellm/litellm_core_utils/streaming_handler.py | head -40"}
+    ->     def supports_response_time(self) -> bool:
+        """Check if response type supports timing metrics"""
+        return isinstance(self.result, (ModelResponse, EmbeddingResponse, TranscriptionResponse))
+
+    def set_hidden_params(
+        self,
+        logging_obj: LiteLLMLoggingObject,
+        model: str | None,
+        kwargs: dict,
+        cache_hit: bool | None = None,
+    ) -> None:
+        """Set hidden parameters on the response.
+
+        ``cache_hit`` is passed for a response served from the cache: ``logging_obj`` only
+        learns of the hit later, in the success handler, so its c
+
+ASSISTANT: A `provider_response_model` hidden param already exists. I'll check how it's used.
+  Bash {"command": "cd ./wt-t11; grep -rn \"provider_response_model\" litellm tests --include=\"*.py\" | grep -v \"^litellm/proxy/_exp\" | head -30"}
+    -> litellm/cost_calculator.py:1059:    provider_response_model: Final = _get_hidden_str_for_cost_calc(hidden_params, "provider_response_model")
+litellm/cost_calculator.py:1069:    priced_from_response: Final = provider_response_model is not None or completion_response_model is not None
+litellm/cost_calculator.py:1089:    elif provider_response_model is not None:
+litellm/cost_calculator.py:1091:            provider_response_model, requested_model, custom_llm_provider, priced_region
+litellm/decisions/call.py:770:            "provider_response_model": _pricing_model(response, call),
+litellm/litellm_
+  Bash {"command": "cd ./wt-t11; python - <<'E'\np='litellm/types/utils.py'\ns=open(p).read()\ns=s.replace(\"    litellm_model_name: str | None  # the model name sent to the provider by litellm\\n    usage_object: dict | None\\n\",\"    litellm_model_name: str | None  # the model name sent to the provider by litellm\\n    provider_response_model: NotRequired[str | None]  # the model name the provider reported back\\n    usage_object: dict | None\\n\",1)\nopen(p,'w').write(s)\np='litellm/integrations/opentelemetry.py'\ns=open(p).read()\no
+    -> This Bash command contains multiple operations. The following part requires approval: cd ./wt-t11; python - <<'E'
+p='litellm/types/utils.py'
+s=open(p).read()
+s=s.replace("    litellm_model_name: str | None  # the model name sent to the provider by litellm\n    usage_object: dict | None\n","    litellm_model_name: str | None  # the model name sent to the provider by litellm\n    provider_response_model: NotRequired[str | None]  # the model name the provider reported back\n    usage_object: dict | None\n",1)
+open(p,'w').write(s)
+p='
+
+ASSISTANT: Python via Bash needs approval, so I'll use the Edit tool instead.
+  Edit {"replace_all": false, "file_path": "./wt-t11/litellm/types/utils.py", "old_string": "    litellm_model_name: str | None  # the model name sent to the provider by litellm\n    usage_object: dict | None\n", "new_string": "    litellm_model_name: str | None  # the model name sent to the provider by litellm\n    provider_response_model: NotRequired[str | None]  # the model name the provider reported back\n    usage_object: dict | None\n"}
+    -> The file ./wt-t11/litellm/types/utils.py has been updated successfully.
+  Edit {"replace_all": false, "file_path": "./wt-t11/litellm/integrations/opentelemetry.py", "old_string": "            response_model: Final = routed_model_name(\n                _response_field(response_obj, \"model\"),\n                standard_logging_payload.get(\"model_group\"),  # pyright: ignore[reportUnknownMemberType, reportUnknownArgumentType]  # kwargs is untyped\n                decision,\n            )\n            if response_model:", "new_string": "            response_model = routed_model_name(\n                _response
+    -> The file ./wt-t11/litellm/integrations/opentelemetry.py has been updated successfully.
+  Bash {"command": "cd ./wt-t11; grep -n \"NotRequired\" litellm/types/utils.py | head -3"}
+    -> 58:from typing_extensions import NotRequired, ReadOnly, Required, TypedDict
+186:    # Required individually while leaving the cache rates NotRequired.
+3527:    is_silent_experiment: ReadOnly[NotRequired[bool]]
+  Bash {"command": "cd ./wt-t11; python -m pytest tests/unit/integrations/test_opentelemetry.py -q -x -p no:cacheprovider 2>&1 | tail -5"}
+    -> This Bash command contains multiple operations. The following part requires approval: cd ./wt-t11; python -m pytest tests/unit/integrations/test_opentelemetry.py -q -x -p no:cacheprovider 2>&1
+
+ASSISTANT: In experimental GenAI mode, `gen_ai.response.model` now reports the model the provider returned instead of the client alias. I haven't run any tests, and I added no regression tests; running pytest needed approval and was blocked.
+
+- **`litellm/integrations/opentelemetry.py`:** when `OTEL_SEMCONV_STABILITY_OPT_IN=gen_ai_latest_experimental` is set, the span uses `hidden_params["provider_response_model"]` from the standard logging payload. If that value is missing, it falls back to the existing logic. That fallback is `routed_model_name(...)`, so the response model and the auto-router pick behave as before. Default (legacy) mode isn't touched.
+- **`litellm/types/utils.py`:** I added `provider_response_model` to `StandardLoggingHiddenParams`. The payload builder only copies keys listed in that type, so the value was being dropped before it reached the span.
+
+Streaming should work through the same field, since `streaming_handler.py` already records the provider model for streamed responses. I didn't confirm the value survives into the logging payload for streamed or fallback requests. The PR's table (alias, `gpt-6.1-sol`, `gpt-6.1-sol-served`) came from a live proxy run that I didn't reproduce.
+
+If you approve running pytest, I'll start with `tests/unit/integrations/test_opentelemetry.py` and then add the regression cases for non-streaming, streaming, fallback and auto-router.

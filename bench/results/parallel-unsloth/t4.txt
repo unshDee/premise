@@ -1,0 +1,104 @@
+  Grep {"pattern": "minimax|kimi-k3|kimi_k3", "path": "./wt-t4/studio", "-i": true, "glob": "*.{py,ts,tsx}", "output_mode": "content", "head_limit": 60}
+    -> studio/install_sd_cpp_prebuilt.py:38:# Pinned for reproducibility; UNSLOTH_SD_CPP_TAG overrides (empty tracks latest) and a missing tag falls back to latest. The -u<id> suffix is the mirror's patch set: an unpatched build aborts on the default --cfg-scale and on --vae-on-cpu, and quantizes MiniMax-H3's 1-D norms into an output uncorrelated with its own bf16 reference (leejet/stable-diffusion.cpp#1861, #1862, #1863).
+studio/install_sd_cpp_prebuilt.py:990:                        f"warning: {repo} has no {tag}; this build lacks the MiniMax-H3 fixes, "
+studio/backend/vendor/diffusers_minimax_h3_im
+  Grep {"pattern": "reasoning_content", "path": "./wt-t4/studio", "glob": "!**/vendor/**", "output_mode": "content", "head_limit": 80}
+    -> studio/backend/routes/inference.py:513:        last.get("reasoning_content")
+studio/backend/routes/inference.py:515:        else getattr(last, "reasoning_content", None)
+studio/backend/routes/inference.py:1076:def _clip_reasoning_contents(messages: list, keep: int = _CLIP_KEEP_CHARS[-1]) -> int:
+studio/backend/routes/inference.py:1082:        reasoning = msg.get("reasoning_content")
+studio/backend/routes/inference.py:1085:        msg["reasoning_content"] = reasoning[:keep] + _CLIP_MARKER + reasoning[-keep:]
+studio/backend/routes/inference.py:1123:    clipped = 0 if policy == "truncate_oldest" 
+  Grep {"pattern": "replays_reasoning|_REPLAY|replay_reasoning|kimi", "path": "./wt-t4/studio/backend", "glob": "!**/{vendor,tests}/**", "output_mode": "content", "-i": true, "head_limit": 50}
+    -> studio/backend/core/research_runs.py:119:_EXTERNAL_MIN_OUTPUT_TOKENS_BY_PROVIDER = {"kimi": 16_000}
+studio/backend/routes/models.py:2222:    name showed a dash for a model spelling it another way (Kimi Linear carries model_max_length
+studio/backend/routes/models.py:4397:                    # Auto declines an MLA embedded head (GLM/DeepSeek/Kimi): slower than none; separate drafter exempt
+studio/backend/routes/chat_history.py:54:    clear_chat_history_with_replay_status,
+studio/backend/routes/chat_history.py:2011:        cleared, cleared_runs, cleared_chat_runs, replayed = clear_chat_history_wi
+
+ASSISTANT: Look at line 28544 and the tool loop's external reasoning handling.
+  Bash {"command": "cd ./wt-t4/studio && grep -rniE \"minimax\" --include=*.py --include=*.ts --include=*.tsx backend frontend/src -l | grep -v vendor | head -20; grep -n \"replays_reasoning\" backend/routes/inference.py; sed -n 28525,28550p backend/routes/inference.py; grep -n \"reasoning_content\" backend/core/inference/tool_loop_controller.py | head"}
+    -> (eval):1: no matches found: --include=*.py
+28531:    replays_reasoning = (
+28545:            if replays_reasoning and msg.role == "assistant" and msg.reasoning_content
+                image_ref["response_id"] = item.response_id
+            return image_ref
+        if item.type == "compaction" and item.encrypted_content:
+            return {"type": "compaction", "encrypted_content": item.encrypted_content}
+        return None
+
+    replays_reasoning = (
+        provider_type == "llama_cpp"
+        or (provider_type == "vllm" and preserve_thinking is True)
+        or _is_kimi_k3(provider_type, mo
+  Bash {"command": "grep -rniE '\"minimax\"|_is_kimi_k3|keep_reasoning|preserve_reasoning' backend frontend/src --include='*.py' --include='*.ts' --include='*.tsx' | grep -v -e vendor -e /tests/ | head -40"}
+    -> backend/core/inference/external_provider.py:921:def _is_kimi_k3(provider_type: Optional[str], model: Optional[str]) -> bool:
+backend/core/inference/external_provider.py:1869:            if self.provider_type in ("openai", "minimax"):
+backend/core/inference/external_provider.py:1894:        if _is_kimi_k3(self.provider_type, model):
+backend/core/inference/external_provider.py:1906:        elif self.provider_type == "minimax":
+backend/core/inference/external_provider.py:2258:        if _is_kimi_k3(self.provider_type, model):
+backend/core/inference/engine_adapters.py:39:    "minimax_m2": "minimax
+  Bash {"command": "sed -n 50,90p backend/core/inference/external_tool_transport.py; sed -n 1375,1395p frontend/src/features/chat/provider-capabilities.ts; sed -n 130,150p frontend/src/features/chat/external-providers.ts; grep -rn \"reasoning\" frontend/src/features/chat/external-providers.ts | head"}
+    ->         ]
+        | None = None,
+        **request_kwargs: Any,
+    ) -> None:
+        self._client = client
+        self._model = model
+        self._continue_final_message = continue_final_message
+        self._message_fitter = message_fitter
+        self._request_kwargs = request_kwargs
+        # Anthropic can leave a hosted call pending beside a client call; its continuation accepts only tool results.
+        self.tool_result_only_continuation = client.provider_type == "anthropic"
+        self._initial_message_count: int | None = None
+        self._last_tools: list[dict[str, Any]] | None =
+  Bash {"command": "grep -rn \"providerModelReplaysReasoning\\|preserves_reasoning\" frontend/src backend --include=*.ts --include=*.tsx --include=*.py | grep -v /tests/"}
+    -> (eval):1: no matches found: --include=*.ts
+  Bash {"command": "grep -rn \"providerModelReplaysReasoning\\|preserves_reasoning\" frontend/src backend | grep -v /tests/"}
+    -> frontend/src/features/chat/provider-capabilities.ts:1379:export function providerModelReplaysReasoning(
+frontend/src/features/chat/api/chat-adapter.ts:274:  providerModelReplaysReasoning,
+frontend/src/features/chat/api/chat-adapter.ts:5243:      ) || providerModelReplaysReasoning(
+backend/core/inference/external_tool_transport.py:64:        self.preserves_reasoning = client.provider_type in (
+backend/core/inference/studio_tool_loop.py:1661:                if getattr(transport, "preserves_reasoning", False) and isinstance(reasoning, str):
+backend/routes/managed_engine_chat.py:46:        self.pr
+  Bash {"command": "sed -n 5225,5260p frontend/src/features/chat/api/chat-adapter.ts; grep -n \"reasoningEffort\\|reasoning_effort\\|thinking\" backend/core/inference/external_tool_transport.py | head -20; grep -n \"reasoning_effort\\|\\\"deepseek\\\"\" backend/core/inference/external_provider.py | head -40"}
+    ->         ? providerModelTakesMcpImages(
+            externalProvider?.providerType,
+            externalSelection?.modelId,
+          )
+        : localTargetReadsImages(runtime);
+      // A non-GGUF local target renders replayed pictures as markers, so bound the upload accordingly.
+      const mcpImagesLocalMarkers =
+        !isExternalRequest &&
+        runtime.models.find((model) => model.id === runtime.params.checkpoint)
+          ?.isGguf === false;
+      // Bound before building the envelope so dropped content is never stringified or reparsed.
+      const messages = boundMcpImageResults(ra
+  Bash {"command": "sed -n 885,920p backend/core/inference/external_provider.py; sed -n 1640,1675p backend/core/inference/studio_tool_loop.py; grep -n \"ExternalToolTransport(\" -r backend | grep -v /tests/"}
+    ->         return isinstance(version, str) and Version(version) >= Version(_VLLM_FULL_EFFORT_RELEASE)
+    except InvalidVersion:
+        return False
+
+
+def _vllm_reasoning_turns(messages: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """vLLM 0.17+ reads a past turn's thinking from `reasoning` alone, 0.12-0.14 from `reasoning_content`
+    (chat_utils.py), so both go out and either server version keeps it."""
+    out = []
+    for message in messages:
+        thought = message.get("reasoning_content") if isinstance(message, dict) else None
+        if message.get("role") == "assistant" and isins
+
+ASSISTANT: With Thinking at None, DeepSeek sends `thinking: disabled`, so no reasoning is produced and there's nothing to replay. That keeps those chats unchanged. I'm adding DeepSeek to both lists.
+  Bash {"command": "python3 - <<'E'\np='backend/core/inference/external_tool_transport.py'\ns=open(p).read()\ns=s.replace('''            \"minimax\",\n        ) or _is_kimi''','''            \"minimax\",\n            # Thinking mode answers 400 without the tool call's reasoning (api-docs.deepseek.com/guides/thinking_mode).\n            \"deepseek\",\n        ) or _is_kimi''')\nopen(p,'w').write(s)\np='frontend/src/features/chat/provider-capabilities.ts'\ns=open(p).read()\ns=s.replace('''    providerType === \"minimax\" ||\n    (providerType === \"kimi\"''','''    providerType === \"minimax\" ||\n    
+    ->  studio/backend/core/inference/external_tool_transport.py   | 2 ++
+ studio/frontend/src/features/chat/provider-capabilities.ts | 1 +
+ 2 files changed, 3 insertions(+)
+
+ASSISTANT: DeepSeek connections now send the tool call's reasoning back in both places. I haven't run the app or any tests, so this is untested. I didn't commit.
+
+- **Between tool calls of a reply:** the tool loop in `backend/core/inference/external_tool_transport.py` now keeps each turn's reasoning for `deepseek`, as it already did for MiniMax and kimi-k3.
+- **Chat history on the next message:** `providerModelReplaysReasoning` in `frontend/src/features/chat/provider-capabilities.ts` now returns true for `deepseek`. The history sent with the next message now includes the earlier reasoning.
+
+Chats with Thinking at None are sent as before. In that mode the backend sends `thinking: disabled`, so DeepSeek returns no reasoning and there is nothing to replay.
+
+The backend's Responses-style history conversion (`routes/inference.py`) already replayed reasoning for DeepSeek, so I left it alone.

@@ -1,0 +1,118 @@
+  Grep {"pattern": "_serve_index|STALE_MARKER|page_headers", "path": "./wt-t16/hermes_cli/web_server_dashboard.py", "output_mode": "content"}
+    -> 154:    # routes below all cope with a missing dist per-request (`_serve_index` returns the same 404 JSON when
+161:    def _serve_index(request: Request, prefix: str = ""):
+227:        from hermes_cli.webapp_page_policy import page_headers
+228:        return HTMLResponse(html, headers=page_headers(request, html, _NO_STORE))
+284:            return _serve_index(request, prefix)
+298:        return _serve_index(request, prefix)
+  Read {"file_path": "./wt-t16/hermes_cli/web_server_dashboard.py", "offset": 120, "limit": 185}
+    -> 120	    from hermes_cli.web_server import WEB_DIST, _DASHBOARD_EMBEDDED_CHAT_ENABLED
+121	    from hermes_cli.web_deps import _server
+122	    from hermes_cli.web_server_surface import policy
+123	    from hermes_cli.web_server_static_assets import is_static_asset_path, public_font_file
+124	
+125	    # `hermes serve` is the headless backend: it must NEVER serve the browser SPA, even if a
+126	    # dist is lying around, so only the JSON-RPC/WS/API surface is reachable.
+127	    if os.environ.get("HERMES_SERVE_HEADLESS") == "1":
+128	
+129	        @application.get("/{full_path:path}")
+130	        async
+  Bash {"command": "cat hermes_cli/webapp_page_policy.py | head -80"}
+    -> """CSP for the browser-hosted Desktop, independently of its preview documents."""
+
+import base64
+import hashlib
+from html.parser import HTMLParser
+
+from fastapi import Request
+
+
+class _ScriptHashes(HTMLParser):
+    """Hash the trusted build's inline scripts and the server's bootstrap verbatim."""
+
+    def __init__(self, html: str):
+        super().__init__(convert_charrefs=False)
+        self.script = None
+        self.hashes = []
+        self.feed(html)
+
+    def handle_starttag(self, tag, attrs):
+        if tag == "script" and "src" not in dict(attrs):
+            self.script = ""
+
+    def ha
+
+ASSISTANT: Inline style in my page is allowed by the CSP (`'unsafe-inline'` for styles).
+  Bash {"command": "python - <<'E'\np='hermes_cli/web_server_dashboard.py'\ns=open(p).read()\na=s.index('            webapp = getattr(application.state, \"ui_surface\", \"dashboard\") == \"webapp\"\\n            missing')\nb=s.index('        if getattr(application.state, \"ui_surface\", \"dashboard\") == \"webapp\":\\n            # A bundle')\ns=s[:a]+'''            webapp = getattr(application.state, \"ui_surface\", \"dashboard\") == \"webapp\"\n            missing = (\"The Webapp is not built. Run: hermes webapp\" if webapp\n                       else \"Frontend not built. Run: pnpm --dir web run 
+    -> This Bash command contains multiple operations. The following part requires approval: python - <<'E'
+p='hermes_cli/web_server_dashboard.py'
+s=open(p).read()
+a=s.index('            webapp = getattr(application.state, "ui_surface", "dashboard") == "webapp"\n            missing')
+b=s.index('        if getattr(application.state, "ui_surface", "dashboard") == "webapp":\n            # A bundle')
+s=s[:a]+'''            webapp = getattr(application.state, "ui_surface", "dashboard") == "webapp"
+            missing = ("The Webapp is not built. Run: hermes webapp" if webapp
+                       else "F
+
+ASSISTANT: I'll make the edits with the Edit tool instead.
+  Edit {"replace_all": false, "file_path": "./wt-t16/hermes_cli/web_server_dashboard.py", "old_string": "            return JSONResponse({\"error\": missing}, status_code=404)", "new_string": "            return _bundle_unavailable(request, missing, 404)"}
+    -> The file ./wt-t16/hermes_cli/web_server_dashboard.py has been updated successfully.
+  Edit {"replace_all": false, "file_path": "./wt-t16/hermes_cli/web_server_dashboard.py", "old_string": "                return JSONResponse({\"error\": stale}, status_code=503, headers=_NO_STORE)", "new_string": "                return _bundle_unavailable(request, stale, 503)"}
+    -> The file ./wt-t16/hermes_cli/web_server_dashboard.py has been updated successfully.
+  Edit {"replace_all": false, "file_path": "./wt-t16/hermes_cli/web_server_dashboard.py", "old_string": "    def _serve_index(request: Request, prefix: str = \"\"):", "new_string": "    def _bundle_unavailable(request: Request, message: str, status_code: int):\n        \"\"\"A browser navigation gets a readable page; any other client keeps the JSON error.\"\"\"\n        if \"text/html\" not in request.headers.get(\"accept\", \"\").lower():\n            return JSONResponse({\"error\": message}, status_code=status_code, headers=_NO_ST
+    -> The file ./wt-t16/hermes_cli/web_server_dashboard.py has been updated successfully.
+
+ASSISTANT: Now the test file. First a look at the existing CSP test for fixtures.
+  Bash {"command": "sed -n 1,60p tests/hermes_cli/test_webapp_page_csp.py"}
+    -> """The privileged page authorizes its bootstrap and bundle, never arbitrary inline script."""
+import base64
+import hashlib
+from html.parser import HTMLParser
+
+import pytest
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
+
+
+class Scripts(HTMLParser):
+    def __init__(self, html):
+        super().__init__()
+        self.inline = []
+        self.external = []
+        self.current = None
+        self.feed(html)
+
+    def handle_starttag(self, tag, attrs):
+        if tag == "script":
+            src = dict(attrs).get("src")
+            if src:
+                self.external.appe
+  Bash {"command": "grep -n \"STALE_MARKER\\|def bundle_stale_reason\" -A8 gateway/webapp_listener.py | head -40"}
+    -> 303:def bundle_stale_reason(dist) -> str | None:
+304-    """:data:`NOT_REBUILT` while the bundle in *dist* is marked out of date, else None."""
+305-    from hermes_cli.webapp import webapp_bundle_stale
+306-    return NOT_REBUILT if webapp_bundle_stale(dist) else None
+307-
+308-
+309-def bundle_missing_reason(dist) -> str | None:
+310-    """Why the Webapp cannot be served from *dist* (no bundle, or one ``hermes update`` could not
+311-    rebuild), or None once it is built. The listener serves a bundle the moment it appears or is
+  Bash {"command": "grep -n \"STALE_MARKER\" hermes_cli/webapp.py | head -5"}
+    -> 24:STALE_MARKER = ".hermes-stale"
+51:    (dist / STALE_MARKER).write_text("hermes update could not rebuild this bundle\n", encoding="utf-8")
+57:    return (Path(dist) / STALE_MARKER).is_file()
+62:        (dist / STALE_MARKER).unlink(missing_ok=True)
+  Write {"file_path": "./wt-t16/tests/hermes_cli/test_spa_missing_bundle_page.py", "content": "\"\"\"A browser is shown a page, not raw JSON, when the SPA bundle cannot be served.\"\"\"\nimport pytest\nfrom fastapi import FastAPI\nfrom fastapi.testclient import TestClient\n\nBROWSER = {\"accept\": \"text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8\"}\n\n\ndef _app(monkeypatch, dist, surface):\n    from hermes_cli import web_server as server\n    from hermes_cli.web_server_dashboard import mount_spa\n\n    app = FastAPI
+    -> File created successfully at: ./wt-t16/tests/hermes_cli/test_spa_missing_bundle_page.py (file state is current in your context — no need to Read it back)
+  Bash {"command": "scripts/run_tests.sh tests/hermes_cli/test_spa_missing_bundle_page.py tests/hermes_cli/test_webapp_page_csp.py 2>&1 | tail -15"}
+    -> This Bash command contains multiple operations. The following part requires approval: scripts/run_tests.sh tests/hermes_cli/test_spa_missing_bundle_page.py tests/hermes_cli/test_webapp_page_csp.py 2>&1
+  Bash {"command": "scripts/run_tests.sh tests/hermes_cli/test_spa_missing_bundle_page.py tests/hermes_cli/test_webapp_page_csp.py"}
+    -> This command requires approval
+
+ASSISTANT: I made the change, but I couldn't run any tests: the sandbox denied `scripts/run_tests.sh`, so none of this is verified. Nothing is committed.
+
+- **Code:** in `hermes_cli/web_server_dashboard.py`, a new `_bundle_unavailable(request, message, status_code)` now handles both the missing-bundle 404 and the stale-bundle 503.
+  - **Browser:** if `Accept` includes `text/html`, it returns a small script-free HTML page with the same status, the HTML-escaped reason text and the build command. It is sent with `no-store`, and on the Webapp surface it also carries the `page_headers` CSP. The title is "Webapp unavailable" or "Dashboard unavailable".
+  - **Other clients:** they get the same JSON body and status as before. The missing-bundle 404 now also sends `no-store`.
+- **Tests:** I added `tests/hermes_cli/test_spa_missing_bundle_page.py`. It covers the browser page for `/` and an SPA route on both surfaces, the stale-bundle HTML 503 with the CSP present, and the JSON contract for API clients.
+
+To check it, run `scripts/run_tests.sh tests/hermes_cli/test_spa_missing_bundle_page.py tests/hermes_cli/test_webapp_page_csp.py`.

@@ -1,0 +1,266 @@
+  Grep {"pattern": "def measure_kv_cache_blocks|already takes all device memory", "path": "./wt-t2/vllm", "output_mode": "content"}
+    -> vllm/v1/worker/extensible_kv_cache.py:581:def measure_kv_cache_blocks(
+vllm/v1/core/kv_cache_planning.py:68:            "The extensible KV cache already takes all device memory left after "
+  Read {"file_path": "./wt-t2/vllm/v1/worker/extensible_kv_cache.py", "offset": 480, "limit": 230}
+    -> 480	            "which the extensible KV cache cannot use. Disable it with "
+481	            "--no-enable-extensible-kv-cache."
+482	        )
+483	    if num_blocks < kv_cache.num_committed_blocks:
+484	        # Warmup committed more than the measured budget fits (its transient
+485	        # peak exceeded the reserve); the contents are warmup garbage.
+486	        logger.info(
+487	            "Remapping the KV cache from %d to %d blocks to fit the measured budget.",
+488	            kv_cache.num_committed_blocks,
+489	            num_blocks,
+490	        )
+491	    kv_cache.commit(
+492	        num_b
+  Read {"file_path": "./wt-t2/vllm/v1/core/kv_cache_planning.py", "offset": 1, "limit": 150}
+    -> 1	# SPDX-License-Identifier: Apache-2.0
+2	# SPDX-FileCopyrightText: Copyright contributors to the vLLM project
+3	"""KV cache planning: grouping, sizing, and memory-fit logic."""
+4	
+5	import math
+6	from collections import defaultdict
+7	from collections.abc import Callable, Iterable, Sequence
+8	from dataclasses import replace
+9	from functools import partial, reduce
+10	from typing import TYPE_CHECKING, Any
+11	
+12	from vllm.config import SpeculativeConfig, VllmConfig
+13	from vllm.logger import init_logger
+14	from vllm.utils.math_utils import cdiv, round_up
+15	from vllm.utils.mem_utils import forma
+  Grep {"pattern": "_more_kv_cache_memory_hint|gpu_memory_utilization_explicit|_gpu_memory_utilization_specified|measure_kv_cache_blocks|warning_once|requested_memory", "path": "./wt-t2", "glob": "{vllm/v1/core/kv_cache_planning.py,vllm/v1/worker/*.py,vllm/config/cache.py,tests/v1/worker/test_extensible_kv_cache.py}", "output_mode": "content"}
+    -> vllm/v1/worker/cpu_worker.py:217:            requested_memory_for_kv = int(self.requested_cpu_memory - consumed_memory)
+vllm/v1/worker/cpu_worker.py:218:            if requested_memory_for_kv <= 0:
+vllm/v1/worker/cpu_worker.py:235:            if requested_memory_for_kv > available_memory:
+vllm/v1/worker/cpu_worker.py:241:                    f"({format_gib(requested_memory_for_kv)}/"
+vllm/v1/worker/cpu_worker.py:245:            kv_cache_size = requested_memory_for_kv
+vllm/v1/worker/extensible_kv_cache.py:558:    requested_memory: int,
+vllm/v1/worker/extensible_kv_cache.py:576:    available = mi
+  Read {"file_path": "./wt-t2/vllm/v1/worker/gpu_worker.py", "offset": 1000, "limit": 60}
+    -> 1000	
+1001	    def disable_extensible_kv_cache(self) -> None:
+1002	        self.cache_config.enable_extensible_kv_cache = False
+1003	        self.requested_memory = self._resolve_requested_memory()
+1004	
+1005	    def _resolve_requested_memory(self) -> int:
+1006	        fallback_bytes = self._external_weight_charges.fallback_bytes
+1007	        snapshot = self.init_snapshot
+1008	        if fallback_bytes:
+1009	            # init_snapshot was taken while the daemon still held the
+1010	            # fallen-back weights; a removed charge means that memory is
+1011	            # free again, so count 
+  Read {"file_path": "./wt-t2/vllm/v1/worker/gpu_worker.py", "offset": 1215, "limit": 50}
+    -> 1215	            )
+1216	
+1217	            trigger_inductor_lazy_init(self.device)
+1218	
+1219	        # All warmup is done — start monitoring for unexpected JIT
+1220	        # compilations that would cause latency spikes during inference.
+1221	        self._maybe_activate_jit_monitor()
+1222	
+1223	        # Freeze the worker heap so the GC won't scan static objects
+1224	        # (model weights, KV caches, CUDA graphs) during inference.
+1225	        freeze_gc_heap()
+1226	        maybe_attach_gc_debug_callback()
+1227	
+1228	        # Warmup / first-compile is done — activate the `VLLM_GPU_SYNC_CHE
+  Read {"file_path": "./wt-t2/vllm/v1/core/kv_cache_planning.py", "offset": 1400, "limit": 25}
+    -> 1400	        worker_max = _estimate_max_model_len_from_groups(
+1401	            builder, vllm_config, groups, avail_mem
+1402	        )
+1403	        if worker_max < auto_fit_max:
+1404	            auto_fit_max = worker_max
+1405	            limiting_worker_mem = avail_mem
+1406	
+1407	    if auto_fit_max <= 0:
+1408	        hint = (
+1409	            "CUDA graph capture and warmup left no memory for the KV cache. "
+1410	            "Increase `gpu_memory_utilization`, reduce the memory CUDA graphs "
+1411	            "take (fewer or smaller capture sizes in the compilation config), "
+1412	            "
+  Read {"file_path": "./wt-t2/vllm/v1/core/kv_cache_planning.py", "offset": 1620, "limit": 25}
+  Read {"file_path": "./wt-t2/vllm/v1/core/kv_cache_planning.py", "offset": 1815, "limit": 30}
+    -> 1620	    ]
+1621	
+1622	    if vllm_config.model_config.original_max_model_len == -1:
+1623	        _auto_fit_max_model_len(
+1624	            builder, vllm_config, projected_groups_per_worker, check_memory
+1625	        )
+1626	
+1627	    # Check if the available memory is enough per worker.
+1628	    for groups, avail_mem in zip(projected_groups_per_worker, check_memory):
+1629	        if not groups:
+1630	            continue
+1631	        _check_enough_kv_cache_memory(
+1632	            avail_mem,
+1633	            partial(_max_memory_usage_bytes_from_groups, builder, vllm_config, groups),
+1634	       
+    -> 1815	            else replace(
+1816	                tensor, size=num_blocks * tensor.size // kv_cache_config.num_blocks
+1817	            )
+1818	            for tensor in kv_cache_config.kv_cache_tensors
+1819	        ]
+1820	        groups = kv_cache_config.kv_cache_groups
+1821	        if groups:
+1822	            # The null block is held back by the BlockPool, as in the capacity
+1823	            # check of `get_kv_cache_configs`.
+1824	            _check_enough_kv_cache_memory(
+1825	                (num_blocks - 1)
+1826	                * _pool_bytes_per_block_from_builder(builder, vllm_config, gr
+  Grep {"pattern": "gpu_memory_utilization", "path": "./wt-t2/vllm/config/cache.py", "output_mode": "content"}
+    -> 216:    gpu_memory_utilization: float | None = Field(default=None, gt=0, le=1)
+227:    memory) and 0.92 otherwise; see `resolved_gpu_memory_utilization`."""
+231:        """Device-neutral alias for `gpu_memory_utilization`."""
+232:        return self.gpu_memory_utilization
+236:        self.gpu_memory_utilization = value
+382:    gpu_memory_utilization. However, users may want to manually specify
+385:    gpu_memory_utilization. Note that kv_cache_memory_bytes
+386:    (when not-None) ignores gpu_memory_utilization"""
+397:    least 2 MiB, so gpu_memory_utilization bounds exact device memory use
+426
+  Read {"file_path": "./wt-t2/tests/v1/worker/test_extensible_kv_cache.py", "offset": 185, "limit": 130}
+    -> 185	    """Torch's caching allocator may grow into what stays free once the cache
+186	    is extended, less multimodal IPC memory and the non-torch reserve,
+187	    rather than caching fragmented segments until other allocations fail."""
+188	    gib = 1 << 30
+189	    limits: list[int | None] = []
+190	    kv_cache = SimpleNamespace(
+191	        reserved_headroom_bytes=gib,
+192	        physical_bytes=gib,
+193	        bytes_per_block=gib,
+194	        blocks_within=lambda num_bytes: num_bytes // gib,
+195	        physical_bytes_for=lambda num_blocks: num_blocks * gib,
+196	        set_torch_memory_l
+  Read {"file_path": "./wt-t2/vllm/config/cache.py", "offset": 488, "limit": 15}
+    -> 488	        return self
+489	
+490	    @property
+491	    def resolved_gpu_memory_utilization(self) -> float:
+492	        """`gpu_memory_utilization`, or its default given the sizing mode."""
+493	        if self.gpu_memory_utilization is not None:
+494	            return self.gpu_memory_utilization
+495	        if self.enable_extensible_kv_cache:
+496	            return 1.0
+497	        return self.DEFAULT_GPU_MEMORY_UTILIZATION
+498	
+499	    @field_validator("cache_dtype", mode="after")
+500	    @classmethod
+501	    def _validate_cache_dtype(cls, cache_dtype: CacheDType | str) -> CacheDType | str:
+502
+
+ASSISTANT: Adding the warning and the new error hints now.
+  Bash {"command": "grep -n \"def warning_once\\|scope\" vllm/logger.py | head"}
+    -> 141:def _should_log_with_scope(scope: LogScope) -> bool:
+142:    """Decide whether to log based on scope."""
+143:    if scope == "global":
+147:    if scope == "local":
+163:    def debug_once(self, msg: str, *args: Hashable, scope: LogScope = "local") -> None:
+167:        if not _should_log_with_scope(scope):
+171:    def info_once(self, msg: str, *args: Hashable, scope: LogScope = "local") -> None:
+175:        if not _should_log_with_scope(scope):
+179:    def warning_once(
+180:        self, msg: str, *args: Hashable, scope: LogScope = "local"
+  Bash {"command": "sed -n 138,160p vllm/logger.py"}
+    -> LogScope = Literal["process", "global", "local"]
+
+
+def _should_log_with_scope(scope: LogScope) -> bool:
+    """Decide whether to log based on scope."""
+    if scope == "global":
+        from vllm.distributed.parallel_state import is_global_first_rank
+
+        return is_global_first_rank()
+    if scope == "local":
+        from vllm.distributed.parallel_state import is_local_first_rank
+
+        return is_local_first_rank()
+    return True
+
+
+class _VllmLogger(Logger):
+    """Note:
+    This class is just to provide type information.
+    We actually patch the methods directly on the [`logging.Logge
+  Bash {"command": "grep -n \"def is_local_first_rank\" -A12 vllm/distributed/parallel_state.py"}
+    -> 2737:def is_local_first_rank() -> bool:
+2738-    """Check if the current process is the first local rank (rank 0 on its node)."""
+2739-    try:
+2740-        # prefer the initialized world group if available
+2741-        global _WORLD
+2742-        if _WORLD is not None:
+2743-            return _WORLD.local_rank == 0
+2744-
+2745-        if not torch.distributed.is_initialized():
+2746-            return True
+2747-
+2748-        # fallback to environment-provided local rank if available
+2749-        # note: envs.LOCAL_RANK is set when using env:// launchers (e.g., torchrun)
+
+ASSISTANT: Safe. Now the edits.
+  Edit {"replace_all": false, "file_path": "./wt-t2/vllm/v1/worker/extensible_kv_cache.py", "old_string": "    num_blocks = kv_cache.blocks_within(kv_cache_bytes)\n    # Torch may grow", "new_string": "    num_blocks = kv_cache.blocks_within(kv_cache_bytes)\n    _warn_if_utilization_withholds_memory(\n        kv_cache,\n        vllm_config,\n        init_free_memory=init_free_memory,\n        free_memory=free_memory,\n        transient_peak=transient_peak,\n        available=available,\n    )\n    # Torch may grow"}
+    -> The file ./wt-t2/vllm/v1/worker/extensible_kv_cache.py has been updated successfully.
+  Edit {"replace_all": false, "file_path": "./wt-t2/vllm/v1/worker/extensible_kv_cache.py", "old_string": "def measure_kv_cache_blocks(\n    kv_cache: ExtensibleKVCache,", "new_string": "# An explicit gpu_memory_utilization in (this, 1.0) looks like a habit from\n# estimate-based sizing, which needed that headroom; lower values usually mean\n# the GPU is deliberately shared.\nUTILIZATION_WARN_THRESHOLD = 0.8\nUTILIZATION_WARN_MIN_WITHHELD_BYTES = 1 << 30\n\n\ndef _warn_if_utilization_withholds_memory(\n    kv_cache: ExtensibleKVCache,\n    
+    -> The file ./wt-t2/vllm/v1/worker/extensible_kv_cache.py has been updated successfully.
+
+ASSISTANT: I left a placeholder expression for the cap in that edit. I'll replace it with the real `requested_memory`.
+  Bash {"command": "python3 - <<'E'\np='vllm/v1/worker/extensible_kv_cache.py'\ns=open(p).read()\na=s.index(\"        format_gib(init_free_memory * 0\")\nb=s.index(\"        format_gib(withheld),\")\ns=s[:a]+\"        format_gib(requested_memory),\\n\"+s[b:]\ns=s.replace(\"    init_free_memory: int,\\n    free_memory: int,\\n    transient_peak\",\"    init_free_memory: int,\\n    requested_memory: int,\\n    free_memory: int,\\n    transient_peak\")\ns=s.replace(\"        init_free_memory=init_free_memory,\\n        free_memory=free_memory,\\n        transient_peak=transient_peak,\\n        available
+    -> This Bash command contains multiple operations. The following parts require approval: python3 - <<'E'
+p='vllm/v1/worker/extensible_kv_cache.py'
+s=open(p).read()
+a=s.index("        format_gib(init_free_memory * 0")
+b=s.index("        format_gib(withheld),")
+s=s[:a]+"        format_gib(requested_memory),\n"+s[b:]
+s=s.replace("    init_free_memory: int,\n    free_memory: int,\n    transient_peak","    init_free_memory: int,\n    requested_memory: int,\n    free_memory: int,\n    transient_peak")
+s=s.replace("        init_free_memory=init_free_memory,\n        free_memory=free_memory,\n        tra
+
+ASSISTANT: The Bash call needed approval, so I'll make the same edits with the Edit tool.
+  Read {"file_path": "./wt-t2/vllm/v1/worker/extensible_kv_cache.py", "offset": 580, "limit": 50}
+    -> 580	
+581	# An explicit gpu_memory_utilization in (this, 1.0) looks like a habit from
+582	# estimate-based sizing, which needed that headroom; lower values usually mean
+583	# the GPU is deliberately shared.
+584	UTILIZATION_WARN_THRESHOLD = 0.8
+585	UTILIZATION_WARN_MIN_WITHHELD_BYTES = 1 << 30
+586	
+587	
+588	def _warn_if_utilization_withholds_memory(
+589	    kv_cache: ExtensibleKVCache,
+590	    vllm_config: "VllmConfig",
+591	    *,
+592	    init_free_memory: int,
+593	    free_memory: int,
+594	    transient_peak: int,
+595	    available: int,
+596	) -> None:
+597	    """Warn when an explicit gpu_memor
+  Edit {"replace_all": false, "file_path": "./wt-t2/vllm/v1/worker/extensible_kv_cache.py", "old_string": "        format_gib(init_free_memory * 0 + init_free_memory - init_free_memory + _cap(\n            kv_cache, init_free_memory, free_memory, available\n        )),\n        format_gib(withheld),", "new_string": "        format_gib(requested_memory),\n        format_gib(withheld),"}
+    -> The file ./wt-t2/vllm/v1/worker/extensible_kv_cache.py has been updated successfully.
+  Edit {"replace_all": false, "file_path": "./wt-t2/vllm/v1/worker/extensible_kv_cache.py", "old_string": "    init_free_memory: int,\n    free_memory: int,\n    transient_peak: int,", "new_string": "    init_free_memory: int,\n    requested_memory: int,\n    free_memory: int,\n    transient_peak: int,"}
+    -> The file ./wt-t2/vllm/v1/worker/extensible_kv_cache.py has been updated successfully.
+  Edit {"replace_all": false, "file_path": "./wt-t2/vllm/v1/worker/extensible_kv_cache.py", "old_string": "        init_free_memory=init_free_memory,\n        free_memory=free_memory,\n        transient_peak=transient_peak,\n        available=available,", "new_string": "        init_free_memory=init_free_memory,\n        requested_memory=requested_memory,\n        free_memory=free_memory,\n        transient_peak=transient_peak,\n        available=available,"}
+    -> The file ./wt-t2/vllm/v1/worker/extensible_kv_cache.py has been updated successfully.
+  Edit {"replace_all": false, "file_path": "./wt-t2/vllm/v1/core/kv_cache_planning.py", "old_string": "def _more_kv_cache_memory_hint(vllm_config: VllmConfig) -> str:\n    \"\"\"How the user can make room for the KV cache, for error messages.\"\"\"\n    if vllm_config.cache_config.enable_extensible_kv_cache:\n        return (", "new_string": "def _more_kv_cache_memory_hint(\n    vllm_config: VllmConfig, after_warmup: bool = False\n) -> str:\n    \"\"\"How the user can make room for the KV cache, for error messages.\"\"\"\n    cache_config =
+    -> The file ./wt-t2/vllm/v1/core/kv_cache_planning.py has been updated successfully.
+  Edit {"replace_all": false, "file_path": "./wt-t2/vllm/v1/core/kv_cache_planning.py", "old_string": "                _more_kv_cache_memory_hint(vllm_config),\n            )\n        kv_cache_config.num_blocks = num_blocks", "new_string": "                _more_kv_cache_memory_hint(vllm_config, after_warmup=True),\n            )\n        kv_cache_config.num_blocks = num_blocks"}
+    -> The file ./wt-t2/vllm/v1/core/kv_cache_planning.py has been updated successfully.
+  Bash {"command": "python -m pytest tests/v1/worker/test_extensible_kv_cache.py -k \"measure or measured\" -q 2>&1 | tail -5"}
+    -> This Bash command contains multiple operations. The following part requires approval: python -m pytest tests/v1/worker/test_extensible_kv_cache.py -k "measure or measured" -q 2>&1
+
+ASSISTANT: I've added the startup warning and reworded the out-of-memory error, but nothing has been run: the sandbox blocked the test and lint commands. I also didn't add the unit test the PR describes, `test_measured_sizing_warns_when_utilization_withholds_memory`. Nothing is committed.
+
+**Warning** (`vllm/v1/worker/extensible_kv_cache.py`): `measure_kv_cache_blocks` now calls a new helper, `_warn_if_utilization_withholds_memory`.
+- It does nothing unless `gpu_memory_utilization` is set explicitly and is above 0.8 and below 1.0.
+- It repeats the sizing with all memory free at startup as the budget. If the cap withholds at least 1 GiB from the KV cache, it logs the warning with `warning_once`, which is once per node.
+- The text gives the cap, the withheld amount, and a suggestion to leave the setting unset unless other processes share the GPU.
+- If another process already holds the memory above the cap, the uncapped sizing comes out the same as the capped one, so nothing is logged.
+- It reads the setting with `getattr`, so the existing tests, whose config lacks `cache_config`, still go through it.
+
+**Error text** (`vllm/v1/core/kv_cache_planning.py`): `_more_kv_cache_memory_hint` now takes an `after_warmup` flag.
+- With the extensible cache and `gpu_memory_utilization` below 1.0, it names the setting and its value, and says the extensible cache defaults to 1.0. It does not claim the cache "already takes all device memory".
+- With `after_warmup=True`, it also mentions CUDA graphs and `cudagraph_capture_sizes`. I passed that flag at the check made after the cache is extended (`kv_cache_planning.py`, the call near `kv_cache_config.num_blocks = num_blocks`).
+- The 1.0/unset and non-extensible messages are unchanged.
+
+Please run `pytest tests/v1/worker/test_extensible_kv_cache.py -k "measure or measured"` and `ruff check` / `ruff format` on the two files before committing.

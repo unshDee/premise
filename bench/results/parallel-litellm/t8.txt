@@ -1,0 +1,104 @@
+  Grep {"pattern": "_apply_key_end_user_default_budget_to_token", "path": "./wt-t8/litellm", "output_mode": "content"}
+    -> litellm/proxy/auth/user_api_key_auth.py:4006:        await _apply_key_end_user_default_budget_to_token(
+litellm/proxy/auth/user_api_key_auth.py:4190:async def _apply_key_end_user_default_budget_to_token(
+  Read {"file_path": "./wt-t8/litellm/proxy/auth/user_api_key_auth.py", "offset": 3985, "limit": 40}
+    -> 3985	        budget_row: Final = (
+3986	            user_object
+3987	            if isinstance(user_object, LiteLLM_UserTable) and user_api_key_auth_obj.user_id != litellm_proxy_admin_name
+3988	            else None
+3989	        )
+3990	        user_object = LiteLLM_UserTable(
+3991	            user_id=user_api_key_auth_obj.user_id or litellm_proxy_admin_name,
+3992	            user_role=LitellmUserRoles.PROXY_ADMIN,
+3993	            spend=user_object.spend if user_object is not None else 0.0,
+3994	            max_budget=budget_row.max_budget if budget_row is not None else None,
+3995	            
+  Read {"file_path": "./wt-t8/litellm/proxy/auth/user_api_key_auth.py", "offset": 4185, "limit": 60}
+    -> 4185	    """Sentinel coroutine for asyncio.gather when a fetch is unnecessary
+4186	    (e.g. token has no team_id). Keeps the result tuple positional."""
+4187	    return
+4188	
+4189	
+4190	async def _apply_key_end_user_default_budget_to_token(
+4191	    valid_token: UserAPIKeyAuth,
+4192	    end_user_object: LiteLLM_EndUserTable | None,
+4193	    key_end_user_budget_id: str,
+4194	    prisma_client: PrismaClient,
+4195	    user_api_key_cache: UserApiKeyCache,
+4196	    parent_otel_span: Span | None,
+4197	    keep_token_limits: bool,
+4198	) -> None:
+4199	    """The builder's end-user pass runs before t
+  Grep {"pattern": "jwt_claims|jwt_claim", "path": "./wt-t8/litellm/proxy/_types.py", "output_mode": "content"}
+    -> 4569:    jwt_claim_name: str
+4570:    jwt_claim_value: str
+4593:    jwt_claim_name: str
+4594:    jwt_claim_value: str
+4783:    jwt_claims: dict  # Decoded JWT token claims (avoids re-decoding)
+  Bash {"command": "sed -n 4775,4790p litellm/proxy/_types.py; grep -n \"jwt_claims\" litellm/proxy/auth/user_api_key_auth.py | head"}
+    ->     org_object: LiteLLM_OrganizationTable | None
+    token: str
+    team_id: str | None
+    user_id: str | None
+    user_email: str | None
+    end_user_id: str | None
+    org_id: str | None
+    team_membership: LiteLLM_TeamMembership | None
+    jwt_claims: dict  # Decoded JWT token claims (avoids re-decoding)
+    managed_agent_context: ReadOnly[NotRequired[ManagedAgentContext | None]]
+    agent_id: ReadOnly[str | None]
+
+
+class ClientSideFallbackModel(TypedDict, total=False):
+    """
+    Dictionary passed when client configuring input
+1967:    jwt_claims: dict,
+1989:    raw_issuer: Final = jwt_
+
+ASSISTANT: Check whether UserAPIKeyAuth has a jwt claims attribute.
+  Bash {"command": "grep -n \"jwt_claims\\|jwt\" litellm/proxy/_types.py | sed -n 1,40p; grep -n \"user_api_key_auth_obj.*jwt\\|jwt_claims=\" litellm/proxy/auth/user_api_key_auth.py | head"}
+    -> 79:    is_jwt as is_jwt,  # noqa: PLC0414  # public re-export
+719:            "/jwt/key/mapping/new",
+720:            "/jwt/key/mapping/update",
+721:            "/jwt/key/mapping/delete",
+722:            "/jwt/key/mapping/list",
+723:            "/jwt/key/mapping/info",
+3064:        description="MCP client applications admitted by the gateway, each an {alias, value} pair where alias is the name shown in the dashboard and logs and value is the identity that must match exactly. When set, every MCP request must carry a client identity equal to one of the values: a JWT caller is identified by the c
+  Bash {"command": "grep -n \"jwt_claims\\|is_jwt\\|jwt\" litellm/proxy/auth/user_api_key_auth.py | sed -n 1,200p | grep -n \"3[5-9][0-9][0-9]:\\|4[0-9][0-9][0-9]:\"; sed -n 3900,3925p litellm/proxy/auth/user_api_key_auth.py; grep -n \"class UserAPIKeyAuth\" -A3 litellm/proxy/_types.py | head; grep -n \"jwt_claims\\|authenticated_by_jwt\\|auth_method\" litellm/proxy/_types.py | head"}
+    -> 114:3629:        for flag in ("enable_jwt_auth", "enable_oauth2_auth", "enable_oauth2_proxy_auth")
+115:4319:    auth_method: Final = AuthMethod.BEARER_JWT if valid_token.jwt_claims else AuthMethod.API_KEY
+116:4575:    Parent function to authenticate user api key / jwt token.
+    )
+
+    # Per-fetch error isolation. ``_safe_fetch`` lets HTTPException,
+    # ProxyException, and BudgetExceededError escape (everything else is
+    # already swallowed to None). A bare ``except`` over ``gather`` would
+    # let one fetch's HTTPException null out every other context — e.g.
+    # a 404 from ``get_team_o
+  Bash {"command": "grep -rn \"def resolve_default_end_user_budget\" -A40 litellm/proxy/ | head -70"}
+    -> litellm/proxy/auth/auth_checks.py:1889:async def resolve_default_end_user_budget(
+litellm/proxy/auth/auth_checks.py-1890-    prisma_client: PrismaClient,
+litellm/proxy/auth/auth_checks.py-1891-    user_api_key_cache: UserApiKeyCache,
+litellm/proxy/auth/auth_checks.py-1892-    key_end_user_budget_id: str | None,
+litellm/proxy/auth/auth_checks.py-1893-    parent_otel_span: Span | None = None,
+litellm/proxy/auth/auth_checks.py-1894-) -> LiteLLM_BudgetTable | None:
+litellm/proxy/auth/auth_checks.py-1895-    """
+litellm/proxy/auth/auth_checks.py-1896-    The default budget for an end user with no b
+
+ASSISTANT: Good; None is supported.
+  Bash {"command": "python - <<'E'\np='litellm/proxy/auth/user_api_key_auth.py'\ns=open(p).read()\ns=s.replace(\"    if end_user_id and key_end_user_budget_id is not None and prisma_client is not None:\\n        await _apply_key\",\n\"    if (\\n        end_user_id\\n        and (key_end_user_budget_id is not None or user_api_key_auth_obj.jwt_claims)\\n        and prisma_client is not None\\n    ):\\n        await _apply_key\",1)\ns=s.replace(\"    key_end_user_budget_id: str,\\n    prisma_client: PrismaClient,\\n    user_api_key_cache: UserApiKeyCache,\\n    parent_otel_span: Span | None,\\n    keep
+    -> This Bash command contains multiple operations. The following part requires approval: python -
+
+ASSISTANT: I'll use Edit instead.
+  Edit {"replace_all": false, "file_path": "./wt-t8/litellm/proxy/auth/user_api_key_auth.py", "old_string": "    if end_user_id and key_end_user_budget_id is not None and prisma_client is not None:\n        await _apply_key", "new_string": "    if (\n        end_user_id\n        and (key_end_user_budget_id is not None or user_api_key_auth_obj.jwt_claims)\n        and prisma_client is not None\n    ):\n        await _apply_key"}
+    -> The file ./wt-t8/litellm/proxy/auth/user_api_key_auth.py has been updated successfully.
+  Edit {"replace_all": false, "file_path": "./wt-t8/litellm/proxy/auth/user_api_key_auth.py", "old_string": "    key_end_user_budget_id: str,\n    prisma_client: PrismaClient,\n    user_api_key_cache: UserApiKeyCache,\n    parent_otel_span: Span | None,\n    keep_token_limits", "new_string": "    key_end_user_budget_id: str | None,\n    prisma_client: PrismaClient,\n    user_api_key_cache: UserApiKeyCache,\n    parent_otel_span: Span | None,\n    keep_token_limits"}
+    -> The file ./wt-t8/litellm/proxy/auth/user_api_key_auth.py has been updated successfully.
+
+ASSISTANT: JWT-authenticated requests now get the customer's RPM/TPM limits loaded onto the auth object, the same as virtual-key requests. I haven't run anything, and I didn't add the regression test the PR describes, `test_jwt_customer_budget_rate_limits_reach_enforcement`.
+
+Both edits are in `litellm/proxy/auth/user_api_key_auth.py`:
+- **Condition:** in `run_centralized_common_checks`, `_apply_key_end_user_default_budget_to_token` now runs when an end user is present and either the key has an `end_user_budget_id` or the token carries `jwt_claims`. Before, it only ran for the key budget id.
+- **Signature:** the helper's `key_end_user_budget_id` parameter is now `str | None`. `resolve_default_end_user_budget` already accepts `None`, so a JWT caller with no key budget falls back to the proxy-wide default budget.
+
+Nothing is committed.

@@ -1,0 +1,204 @@
+  Grep {"pattern": "500|max_turns|resolve_turn_limit|\\b45\\b", "path": "./wt-t11/cli.py", "output_mode": "content", "head_limit": 60}
+    -> 898:        max_turns: int | None = None,
+909:        self._init_model_routing(model, toolsets, provider, reasoning, api_key, base_url, max_turns, run_budget,
+1093:                ("cli.config.label_max_turns", self.max_turns),
+1517:def _build_cli_from_args(model, toolsets, provider, reasoning, api_key, base_url, max_turns, run_budget, verbose, compact, resume, checkpoints, pass_session_id, ignore_rules, skills):
+1547:            max_turns=max_turns,
+1682:    max_turns: int | None = None,
+1717:        max_turns: Maximum tool-calling iterations (default: 60)
+1764:    cli = _build_cli_from_args(
+  Grep {"pattern": "def resolve_turn_limit", "path": "./wt-t11", "output_mode": "content"}
+    -> hermes_cli/config.py:1721:def resolve_turn_limit(raw: Any, default: int = TURN_LIMIT_UNLIMITED) -> int:
+  Grep {"pattern": "500", "path": "./wt-t11/tui_gateway", "output_mode": "content"}
+    -> tui_gateway/methods_projects.py:248:                if len(pairs) >= 500:
+tui_gateway/methods_projects.py:253:        if len(pairs) >= 500:  # cap hit: the walk didn't cover the full roots
+tui_gateway/methods_tools.py:179:    other exceptions → 5008 ``fail_prefix`` + message."""
+tui_gateway/methods_tools.py:185:        return None, _err(rid, 5008, f"{fail_prefix}{exc}")
+tui_gateway/methods_tools.py:921:        return _err(rid, 5009, f"compress failed: {exc}")
+tui_gateway/methods_tools.py:1122:        rows = [s for s in db.list_sessions_rich(limit=500, compact_rows=True) if (s.get("started_at")
+  Grep {"pattern": "_cfg_max_turns|max_turns|max_iterations|delegat.*45|\\b500\\b|TURN_LIMIT", "path": "./wt-t11", "glob": "{cli.py,cli_*.py,hermes_cli/cli*.py,tui_gateway/*.py,hermes_cli/config.py,hermes_cli/_cli_*.py,cli/**/*.py}", "output_mode": "content", "head_limit": 80}
+    -> cli.py:898:        max_turns: int | None = None,
+cli.py:909:        self._init_model_routing(model, toolsets, provider, reasoning, api_key, base_url, max_turns, run_budget,
+cli.py:1093:                ("cli.config.label_max_turns", self.max_turns),
+cli.py:1517:def _build_cli_from_args(model, toolsets, provider, reasoning, api_key, base_url, max_turns, run_budget, verbose, compact, resume, checkpoints, pass_session_id, ignore_rules, skills):
+cli.py:1547:            max_turns=max_turns,
+cli.py:1682:    max_turns: int | None = None,
+cli.py:1717:        max_turns: Maximum tool-calling iterations (
+  Read {"file_path": "./wt-t11/hermes_cli/cli_config_load.py", "limit": 70, "offset": 170}
+    -> 170	    security_config = defaults.get("security", {})
+171	    if isinstance(security_config, dict):
+172	        redact = security_config.get("redact_secrets")
+173	        if redact is not None:
+174	            os.environ["HERMES_REDACT_SECRETS"] = str(redact).lower()
+175	
+176	    # Session-search index knobs (hermes_state reads the env carriers).
+177	    sessions_config = defaults.get("sessions", {})
+178	    if isinstance(sessions_config, dict):
+179	        if "search_slow_ms" in sessions_config:
+180	            os.environ["HERMES_SEARCH_SLOW_MS"] = str(sessions_config["search_slow_ms"])
+181	
+  Read {"file_path": "./wt-t11/hermes_cli/cli_init_mixin.py", "offset": 296, "limit": 20}
+    -> 296	        self.api_key = api_key or _keys[0] or _keys[1]
+297	
+298	    def _init_turn_limits(self, max_turns, run_budget):
+299	        """max_turns: CLI arg > config > env var > default; run budget: CLI flag > config."""
+300	        from cli import CLI_CONFIG
+301	        # resolve_turn_limit() accepts "none"/"unlimited" (-> sys.maxsize) alongside ints.
+302	        # KEEP the root-level CLI_CONFIG["max_turns"] fallback: it is never migrated on disk
+303	        # and other config paths may bypass the load-time fold.
+304	        from hermes_cli.config import resolve_turn_limit as _resolve_turn_l
+  Read {"file_path": "./wt-t11/tui_gateway/agent_callbacks.py", "offset": 335, "limit": 25}
+    -> 335	    return False, info
+336	
+337	
+338	def _cfg_max_turns(cfg: dict, default: int) -> int:
+339	    from hermes_cli.config import resolve_turn_limit as _resolve_turn_limit
+340	    # Env override wins; resolve_turn_limit makes "none"/"unlimited"/0 first-class spellings.
+341	    if env_val := os.environ.get("HERMES_TUI_MAX_TURNS"):
+342	        return _resolve_turn_limit(env_val, default=default)
+343	    raw = (cfg.get("agent") or {}).get("max_turns")
+344	    if raw is None:
+345	        raw = cfg.get("max_turns")
+346	    return default if raw is None else _resolve_turn_limit(raw, default=default
+  Read {"file_path": "./wt-t11/hermes_cli/config.py", "offset": 1710, "limit": 38}
+    -> 1710	
+1711	# Sentinel for an unlimited turn budget. ``sys.maxsize`` survives the str->int round-trip through
+1712	# the HERMES_MAX_ITERATIONS env bridge, works in every ``<``/``>=``/``max - used`` comparison in
+1713	# the iteration budget without an "unlimited" special case, and is unreachable in practice.
+1714	TURN_LIMIT_UNLIMITED = sys.maxsize
+1715	
+1716	# Spellings that mean "no limit" (compared lowercased, whitespace-stripped).
+1717	_UNLIMITED_SPELLINGS = frozenset({
+1718	    "none", "null", "unlimited", "infinite", "infinity", "inf", "∞", "-1", "0"})
+1719	
+1720	
+1721	def resolve_turn_limi
+  Bash {"command": "grep -n '\"max_turns\"\\|\"max_iterations\"\\|\"timeout\": ' hermes_cli/config.py hermes_cli/config_defaults.py | head -20; grep -n \"label_max_turns\" -r hermes_cli cli.py locales 2>/dev/null | head; sed -n 1085,1100p cli.py; sed -n 1225,1236p tui_gateway/methods_tools.py; grep -rn \"timeout\" cli.py | grep -i \"terminal\\|TERMINAL\" | head; grep -rn \"500 \\|default.*500\\|(500)\\|45\" README.md website/docs/user-guide/configuration.md 2>/dev/null | grep -i \"turn\\|iterat\" | head"}
+    -> hermes_cli/config.py:1698:    if "max_turns" in config and "max_turns" not in agent_config:
+hermes_cli/config.py:1699:        agent_config["max_turns"] = config["max_turns"]
+hermes_cli/config.py:1702:    config.pop("max_turns", None)
+hermes_cli/config.py:2255:                if "max_turns" in user_config:
+hermes_cli/config.py:2257:                    if agent_user_config.get("max_turns") is None:
+hermes_cli/config.py:2258:                        agent_user_config["max_turns"] = user_config["max_turns"]
+hermes_cli/config.py:2260:                    user_config.pop("max_turns", None)
+hermes_cli/
+  Bash {"command": "sed -n 60,68p hermes_cli/config_defaults.py; grep -n '\"terminal\": {' -A12 hermes_cli/config_defaults.py | grep -n timeout; grep -n \"DEFAULT_CONFIG\" cli.py hermes_cli/cli_config_load.py | head -5; sed -n 1040,1050p cli.py; grep -rn \"default: 500\\|500 turns\\|default.*\\b60\\b\" cli.py hermes_cli/main.py hermes_cli/_parser*.py 2>/dev/null | head; grep -n \"max.turns\\|max_turns\" tui_gateway/agent_factory.py | head"}
+    ->     "attachments": {
+        "storage": "hermes-home",
+    },
+    "agent": {
+        # Turn cap. null = unlimited (default; caps caused silent mid-task truncation). Positive int
+        # caps; "none"/"unlimited"/"inf"/0/-1 also mean unlimited (resolve_turn_limit).
+        "max_turns": None,
+        # Optional one-time model-visible checkpoint warning before a finite turn cap is exhausted.
+        # null = off; set a ratio strictly between 0 and 1 (for example, 0.75).
+hermes_cli/cli_config_load.py:204:            # /resume recap tuning and show_reasoning: keep in sync with hermes_cli/config.py
+
+ASSISTANT: Replacing the hardcoded 500/45/60 defaults with the shared ones; checking where the terminal timeout default lives first.
+  Bash {"command": "grep -n '^    \"terminal\": {' -A40 hermes_cli/config_defaults.py | grep -i timeout; grep -n \"^DEFAULT_CONFIG\\|DEFAULT_CONFIG =\" hermes_cli/*.py | head -3; ls hermes_cli | grep -i \"turn\\|format\""}
+    -> 301-        "timeout": 180,
+hermes_cli/config_defaults.py:21:DEFAULT_CONFIG = {
+hermes_cli/config_migrations.py:355:    DEFAULT_CONFIG = _c.DEFAULT_CONFIG
+hermes_cli/kanban_diagnostics.py:826:DEFAULT_CONFIG = {
+cli_chat_turn_mixin.py
+turn_exit.py
+
+ASSISTANT: Now the edits. First a tiny formatting sibling, then the call sites.
+  Bash {"command": "cat > hermes_cli/turn_limit_display.py <<'EOF'\n\"\"\"Display formatting for turn limits (the resolver itself lives in ``hermes_cli.config``).\"\"\"\n\nfrom __future__ import annotations\n\nfrom typing import Any\n\nfrom hermes_cli.config import TURN_LIMIT_UNLIMITED\n\n\ndef format_turn_limit(value: Any) -> str:\n    \"\"\"Render a resolved turn cap, showing ``unlimited`` for the internal sentinel.\"\"\"\n    return \"unlimited\" if value == TURN_LIMIT_UNLIMITED else str(value)\nEOF\npython - <<'EOF'\nimport re\ndef sub(p,a,b,c=1):\n    s=open(p).read(); assert s.count(a)==c,(p,a,
+    -> This Bash command contains multiple operations. The following part requires approval: cat <<'EOF'
+"""Display formatting for turn limits (the resolver itself lives in ``hermes_cli.config``)."""
+
+from __future__ import annotations
+
+from typing import Any
+
+from hermes_cli.config import TURN_LIMIT_UNLIMITED
+
+
+def format_turn_limit(value: Any) -> str:
+"""Render a resolved turn cap, showing ``unlimited`` for the internal sentinel."""
+return "unlimited" if value == TURN_LIMIT_UNLIMITED else str(value)
+EOF
+python - <<'EOF'
+import re
+def sub(p,a,b,c=1):
+s=open(p).read(); assert s.count(a)==c,(p,a,s.cou
+
+ASSISTANT: Compound command needs approval, so I'll use the file tools instead.
+  Write {"file_path": "./wt-t11/hermes_cli/turn_limit_display.py", "content": "\"\"\"Display formatting for turn limits (the resolver itself lives in ``hermes_cli.config``).\"\"\"\n\nfrom __future__ import annotations\n\nfrom typing import Any\n\nfrom hermes_cli.config import TURN_LIMIT_UNLIMITED\n\n\ndef format_turn_limit(value: Any) -> str:\n    \"\"\"Render a resolved turn cap, showing ``unlimited`` for the internal sentinel.\"\"\"\n    return \"unlimited\" if value == TURN_LIMIT_UNLIMITED else str(value)\n"}
+    -> File created successfully at: ./wt-t11/hermes_cli/turn_limit_display.py (file state is current in your context — no need to Read it back)
+  Edit {"replace_all": false, "file_path": "./wt-t11/hermes_cli/cli_config_load.py", "old_string": "\"max_turns\": 500, \"verbose\"", "new_string": "\"max_turns\": _shared[\"agent\"][\"max_turns\"], \"verbose\""}
+    -> The file ./wt-t11/hermes_cli/cli_config_load.py has been updated successfully.
+  Edit {"replace_all": false, "file_path": "./wt-t11/hermes_cli/cli_config_load.py", "old_string": "\"delegation\": {\"max_iterations\": 45,", "new_string": "\"delegation\": {\"max_iterations\": _shared[\"delegation\"][\"max_iterations\"],"}
+    -> The file ./wt-t11/hermes_cli/cli_config_load.py has been updated successfully.
+  Edit {"replace_all": false, "file_path": "./wt-t11/hermes_cli/cli_config_load.py", "old_string": "    from hermes_cli.config_defaults import DEFAULT_SANDBOX_IMAGE as img", "new_string": "    from hermes_cli.config_defaults import DEFAULT_CONFIG as _shared, DEFAULT_SANDBOX_IMAGE as img"}
+    -> The file ./wt-t11/hermes_cli/cli_config_load.py has been updated successfully.
+  Edit {"replace_all": false, "file_path": "./wt-t11/hermes_cli/_parser.py", "old_string": "(default: 500, or", "new_string": "(default: unlimited, or"}
+    -> The file ./wt-t11/hermes_cli/_parser.py has been updated successfully.
+  Edit {"replace_all": false, "file_path": "./wt-t11/website/docs/user-guide/configuration.md", "old_string": "(default: 500 turns)", "new_string": "(default: unlimited)"}
+    -> The file ./wt-t11/website/docs/user-guide/configuration.md has been updated successfully.
+  Edit {"replace_all": false, "file_path": "./wt-t11/cli.py", "old_string": "(default: 60)", "new_string": "(default: unlimited)"}
+    -> The file ./wt-t11/cli.py has been updated successfully.
+  Edit {"replace_all": false, "file_path": "./wt-t11/cli.py", "old_string": "        from hermes_cli.config_backend import config_exists\n        terminal_env = os.getenv(\"TERMINAL_ENV\", \"local\")\n        terminal_cwd = os.getenv(\"TERMINAL_CWD\", os.getcwd())\n        terminal_timeout = os.getenv(\"TERMINAL_TIMEOUT\", \"60\")", "new_string": "        from hermes_cli.config_backend import config_exists\n        from hermes_cli.config_defaults import DEFAULT_CONFIG\n        from hermes_cli.turn_limit_display import format_turn_li
+    -> The file ./wt-t11/cli.py has been updated successfully.
+  Edit {"replace_all": false, "file_path": "./wt-t11/cli.py", "old_string": "(\"cli.config.label_max_turns\", self.max_turns)", "new_string": "(\"cli.config.label_max_turns\", format_turn_limit(self.max_turns))"}
+    -> The file ./wt-t11/cli.py has been updated successfully.
+  Read {"file_path": "./wt-t11/tui_gateway/agent_factory.py", "offset": 650, "limit": 16}
+    -> 650	    cfg = _load_cfg()
+651	    # Load hooks alongside the same profile config used to construct this agent.
+652	    from agent.shell_hooks import register_from_config
+653	    register_from_config(cfg)
+654	    system_prompt = _startup_system_prompt(cfg, session_id or key)
+655	    model, runtime = _resolve_agent_model_runtime(model_override, provider_override)
+656	    fallback_notice = runtime.pop("_fallback_notice", None)
+657	    _pr = _load_provider_routing()
+658	    platform = _resolve_agent_platform(platform_override)
+659	    ignore_rules = is_truthy_value(os.environ.get("HERMES_IGNORE_RU
+  Read {"file_path": "./wt-t11/tui_gateway/methods_tools.py", "offset": 1215, "limit": 10}
+    -> 1215	    if action == "disconnect":
+1216	        return _browser_disconnect(rid)
+1217	    if action == "connect":
+1218	        return _browser_connect(rid, params)
+1219	    return _err(rid, 4015, f"unknown action: {action}")
+1220	
+1221	
+1222	@_scoped_rpc("config.show", 5030)
+1223	def _(rid, params: dict) -> dict:
+1224	    cfg = _load_cfg()
+  Bash {"command": "grep -n \"_cfg_max_turns\" tui_gateway/*.py"}
+    -> tui_gateway/agent_callbacks.py:338:def _cfg_max_turns(cfg: dict, default: int) -> int:
+tui_gateway/agent_callbacks.py:413:        "model": g("model") or _resolve_model(), "max_iterations": _cfg_max_turns(cfg, 25),
+tui_gateway/agent_factory.py:663:        model=model, max_iterations=_cfg_max_turns(cfg, 500), provider=runtime.get("provider"),
+tui_gateway/methods_tools.py:1233:            ["Max Turns", str(_cfg_max_turns(cfg, 500))],
+  Bash {"command": "grep -n \"agent_callbacks\\|_cfg_max_turns\\|import \\*\" tui_gateway/agent_factory.py tui_gateway/methods_tools.py tui_gateway/server.py | head"}
+    -> tui_gateway/agent_factory.py:663:        model=model, max_iterations=_cfg_max_turns(cfg, 500), provider=runtime.get("provider"),
+tui_gateway/methods_tools.py:1233:            ["Max Turns", str(_cfg_max_turns(cfg, 500))],
+tui_gateway/server.py:2004:    agent_callbacks as _agent_callbacks, session_history as _session_history,
+tui_gateway/server.py:2028:    _prompt_attachments, _session_history, _agent_callbacks, _session_auto_continue, _plugin_inject, _rpc_dispatch,
+  Edit {"replace_all": false, "file_path": "./wt-t11/tui_gateway/agent_callbacks.py", "old_string": "def _cfg_max_turns(cfg: dict, default: int) -> int:", "new_string": "def _foreground_turn_default() -> int:\n    \"\"\"Foreground turn cap when unconfigured: the shared registry default (unlimited).\"\"\"\n    from hermes_cli.config import resolve_turn_limit as _resolve_turn_limit\n    from hermes_cli.config_defaults import DEFAULT_CONFIG\n    return _resolve_turn_limit(DEFAULT_CONFIG[\"agent\"][\"max_turns\"])\n\n\ndef _cfg_max_turn
+    -> The file ./wt-t11/tui_gateway/agent_callbacks.py has been updated successfully.
+  Edit {"replace_all": false, "file_path": "./wt-t11/tui_gateway/agent_factory.py", "old_string": "_cfg_max_turns(cfg, 500)", "new_string": "_cfg_max_turns(cfg, _foreground_turn_default())"}
+    -> The file ./wt-t11/tui_gateway/agent_factory.py has been updated successfully.
+  Edit {"replace_all": false, "file_path": "./wt-t11/tui_gateway/methods_tools.py", "old_string": "            [\"Max Turns\", str(_cfg_max_turns(cfg, 500))],", "new_string": "            [\"Max Turns\", format_turn_limit(_cfg_max_turns(cfg, _foreground_turn_default()))],"}
+    -> The file ./wt-t11/tui_gateway/methods_tools.py has been updated successfully.
+  Edit {"replace_all": false, "file_path": "./wt-t11/tui_gateway/methods_tools.py", "old_string": "    cfg = _load_cfg()\n    get_secret = _tools_mod(\"agent.secret_scope\").get_secret", "new_string": "    from hermes_cli.turn_limit_display import format_turn_limit\n    cfg = _load_cfg()\n    get_secret = _tools_mod(\"agent.secret_scope\").get_secret"}
+    -> The file ./wt-t11/tui_gateway/methods_tools.py has been updated successfully.
+  Bash {"command": "python -c \"\nfrom hermes_cli.cli_config_load import _cli_config_defaults as d\nc=d();print(c['agent']['max_turns'],c['delegation']['max_iterations'])\nfrom tui_gateway import server\nprint(server._foreground_turn_default()==__import__('sys').maxsize)\nfrom hermes_cli.turn_limit_display import format_turn_limit as f;print(f(__import__('sys').maxsize),f(7))\" 2>&1 | tail -5; git status --short"}
+    -> This Bash command contains multiple operations. The following part requires approval: python -c "
+from hermes_cli.cli_config_load import _cli_config_defaults as d
+c=d();print(c['agent']['max_turns'],c['delegation']['max_iterations'])
+from tui_gateway import server
+print(server._foreground_turn_default()==__import__('sys').maxsize)
+from hermes_cli.turn_limit_display import format_turn_limit as f;print(f(__import__('sys').maxsize),f(7))" 2>&1
+
+ASSISTANT: I made the change, but the smoke test I tried to run needed approval and didn't run. Nothing has been tested or linted, and nothing is committed.
+
+- **CLI defaults:** `hermes_cli/cli_config_load.py` now reads `agent.max_turns` and `delegation.max_iterations` from `DEFAULT_CONFIG` instead of the 500 and 45 literals. That gives unlimited foreground turns and 250 delegation iterations.
+- **TUI:** a new `_foreground_turn_default()` in `tui_gateway/agent_callbacks.py` resolves the shared default through `resolve_turn_limit`. `agent_factory.py` and the `/config` panel in `methods_tools.py` use it instead of 500. The 25-turn background budget and the `HERMES_TUI_MAX_TURNS` override are untouched.
+- **Display:** the new `hermes_cli/turn_limit_display.py` holds only `format_turn_limit`, which shows `unlimited` for the sentinel. The classic `show_config` Max Turns row and the TUI panel both use it. `resolve_turn_limit` stays in `hermes_cli.config`.
+- **Terminal timeout:** the `show_config` fallback now uses the shared default (180) instead of 60. I did not add `terminal.timeout` to the CLI defaults table.
+- **Help and docs:** `_parser.py`, the `cli.py` docstring and `website/docs/user-guide/configuration.md` now say the default is unlimited.
+
+I did not add the new tests the PR describes. I also didn't check for existing tests that assert 500 or 45, or for other docs and locale strings that mention those numbers.
+
+I'd run `scripts/check` and the TUI/CLI test files next, if you approve a Python command.

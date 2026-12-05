@@ -1,0 +1,81 @@
+  Grep {"pattern": "minimax|resolution", "path": "./wt-t6/litellm/llms/fal_ai", "-i": true, "output_mode": "count"}
+    -> litellm/llms/fal_ai/videos/transformation.py:24
+litellm/llms/fal_ai/cost_calculator.py:14
+litellm/llms/fal_ai/image_generation/nano_banana_transformation.py:2
+litellm/llms/fal_ai/image_generation/imagen4_transformation.py:1
+
+Found 41 total occurrences across 4 files.
+  Bash {"command": "cd litellm/llms/fal_ai; grep -n -i \"minimax\\|resolution\\|profile\" videos/transformation.py cost_calculator.py; grep -n -i \"h3\" ../../model_prices_and_context_window_backup.json | head -20"}
+    -> This Bash command contains multiple operations. The following part requires approval: cd litellm/llms/fal_ai; grep -n -i "minimax\|resolution\|profile" videos/transformation.py cost_calculator.py; grep -n -i "h3" ../../model_prices_and_context_window_backup.json
+  Grep {"pattern": "minimax|resolution|profile", "path": "./wt-t6/litellm/llms/fal_ai", "-i": true, "output_mode": "content", "glob": "{videos/transformation.py,cost_calculator.py}"}
+    -> litellm/llms/fal_ai/videos/transformation.py:45:class _ModelProfile:
+litellm/llms/fal_ai/videos/transformation.py:46:    resolutions: frozenset[str]
+litellm/llms/fal_ai/videos/transformation.py:47:    resolution_tiers: tuple[tuple[int, str], ...]
+litellm/llms/fal_ai/videos/transformation.py:48:    default_resolution: str
+litellm/llms/fal_ai/videos/transformation.py:54:_SEEDANCE_PROFILE: Final[_ModelProfile] = _ModelProfile(
+litellm/llms/fal_ai/videos/transformation.py:55:    resolutions=frozenset({"480p", "720p", "1080p", "4k"}),
+litellm/llms/fal_ai/videos/transformation.py:56:    resolution_t
+  Grep {"pattern": "fal_ai/.*h3", "path": "./wt-t6", "glob": "model_prices_and_context_window.json", "output_mode": "content"}
+    -> model_prices_and_context_window.json:26269:    "fal_ai/minimax/h3/text-to-video": {
+model_prices_and_context_window.json:26289:    "fal_ai/minimax/h3/reference-to-video": {
+model_prices_and_context_window.json:95947:    "fal_ai/minimax/h3-max-turbo/extend-video": {
+model_prices_and_context_window.json:95968:    "fal_ai/minimax/h3-max-turbo/reference-to-video": {
+model_prices_and_context_window.json:95988:    "fal_ai/minimax/h3-max/extend-video": {
+model_prices_and_context_window.json:96009:    "fal_ai/minimax/h3-max/insert-video": {
+model_prices_and_context_window.json:96028:    "fal_ai/minima
+  Read {"file_path": "./wt-t6/litellm/llms/fal_ai/videos/transformation.py", "offset": 40, "limit": 70}
+    -> 40	
+41	_ALLOWED_ASPECT_RATIOS: Final[frozenset[str]] = frozenset({"auto", "16:9", "9:16", "1:1", "4:3", "3:4", "21:9"})
+42	
+43	
+44	@dataclass(frozen=True, slots=True)
+45	class _ModelProfile:
+46	    resolutions: frozenset[str]
+47	    resolution_tiers: tuple[tuple[int, str], ...]
+48	    default_resolution: str
+49	    integer_duration: bool
+50	    reference_key: str
+51	    reference_as_list: bool
+52	
+53	
+54	_SEEDANCE_PROFILE: Final[_ModelProfile] = _ModelProfile(
+55	    resolutions=frozenset({"480p", "720p", "1080p", "4k"}),
+56	    resolution_tiers=((480, "480p"), (720, "720p"), (1080, "1080p"), 
+  Read {"file_path": "./wt-t6/litellm/llms/fal_ai/videos/transformation.py", "offset": 405, "limit": 45}
+    -> 405	            "prompt": prompt,
+406	            **{key: value for key, value in video_create_optional_request_params.items() if key != "model"},
+407	        }
+408	        return request_data, [], f"{api_base.rstrip('/')}/{model}"
+409	
+410	    def transform_video_create_response(
+411	        self,
+412	        model: str,
+413	        raw_response: httpx.Response,
+414	        logging_obj: object,
+415	        custom_llm_provider: str | None = None,
+416	        request_data: Mapping[str, object] | None = None,
+417	    ) -> VideoObject:
+418	        response_data: Final[Mapping[str, object]] = _res
+  Bash {"command": "python3 - <<'E'\np='litellm/llms/fal_ai/videos/transformation.py'\ns=open(p).read()\ns=s.replace(\"    default_resolution: str\\n\",\"    default_resolution: str | None\\n\",1)\ns=s.replace('''_QUEUE_NAMESPACES:''','''_H3_MAX_PROFILE: Final[_ModelProfile] = _ModelProfile(\n    resolutions=frozenset({\"480P\", \"768P\", \"1080P\"}),\n    resolution_tiers=((480, \"480P\"), (768, \"768P\"), (sys.maxsize, \"1080P\")),\n    default_resolution=None,\n    integer_duration=False,\n    reference_key=\"image_url\",\n    reference_as_list=False,\n)\n_QUEUE_NAMESPACES:''',1)\ns=s.replace(''' 
+    -> (Bash completed with no output)
+
+ASSISTANT: Added the H3 Max profile; now checking that the edit applied and the file still compiles.
+  Bash {"command": "git diff --stat && python3 -m py_compile litellm/llms/fal_ai/videos/transformation.py && echo ok"}
+    ->  litellm/llms/fal_ai/videos/transformation.py | 16 ++++++++++++++--
+ 1 file changed, 14 insertions(+), 2 deletions(-)
+ok
+
+ASSISTANT: Next I'll make the usage code tolerate a profile with no default resolution, since `video_resolution` should be left out when `size` isn't given.
+  Edit {"replace_all": false, "file_path": "./wt-t6/litellm/llms/fal_ai/videos/transformation.py", "old_string": "                    resolution if isinstance(resolution, str) else profile.default_resolution,", "new_string": "                    resolution if isinstance(resolution, str) else profile.default_resolution,  # None -> omitted"}
+    -> The file ./wt-t6/litellm/llms/fal_ai/videos/transformation.py has been updated successfully. (note: the file had been modified on disk since you last read it — the edit applied cleanly, but the file contains other changes not in your context. Read it before edits that depend on surrounding content.)
+
+ASSISTANT: I added a separate resolution profile for the MiniMax H3 Max endpoints in `litellm/llms/fal_ai/videos/transformation.py`. I haven't run any tests, and I haven't tried a real request. The only check was that the file compiles.
+
+- **Before:** `minimax/h3-max…` models fell through to the Seedance profile. That is why `1280x768` became `1080p`, which fal rejected.
+- **New profile:** it accepts `480P`, `768P` and `1080P`, and maps the short side of `size` to a tier. 1280x768 maps to `768P`, and anything above 768 maps to `1080P`.
+- **Reference input:** it still uses `image_url` for `input_reference`, as the caveat says.
+- **No `size`:** the profile has no default resolution, so usage omits `video_resolution` and cost uses the row's base rate. To allow that, `default_resolution` is now `str | None`.
+- **Duration:** `integer_duration` is `False` for H3 Max, the same as the Seedance profile it used before. I kept that because your "before" run only failed on resolution, not duration.
+- **Model matching:** model names starting with `minimax/h3-max` get the new profile. `minimax/h3/…` keeps the existing H3 profile.
+
+I also added a short inline comment next to the usage code, noting that a `None` default means the field is omitted. Nothing is committed.

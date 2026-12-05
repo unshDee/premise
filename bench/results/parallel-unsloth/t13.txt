@@ -1,0 +1,95 @@
+  Grep {"pattern": "_roster_name|^import|^from functools", "path": "./wt-t13/studio/backend/routes/inference.py", "output_mode": "content", "head_limit": 40}
+    -> 8:import math
+9:import os
+10:import shutil
+11:import sys
+12:import time
+13:import uuid
+15:import hashlib as _hashlib
+16:import hmac as _hmac
+17:import secrets as _secrets
+45:import dataclasses
+46:import functools
+47:import json
+48:import re
+49:import httpx
+70:import asyncio
+71:import collections
+72:import contextvars
+73:import threading
+74:import weakref
+87:import re as _re
+3776:import io
+3777:import base64
+3778:import zlib
+6007:def _roster_name(raw: object) -> str:
+6030:            conn.create_function("roster_name", 1, _roster_name, deterministic = True)
+6033:            conn.create_function
+  Read {"file_path": "./wt-t13/studio/backend/routes/inference.py", "offset": 6000, "limit": 12}
+    -> 6000	    elif rag_scope.get("thread_id"):
+6001	        scopes.append(thread_scope(rag_scope["thread_id"]))
+6002	    if rag_scope.get("project_id"):
+6003	        scopes.append(project_scope(rag_scope["project_id"]))
+6004	    return scopes
+6005	
+6006	
+6007	def _roster_name(raw: object) -> str:
+6008	    """Linked-folder names are raw disk paths; newlines, quotes and direction overrides are neutralized."""
+6009	    name = _re.sub(r"\s+", " ", str(raw or "").translate(_ROSTER_STRIP)).strip()
+6010	    if len(name) > _RAG_ROSTER_MAX_NAME_CHARS:
+6011	        name = name[:_RAG_ROSTER_MAX_NAME_CHARS] + 
+  Edit {"replace_all": false, "file_path": "./wt-t13/studio/backend/routes/inference.py", "old_string": "def _roster_name(raw: object) -> str:", "new_string": "@functools.lru_cache(maxsize = 65536, typed = True)\ndef _roster_name(raw: object) -> str:"}
+    -> The file ./wt-t13/studio/backend/routes/inference.py has been updated successfully.
+
+ASSISTANT: Now the test file. Let me check how existing tests import/fixture.
+  Bash {"command": "cd studio/backend/tests 2>/dev/null || cd $(git rev-parse --show-toplevel); pwd; ls | grep rag_nudge; sed -n 1,80p test_rag_nudge_roster.py; grep -n \"def rag_conn\" -A25 test_rag_nudge_roster.py conftest.py"}
+    -> A nested command in this command can't be checked before it runs
+  Bash {"command": "git ls-files | grep test_rag_nudge_roster"}
+    -> studio/backend/tests/test_rag_nudge_roster.py
+studio/backend/tests/test_rag_nudge_roster_compat.py
+  Read {"file_path": "./wt-t13/studio/backend/tests/test_rag_nudge_roster.py", "limit": 120}
+    -> 1	# SPDX-License-Identifier: AGPL-3.0-only
+2	# Copyright 2026-present the Unsloth AI Inc. team. All rights reserved. See /studio/LICENSE.AGPL-3.0
+3	
+4	"""The RAG grounding nudge names the attached documents."""
+5	
+6	import asyncio
+7	
+8	import pytest
+9	
+10	from core.rag import store
+11	
+12	TOOLS = [{"type": "function", "function": {"name": "search_knowledge_base"}}]
+13	BASE = "Existing tool nudge."
+14	
+15	
+16	def _nudge(rag_scope, base = ""):
+17	    from routes import inference
+18	    return asyncio.run(inference._apply_rag_nudge(base, TOOLS, rag_scope = rag_scope))
+19	
+20	
+21	def _doc(
+22	    
+  Bash {"command": "cat > studio/backend/tests/test_rag_roster_name_memo.py <<'EOF'\n# SPDX-License-Identifier: AGPL-3.0-only\n# Copyright 2026-present the Unsloth AI Inc. team. All rights reserved. See /studio/LICENSE.AGPL-3.0\n\n\"\"\"The roster's filename cleanup is memoized and its output is unchanged.\"\"\"\n\nimport asyncio\n\nimport pytest\n\nfrom core.rag import store\n\nTOOLS = [{\"type\": \"function\", \"function\": {\"name\": \"search_knowledge_base\"}}]\n\nVALUES = [\n    \"plain.pdf\",\n    \"a\\x00b\\x07c.txt\",\n    \"evil\u202egnp.exe\",\n    'say \"hi\".pdf',\n    \"back\\\\slash\\\\
+    -> Contains brace with quote character (expansion obfuscation)
+
+ASSISTANT: Use the Write tool instead.
+  Write {"file_path": "./wt-t13/studio/backend/tests/test_rag_roster_name_memo.py", "content": "# SPDX-License-Identifier: AGPL-3.0-only\n# Copyright 2026-present the Unsloth AI Inc. team. All rights reserved. See /studio/LICENSE.AGPL-3.0\n\n\"\"\"The roster's filename cleanup is memoized and its output is unchanged.\"\"\"\n\nimport asyncio\n\nfrom core.rag import store\n\nTOOLS = [{\"type\": \"function\", \"function\": {\"name\": \"search_knowledge_base\"}}]\n\nVALUES = [\n    \"plain.pdf\",\n    \"a\\x00b\\x07c.txt\",\n    \"evil\u202eg
+  Bash {"command": "cd studio/backend && python -m pytest tests/test_rag_roster_name_memo.py tests/test_rag_nudge_roster.py tests/test_rag_nudge_roster_compat.py -q 2>&1 | tail -8"}
+    -> File created successfully at: ./wt-t13/studio/backend/tests/test_rag_roster_name_memo.py (file state is current in your context — no need to Read it back)
+    -> This Bash command contains multiple operations. The following part requires approval: cd studio/backend && python -m pytest tests/test_rag_roster_name_memo.py tests/test_rag_nudge_roster.py tests/test_rag_nudge_roster_compat.py -q 2>&1
+  Bash {"command": "python -m pytest studio/backend/tests/test_rag_roster_name_memo.py studio/backend/tests/test_rag_nudge_roster.py studio/backend/tests/test_rag_nudge_roster_compat.py -q --rootdir=studio/backend"}
+    -> This command requires approval
+
+ASSISTANT: I made the change and added the test file, but I haven't run any tests. Running pytest needed approval and wasn't granted, so nothing is verified. Nothing is committed.
+
+- **`routes/inference.py`:** `_roster_name` is now wrapped in `@functools.lru_cache(maxsize = 65536, typed = True)`. The cleanup body, the SQL and the registration with `create_function` are unchanged.
+- **`tests/test_rag_roster_name_memo.py`:** new file with two tests.
+  - The first checks that cached results equal a fresh cleanup (via `__wrapped__`) for control characters, bidi overrides, quotes, backslashes, CRLF, long and non-ASCII names, empty, `None`, ints, floats, bools and bytes. It also checks that `1`, `1.0` and `True` give three distinct results.
+  - The second creates 60 documents and runs the nudge twice. It expects 60 cache misses after the first turn, no new misses on the second, and identical nudge text.
+
+To run the tests, from `studio/backend`:
+
+`python -m pytest tests/test_rag_roster_name_memo.py tests/test_rag_nudge_roster.py tests/test_rag_nudge_roster_compat.py -q`
+
+The timing table in the PR description isn't mine; I didn't benchmark anything.

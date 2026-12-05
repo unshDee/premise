@@ -1,0 +1,81 @@
+  Grep {"pattern": "gpt5|gpt-5|_series|responses/", "path": "./wt-t12/litellm/llms/azure/responses/transformation.py", "output_mode": "content", "-i": true}
+    -> 18:from litellm.llms.azure.chat.gpt_reasoning_transformation import AzureOpenAIGPT5Config
+110:        return AzureOpenAIGPT5Config.is_model_gpt_5_model(model)
+121:        return AzureOpenAIGPT5Config.supports_reasoning_effort_level(model, "none")
+125:        return AzureOpenAIGPT5Config.row_disables_reasoning_effort_level(model, level)
+129:        return AzureOpenAIGPT5Config.effort_resolves_to_none(model, effort)
+148:        return model.replace("responses/", "").replace("o_series/", "").replace("azure_ai/", "")
+318:        - DELETE /openai/responses/{response_id}?api-version=xxx
+343:        
+  Grep {"pattern": "gpt5_series|gpt-5_series|_series/", "path": "./wt-t12/litellm/llms/azure", "output_mode": "content"}
+    -> litellm/llms/azure/responses/transformation.py:148:        return model.replace("responses/", "").replace("o_series/", "").replace("azure_ai/", "")
+litellm/llms/azure/chat/o_series_transformation.py:101:        return "o1" in model or "o3" in model or "o4" in model or "o_series/" in model
+litellm/llms/azure/chat/o_series_transformation.py:111:        model = model.replace("o_series/", "")  # handle o_series/my-random-deployment-name
+litellm/llms/azure/chat/gpt_reasoning_transformation.py:26:    GPT5_SERIES_ROUTE = "gpt5_series/"
+litellm/llms/azure/chat/gpt_reasoning_transformation.py:34:      
+  Edit {"replace_all": false, "file_path": "./wt-t12/litellm/llms/azure/responses/transformation.py", "old_string": "        return model.replace(\"responses/\", \"\").replace(\"o_series/\", \"\").replace(\"azure_ai/\", \"\")", "new_string": "        return (\n            model.replace(\"responses/\", \"\")\n            .replace(\"o_series/\", \"\")\n            .replace(\"gpt5_series/\", \"\")\n            .replace(\"azure_ai/\", \"\")\n        )"}
+    -> The file ./wt-t12/litellm/llms/azure/responses/transformation.py has been updated successfully.
+  Grep {"pattern": "o_series|def test_", "path": "./wt-t12/tests/unit/llms/azure/response/test_azure_transformation.py", "output_mode": "content", "head_limit": 15}
+    -> 16:from litellm.llms.azure.responses.o_series_transformation import (
+31:def test_validate_environment_api_key_within_litellm_params():
+45:def test_validate_environment_api_key_within_litellm():
+60:def test_validate_environment_azure_key_within_litellm():
+75:def test_validate_environment_azure_key_within_headers():
+90:def test_get_complete_url():
+139:def test_explicit_v1_api_base_preserves_the_gateway_prefix_and_query(base_path: str, expected_path: str) -> None:
+159:def test_explicit_v1_api_base_keeps_responses_api_version_selection(
+191:def test_compact_reaches_the_v1_route_and_drops_only_a_d
+
+ASSISTANT: Let me add a test.
+  Bash {"command": "sed -n 140,150p litellm/llms/azure/responses/transformation.py && cat >> tests/unit/llms/azure/response/test_azure_transformation.py <<'EOF'\n\n\n@pytest.mark.parametrize(\n    \"model, expected\",\n    [\n        (\"my-deployment\", \"my-deployment\"),\n        (\"gpt5_series/my-deployment\", \"my-deployment\"),\n        (\"responses/gpt5_series/my-deployment\", \"my-deployment\"),\n    ],\n)\ndef test_responses_sends_the_bare_deployment_name_without_the_gpt5_series_marker(\n    model: str, expected: str\n) -> None:\n    config = AzureOpenAIResponsesAPIConfig()\n    request = con
+    -> Parser skipped input between top-level statements
+  Bash {"command": "tail -5 tests/unit/llms/azure/response/test_azure_transformation.py; git status --short; grep -n \"^import pytest\\|GenericLiteLLMParams\\|AzureOpenAIResponsesAPIConfig\" tests/unit/llms/azure/response/test_azure_transformation.py | head -5"}
+    ->         headers={},
+    )
+
+    assert request["input"] == [replayable if drop_params else {**replayable, "content": saved_content}]
+    assert history == original
+ M litellm/llms/azure/responses/transformation.py
+8:import pytest
+19:from litellm.llms.azure.responses.transformation import AzureOpenAIResponsesAPIConfig
+24:from litellm.types.router import GenericLiteLLMParams
+32:    azure_openai_responses_apiconfig = AzureOpenAIResponsesAPIConfig()
+33:    litellm_params = GenericLiteLLMParams(api_key="test-api-key")
+
+ASSISTANT: The command didn't run. Retry with a Python append.
+  Bash {"command": "python - <<'PY'\np=\"tests/unit/llms/azure/response/test_azure_transformation.py\"\ns=open(p).read()\ns+='''\n\n@pytest.mark.parametrize(\n    \"model, expected\",\n    [\n        (\"my-deployment\", \"my-deployment\"),\n        (\"gpt5_series/my-deployment\", \"my-deployment\"),\n        (\"responses/gpt5_series/my-deployment\", \"my-deployment\"),\n    ],\n)\ndef test_responses_sends_the_bare_deployment_name_without_the_gpt5_series_marker(\n    model: str, expected: str\n) -> None:\n    config = AzureOpenAIResponsesAPIConfig()\n    request = config.transform_responses_api_reques
+    -> This Bash command contains multiple operations. The following part requires approval: python - <<'PY'
+p="tests/unit/llms/azure/response/test_azure_transformation.py"
+s=open(p).read()
+s+='''
+
+@pytest.mark.parametrize(
+    "model, expected",
+    [
+        ("my-deployment", "my-deployment"),
+        ("gpt5_series/my-deployment", "my-deployment"),
+        ("responses/gpt5_series/my-deployment", "my-deployment"),
+    ],
+)
+def test_responses_sends_the_bare_deployment_name_without_the_gpt5_series_marker(
+    model: str, expected: str
+) -> None:
+    config = AzureOpenAIResponsesAPIConfig()
+    request
+
+ASSISTANT: I'll use the Edit tool instead.
+  Edit {"replace_all": false, "file_path": "./wt-t12/tests/unit/llms/azure/response/test_azure_transformation.py", "old_string": "    assert request[\"input\"] == [replayable if drop_params else {**replayable, \"content\": saved_content}]\n    assert history == original\n", "new_string": "    assert request[\"input\"] == [replayable if drop_params else {**replayable, \"content\": saved_content}]\n    assert history == original\n\n\n@pytest.mark.parametrize(\n    \"model, expected\",\n    [\n        (\"my-deployment\", \"my-deployment\"),
+    -> The file ./wt-t12/tests/unit/llms/azure/response/test_azure_transformation.py has been updated successfully.
+  Bash {"command": "python -m pytest tests/unit/llms/azure/response/test_azure_transformation.py -k bare_deployment -q 2>&1 | tail -8"}
+    -> This Bash command contains multiple operations. The following part requires approval: python -m pytest tests/unit/llms/azure/response/test_azure_transformation.py -k bare_deployment -q 2>&1
+  Bash {"command": "python -m pytest tests/unit/llms/azure/response/test_azure_transformation.py -k bare_deployment -q"}
+    -> This command requires approval
+
+ASSISTANT: Azure Responses requests should now send the deployment name without the `gpt5_series/` routing marker, but I couldn't run the new test, so the fix is untested. Each attempt to run pytest was blocked pending approval, which I didn't get.
+
+- **Fix:** in `litellm/llms/azure/responses/transformation.py`, the model-name cleanup now also strips `gpt5_series/`. It already stripped `responses/`, `o_series/` and `azure_ai/`.
+- **Test:** I added `test_responses_sends_the_bare_deployment_name_without_the_gpt5_series_marker` to `tests/unit/llms/azure/response/test_azure_transformation.py`. It covers a plain name, `gpt5_series/my-deployment`, and `responses/gpt5_series/my-deployment`, and checks the model in the outgoing request.
+
+Nothing is committed. If you approve it, run this to check the test:
+
+`python -m pytest tests/unit/llms/azure/response/test_azure_transformation.py -k bare_deployment -q`

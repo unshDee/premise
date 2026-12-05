@@ -1,0 +1,102 @@
+  Grep {"pattern": "callback_on_step_end|cancel", "path": "./wt-t14/studio/backend", "glob": "*image*", "output_mode": "count"}
+    -> studio/backend/core/inference/diffusion_qwenimage_rope.py:2
+studio/backend/core/inference/diffusion_qwenimage21_fused.py:2
+studio/backend/tests/test_diffusion_zimage_fused.py:1
+studio/backend/core/inference/diffusion_moss_image.py:12
+studio/backend/tests/test_image_generate_executor.py:2
+studio/backend/core/inference/image_gallery.py:1
+studio/backend/core/inference/view_image.py:5
+studio/backend/tests/test_image_queue_routes.py:36
+studio/backend/core/inference/generate_image_tool.py:8
+studio/backend/core/inference/diffusion_zimage_fused.py:2
+studio/backend/core/inference/image_queue.py:8
+studi
+  Grep {"pattern": "callback_on_step_end", "path": "./wt-t14/studio/backend", "output_mode": "files_with_matches"}
+    -> Found 24 files
+studio/backend/tests/test_video_static_skip.py
+studio/backend/tests/test_video_ltx25.py
+studio/backend/tests/test_video_cosmos3.py
+studio/backend/tests/test_video_backend.py
+studio/backend/tests/test_saved_image_metadata_precision_contract.py
+studio/backend/tests/test_diffusion_unified_edit.py
+studio/backend/tests/test_diffusion_static_skip.py
+studio/backend/tests/test_diffusion_qwen_layered.py
+studio/backend/tests/test_diffusion_moss_image.py
+studio/backend/tests/test_diffusion_minimax_h3_image.py
+studio/backend/tests/test_diffusion_hires.py
+studio/backend/tests/test_diffusion_
+  Grep {"pattern": "callback_on_step_end|_cancel|def _.*step|cancel_event|InterruptedError|Cancelled", "path": "./wt-t14/studio/backend/core/inference/diffusion.py", "output_mode": "content"}
+    -> 1790:            with self._load_cancel_lock:
+1795:                self._raise_if_load_cancelled(token)
+1801:            with self._load_cancel_lock:
+1846:def _estimate_eta(total_steps: int, step: int, first_step_at: float, now: float) -> Optional[float]:
+2573:def _restore_step_cache_after_layer_split(
+2587:def _step_cache_dropped_by_layer_split(pipe: Any) -> bool:
+4272:        self._load_cancel_lock = threading.Lock()
+4283:        self._cancel_event = threading.Event()
+4285:        self._generation_cancel_lock = threading.Lock()
+4287:        self._active_generate_cancel: Optional[threading.Ev
+  Grep {"pattern": "callback_on_step_end|_cancel|cancel_event|\\.step\\(|Cancelled", "path": "./wt-t14/studio/backend/core/inference/video.py", "output_mode": "content"}
+    -> 1085:class _VideoGenerationCancelled(Exception):
+1141:    ``scheduler.step`` or ``callback_on_step_end`` therefore runs the bar to the end of the denoise
+5072:    info = client.wait_ready(getattr(client, "cancel_event", None))
+5482:        if type(exc).__name__ == "_VideoGenerationCancelled":
+5689:        self._cancel_event = threading.Event()
+5690:        self._active_generate_cancel: Optional[threading.Event] = None
+6172:            cancel_event = threading.Event()
+6173:            self._cancel_event = cancel_event
+6206:                _cancel_event = cancel_event,
+6223:        # This load's
+  Read {"file_path": "./wt-t14/studio/backend/core/inference/diffusion.py", "offset": 15470, "limit": 50}
+  Read {"file_path": "./wt-t14/studio/backend/core/inference/video.py", "offset": 14225, "limit": 90}
+    -> 15470	                    # The chunk's denoise is provably over: complete it even if a skipped event left the count short.
+15471	                    _report(progress_steps)
+15472	                    gen.phase = "decode"
+15473	                    gen.eta_seconds = None
+15474	
+15475	                def _pump() -> None:
+15476	                    if gen.phase not in ("encode", "denoise"):
+15477	                        return
+15478	                    ticker = chunk_ticker[0]
+15479	                    if ticker.boundary_marked and ticker.boundary_reached():
+15480	                        _flip_to_d
+    -> 14225	                    self._gen.update(phase = "decode", eta_seconds = None)
+14226	
+14227	                def _on_decode() -> None:
+14228	                    """Mark the decode boundary in the stream, retrying under contention; flip when
+14229	                    the GPU reaches it."""
+14230	                    if float_seeds is not None:
+14231	                        # Before the VAE decode's compile adds its own names.
+14232	                        float_seeds.keep()
+14233	                    marked = False
+14234	                    for _ in range(_BOUNDARY_MARK_ATTEMPTS):
+14235	        
+  Write {"file_path": "./wt-t14/studio/backend/core/inference/denoise_step_hold.py", "content": "# SPDX-License-Identifier: AGPL-3.0-only\n\"\"\"Keeps a denoise loop one step ahead of the GPU so a cancel flag takes effect within about two steps.\n\nThe CPU enqueues kernels far faster than the GPU runs them, so without a bound every step is already queued by\nthe time the loop first looks at the cancel flag. Each call records a CUDA event and waits for the event recorded\nby the previous call: the GPU always has its next step queued (no th
+    -> File created successfully at: ./wt-t14/studio/backend/core/inference/denoise_step_hold.py (file state is current in your context — no need to Read it back)
+  Edit {"replace_all": false, "file_path": "./wt-t14/studio/backend/core/inference/diffusion.py", "old_string": "                    if cancel.is_set():\n                        pipe._interrupt = True\n                    cross_forward_step(pipe, step_index)", "new_string": "                    # Stay one step ahead of the GPU so the cancel check below sees a prompt Stop/eject.\n                    _step_hold.hold()\n                    if cancel.is_set():\n                        pipe._interrupt = True\n                    cross_forward
+  Edit {"replace_all": false, "file_path": "./wt-t14/studio/backend/core/inference/diffusion.py", "old_string": "                def _on_step(pipe, step_index, timestep, callback_kwargs):\n                    if static_skip:\n                        mark_step_end(state.pipe)", "new_string": "                from .denoise_step_hold import DenoiseStepHold\n\n                _step_hold = DenoiseStepHold()\n\n                def _on_step(pipe, step_index, timestep, callback_kwargs):\n                    if static_skip:\n                     
+  Edit {"replace_all": false, "file_path": "./wt-t14/studio/backend/core/inference/video.py", "old_string": "                def _on_step(p, step_index, timestep, callback_kwargs):\n                    if static_skip:\n                        mark_step_end(_skip_pipe(state, pipe))\n                    # Called after scheduler.step, so the step's latent update is already submitted.\n                    if cancel.is_set():", "new_string": "                from .denoise_step_hold import DenoiseStepHold\n\n                _step_hold = Denois
+  Edit {"replace_all": false, "file_path": "./wt-t14/studio/backend/core/inference/video.py", "old_string": "                    # Runs before the step; no cooperative _interrupt, so cancel by exception.\n                    if cancel.is_set():", "new_string": "                    # Runs before the step; no cooperative _interrupt, so cancel by exception.\n                    _step_hold.hold()\n                    if cancel.is_set():"}
+    -> The file ./wt-t14/studio/backend/core/inference/diffusion.py has been updated successfully.
+    -> The file ./wt-t14/studio/backend/core/inference/diffusion.py has been updated successfully.
+    -> The file ./wt-t14/studio/backend/core/inference/video.py has been updated successfully.
+    -> The file ./wt-t14/studio/backend/core/inference/video.py has been updated successfully.
+
+ASSISTANT: Both loops now call the hold helper. I'm running a syntax check on the edited files.
+  Bash {"command": "cd studio/backend/core/inference && python3 -m py_compile denoise_step_hold.py diffusion.py video.py && echo ok"}
+    -> ok
+
+ASSISTANT: Stop and eject should now interrupt a running image or video generation within about two denoise steps. I only checked that the three edited files compile. I did not run any tests or a real generation, so the timings in your description are not reproduced here.
+
+The new helper `DenoiseStepHold` is in `studio/backend/core/inference/denoise_step_hold.py`. After each step it records a CUDA event and waits for the event from the previous step. The CPU can then never be more than one step ahead of the GPU, and the GPU always has its next step queued. On CPU, MPS or when torch is missing, it returns without waiting.
+
+I called it just before the existing cancel check in three places:
+- **Image:** the `_on_step` callback in `diffusion.py`.
+- **Video, callback path:** the `_on_step` callback in `video.py`.
+- **Video, scheduler-step path:** `_on_scheduler_step_cancel` in `video.py`, which covers pipelines with no step callback.
+
+In the scheduler-step path the hold runs before the step rather than after it. The lag there is still bounded, but I haven't measured it.
+
+`denoise_step_hold.py` also has a small `hold_one_step_ahead` wrapper that nothing calls. I can delete it.
+
+Nothing is committed.

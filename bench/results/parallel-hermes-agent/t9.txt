@@ -1,0 +1,103 @@
+  Grep {"pattern": "_check_and_apply_config_migration|_migrate_sibling_profile_configs|boolWord|serverEnabled", "output_mode": "content", "glob": "!**/node_modules/**", "head_limit": 40}
+    -> apps/desktop/src/store/mcp-health.ts:28:import { getServers, type McpServerEntry, serverEnabled } from '@/lib/mcp-servers'
+apps/desktop/src/store/mcp-health.ts:222:    if (server && serverEnabled(server)) {
+tests/compat/old_updater_surface.json:1331:    "hermes_cli.update_cmd::_check_and_apply_config_migration",
+tests/compat/old_updater_surface.json:1350:    "hermes_cli.update_cmd::_migrate_sibling_profile_configs",
+tests/e2e/core/upgrade/test_update_userstate_realistic.py:203:    """Active profile (``_check_and_apply_config_migration``) and sibling
+tests/e2e/core/upgrade/test_update_userstate
+  Read {"file_path": "./wt-t9/hermes_cli/update_cmd_config.py", "limit": 340}
+    -> 1	"""Post-``hermes update`` config-schema migration for the active profile and every sibling.
+2	Names are re-imported by ``update_cmd`` (``hermes_cli.update_cmd.<name>`` resolves/monkeypatches);
+3	origin helpers are imported lazily."""
+4	
+5	import logging
+6	import sys
+7	from pathlib import Path
+8	
+9	from hermes_cli.update_cmd_common import _best_effort
+10	
+11	# Log-record parity with the origin module.
+12	logger = logging.getLogger("hermes_cli.update_cmd")
+13	
+14	
+15	def _reload_config_modules() -> None:
+16	    """Historical updater hook; migration now belongs to fresh completion Python."""
+17
+  Read {"file_path": "./wt-t9/apps/desktop/src/lib/mcp-servers.ts"}
+    -> 1	// Shape helpers for the `mcp_servers` config map, shared by everything that
+2	// reads or writes it: the MCP tab editor, the paste-anything importer, and the
+3	// `hermes://mcp/install` deeplink dialog. These agree on what a server entry
+4	// looks like, so they belong in one place — a config written by one path has to
+5	// be readable by the others.
+6	
+7	export type McpServers = Record<string, Record<string, unknown>>
+8	
+9	export type McpServerEntry = McpServers[string]
+10	
+11	export const isServerShape = (value: Record<string, unknown>) =>
+12	  typeof value.command === 'string' || typeof 
+  Grep {"pattern": "def _parse_boolish|def mcp_server_enabled", "output_mode": "content", "-A": 25, "glob": "*.py"}
+    -> tools/mcp_tool_common.py:135:def _parse_boolish(value: Any, default: bool = True) -> bool:
+tools/mcp_tool_common.py-136-    """Parse a bool-like config value with safe fallback (YAML ``0``/``1`` are numbers, not words)."""
+tools/mcp_tool_common.py-137-    if value is None:
+tools/mcp_tool_common.py-138-        return default
+tools/mcp_tool_common.py-139-    if isinstance(value, (bool, int, float)):
+tools/mcp_tool_common.py-140-        return bool(value)
+tools/mcp_tool_common.py-141-    if isinstance(value, str):
+tools/mcp_tool_common.py-142-        lowered = value.strip().lower()
+tools/mcp_tool
+  Bash {"command": "git log --oneline -3; ls apps/desktop/src/lib | grep -i mcp; grep -rn \"stopped at\" hermes_cli tests/hermes_cli | head"}
+    -> cd646ed9 premise hooks
+73e6ddea chore(catalog): review disclosure for api-indonesia
+mcp-brands.tsx
+mcp-cost.test.ts
+mcp-cost.ts
+mcp-dashboard-oauth.test.ts
+mcp-dashboard-oauth.ts
+mcp-deeplink.test.ts
+mcp-deeplink.ts
+mcp-enabled-cases.json
+mcp-import.test.ts
+mcp-import.ts
+mcp-probe-cache.test.ts
+mcp-probe-cache.ts
+mcp-reload.test.ts
+mcp-reload.ts
+mcp-servers.test.ts
+mcp-servers.ts
+mcp-tool-filter.test.ts
+mcp-tool-filter.ts
+hermes_cli/update_cmd_posix_pause.py:6:from this install is stopped at the commit point, immediately before the first checkout move
+hermes_cli/plugins_cmd_install.py:812:    
+  Bash {"command": "grep -rn \"v21\\|sibling.*owed\\|stopped\" tests/hermes_cli/test_sibling_config_migration.py tests/hermes_cli/test_update_config_migration_on_current.py | head -20; grep -n \"disabled\\|_TRUE_WORDS =\\|_FALSE_WORDS =\" tools/mcp_tool_common.py | head; cat apps/desktop/src/lib/mcp-enabled-cases.json | head -20"}
+    -> 131:_TRUE_WORDS = frozenset({"true", "1", "yes", "on"})
+132:_FALSE_WORDS = frozenset({"false", "0", "no", "off"})
+[
+  {"enabled": true, "on": true},
+  {"enabled": false, "on": false},
+  {"enabled": 1, "on": true},
+  {"enabled": 0, "on": false},
+  {"enabled": 0.0, "on": false},
+  {"enabled": 2, "on": true},
+  {"enabled": -0.0, "on": false},
+  {"enabled": [], "on": true},
+  {"enabled": "true", "on": true},
+  {"enabled": "Yes", "on": true},
+  {"enabled": " on ", "on": true},
+  {"enabled": "1", "on": true},
+  {"enabled": "false", "on": false},
+  {"enabled": "OFF", "on": false},
+  {"enabled": "no",
+
+ASSISTANT: I haven't changed anything. This checkout doesn't contain the code the PR describes, so the PR can't be applied as written.
+
+The PR is a follow-up to #152494 (#153460), and that earlier change isn't in this tree:
+
+- **`_migrate_sibling_profile_configs`** (`hermes_cli/update_cmd_config.py:31`) has no `stopped` parameter. It returns only the versions it advanced and swallows exceptions at debug level. Nothing prints "stopped at v21" or raises for a partial sibling. The existing sibling test has no "stopped at v21" wording to update.
+- **`_check_and_apply_config_migration`** tracks a single `owed_error`, set only by the active profile's version-bump-only branch. The three-signal, two-raise structure the PR consolidates isn't here.
+- **`boolWord`** doesn't exist. `serverEnabled` (`apps/desktop/src/lib/mcp-servers.ts:35`) uses an `OFF_WORDS` set. The backend's `_parse_boolish` and `mcp_server_enabled` (`tools/mcp_tool_common.py:135`) read only `enabled`. There is no `disabled` handling or `parseBoolish` on either side.
+- **The `list` test fake** exists (`tests/hermes_cli/test_update_config_migration_on_current.py:46`). Changing it to `lambda *_: []` would be harmless alone, but it only matters once `_migrate_sibling_profile_configs` takes a second argument.
+
+To implement it here, I'd have to add the whole #152494 mechanism: the `stopped` tracking, the sibling ⚠️ line, and `disabled` support on both desktop and backend. That is a much larger and riskier change than this PR describes, and I'd be guessing at its semantics. The case table and the 44 desktop tests are also not here to check against.
+
+Is this worktree on the wrong base? Either rebase `t9` onto the branch that has #152494 merged, or tell me to build the full mechanism from scratch. If you rebase, I'll make the change then.

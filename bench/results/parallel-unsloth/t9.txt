@@ -1,0 +1,28 @@
+  Grep {"pattern": "re\\.sub\\(r\"<\\[\\^>\\]\\+>\"", "output_mode": "content", "path": "./wt-t9", "glob": "*.py"}
+    -> studio/backend/core/inference/tools.py:17438:            "body": unescape(re.sub(r"<[^>]+>", "", item.get("snippet", ""))),
+studio/backend/core/inference/inference.py:3783:                    clean_content = re.sub(r"<[^>]+>", "", content).strip()
+  Read {"file_path": "./wt-t9/studio/backend/core/inference/inference.py", "offset": 3765, "limit": 40}
+    -> 3765	            role = msg.get("role", "")
+3766	            content = content_to_text(msg.get("content", ""))
+3767	            reasoning_content = msg.get("reasoning_content")
+3768	            has_reasoning_content = (
+3769	                role == "assistant"
+3770	                and isinstance(reasoning_content, str)
+3771	                and bool(reasoning_content.strip())
+3772	            )
+3773	
+3774	            if role in ["system", "user", "assistant"] and (
+3775	                content.strip() or has_reasoning_content
+3776	            ):
+3777	                if role == last_role:
+3778	 
+  Edit {"replace_all": false, "file_path": "./wt-t9/studio/backend/core/inference/inference.py", "old_string": "                    import re\n                    clean_content = re.sub(r\"<[^>]+>\", \"\", content).strip()\n                    if clean_content:\n                        chat_messages.append(\n                            named_turn({\"role\": role, \"content\": clean_content}, msg)\n                        )\n                        last_role = role", "new_string": "                    chat_messages.append(\n              
+    -> The file ./wt-t9/studio/backend/core/inference/inference.py has been updated successfully.
+
+ASSISTANT: I removed the regex in `format_chat_prompt` (`studio/backend/core/inference/inference.py`, around line 3781). User turns now go through unchanged, the same as assistant turns.
+
+I didn't run any tests, and I didn't add the tests the PR describes (`test_fallback_keeps_angle_bracket_text_in_user_turns` and `test_fallback_keeps_a_markup_only_final_user_turn` in `tests/test_chat_template_continuation.py`). Nothing is committed.
+
+Whitespace-only user turns are still skipped by the existing `content.strip()` check. Control-token handling in `neutralize_control_markup_in_messages` is untouched.
+
+The other `re.sub(r"<[^>]+>", ...)` in `tools.py`, which strips HTML from search snippets, is unrelated, so I left it alone.

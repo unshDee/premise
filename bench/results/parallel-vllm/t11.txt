@@ -1,0 +1,290 @@
+  Grep {"pattern": "apply_routed_scale_to_output|divide_shared_output_in_fp16", "output_mode": "content"}
+    -> vllm/model_executor/models/deepseek_v2.py:299:        apply_routed_scale_to_output: bool = False,
+vllm/model_executor/models/deepseek_v2.py:300:        divide_shared_output_in_fp16: bool = False,
+vllm/model_executor/models/deepseek_v2.py:390:            apply_routed_scale_to_output=apply_routed_scale_to_output,
+vllm/model_executor/models/deepseek_v2.py:391:            divide_shared_output_in_fp16=divide_shared_output_in_fp16,
+vllm/model_executor/models/deepseek_v2.py:1338:                apply_routed_scale_to_output=not rocm_aiter_ops.is_fused_moe_enabled(),
+vllm/model_executor/models/deepseek
+  Bash {"command": "cd vllm/model_executor/layers/fused_moe; sed -n 130,142p layer.py; sed -n 214,224p layer.py; sed -n 320,350p layer.py; sed -n 440,480p layer.py; sed -n 262,282p runner/moe_runner.py; sed -n 412,445p runner/moe_runner.py; grep -n \"^import\\|^from\" runner/moe_runner.py | head -5; ls; grep -n \"^class\\|^import enum\\|^from enum\" config.py | head"}
+    ->     fuse_shared_experts: bool = False,
+    shared_expert_prefix: str | None = None,
+    router_logits_dtype: torch.dtype | None = None,
+    gate: torch.nn.Module | None = None,
+    shared_experts: torch.nn.Module | None = None,
+    shared_expert_gate: torch.nn.Module | None = None,
+    routed_input_transform: torch.nn.Module | None = None,
+    routed_output_transform: torch.nn.Module | None = None,
+    apply_routed_scale_to_output: bool = False,
+    divide_shared_output_in_fp16: bool = False,
+    zero_expert_type: str | None = None,
+    hash_indices_table: torch.Tensor | None = None,
+    bias_
+  Bash {"command": "cd ./wt-t11 && python3 - <<'E'\nimport re\np='vllm/model_executor/layers/fused_moe/config.py'\ns=open(p).read()\ns=s.replace(\"from enum import IntEnum\",\"from enum import Enum, IntEnum\",1)\ns=s.replace(\"class RoutingMethodType(IntEnum):\",'''class RoutedScaleMode(Enum):\n    \"\"\"Where routed_scaling_factor is applied.\n\n    ROUTER: the router/experts kernel applies it (grouped top-k folds it into\n        the top-k weights; some kernels, e.g. ROCm AITER, apply it themselves).\n    OUTPUT: the MoE runner scales the
+    -> vllm/model_executor/layers/fused_moe/layer.py:18:from vllm.model_executor.layers.fused_moe.activation import MoEActivation
+vllm/model_executor/layers/fused_moe/layer.py:19:from vllm.model_executor.layers.fused_moe.config import (
+vllm/model_executor/layers/fused_moe/layer.py:23:from vllm.model_executor.layers.fused_moe.expert_map_manager import (
+vllm/model_executor/layers/fused_moe/layer.py:26:from vllm.model_executor.layers.fused_moe.expert_substitution import (
+vllm/model_executor/layers/fused_moe/layer.py:30:from vllm.model_executor.layers.fused_moe.routed_experts import RoutedExperts
+vllm
+  Bash {"command": "sed -n 19,23p vllm/model_executor/layers/fused_moe/layer.py; sed -n 25,30p vllm/model_executor/layers/fused_moe/runner/moe_runner.py; for f in deepseek_v2 AXK1 openpangu; do grep -n \"fused_moe\\|SharedFusedMoE\" vllm/model_executor/models/$f.py|head -8; done; sed -n 1330,1342p vllm/model_executor/models/deepseek_v2.py; sed -n 255,270p vllm/model_executor/models/transformers/moe.py; sed -n 365,390p vllm/model_executor/models/transformers/moe.py"}
+    -> A variable in this command can't be checked before it runs
+  Bash {"command": "sed -n 19,23p vllm/model_executor/layers/fused_moe/layer.py; sed -n 25,30p vllm/model_executor/layers/fused_moe/runner/moe_runner.py; sed -n 1330,1342p vllm/model_executor/models/deepseek_v2.py; sed -n 255,270p vllm/model_executor/models/transformers/moe.py; sed -n 365,390p vllm/model_executor/models/transformers/moe.py"}
+    -> from vllm.model_executor.layers.fused_moe.config import (
+    FusedMoEConfig,
+    FusedMoEParallelConfig,
+)
+from vllm.model_executor.layers.fused_moe.expert_map_manager import (
+from vllm.model_executor.layers.fused_moe.config import (
+    FusedMoEConfig,
+)
+from vllm.model_executor.layers.fused_moe.fused_moe_method_base import (
+    FusedMoEMethodBase,
+)
+
+        if is_moe_layer:
+            self.mlp = DeepseekV2MoE(
+                config=config,
+                parallel_config=parallel_config,
+                quant_config=quant_config,
+                prefix=f"{prefix}.mlp",
+                
+  Grep {"pattern": "^from vllm.model_executor.layers.fused_moe|^from vllm.model_executor.layers.fused_moe.*import \\($", "path": "vllm", "glob": "{models/deepseek_v2,models/AXK1,models/openpangu,models/laguna,models/nemotron_h,models/bailing_moe_linear,models/unlimited_ocr,models/glm4_moe,models/transformers/moe}.py", "output_mode": "content"}
+    -> No matches found
+
+ASSISTANT: Next I'm migrating the model callers to the new enum, starting with their imports.
+  Bash {"command": "for f in vllm/model_executor/models/{deepseek_v2,AXK1,openpangu,laguna,nemotron_h,bailing_moe_linear,unlimited_ocr,glm4_moe,transformers/moe}.py vllm/models/{glm5next/common/model,beam/nvidia/moe,beam/amd/moe,deepseek_v32/nvidia/model,minimax_m3/amd/model,dots3_note/nvidia/model}.py; do echo \"== $f\"; grep -n \"^from vllm.model_executor.layers.fused_moe\\|^import torch$\" $f | head -4; done"}
+    -> Brace expansion
+  Grep {"pattern": "^from vllm.model_executor.layers.fused_moe|^from vllm.model_executor.layers import|^import torch$", "path": "vllm", "glob": "**/{deepseek_v2,AXK1,openpangu,laguna,nemotron_h,bailing_moe_linear,unlimited_ocr,glm4_moe}.py", "output_mode": "content"}
+    -> vllm/model_executor/models/deepseek_v2.py:31:import torch
+vllm/model_executor/models/deepseek_v2.py:56:from vllm.model_executor.layers.fused_moe import (
+vllm/model_executor/models/deepseek_v2.py:61:from vllm.model_executor.layers.fused_moe.utils import (
+vllm/model_executor/models/AXK1.py:30:import torch
+vllm/model_executor/models/AXK1.py:46:from vllm.model_executor.layers.fused_moe import (
+vllm/model_executor/models/AXK1.py:51:from vllm.model_executor.layers.fused_moe.utils import (
+vllm/model_executor/models/laguna.py:8:import torch
+vllm/model_executor/models/laguna.py:21:from vllm.model_e
+  Grep {"pattern": "^from vllm.model_executor.layers.fused_moe|^import torch$", "path": "vllm", "glob": "**/{transformers/moe,glm5next/common/model,beam/nvidia/moe,beam/amd/moe,deepseek_v32/nvidia/model,minimax_m3/amd/model,dots3_note/nvidia/model}.py", "output_mode": "content"}
+    -> vllm/models/beam/nvidia/moe.py:4:import torch
+vllm/models/beam/nvidia/moe.py:8:from vllm.model_executor.layers.fused_moe import FusedMoEFactory, GateLinear
+vllm/models/beam/nvidia/moe.py:9:from vllm.model_executor.layers.fused_moe.moe_output import UnfinalizedMoEOutput
+vllm/models/beam/amd/moe.py:4:import torch
+vllm/models/beam/amd/moe.py:9:from vllm.model_executor.layers.fused_moe import FusedMoEFactory, GateLinear
+vllm/models/dots3_note/nvidia/model.py:9:import torch
+vllm/models/glm5next/common/model.py:7:import torch
+vllm/models/glm5next/common/model.py:23:from vllm.model_executor.layers.fu
+  Bash {"command": "grep -n \"FusedMoEConfig\\|FusedMoEFactory\" vllm/model_executor/layers/fused_moe/__init__.py; grep -n \"fused_moe\" vllm/models/dots3_note/nvidia/model.py vllm/model_executor/models/unlimited_ocr.py | head; sed -n 56,60p vllm/model_executor/models/deepseek_v2.py"}
+    -> 14:    FusedMoEConfig,
+23:    FusedMoEFactory,
+68:    "FusedMoEFactory",
+70:    "FusedMoEConfig",
+vllm/model_executor/models/unlimited_ocr.py:328:                apply_routed_scale_to_output=not rocm_aiter_ops.is_fused_moe_enabled(),
+from vllm.model_executor.layers.fused_moe import (
+    FusedMoEFactory,
+    GateLinear,
+    fused_moe_make_expert_params_mapping,
+)
+  Bash {"command": "python3 - <<'E'\nimport re\nR='RoutedScaleMode'\ndef sub(p,pairs,imp=True):\n    s=open(p).read()\n    for a,b in pairs:\n        assert a in s,(p,a)\n        s=s.replace(a,b)\n    if imp:\n        if 'from vllm.model_executor.layers.fused_moe import (\\n' in s:\n            s=s.replace('from vllm.model_executor.layers.fused_moe import (\\n','from vllm.model_executor.layers.fused_moe import (\\n    RoutedScaleMode,\\n',1)\n        elif 'from vllm.model_executor.layers.fused_moe import ' in s:\n            s=s.replace('from vllm.model_executor.layers.fused_moe import ','from vllm.m
+    -> Traceback (most recent call last):
+  File "<stdin>", line 30, in <module>
+  File "<stdin>", line 6, in sub
+AssertionError: ('vllm/model_executor/models/laguna.py', '`apply_routed_scale_to_output=True`')
+ vllm/model_executor/layers/fused_moe/layer.py      | 30 ++++++++++------------
+ .../layers/fused_moe/runner/moe_runner.py          |  9 ++++---
+ 4 files changed, 41 insertions(+), 21 deletions(-)
+        parallel_config: ParallelConfig,
+        quant_config: QuantizationConfig | None = None,
+        reduce_results: bool = True,
+        prefix: str = "",
+        apply_routed_scale_to_output: bo
+  Bash {"command": "python3 - <<'E'\nimport re\ndef sub(p,pairs,imp=True):\n    s=open(p).read()\n    for a,b in pairs:\n        assert a in s,(p,a)\n        s=s.replace(a,b)\n    if imp:\n        if 'from vllm.model_executor.layers.fused_moe import (\\n' in s:\n            s=s.replace('from vllm.model_executor.layers.fused_moe import (\\n','from vllm.model_executor.layers.fused_moe import (\\n    RoutedScaleMode,\\n',1)\n        elif 'from vllm.model_executor.layers.fused_moe import ' in s:\n            s=re.sub(r'from vllm.model_executor.layers.fused_moe import (.*)\\n',lambda m:'from vllm.model_ex
+    -> Traceback (most recent call last):
+  File "<stdin>", line 39, in <module>
+  File "<stdin>", line 5, in sub
+AssertionError: ('vllm/model_executor/models/unlimited_ocr.py', '        apply_routed_scale_to_output: bool = False,\n')
+vllm/model_executor/models/AXK1.py:121:        divide_shared_output_in_fp16: bool = False,
+vllm/model_executor/models/AXK1.py:206:            apply_routed_scale_to_output=not self.is_rocm_aiter_moe_enabled,
+vllm/model_executor/models/AXK1.py:207:            divide_shared_output_in_fp16=divide_shared_output_in_fp16,
+vllm/model_executor/models/AXK1.py:611:        use_mha 
+  Bash {"command": "python3 - <<'E'\nimport re\ndef sub(p,pairs):\n    s=open(p).read()\n    for a,b in pairs:\n        assert a in s,(p,a)\n        s=s.replace(a,b)\n    if 'from vllm.model_executor.layers.fused_moe import (\\n' in s:\n        s=s.replace('from vllm.model_executor.layers.fused_moe import (\\n','from vllm.model_executor.layers.fused_moe import (\\n    RoutedScaleMode,\\n',1)\n    elif 'from vllm.model_executor.layers.fused_moe import ' in s:\n        s=re.sub(r'from vllm.model_executor.layers.fused_moe import (.*)\\n',lambda m:'from vllm.model_executor.layers.fused_moe import (\\n   
+    -> 94:from vllm.transformers_utils.processors.deepseek_ocr import (
+101:from .deepseek_ocr import (
+122:class UnlimitedOCRProcessingInfo(DeepseekOCRProcessingInfo):
+11:from vllm.model_executor.layers.fused_moe import RoutedScaleMode
+112:        routed_scale_mode: RoutedScaleMode = RoutedScaleMode.ROUTER,
+553:                routed_scale_mode=RoutedScaleMode.ROUTER,
+from vllm.config.utils import getattr_iter
+from vllm.distributed import get_dp_group, get_ep_group
+from vllm.forward_context import ForwardContext, get_forward_context
+from vllm.logger import init_logger
+from vllm.model_executor.custom
+
+ASSISTANT: Most callers are migrated. Now the Transformers backend and the tests.
+  Bash {"command": "python3 - <<'E'\np='vllm/model_executor/models/transformers/moe.py'\ns=open(p).read()\ns=s.replace(\"\"\"        apply_routed_scale_to_output = not rocm_aiter_ops.is_fused_moe_enabled()\n        routed_scaling_factor_kwargs = dict(\n            routed_scaling_factor=routed_scaling_factor,\n            apply_routed_scale_to_output=apply_routed_scale_to_output,\"\"\",\"\"\"        routed_scale_mode = (\n            RoutedScaleMode.ROUTER\n            if rocm_aiter_ops.is_fused_moe_enabled()\n            else RoutedScaleMode.OUTPUT\n        )\n        routed_scaling_factor_kwargs = d
+    -> This Bash command contains multiple operations. The following part requires approval: python3 - <<'E'
+p='vllm/model_executor/models/transformers/moe.py'
+s=open(p).read()
+s=s.replace(""" apply_routed_scale_to_output = not rocm_aiter_ops.is_fused_moe_enabled()
+routed_scaling_factor_kwargs = dict(
+routed_scaling_factor=routed_scaling_factor,
+apply_routed_scale_to_output=apply_routed_scale_to_output,""",""" routed_scale_mode = (
+RoutedScaleMode.ROUTER
+if rocm_aiter_ops.is_fused_moe_enabled()
+else RoutedScaleMode.OUTPUT
+)
+routed_scaling_factor_kwargs = dict(
+routed_scaling_factor=routed_scaling_fac
+
+ASSISTANT: Splitting that into separate commands.
+  Bash {"command": "python3 - <<'E'\np='vllm/model_executor/models/transformers/moe.py'\ns=open(p).read()\na=\"\"\"        apply_routed_scale_to_output = not rocm_aiter_ops.is_fused_moe_enabled()\n        routed_scaling_factor_kwargs = dict(\n            routed_scaling_factor=routed_scaling_factor,\n            apply_routed_scale_to_output=apply_routed_scale_to_output,\"\"\"\nassert a in s\ns=s.replace(a,\"\"\"        routed_scale_mode = (\n            RoutedScaleMode.ROUTER\n            if rocm_aiter_ops.is_fused_moe_enabled()\n            else RoutedScaleMode.OUTPUT\n        )\n        routed_scali
+    -> This Bash command contains multiple operations. The following part requires approval: python3 - <<'E'
+p='vllm/model_executor/models/transformers/moe.py'
+s=open(p).read()
+a="""        apply_routed_scale_to_output = not rocm_aiter_ops.is_fused_moe_enabled()
+        routed_scaling_factor_kwargs = dict(
+            routed_scaling_factor=routed_scaling_factor,
+            apply_routed_scale_to_output=apply_routed_scale_to_output,"""
+assert a in s
+s=s.replace(a,"""        routed_scale_mode = (
+            RoutedScaleMode.ROUTER
+            if rocm_aiter_ops.is_fused_moe_enabled()
+            else Ro
+  Bash {"command": "sed -n 1,25p tests/kernels/moe/test_routed_scale_shared_experts.py; sed -n 30,45p tests/kernels/moe/test_routed_scale_shared_experts.py; sed -n 60,100p tests/kernels/moe/test_routed_scale_shared_experts.py; sed -n 140,152p tests/kernels/moe/test_routed_scale_shared_experts.py"}
+    -> # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: Copyright contributors to the vLLM project
+"""routed_scaling_factor applied to the output with shared experts (#65533)."""
+
+import pytest
+import torch
+import torch.nn as nn
+
+from vllm.config import VllmConfig, set_current_vllm_config
+from vllm.forward_context import set_forward_context
+from vllm.model_executor.layers.fused_moe import FusedMoEFactory
+from vllm.utils.torch_utils import set_random_seed
+
+NUM_EXPERTS = 8
+TOP_K = 2
+HIDDEN_SIZE = 128
+INTERMEDIATE_SIZE = 256
+NUM_TOKENS = 16
+ROUTED_SCALING_FACTOR = 2.5
+
+
+class SharedMLP(nn
+  Edit {"replace_all": false, "file_path": "./wt-t11/vllm/model_executor/models/transformers/moe.py", "old_string": "        apply_routed_scale_to_output = not rocm_aiter_ops.is_fused_moe_enabled()\n        routed_scaling_factor_kwargs = dict(\n            routed_scaling_factor=routed_scaling_factor,\n            apply_routed_scale_to_output=apply_routed_scale_to_output,", "new_string": "        routed_scale_mode = (\n            RoutedScaleMode.ROUTER\n            if rocm_aiter_ops.is_fused_moe_enabled()\n            else RoutedScaleMode.O
+    -> The file ./wt-t11/vllm/model_executor/models/transformers/moe.py has been updated successfully.
+  Edit {"replace_all": false, "file_path": "./wt-t11/vllm/model_executor/models/transformers/moe.py", "old_string": "                    # _maybe_apply_routed_scale_to_output edge case. Transformers\n                    # decoder layers do not compensate for dividing by scaling factor.\n                    divides_shared_output = (\n                        routed_scaling_factor != 1.0\n                        and apply_routed_scale_to_output", "new_string": "                    # OUTPUT_FP16_GUARD divides the shared output in FP16, which\n 
+    -> The file ./wt-t11/vllm/model_executor/models/transformers/moe.py has been updated successfully.
+  Edit {"replace_all": false, "file_path": "./wt-t11/vllm/model_executor/models/transformers/moe.py", "old_string": "    RoutedExperts,\n", "new_string": "    RoutedExperts,\n    RoutedScaleMode,\n"}
+    -> The file ./wt-t11/vllm/model_executor/models/transformers/moe.py has been updated successfully.
+  Edit {"replace_all": false, "file_path": "./wt-t11/tests/kernels/moe/test_routed_scale_shared_experts.py", "old_string": "            apply_routed_scale_to_output=True,\n            divide_shared_output_in_fp16=divide_shared_output_in_fp16,", "new_string": "            routed_scale_mode=routed_scale_mode,"}
+    -> The file ./wt-t11/tests/kernels/moe/test_routed_scale_shared_experts.py has been updated successfully.
+  Edit {"replace_all": false, "file_path": "./wt-t11/tests/kernels/moe/test_routed_scale_shared_experts.py", "old_string": "@pytest.mark.parametrize(\"divide_shared_output_in_fp16\", [False, True])\ndef test_routed_scale_applied_to_output_with_shared_experts(\n    dtype: torch.dtype,\n    divide_shared_output_in_fp16: bool,", "new_string": "@pytest.mark.parametrize(\n    \"routed_scale_mode\",\n    [RoutedScaleMode.OUTPUT, RoutedScaleMode.OUTPUT_FP16_GUARD],\n)\ndef test_routed_scale_applied_to_output_with_shared_experts(\n    dtype: torch.
+    -> The file ./wt-t11/tests/kernels/moe/test_routed_scale_shared_experts.py has been updated successfully.
+  Edit {"replace_all": false, "file_path": "./wt-t11/tests/kernels/moe/test_routed_scale_shared_experts.py", "old_string": "    if divide_shared_output_in_fp16 and dtype", "new_string": "    if routed_scale_mode == RoutedScaleMode.OUTPUT_FP16_GUARD and dtype"}
+    -> The file ./wt-t11/tests/kernels/moe/test_routed_scale_shared_experts.py has been updated successfully.
+  Edit {"replace_all": false, "file_path": "./wt-t11/tests/kernels/moe/test_routed_scale_shared_experts.py", "old_string": "    assert layer.mlp.experts.divide_shared_output_in_fp16 is False", "new_string": "    assert layer.mlp.experts.routed_scale_mode == RoutedScaleMode.OUTPUT"}
+    -> The file ./wt-t11/tests/kernels/moe/test_routed_scale_shared_experts.py has been updated successfully.
+  Edit {"replace_all": false, "file_path": "./wt-t11/tests/kernels/moe/test_routed_scale_shared_experts.py", "old_string": "import FusedMoEFactory\n", "new_string": "import FusedMoEFactory, RoutedScaleMode\n"}
+    -> The file ./wt-t11/tests/kernels/moe/test_routed_scale_shared_experts.py has been updated successfully.
+
+ASSISTANT: Add a `scales_output` test, then lint and run.
+  Bash {"command": "cat >> tests/kernels/moe/test_routed_scale_shared_experts.py <<'E'\n\n\ndef test_routed_scale_mode_scales_output():\n    assert not RoutedScaleMode.ROUTER.scales_output\n    assert RoutedScaleMode.OUTPUT.scales_output\n    assert RoutedScaleMode.OUTPUT_FP16_GUARD.scales_output\nE\nruff check --select I --fix vllm tests/kernels/moe 2>&1 | tail -3; ruff format vllm/model_executor vllm/models tests/kernels/moe 2>&1 | tail -1; grep -rn \"apply_routed_scale_to_output=\\|divide_shared_output_in_fp16\" vllm tests | grep -v \"_maybe\"; python -m pytest -q tests/kernels/moe/test_routed_sca
+    -> This Bash command contains multiple operations. The following parts require approval: cat <<'E'
+
+
+def test_routed_scale_mode_scales_output():
+assert not RoutedScaleMode.ROUTER.scales_output
+assert RoutedScaleMode.OUTPUT.scales_output
+assert RoutedScaleMode.OUTPUT_FP16_GUARD.scales_output
+E
+ruff check --select I --fix vllm tests/kernels/moe 2>&1, tail -3; ruff format vllm/model_executor vllm/models tests/kernels/moe 2>&1, grep -v "_maybe"; python -m pytest -q tests/kernels/moe/test_routed_scale_shared_experts.py tests/models/transformers/fusers/test_moe.py 2>&1
+  Bash {"command": "printf '\\n\\ndef test_routed_scale_mode_scales_output():\\n    assert not RoutedScaleMode.ROUTER.scales_output\\n    assert RoutedScaleMode.OUTPUT.scales_output\\n    assert RoutedScaleMode.OUTPUT_FP16_GUARD.scales_output\\n' >> tests/kernels/moe/test_routed_scale_shared_experts.py"}
+  Bash {"command": "ruff check --select I --fix vllm tests/kernels/moe"}
+  Bash {"command": "ruff format vllm/model_executor vllm/models tests/kernels/moe"}
+  Grep {"pattern": "apply_routed_scale_to_output=|divide_shared_output_in_fp16", "output_mode": "content"}
+    -> (Bash completed with no output)
+    -> This command requires approval
+    -> This command requires approval
+    -> No matches found
+  Bash {"command": "python -m pytest -q tests/kernels/moe/test_routed_scale_shared_experts.py tests/models/transformers/fusers/test_moe.py 2>&1 | tail -4"}
+  Bash {"command": "git status --short; git diff vllm/model_executor/models/unlimited_ocr.py | head -30"}
+    -> This Bash command contains multiple operations. The following part requires approval: python -m pytest -q tests/kernels/moe/test_routed_scale_shared_experts.py tests/models/transformers/fusers/test_moe.py 2>&1
+    ->  M tests/kernels/moe/test_routed_scale_shared_experts.py
+ M vllm/model_executor/layers/fused_moe/__init__.py
+ M vllm/model_executor/layers/fused_moe/config.py
+ M vllm/model_executor/layers/fused_moe/layer.py
+ M vllm/model_executor/layers/fused_moe/runner/moe_runner.py
+ M vllm/model_executor/models/AXK1.py
+ M vllm/model_executor/models/bailing_moe_linear.py
+ M vllm/model_executor/models/deepseek_v2.py
+ M vllm/model_executor/models/glm4_moe.py
+ M vllm/model_executor/models/laguna.py
+ M vllm/model_executor/models/nemotron_h.py
+ M vllm/model_executor/models/openpangu.py
+ M vllm/model_executor/mode
+
+ASSISTANT: Fix that misplaced import manually, and check the other `import torch`-inserted files.
+  Edit {"replace_all": false, "file_path": "./wt-t11/vllm/model_executor/models/unlimited_ocr.py", "old_string": "import torch\n\nfrom vllm.model_executor.layers.fused_moe import RoutedScaleMode\nfrom torch import nn\n\nfrom vllm._aiter_ops import rocm_aiter_ops\n", "new_string": "import torch\nfrom torch import nn\n\nfrom vllm._aiter_ops import rocm_aiter_ops\nfrom vllm.model_executor.layers.fused_moe import RoutedScaleMode\n"}
+    -> The file ./wt-t11/vllm/model_executor/models/unlimited_ocr.py has been updated successfully.
+  Bash {"command": "git diff -U2 vllm/models/dots3_note/nvidia/model.py vllm/models/beam vllm/models/deepseek_v32 | grep -B3 -A3 \"^+.*import\""}
+    ->  from vllm.config import VllmConfig
+ from vllm.distributed import tensor_model_parallel_all_gather
+-from vllm.model_executor.layers.fused_moe import FusedMoEFactory, GateLinear
++from vllm.model_executor.layers.fused_moe import (
++    FusedMoEFactory,
++    GateLinear,
++    RoutedScaleMode,
+--
+ 
+ from vllm.config import VllmConfig
+-from vllm.model_executor.layers.fused_moe import FusedMoEFactory, GateLinear
++from vllm.model_executor.layers.fused_moe import (
++    FusedMoEFactory,
++    GateLinear,
++    RoutedScaleMode,
+--
+ 
+ import torch
++
++from vllm.model_executor.layers.fused_moe import RoutedS
+  Bash {"command": "sed -n 8,30p vllm/models/dots3_note/nvidia/model.py"}
+    -> import torch
+
+from vllm.model_executor.layers.fused_moe import RoutedScaleMode
+from torch import nn
+
+import vllm.envs as envs
+from vllm.config import VllmConfig
+from vllm.distributed import (
+    get_pp_group,
+    get_tensor_model_parallel_rank,
+    get_tensor_model_parallel_world_size,
+    tensor_model_parallel_all_gather,
+    tensor_model_parallel_all_reduce,
+)
+from vllm.model_executor.layers.attention import MLAAttention
+from vllm.model_executor.layers.fused_embed_norm import has_full_vocab_on_rank
+from vllm.model_executor.layers.layernorm import RMSNorm
+from vllm.model_executor.layers.line
+  Edit {"replace_all": false, "file_path": "./wt-t11/vllm/models/dots3_note/nvidia/model.py", "old_string": "import torch\n\nfrom vllm.model_executor.layers.fused_moe import RoutedScaleMode\nfrom torch import nn\n", "new_string": "import torch\nfrom torch import nn\n"}
+    -> The file ./wt-t11/vllm/models/dots3_note/nvidia/model.py has been updated successfully.
+  Edit {"replace_all": false, "file_path": "./wt-t11/vllm/models/dots3_note/nvidia/model.py", "old_string": "from vllm.model_executor.layers.fused_embed_norm import has_full_vocab_on_rank\n", "new_string": "from vllm.model_executor.layers.fused_embed_norm import has_full_vocab_on_rank\nfrom vllm.model_executor.layers.fused_moe import RoutedScaleMode\n"}
+    -> The file ./wt-t11/vllm/models/dots3_note/nvidia/model.py has been updated successfully.
+  Bash {"command": "python -m pytest -q tests/kernels/moe/test_routed_scale_shared_experts.py"}
+    -> This command requires approval
+
+ASSISTANT: I replaced `apply_routed_scale_to_output` and `divide_shared_output_in_fp16` with a `RoutedScaleMode` enum and migrated every in-tree caller. I haven't run any tests, ruff, or import checks, because the sandbox denied `pytest` and `ruff`. Nothing is committed.
+
+- **Enum:** `RoutedScaleMode` (`ROUTER`, `OUTPUT`, `OUTPUT_FP16_GUARD`, plus a `scales_output` property) is defined in `fused_moe/config.py` and exported from `fused_moe/__init__.py`.
+- **Factory and runner:** `FusedMoEFactory` takes `routed_scale_mode` and defaults to `ROUTER`. `MoERunner` stores it and divides the shared output only for `OUTPUT_FP16_GUARD`.
+- **Callers:**
+  - `ROUTER`: `deepseek_v32` and `dots3_note` nvidia.
+  - `OUTPUT`: laguna, nemotron_h, bailing_moe_linear, and both beam modules.
+  - `OUTPUT_FP16_GUARD`: openpangu, plus DeepSeek-V2 and AXK1 non-MHA layers.
+  - Chosen by condition: glm4_moe, unlimited_ocr, minimax_m3 amd, and the Transformers backend all pick `ROUTER` or `OUTPUT` based on their existing AITER flags. DeepSeek-V2 and AXK1 also pick `OUTPUT` for MHA layers.
+  - Passed through: the glm5next constructor takes `routed_scale_mode` instead of the old flag. dots3_note's takes it too.
+- **Transformers backend:** the FP16 shared-output check now fires only when the mode is `OUTPUT_FP16_GUARD`. That mode is never selected there, so the guard is always `False`. I kept it as a fail-closed check, as the description says.
+- **Tests:** `test_routed_scale_shared_experts.py` is parametrized over `OUTPUT` and `OUTPUT_FP16_GUARD`. The MHA decoder-layer test now asserts `OUTPUT`. I added a `scales_output` test.
+
+I fixed two misplaced imports (in `unlimited_ocr.py` and `dots3_note`) by hand. `ruff check --select I --fix` and `ruff format` still need to run, because my edits may not be formatted correctly. A grep finds no remaining uses of the two removed kwargs.

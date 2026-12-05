@@ -1,0 +1,73 @@
+  Grep {"pattern": "def _scheduler_bases|def _pipeline_base|def assert_pipeline_class_available|torch_warmup", "path": "./wt-t1", "glob": "studio/backend/**/*.py", "output_mode": "content", "head_limit": 40}
+    -> studio/backend/main.py:504:from utils.torch_warmup import (
+studio/backend/utils/hf_xet_fallback.py:56:        from utils.torch_warmup import gate_torch_stack_import
+studio/backend/utils/hf_xet_fallback.py:64:        from utils.torch_warmup import hold_media_import_window
+studio/backend/core/inference/diffusion_fp16_guard.py:72:            from utils.torch_warmup import close_dynamo_import_window
+studio/backend/utils/hardware/hardware.py:213:            from utils.torch_warmup import purge_partial_import
+studio/backend/utils/stall_watchdog.py:39:    from utils.torch_warmup import DISABLE_ENV_V
+  Read {"file_path": "./wt-t1/studio/backend/core/inference/diffusion_families.py", "offset": 3018, "limit": 30}
+    -> 3018	
+3019	
+3020	def assert_pipeline_class_available(
+3021	    pipeline_class: str,
+3022	    family_name: str,
+3023	    *,
+3024	    strict: bool = False,
+3025	) -> None:
+3026	    """Raises ValueError before any download if diffusers lacks the class (400 on routes); strict=True also refuses an unimportable diffusers."""
+3027	    try:
+3028	        from loggers import get_logger
+3029	        from utils.torch_warmup import close_dynamo_import_window
+3030	        close_dynamo_import_window(get_logger(__name__))
+3031	    except Exception:  # noqa: BLE001, S110 - optimisation only, and this module ha
+  Read {"file_path": "./wt-t1/studio/backend/core/inference/diffusion_minimax_h3_image.py", "offset": 680, "limit": 25}
+    -> 680	    return plan
+681	
+682	
+683	def _scheduler_bases() -> tuple:
+684	    try:
+685	        from diffusers.configuration_utils import ConfigMixin, register_to_config
+686	        from diffusers.schedulers.scheduling_utils import SchedulerMixin
+687	        return SchedulerMixin, ConfigMixin, register_to_config
+688	    except Exception:  # noqa: BLE001 - diffusers missing: distinct empty bases (object twice is a TypeError)
+689	
+690	        class _NoSchedulerMixin:
+691	            pass
+692	
+693	        class _NoConfigMixin:
+694	            pass
+695	
+696	        return _NoSchedulerMixin, _NoConfigM
+  Read {"file_path": "./wt-t1/studio/backend/core/inference/diffusion_minimax_h3_image.py", "offset": 1036, "limit": 20}
+    -> 1036	    return wrapper
+1037	
+1038	
+1039	def _pipeline_base() -> Any:
+1040	    try:
+1041	        from diffusers import DiffusionPipeline
+1042	    except (
+1043	        ImportError
+1044	    ):  # diffusers missing: the module still imports (planner, family tables); loading raises
+1045	        return object
+1046	    return DiffusionPipeline
+1047	
+1048	
+1049	def _image_output(images: list) -> Any:
+1050	    from diffusers.pipelines.pipeline_utils import ImagePipelineOutput
+1051	    return ImagePipelineOutput(images = images)
+1052	
+1053	
+1054	class MiniMaxH3ImagePipeline(_pipeline_base()):
+1055	   
+
+ASSISTANT: I'll add a shared helper and call it in both.
+  Bash {"command": "cd ./wt-t1/studio/backend/core/inference && python3 - <<'E'\np='diffusion_minimax_h3_image.py'\ns=open(p).read()\nhelper='''def _close_import_window() -> None:\n    \"\"\"Wait out a background diffusers/peft import before this module imports diffusers (circular-import race).\"\"\"\n    try:\n        from loggers import get_logger\n        from utils.torch_warmup import close_dynamo_import_window\n        close_dynamo_import_window(get_logger(__name__))\n    except Exception:  # noqa: BLE001, S110 - optimisation only\n
+    -> This command changes directory before running a version-control command, which can pick up untrusted hooks or repository configuration from the target directory. Approve only if you trust it.
+  Bash {"command": "cd ./wt-t1/studio/backend/core/inference && python3 - <<'E'\np='diffusion_minimax_h3_image.py'\ns=open(p).read()\nhelper='''def _close_import_window() -> None:\n    \"\"\"Wait out a background diffusers/peft import before this module imports diffusers (circular-import race).\"\"\"\n    try:\n        from loggers import get_logger\n        from utils.torch_warmup import close_dynamo_import_window\n        close_dynamo_import_window(get_logger(__name__))\n    except Exception:  # noqa: BLE001, S110 - optimisation only\n
+    -> 683:def _close_import_window() -> None:
+694:    _close_import_window()
+1051:    _close_import_window()
+
+ASSISTANT: `_scheduler_bases()` and `_pipeline_base()` in `studio/backend/core/inference/diffusion_minimax_h3_image.py` now close the media import window before they import diffusers. A pick made during the background import should therefore wait for it instead of racing it. I haven't run any tests or a cold-start check, and I didn't add the new tests to `test_media_import_window.py`.
+
+Both functions call a new helper, `_close_import_window()`. It does what `assert_pipeline_class_available` does: it calls `close_dynamo_import_window` and ignores any failure. Nothing is committed.

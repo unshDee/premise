@@ -1,0 +1,104 @@
+  Grep {"pattern": "_DEFAULT_SAMPLING_PARAMS: |json\\.dumps|prompt_text|^import json|^from typing", "path": "./wt-t15/vllm/entrypoints", "glob": "{openai/completion/serving.py,openai/completion/protocol.py,openai/chat_completion/protocol.py,openai/responses/protocol.py,speech_to_text/*/protocol.py}", "output_mode": "content"}
+    -> vllm/entrypoints/openai/chat_completion/protocol.py:7:from typing import TYPE_CHECKING, Annotated, Any, ClassVar, Literal
+vllm/entrypoints/openai/chat_completion/protocol.py:159:    # ``return_prompt_text=True`` on the request).
+vllm/entrypoints/openai/chat_completion/protocol.py:160:    prompt_text: str | None = None
+vllm/entrypoints/openai/chat_completion/protocol.py:199:    # ``return_prompt_text=True`` on the request); only sent on the first chunk.
+vllm/entrypoints/openai/chat_completion/protocol.py:200:    prompt_text: str | None = None
+vllm/entrypoints/openai/chat_completion/protocol.py:
+
+ASSISTANT: Responses protocol didn't match the pattern; check it.
+  Grep {"pattern": "_DEFAULT_SAMPLING_PARAMS", "path": "./wt-t15/vllm/entrypoints/openai/responses/protocol.py", "output_mode": "content"}
+    -> 544:    _DEFAULT_SAMPLING_PARAMS = {
+591:                "temperature", self._DEFAULT_SAMPLING_PARAMS["temperature"]
+595:                "top_p", self._DEFAULT_SAMPLING_PARAMS["top_p"]
+599:                "top_k", self._DEFAULT_SAMPLING_PARAMS["top_k"]
+603:                "min_p", self._DEFAULT_SAMPLING_PARAMS["min_p"]
+  Read {"file_path": "./wt-t15/vllm/entrypoints/openai/completion/serving.py", "offset": 385, "limit": 50}
+    -> 385	            async for prompt_idx, res in result_generator:
+386	                last_res = res
+387	                prompt_token_ids = res.prompt_token_ids
+388	                prompt_logprobs = res.prompt_logprobs
+389	
+390	                if first_iteration:
+391	                    num_cached_tokens = res.num_cached_tokens
+392	                    first_iteration = False
+393	
+394	                prompt_text = res.prompt
+395	                if prompt_text is None:
+396	                    engine_input = engine_inputs[prompt_idx]
+397	                    prompt_text = self._extract_prompt_text(en
+  Read {"file_path": "./wt-t15/vllm/entrypoints/openai/completion/serving.py", "offset": 85, "limit": 15}
+    -> 85	                stop_reason=None,
+86	                prompt_token_ids=None,
+87	                token_ids=None,
+88	                weight_versions=None,
+89	            )
+90	        ],
+91	        kv_transfer_params=None,
+92	    )
+93	    frame = f"data: {probe.model_dump_json(exclude_unset=True)}\n\n"
+94	    index, text = str(_PROBE_INDEX), json.dumps(_PROBE_TEXT)
+95	    if frame.count(index) != 1 or frame.count(text) != 1:
+96	        return None
+97	    prefix, rest = frame.split(index, 1)
+98	    infix, suffix = rest.split(text, 1)
+99	    return prefix, infix, suffix
+  Bash {"command": "sed -n 60,70p vllm/entrypoints/openai/completion/serving.py; grep -n \"^_\\|^logger\" vllm/entrypoints/openai/completion/serving.py | head; grep -n \"^from typing\" vllm/entrypoints/openai/responses/protocol.py vllm/entrypoints/speech_to_text/*/protocol.py vllm/entrypoints/openai/completion/protocol.py; sed -n 544p vllm/entrypoints/openai/responses/protocol.py"}
+    -> def _delta_frame_template(
+    request_id: str, created_time: int, model_name: str
+) -> tuple[str, str, str] | None:
+    """Split a probe chunk into the parts of a plain-delta SSE frame that are
+    constant for a stream, so only index and text are rendered per chunk.
+
+    Taking them from the serializer keeps frames byte-identical to
+    `model_dump_json(exclude_unset=True)` if the models gain fields.
+
+    Returns:
+55:logger = init_logger(__name__)
+57:_PROBE_TEXT = "zZ_vllm_sse_probe_Zz"
+58:_PROBE_INDEX = 987654321
+vllm/entrypoints/openai/responses/protocol.py:7:from typing import Annotated, 
+
+ASSISTANT: Apply edits.
+  Bash {"command": "cd ./wt-t15/vllm/entrypoints && \nsed -i 's/^    _DEFAULT_SAMPLING_PARAMS: dict = {/    _DEFAULT_SAMPLING_PARAMS: ClassVar[dict] = {/' openai/completion/protocol.py openai/chat_completion/protocol.py speech_to_text/*/protocol.py &&\nsed -i 's/^    _DEFAULT_SAMPLING_PARAMS = {/    _DEFAULT_SAMPLING_PARAMS: ClassVar[dict] = {/' openai/responses/protocol.py &&\nsed -i 's/^from typing import Annotated, Any, Literal$/from typing import Annotated, Any, ClassVar, Literal/' openai/completion/protocol.py &&\nsed -i 's/^from typin
+    -> This command changes directory before running a version-control command, which can pick up untrusted hooks or repository configuration from the target directory. Approve only if you trust it.
+  Bash {"command": "cd vllm/entrypoints 2>/dev/null; pwd; git status --short | head"}
+    -> This command changes directory before running a version-control command, which can pick up untrusted hooks or repository configuration from the target directory. Approve only if you trust it.
+
+ASSISTANT: I'll run from the working directory without `cd`.
+  Bash {"command": "E=vllm/entrypoints\nsed -i 's/^    _DEFAULT_SAMPLING_PARAMS: dict = {/    _DEFAULT_SAMPLING_PARAMS: ClassVar[dict] = {/' $E/openai/completion/protocol.py $E/openai/chat_completion/protocol.py $E/speech_to_text/*/protocol.py &&\nsed -i 's/^    _DEFAULT_SAMPLING_PARAMS = {/    _DEFAULT_SAMPLING_PARAMS: ClassVar[dict] = {/' $E/openai/responses/protocol.py &&\nsed -i 's/^from typing import Annotated, Any, Literal$/from typing import Annotated, Any, ClassVar, Literal/' $E/openai/completion/protocol.py &&\nsed -i 's/^from typing import Annotated, Any, Literal, TypeAlias$/from typing imp
+    -> This Bash command contains multiple operations. The following parts require approval: sed -i 's/^    _DEFAULT_SAMPLING_PARAMS: dict = {/    _DEFAULT_SAMPLING_PARAMS: ClassVar[dict] = {/' vllm/entrypoints/openai/completion/protocol.py vllm/entrypoints/openai/chat_completion/protocol.py vllm/entrypoints/speech_to_text/*/protocol.py, sed -i 's/^    _DEFAULT_SAMPLING_PARAMS = {/    _DEFAULT_SAMPLING_PARAMS: ClassVar[dict] = {/' vllm/entrypoints/openai/responses/protocol.py, sed -i 's/^from typing import Annotated, Any, Literal$/from typing import Annotated, Any, ClassVar, Literal/' vllm/entrypoint
+
+ASSISTANT: Bulk sed is gated; I'll use the Edit tool.
+  Edit {"replace_all": false, "file_path": "./wt-t15/vllm/entrypoints/openai/completion/protocol.py", "old_string": "    _DEFAULT_SAMPLING_PARAMS: dict = {", "new_string": "    _DEFAULT_SAMPLING_PARAMS: ClassVar[dict] = {"}
+    -> The file ./wt-t15/vllm/entrypoints/openai/completion/protocol.py has been updated successfully.
+  Edit {"replace_all": false, "file_path": "./wt-t15/vllm/entrypoints/openai/completion/protocol.py", "old_string": "from typing import Annotated, Any, Literal\n", "new_string": "from typing import Annotated, Any, ClassVar, Literal\n"}
+    -> The file ./wt-t15/vllm/entrypoints/openai/completion/protocol.py has been updated successfully.
+  Edit {"replace_all": false, "file_path": "./wt-t15/vllm/entrypoints/openai/chat_completion/protocol.py", "old_string": "    _DEFAULT_SAMPLING_PARAMS: dict = {", "new_string": "    _DEFAULT_SAMPLING_PARAMS: ClassVar[dict] = {"}
+    -> The file ./wt-t15/vllm/entrypoints/openai/chat_completion/protocol.py has been updated successfully.
+  Edit {"replace_all": false, "file_path": "./wt-t15/vllm/entrypoints/openai/responses/protocol.py", "old_string": "    _DEFAULT_SAMPLING_PARAMS = {", "new_string": "    _DEFAULT_SAMPLING_PARAMS: ClassVar[dict] = {"}
+    -> The file ./wt-t15/vllm/entrypoints/openai/responses/protocol.py has been updated successfully.
+  Edit {"replace_all": false, "file_path": "./wt-t15/vllm/entrypoints/openai/responses/protocol.py", "old_string": "from typing import Annotated, Any, Literal, TypeAlias", "new_string": "from typing import Annotated, Any, ClassVar, Literal, TypeAlias"}
+    -> The file ./wt-t15/vllm/entrypoints/openai/responses/protocol.py has been updated successfully.
+  Edit {"replace_all": false, "file_path": "./wt-t15/vllm/entrypoints/speech_to_text/transcription/protocol.py", "old_string": "    _DEFAULT_SAMPLING_PARAMS: dict = {", "new_string": "    _DEFAULT_SAMPLING_PARAMS: ClassVar[dict] = {"}
+    -> The file ./wt-t15/vllm/entrypoints/speech_to_text/transcription/protocol.py has been updated successfully.
+  Edit {"replace_all": false, "file_path": "./wt-t15/vllm/entrypoints/speech_to_text/transcription/protocol.py", "old_string": "from typing import TYPE_CHECKING, Literal, TypeAlias", "new_string": "from typing import TYPE_CHECKING, ClassVar, Literal, TypeAlias"}
+    -> The file ./wt-t15/vllm/entrypoints/speech_to_text/transcription/protocol.py has been updated successfully.
+  Edit {"replace_all": false, "file_path": "./wt-t15/vllm/entrypoints/speech_to_text/translation/protocol.py", "old_string": "    _DEFAULT_SAMPLING_PARAMS: dict = {", "new_string": "    _DEFAULT_SAMPLING_PARAMS: ClassVar[dict] = {"}
+    -> The file ./wt-t15/vllm/entrypoints/speech_to_text/translation/protocol.py has been updated successfully.
+  Edit {"replace_all": false, "file_path": "./wt-t15/vllm/entrypoints/speech_to_text/translation/protocol.py", "old_string": "from typing import TYPE_CHECKING, Literal, TypeAlias", "new_string": "from typing import TYPE_CHECKING, ClassVar, Literal, TypeAlias"}
+    -> The file ./wt-t15/vllm/entrypoints/speech_to_text/translation/protocol.py has been updated successfully.
+  Edit {"replace_all": false, "file_path": "./wt-t15/vllm/entrypoints/openai/completion/serving.py", "old_string": "_PROBE_INDEX = 987654321\n", "new_string": "_PROBE_INDEX = 987654321\n\n# Module-level encoder: json.dumps(..., ensure_ascii=False) builds a new\n# JSONEncoder on every call.\n_JSON_ENCODER = json.JSONEncoder(ensure_ascii=False)\n"}
+    -> The file ./wt-t15/vllm/entrypoints/openai/completion/serving.py has been updated successfully.
+  Edit {"replace_all": false, "file_path": "./wt-t15/vllm/entrypoints/openai/completion/serving.py", "old_string": "                prompt_text = res.prompt\n                if prompt_text is None:\n                    engine_input = engine_inputs[prompt_idx]\n                    prompt_text = self._extract_prompt_text(engine_input)\n\n                # Prompt details", "new_string": "                # Prompt details"}
+    -> The file ./wt-t15/vllm/entrypoints/openai/completion/serving.py has been updated successfully.
+  Edit {"replace_all": false, "file_path": "./wt-t15/vllm/entrypoints/openai/completion/serving.py", "old_string": "                        if request.return_token_ids:\n                            prompt_text = \"\"\n                        assert prompt_text is not None\n                        if request.max_tokens == 0:", "new_string": "                        if request.return_token_ids:\n                            prompt_text = \"\"\n                        else:\n                            prompt_text = res.prompt\n                
+    -> The file ./wt-t15/vllm/entrypoints/openai/completion/serving.py has been updated successfully.
+  Edit {"replace_all": false, "file_path": "./wt-t15/vllm/entrypoints/openai/completion/serving.py", "old_string": "{json.dumps(delta_text, ensure_ascii=False)}", "new_string": "{_JSON_ENCODER.encode(delta_text)}"}
+    -> The file ./wt-t15/vllm/entrypoints/openai/completion/serving.py has been updated successfully.
+
+ASSISTANT: All three changes are made, and I didn't commit. I haven't run the tests, `pre-commit` or any benchmark, so none of it is verified.
+
+- **Stream encoding** (`vllm/entrypoints/openai/completion/serving.py`): plain deltas are now encoded with a module-level `_JSON_ENCODER = json.JSONEncoder(ensure_ascii=False)` instead of `json.dumps(..., ensure_ascii=False)`.
+- **Prompt text** (same file): it is now resolved only inside the `request.echo and not has_echoed[i]` branch, not on every chunk. It takes `res.prompt`, else `_extract_prompt_text(engine_inputs[prompt_idx])`. With `return_token_ids` it is still `""`.
+- **`ClassVar`**: `_DEFAULT_SAMPLING_PARAMS` is now `ClassVar[dict]` on `CompletionRequest`, `ChatCompletionRequest`, `ResponsesRequest`, `TranscriptionRequest` and `TranslationRequest`. I added the `ClassVar` import to each file that lacked it. The chat protocol already imported it.

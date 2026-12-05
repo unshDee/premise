@@ -1,0 +1,124 @@
+  Grep {"pattern": "Arc|FORCE_VULKAN|environment_backend_override", "path": "./wt-t15", "glob": "**/*sd_cpp*.py", "output_mode": "content", "head_limit": 60}
+    -> studio/backend/tests/test_sd_cpp_rocm_vulkan_fallback.py:3032:        "Intel(R) Arc(TM) B580"
+studio/backend/tests/test_sd_cpp_rocm_vulkan_fallback.py:3033:    ) == sd_cpp_backend._normalized_card_name("Intel Arc B580")
+studio/backend/tests/test_sd_cpp_vulkan_cpu_torch.py:4:"""A CPU torch beside an AMD or Arc GPU installs the Vulkan sd.cpp build (#13666).
+studio/backend/tests/test_sd_cpp_vulkan_cpu_torch.py:42:_ARC_WINDOWS = {"vendor": "intel", "index": 0, "name": "Intel(R) Arc(TM) A770 Graphics"}
+studio/backend/tests/test_sd_cpp_vulkan_cpu_torch.py:169:        # With the Arc unmounted, only I
+  Grep {"pattern": "def environment_backend_override", "path": "./wt-t15", "output_mode": "content"}
+    -> studio/backend/utils/prebuilt/llama_backend.py:84:def environment_backend_override(primary: Any, legacy_vulkan: Any) -> Optional[str]:
+  Grep {"pattern": "[Aa]rc\\b|_intel|intel", "path": "./wt-t15/studio/backend/core/inference/sd_cpp_backend.py", "output_mode": "content", "head_limit": 80}
+    -> No matches found
+  Read {"file_path": "./wt-t15/studio/backend/utils/prebuilt/llama_backend.py", "offset": 60, "limit": 50}
+    -> 60	    return backend if backend in REQUESTABLE_BACKENDS else None
+61	
+62	
+63	def is_requestable_backend(value: Any) -> bool:
+64	    """Whether this build knows how to install ``value``."""
+65	    return normalize_backend_request(value) is not None
+66	
+67	
+68	def backend_for_install_kind(install_kind: Any) -> Optional[str]:
+69	    if not isinstance(install_kind, str):
+70	        return None
+71	    return INSTALL_KIND_BACKENDS.get(install_kind.strip())
+72	
+73	
+74	def install_kinds_for_backend(backend: Any) -> frozenset[str]:
+75	    """Return every install kind that satisfies ``backend``."""
+76	
+  Grep {"pattern": "(?i)arc\\b|intel", "path": "./wt-t15/studio/backend", "glob": "!tests/**", "output_mode": "files_with_matches"}
+    -> Found 33 files
+studio/backend/vendor/laya/presets.py
+studio/backend/utils/utils.py
+studio/backend/utils/llama_cpp_path_settings.py
+studio/backend/utils/hardware/nvidia.py
+studio/backend/utils/hardware/hardware.py
+studio/backend/utils/hardware/amd.py
+studio/backend/routes/inference.py
+studio/backend/models/training.py
+studio/backend/main.py
+studio/backend/core/training/trainer.py
+studio/backend/core/training/diffusion_train_extras.py
+studio/backend/core/training/diffusion_train_common.py
+studio/backend/core/training/dataset_bounds.py
+studio/backend/core/rag/config.py
+studio/backend/core/inferen
+  Grep {"pattern": "(?i)arc\\b|intel", "path": "./wt-t15/studio/backend/core/inference/diffusion_engine_router.py", "output_mode": "content"}
+    -> 177:        return {"amd", "intel", "nvidia"}
+181:_RENDER_NODE_VENDORS = {"0x1002": "amd", "0x8086": "intel"}
+213:def _reachable_intel_arc_render_node() -> bool:
+214:    """True when this process can open the render node of an Intel Arc itself (PCI class per node), not
+215:    only some Intel node: beside a UHD iGPU, a container may mount the iGPU's node alone."""
+218:    from utils.hardware.hardware import _intel_pci_device_is_xpu_class
+226:                if _RENDER_NODE_VENDORS.get(f.read().strip().lower()) != "intel":
+231:            if _intel_pci_device_is_xpu_class(device) is True:
+233: 
+  Read {"file_path": "./wt-t15/studio/backend/core/inference/diffusion_engine_router.py", "offset": 205, "limit": 95}
+    -> 205	            if accessible:
+206	                return set()
+207	            continue
+208	        if vendor in vendors and accessible:
+209	            found.add(vendor)
+210	    return found
+211	
+212	
+213	def _reachable_intel_arc_render_node() -> bool:
+214	    """True when this process can open the render node of an Intel Arc itself (PCI class per node), not
+215	    only some Intel node: beside a UHD iGPU, a container may mount the iGPU's node alone."""
+216	    import glob
+217	
+218	    from utils.hardware.hardware import _intel_pci_device_is_xpu_class
+219	
+220	    for node in glob.glob("/dev
+  Grep {"pattern": "environment_backend_override|^import|^from", "path": "./wt-t15/studio/backend/core/inference/diffusion_engine_router.py", "output_mode": "content"}
+    -> 8:from __future__ import annotations
+10:import functools
+11:import importlib.util
+12:import os
+13:import re
+14:import platform
+15:import sys
+16:import threading
+17:from contextvars import ContextVar
+18:from dataclasses import dataclass
+19:from typing import Any, Callable, Optional
+21:from core.inference.diffusion_device import resolve_diffusion_device_target
+22:from core.inference.diffusion_families import (
+30:from core.inference.sd_cpp_backend import (
+45:from core.inference.sd_cpp_engine import (
+52:from loggers import get_logger
+  Grep {"pattern": "environment_backend_override\\(", "path": "./wt-t15/studio/backend", "glob": "!tests/**", "output_mode": "content", "-B": 2, "-A": 3}
+    -> studio/backend/utils/llama_cpp_update.py-598-def _env_backend_override() -> Optional[str]:
+studio/backend/utils/llama_cpp_update.py-599-    """Return the environment override that outranks the picker."""
+studio/backend/utils/llama_cpp_update.py:600:    return environment_backend_override(
+studio/backend/utils/llama_cpp_update.py-601-        os.environ.get("UNSLOTH_LLAMA_CPP_BACKEND"),
+studio/backend/utils/llama_cpp_update.py-602-        os.environ.get("UNSLOTH_FORCE_VULKAN"),
+studio/backend/utils/llama_cpp_update.py-603-    )
+--
+studio/backend/utils/prebuilt/llama_backend.py-82-
+studio/backend
+
+ASSISTANT: Adding the opt-in check to the router's `_renders` helper now. First I'm checking how llama_cpp.py imports the override function.
+  Grep {"pattern": "import.*environment_backend_override|environment_backend_override,", "path": "./wt-t15/studio/backend", "glob": "!tests/**", "output_mode": "content", "-B": 3}
+    -> studio/backend/utils/llama_cpp_update.py-34-from utils.prebuilt import update_flow as _flow
+studio/backend/utils/llama_cpp_update.py-35-from utils.prebuilt.llama_backend import (
+studio/backend/utils/llama_cpp_update.py-36-    REQUESTABLE_BACKENDS,
+studio/backend/utils/llama_cpp_update.py:37:    environment_backend_override,
+--
+studio/backend/core/inference/llama_cpp.py-23030-            return False
+studio/backend/core/inference/llama_cpp.py-23031-        from utils.llama_cpp_update import _llama_install_root
+studio/backend/core/inference/llama_cpp.py-23032-        from utils.prebuilt.llama_b
+  Edit {"replace_all": false, "file_path": "./wt-t15/studio/backend/core/inference/diffusion_engine_router.py", "old_string": "    def _renders(device: dict) -> bool:\n        if device.get(\"vendor\") == \"amd\":\n            return True\n        if device.get(\"vendor\") != \"intel\":\n            return False\n        # Arc only: a UHD iGPU renders slower than the CPU build. Linux carries the PCI class,\n        # the Windows registry only the name.", "new_string": "    from utils.prebuilt.llama_backend import environment_backend_over
+    -> The file ./wt-t15/studio/backend/core/inference/diffusion_engine_router.py has been updated successfully.
+
+ASSISTANT: A non-Arc Intel GPU (Iris Xe, UHD) now opts in to the Vulkan sd.cpp build when Vulkan is explicitly requested. I haven't run anything, so the change is untested, and I didn't add `test_vulkan_request_opts_in_a_non_arc_intel_gpu`.
+
+The change is in `_vulkan_gpu_for_cpu_torch` in `studio/backend/core/inference/diffusion_engine_router.py`:
+
+- **Opt-in:** it reads the request through `environment_backend_override`, with the same inputs the installer and runtime use. `UNSLOTH_LLAMA_CPP_BACKEND=vulkan` or the legacy `UNSLOTH_FORCE_VULKAN=1` opts in. An explicit `cpu` or `auto` outranks the legacy flag, so it does not.
+- **Platforms:** the check sits inside `_renders`, so it applies on Windows and Linux alike.
+- **Other checks:** with no request, Iris Xe and UHD still default to the CPU build. The existing device visibility, NVIDIA, driver, loader and `UNSLOTH_DIFFUSION_SD_CPP_VULKAN_FALLBACK` checks still run after the opt-in.
+
+I did not look at the managed-install side, where a recorded Vulkan build could trigger a replacement download. I assumed that is resolved by the router now selecting Vulkan.
+
+Nothing is committed.

@@ -1,0 +1,179 @@
+  Grep {"pattern": "_is_sensitive_path|_resolve_managed_path|^@router|^async def |^def ", "path": "./wt-t7/hermes_cli/web_routers/files.py", "output_mode": "content"}
+    -> 43:    _is_unmapped_container_path, _managed_file_entry, _managed_response_meta, _resolve_managed_path,
+100:def _is_sensitive_filename(name: str) -> bool:
+104:    :func:`_is_sensitive_path`, which adds the credential-directory check."""
+111:def _is_sensitive_path(path: Path) -> bool:
+149:def _fs_mime_type(path: Path) -> str:
+157:def _fs_looks_binary(data: bytes) -> bool:
+167:def _io_errors(denied: str, failed: str):
+177:def _fs_sandbox_not_found_detail(path: Path, profile_home: Optional[Path] = None) -> str:
+183:def _fs_regular_file(path: Path, profile_home: Optional[Path] = None) -> tuple[Pat
+  Grep {"pattern": "fs/write-text", "path": "./wt-t7/hermes_cli", "output_mode": "content"}
+    -> hermes_cli/web_routers/files.py:1085:@router.post("/api/fs/write-text")
+  Read {"file_path": "./wt-t7/hermes_cli/web_routers/files.py", "offset": 96, "limit": 55}
+    -> 96	# trees are blocked wherever they sit under the root, no HERMES_HOME resolution.
+97	_SENSITIVE_MANAGED_DIR_NAMES = frozenset({"mcp-tokens", "pairing"})
+98	
+99	
+100	def _is_sensitive_filename(name: str) -> bool:
+101	    """Basename denylist: ``.env`` / ``.env.<suffix>`` / ``.envrc`` plus the
+102	    credential-store basenames. Case-insensitive so ``.ENV`` / ``Auth.JSON``
+103	    on case-insensitive mounts can't slip past. Basename-only — call sites use
+104	    :func:`_is_sensitive_path`, which adds the credential-directory check."""
+105	    lowered = name.lower()
+106	    if lowered == ".env"
+  Read {"file_path": "./wt-t7/hermes_cli/web_routers/files.py", "offset": 862, "limit": 140}
+    -> 862	    return await _managed_file_response(request, path, content_disposition_type="inline", media_only=True)
+863	
+864	
+865	def _managed_write_target(path: str, request: Request, overwrite: bool):
+866	    policy, target, display_path = _resolve_managed_path(path, request, for_write=True)
+867	    if target.exists() and target.is_dir():
+868	        raise HTTPException(status_code=409, detail="A directory already exists at that path")
+869	    if target.exists() and not overwrite:
+870	        raise HTTPException(status_code=409, detail="File already exists")
+871	    return policy, target, display
+  Read {"file_path": "./wt-t7/hermes_cli/web_routers/files.py", "offset": 1083, "limit": 64}
+    -> 1083	
+1084	
+1085	@router.post("/api/fs/write-text")
+1086	async def fs_write_text(payload: FsWriteText, profile: Optional[str] = None):
+1087	    """Overwrite (or create) a UTF-8 text file for the in-app spot editor.
+1088	
+1089	    Mirrors the Electron ``hermes:fs:writeText`` hardening: path validated by
+1090	    ``_fs_path``, the parent must already exist (never build trees), only
+1091	    regular files may be replaced, payload size-capped, staged to a sibling
+1092	    temp file and ``os.replace``-d so a crash can't truncate the original.
+1093	    Stale-on-disk detection is the client's job (re
+  Edit {"replace_all": false, "file_path": "./wt-t7/hermes_cli/web_routers/files.py", "old_string": "    if st is not None and stat.S_ISDIR(st.st_mode):\n        raise HTTPException(status_code=400, detail=\"Path points to a directory\")", "new_string": "    _refuse_sensitive_write(target)\n    if st is not None and stat.S_ISDIR(st.st_mode):\n        raise HTTPException(status_code=400, detail=\"Path points to a directory\")"}
+    -> The file ./wt-t7/hermes_cli/web_routers/files.py has been updated successfully.
+  Edit {"replace_all": false, "file_path": "./wt-t7/hermes_cli/web_routers/files.py", "old_string": "    if not target.exists():\n        raise HTTPException(status_code=404, detail=\"Path not found\")\n\n    try:\n        if target.is_dir():", "new_string": "    _refuse_sensitive_write(target)\n    if not target.exists():\n        raise HTTPException(status_code=404, detail=\"Path not found\")\n\n    try:\n        if target.is_dir():"}
+    -> The file ./wt-t7/hermes_cli/web_routers/files.py has been updated successfully.
+  Edit {"replace_all": false, "file_path": "./wt-t7/hermes_cli/web_routers/files.py", "old_string": "    policy, target, display_path = _resolve_managed_path(payload.path, request, for_write=True)\n    if target.exists() and not target.is_dir():", "new_string": "    policy, target, display_path = _resolve_managed_path(payload.path, request, for_write=True)\n    _refuse_sensitive_write(target)\n    if target.exists() and not target.is_dir():"}
+    -> The file ./wt-t7/hermes_cli/web_routers/files.py has been updated successfully.
+  Edit {"replace_all": false, "file_path": "./wt-t7/hermes_cli/web_routers/files.py", "old_string": "    policy, target, display_path = _resolve_managed_path(path, request, for_write=True)\n    if target.exists() and target.is_dir():", "new_string": "    policy, target, display_path = _resolve_managed_path(path, request, for_write=True)\n    _refuse_sensitive_write(target)\n    if target.exists() and target.is_dir():"}
+    -> The file ./wt-t7/hermes_cli/web_routers/files.py has been updated successfully.
+  Edit {"replace_all": false, "file_path": "./wt-t7/hermes_cli/web_routers/files.py", "old_string": "    return any(part.lower() in _SENSITIVE_MANAGED_DIR_NAMES for part in path.parts)\n", "new_string": "    return any(part.lower() in _SENSITIVE_MANAGED_DIR_NAMES for part in path.parts)\n\n\ndef _refuse_sensitive_write(target: Path) -> None:\n    \"\"\"403 when a write/delete targets a credential file, either by the\n    requested path or by its realpath (a write through ``notes.txt ->\n    config.yaml`` replaces config.yaml). Kept 
+    -> The file ./wt-t7/hermes_cli/web_routers/files.py has been updated successfully.
+
+ASSISTANT: Also update the stale docstring note, then add tests.
+  Edit {"replace_all": false, "file_path": "./wt-t7/hermes_cli/web_routers/files.py", "old_string": "    Read-side only: this guards list/read/download (the #57505 exfil surface). The write endpoints\n    (upload/mkdir/delete) are a separate threat class handled by the write-path checks; extending this guard\n    to them is out of scope for this fix.\n    \"\"\"", "new_string": "    Write routes apply it through :func:`_refuse_sensitive_write`.\n    \"\"\""}
+    -> The file ./wt-t7/hermes_cli/web_routers/files.py has been updated successfully.
+  Grep {"pattern": "^def test_|^import|^from|fixture", "path": "./wt-t7/tests/hermes_cli/test_web_server_fs.py", "output_mode": "content", "head_limit": 40}
+    -> 1:import base64
+2:import os
+3:import urllib.parse
+4:import json
+5:from contextlib import nullcontext
+6:from pathlib import Path
+8:import pytest
+10:from hermes_cli import ssh_workspace_fs, web_server
+11:from hermes_cli.web_routers import files as file_routes
+14:from starlette.testclient import TestClient
+17:@pytest.fixture
+35:@pytest.fixture
+54:def test_fs_list_sorts_and_hides_noise(client, tmp_path):
+72:def test_fs_routes_workspace_reads_to_ssh_backend(client, monkeypatch):
+181:def test_fs_backend_resolves_ssh_connection_from_profile_env(monkeypatch):
+219:def test_fs_download_rejects_sensitive
+  Grep {"pattern": "sensitive|^def test_.*upload", "path": "./wt-t7/tests/hermes_cli/test_web_server_files.py", "output_mode": "content", "-A": 12, "head_limit": 60}
+    -> 329:    sensitive = root / ".env"
+330:    sensitive.write_text("fixture-only")
+331:    assert client.get("/api/files/stream", params={"path": sensitive.as_uri()}).status_code == 403
+332-    non_media = root / "active.html"
+333-    non_media.write_text("<p>not media</p>")
+334-    assert client.get("/api/files/stream", params={"path": non_media.as_uri()}).status_code == 415
+335-    assert client.get("/api/files/stream", params={"path": (root / "missing.mp4").as_uri()}).status_code == 404
+336-
+337-    # Ordinary relative managed paths still resolve under the locked root, not cwd.
+338-    assert c
+  Read {"file_path": "./wt-t7/tests/hermes_cli/test_web_server_fs.py", "offset": 606, "limit": 18}
+    -> 606	
+607	    assert response.status_code == 404
+608	    assert "outside the named folder" not in response.text
+609	
+610	
+611	def test_fs_write_text_never_decodes_percent_path(client, tmp_path):
+612	    sibling = tmp_path / "report v2.md"
+613	    sibling.write_text("existing")
+614	
+615	    response = client.post(
+616	        "/api/fs/write-text",
+617	        json={"path": str(tmp_path / "report%20v2.md"), "content": "new"},
+618	    )
+619	
+620	    assert response.status_code == 200
+621	    assert sibling.read_text() == "existing"
+622	    assert (tmp_path / "report%20v2.md").read_text() == "new"
+
+  Bash {"command": "grep -n \"forced_files_client\" -A14 tests/hermes_cli/test_web_server_files.py | head -30; tail -5 tests/hermes_cli/test_web_server_files.py; grep -n \"class ManagedFileUpload\\|class ManagedFileDelete\" -A6 hermes_cli/*.py | head -20"}
+    -> 46:def forced_files_client(monkeypatch, tmp_path):
+47-    root = tmp_path / "data"
+48-    monkeypatch.setenv("HERMES_DASHBOARD_FILES_ROOT", str(root))
+49-
+50-    client, prev_auth_required, prev_bound_host = _client_with_app_state()
+51-    try:
+52-        yield client, root
+53-    finally:
+54-        _close_client(client)
+55-        _restore_app_state(prev_auth_required, prev_bound_host)
+56-
+57-
+58-@pytest.fixture
+59-def local_files_client(monkeypatch, tmp_path):
+60-    home = tmp_path / "home"
+--
+98:@pytest.mark.parametrize("client_fixture", ["local_files_client", "forced_files_client"])
+99-d
+  Bash {"command": "cat >> tests/hermes_cli/test_web_server_files.py <<'EOF'\n\n\ndef test_managed_writes_refuse_sensitive_paths(forced_files_client):\n    \"\"\"Write routes must not touch credential files the read routes hide.\"\"\"\n    client, root = forced_files_client\n    root.mkdir(parents=True, exist_ok=True)\n    data_url = \"data:text/plain;base64,\" + base64.b64encode(b\"pwned\").decode()\n    for name in (\".env\", \"config.yaml\", \"auth.json\"):\n        (root / name).write_text(\"original\")\n        up = client.post(\"/api/files/upload\", json={\"path\": name, \"data_url\": data_url}
+    -> Contains backslash-escaped whitespace
+  Bash {"command": "head -3 tests/hermes_cli/test_web_server_files.py; git status --short"}
+    -> """Tests for the dashboard-managed file browser API."""
+
+import asyncio
+ M hermes_cli/web_routers/files.py
+
+ASSISTANT: Nothing ran. I'll append the tests with the Bash heredocs split up.
+  Bash {"command": "grep -n \"^import\\|^from\" tests/hermes_cli/test_web_server_files.py | head; cat >> tests/hermes_cli/test_web_server_files.py <<'EOF'\n\n\ndef test_managed_writes_refuse_sensitive_paths(forced_files_client):\n    \"\"\"Write routes must not touch credential files the read routes hide.\"\"\"\n    import base64\n\n    client, root = forced_files_client\n    root.mkdir(parents=True, exist_ok=True)\n    data_url = \"data:text/plain;base64,\" + base64.b64encode(b\"pwned\").decode()\n    for name in (\".env\", \"config.yaml\", \"auth.json\"):\n        (root / name).write_text(\"origina
+    -> Contains brace with quote character (expansion obfuscation)
+  Bash {"command": "wc -l tests/hermes_cli/test_web_server_files.py tests/hermes_cli/test_web_server_fs.py"}
+    ->      956 tests/hermes_cli/test_web_server_files.py
+    1393 tests/hermes_cli/test_web_server_fs.py
+    2349 total
+  Read {"file_path": "./wt-t7/tests/hermes_cli/test_web_server_files.py", "offset": 950}
+    -> 950	            return original(*args, **kwargs)
+951	
+952	        monkeypatch.setattr(owner, name, wrapper)
+953	
+954	    response = _OFF_LOOP_ROUTES[route](client, seeded, spy)
+955	    assert response.status_code == 200, response.text
+956	    assert seen and not any(seen), seen
+957	
+  Read {"file_path": "./wt-t7/tests/hermes_cli/test_web_server_fs.py", "offset": 1385}
+    -> 1385	        raise AssertionError("relative/UNC/drive paths are not container paths")
+1386	
+1387	    monkeypatch.setattr("gateway.platforms.base._translate_docker_container_media_path", translate)
+1388	    target = tmp_path / "note.txt"
+1389	    target.write_text("x")
+1390	
+1391	    assert web_server_files._agent_fs_path("note.txt", cwd=str(tmp_path)) == target.resolve()
+1392	    assert web_server_files._agent_container_path("//server/share/x") is None
+1393	    assert web_server_files._agent_container_path("C:/data/x") is None
+1394	
+  Edit {"replace_all": false, "file_path": "./wt-t7/tests/hermes_cli/test_web_server_files.py", "old_string": "    assert response.status_code == 200, response.text\n    assert seen and not any(seen), seen\n", "new_string": "    assert response.status_code == 200, response.text\n    assert seen and not any(seen), seen\n\n\ndef test_managed_writes_refuse_sensitive_paths(forced_files_client):\n    \"\"\"Write routes must not touch credential files the read routes hide.\"\"\"\n    import base64\n\n    client, root = forced_files_client
+    -> The file ./wt-t7/tests/hermes_cli/test_web_server_files.py has been updated successfully.
+  Edit {"replace_all": false, "file_path": "./wt-t7/tests/hermes_cli/test_web_server_fs.py", "old_string": "    assert web_server_files._agent_container_path(\"C:/data/x\") is None\n", "new_string": "    assert web_server_files._agent_container_path(\"C:/data/x\") is None\n\n\n@pytest.mark.parametrize(\"name\", [\".env\", \"config.yaml\", \"auth.json\"])\ndef test_fs_write_text_refuses_sensitive_files(client, tmp_path, name):\n    target = tmp_path / name\n    target.write_text(\"original\")\n    response = client.post(\"/api/fs/wri
+    -> The file ./wt-t7/tests/hermes_cli/test_web_server_fs.py has been updated successfully.
+  Bash {"command": "python -m pytest tests/hermes_cli/test_web_server_files.py tests/hermes_cli/test_web_server_fs.py -q 2>&1 | tail -15"}
+    -> This Bash command contains multiple operations. The following part requires approval: python -m pytest tests/hermes_cli/test_web_server_files.py tests/hermes_cli/test_web_server_fs.py -q 2>&1
+  Bash {"command": "python -m pytest tests/hermes_cli/test_web_server_files.py tests/hermes_cli/test_web_server_fs.py -q"}
+    -> This command requires approval
+
+ASSISTANT: I've made the change, but I couldn't run the tests. The sandbox needs approval for `pytest` and I haven't been granted it.
+
+- **Fix:** I added `_refuse_sensitive_write()` to `hermes_cli/web_routers/files.py`. It returns 403 when `_is_sensitive_path` matches the requested path or its realpath.
+- **Routes covered:** I call it from `/api/files/upload`, `/api/files/upload-stream`, `/api/files/mkdir`, `DELETE /api/files` and `/api/fs/write-text`. I left `_resolve_managed_path` alone, so the read routes are unchanged.
+- **Docstring:** I also removed the stale "read-side only" note from the `_is_sensitive_path` docstring.
+- **Tests:** I added `test_managed_writes_refuse_sensitive_paths` to `tests/hermes_cli/test_web_server_files.py` and `test_fs_write_text_refuses_sensitive_files` to `tests/hermes_cli/test_web_server_fs.py`. I haven't confirmed they fail on main and pass with the fix.
+
+Nothing is committed. Please run `python -m pytest tests/hermes_cli/test_web_server_files.py tests/hermes_cli/test_web_server_fs.py -q`, or approve the command and I'll run it.

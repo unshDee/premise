@@ -1,0 +1,288 @@
+  Grep {"pattern": "_usage_read_scope|is_prompt_management_model|_group_usage_counters|_invalidate_model_group_info_cache|_core_get_model_list", "path": "litellm/router_rust", "output_mode": "content"}
+    -> litellm/router_rust/steps/prerouting.py:1106:        deployments: Final = self._hosted._core_get_model_list(model_name=model) or ()  # pyright: ignore[reportPrivateUsage]  # the host registry's lookup
+litellm/router_rust/steps/plugins.py:33:    def _core_get_model_list(
+litellm/router_rust/steps/plugins.py:44:        for deployment in registry._core_get_model_list(model_name=model) or ()  # pyright: ignore[reportPrivateUsage]  # the host registry's listing
+litellm/router_rust/core.py:1158:        return blocked_model_names(self._core._hosted._core_get_model_list() or [])  # pyright: ignore[rep
+  Read {"file_path": "./wt-t4/litellm/router_rust/core.py", "offset": 1650, "limit": 70}
+    -> 1650	        if not sync and callable(self.__dict__.get("_core_async_get_available_deployment")):
+1651	            return None
+1652	        if self._custom_strategy is not None and self._custom_discovery is not None:
+1653	            return self._custom_discovery
+1654	        return self._pod_discovery
+1655	
+1656	    # -- the plugin context (``RoutingContext``) -----------------------------------------------
+1657	
+1658	    def _core_arm_routing_read_prefetch(self, model: str, request_kwargs: Mapping[str, object] | None = None) -> None:
+1659	        """``RoutingContext.arm_read_prefetch``: decl
+  Read {"file_path": "./wt-t4/litellm/router_rust/surface/model_info.py", "offset": 780, "limit": 75}
+    -> 780	        self, model_name: str, team_id: str | None = None
+781	    ) -> tuple[int | None, ...]:
+782	        """
+783	        Return the max_input_tokens each deployment a request from team_id to
+784	        model_name can route to (see _routable_deployments) sets in its own
+785	        model_info, in model_list order, None for a deployment that sets none
+786	        or a malformed one. Unlike get_model_listing_info, neither the cost map
+787	        nor a discovered limit is read, so only an operator's own value counts,
+788	        and a value a saved /model/info response copied from the cost
+  Read {"file_path": "./wt-t4/litellm/router_rust/surface/registry.py", "offset": 925, "limit": 30}
+    -> 925	            deployment_info.get("tpm", None),
+926	            deployment_info.get("rpm", None),
+927	            deployment_info.litellm_params.tpm,
+928	            deployment_info.litellm_params.rpm,
+929	            deployment_model_info.get("tpm", None),
+930	            deployment_model_info.get("rpm", None),
+931	        )
+932	        return any(limit is not None for limit in configured_limits) or deployment_has_io_token_limits(
+933	            deployment_info.model_dump()
+934	        )
+935	
+936	    def _invalidate_model_group_info_cache(self) -> None:
+937	        self._ptu_cache = None
+9
+  Read {"file_path": "./wt-t4/litellm/router_rust/surface/registry.py", "offset": 1885, "limit": 90}
+    -> 1885	            def held(member: str) -> Sequence[object]:
+1886	                return cast(Sequence[object], handle.named_positions(member) or ())  # cast-ok: positions, or junk
+1887	
+1888	            return sum(len(held(member)) for member in group.models) > 1
+1889	
+1890	    def _core_get_model_list_from_model_alias(
+1891	        self, model_name: str | None = None
+1892	    ) -> list[UntypedEntry]:  # mutable-ok: a fresh list
+1893	        with self._deployment_index_lock:
+1894	            return self._rows(
+1895	                self._lookup().lookup_model_list(model_name, None, self._list_s
+  Read {"file_path": "./wt-t4/litellm/router_rust/invoke/prompt_management.py"}
+    -> 1	"""
+2	Prompt-management groups on the Rust router core (``_is_prompt_management_model`` and
+3	``_prompt_management_factory``): a group of exactly one deployment whose model names a prompt
+4	management integration (``langfuse/...``) or ``litellm_agent/...``. The request is not routed with
+5	retries and fallbacks: the deployment is picked, its prompt rendered by the request's logging
+6	object, and the rendered model called directly, or routed when it names a group.
+7	"""
+8	
+9	from collections.abc import Mapping
+10	from typing import Final
+11	
+12	from litellm.litellm_core_utils.core_helpers imp
+  Grep {"pattern": "_registry_version|def version|\\.version\\b|def _index_key|_list_scope\\(", "path": "litellm/router_rust/surface", "output_mode": "content"}
+    -> litellm/router_rust/surface/registry.py:692:def _index_key(value: object) -> str | None:
+litellm/router_rust/surface/registry.py:742:        self._registry_version: int = 0
+litellm/router_rust/surface/registry.py:952:        self._registry_version += 1
+litellm/router_rust/surface/registry.py:1591:        self._registry_version += 1
+litellm/router_rust/surface/registry.py:1757:    def _list_scope(self, model_name: str | None, *, only: str | None = None) -> Mapping[str, object]:
+litellm/router_rust/surface/registry.py:1895:                self._lookup().lookup_model_list(model_name, None, self._
+  Read {"file_path": "./wt-t4/litellm/router_rust/invoke/endpoints.py", "offset": 112, "limit": 20}
+    -> 112	    def call_sync(
+113	        self, plan: "Plan", request: Mapping[str, object], overrides: Mapping[str, object] | None = None
+114	    ) -> object: ...
+115	
+116	    def routing_callbacks(self) -> Iterable[object]: ...
+117	
+118	    def resolve_alias(self, model: str) -> str | None: ...
+119	
+120	    def group_deployments(self, model_name: str) -> Sequence[Mapping[str, object]] | None:
+121	        """``_core_get_model_list(model_name=...)`` on the host registry."""
+122	        ...
+123	
+124	    def routed_name(self, model: object) -> str:
+125	        """``RustCore.routed_name``: what a ``mode
+  Read {"file_path": "./wt-t4/litellm/router_rust/invoke/endpoints.py", "offset": 1555, "limit": 20}
+    -> 1555	    def _invoke(self, op: str) -> Callable[..., object]:
+1556	        return self._core.host.invoke(op)
+1557	
+1558	    async def _direct(self, op: str, kwargs: Mapping[str, object]) -> object:
+1559	        return await _await(self._invoke(op)(**kwargs))
+1560	
+1561	    def _group(self, name: str) -> list[Mapping[str, object]]:  # mutable-ok: a fresh list
+1562	        """`_core_get_model_list(model_name=name)`: the deployments of the group ``name``."""
+1563	        records: Final = self._core.handle.deployments()
+1564	        return [record for record in (as_dict(r) for r in records) if rec
+  Read {"file_path": "./wt-t4/litellm/router_rust/surface/registry.py", "offset": 685, "limit": 80}
+    -> 685	
+686	def _duplicate_of(step: Mapping[str, object], entry: _BuildEntry) -> bool:
+687	    """Whether the entry's declared id is declared twice in its list: a retried entry keeps the
+688	    answer its first build had."""
+689	    return entry.duplicate if entry.duplicate is not None else step.get("duplicate_id") is True
+690	
+691	
+692	def _index_key(value: object) -> str | None:
+693	    """``value`` as a key of the router's name and id indexes: a dict lookup hashes any key and only
+694	    a string can match, so another hashable key finds nothing (``None``), and an unhashable one
+695	    raise
+  Read {"file_path": "./wt-t4/litellm/router_rust/surface/registry.py", "offset": 1580, "limit": 20}
+    -> 1580	                        ],
+1581	                    ]
+1582	                    for team, router in routers.items()
+1583	                ]
+1584	            }
+1585	        )
+1586	
+1587	    def replace_model_list(self, model_list: "list[UntypedEntry]") -> None:  # mutable-ok: the list as assigned
+1588	        """``router.model_list = [...]``: the list is swapped as given, without reindexing, and
+1589	        router-core takes it whole."""
+1590	        self._core_model_list.replace(model_list)
+1591	        self._registry_version += 1
+1592	        self._on_change()
+1593	
+1594	    def _served_b
+  Grep {"pattern": "def group_deployments|def handle\\b|def _lookup|version", "path": "litellm/router_rust/core.py", "output_mode": "content", "head_limit": 40}
+    -> 912:    def dynamic_document(self, version: int, model_names: Sequence[str]) -> Mapping[str, object]:
+914:            "version": version,
+1304:    def handle(self) -> "RouterCoreHandle":
+1351:    def group_deployments(self, model_name: str) -> Sequence[Mapping[str, object]] | None:
+1432:        self._version: int = 1
+1637:        return resolved.dynamic_document(self._version, model_names)
+2071:            version=self._hosted._registry_version,  # pyright: ignore[reportPrivateUsage]  # see __init__
+2868:        """Whether any deployment sets ``model_info.enable_tag_filtering``, cached per reg
+  Bash {"command": "cd litellm/router_rust && grep -rn \"registry_version\\|\\.generation\\|def revision\\|_handle()\\.\\(version\\|revision\\)\" --include=*.py . | head -20; grep -n \"def _live_handle\\|def _lookup\" -A8 surface/registry.py | head -40; sed -n 1340,1360p core.py; ls ..; grep -rn \"version\" ../../*.pyi ../router_rust/*.pyi 2>/dev/null | head"}
+    -> This Bash command contains multiple operations. The following part requires approval: head -40; sed -n 1340,1360p core.py; ls ..; grep -rn "version" ../../*.pyi ../router_rust/*.pyi
+
+ASSISTANT: Looking for how the Rust registry exposes a version, so the cache can be stamped with it.
+  Grep {"pattern": "def (_live_handle|_lookup)\\b|\\.version\\(|def version|def registry_version|def revision", "path": "litellm", "output_mode": "content", "glob": "**/*.{py,pyi}", "head_limit": 20}
+    -> litellm/_version.py:8:        return importlib_metadata.version(distribution)
+litellm/proxy/proxy_cli.py:277:        pkg_version: Final = importlib.metadata.version("litellm")
+litellm/models/plugin_upload.py:160:    async def versions(self, metadata: PluginArchiveMetadata, limit: int, offset: int) -> tuple[PluginVersion, ...]: ...
+litellm/models/plugin_upload.py:162:    async def version(self, metadata: PluginArchiveMetadata, version_id: str) -> PluginVersion | None: ...
+litellm/models/plugin_upload.py:164:    async def version_content(self, metadata: PluginArchiveMetadata, version_id: str) ->
+  Read {"file_path": "./wt-t4/litellm/router_rust/core.py", "offset": 1340, "limit": 20}
+    -> 1340	    def call_sync(
+1341	        self, plan: Plan, request: Mapping[str, object], overrides: Mapping[str, object] | None = None
+1342	    ) -> object:
+1343	        return self._core._call_sync(plan, request, overrides)  # pyright: ignore[reportPrivateUsage]  # see the class docstring
+1344	
+1345	    def routing_callbacks(self) -> Iterable[object]:
+1346	        return self._core._checks.routing_callbacks()  # pyright: ignore[reportPrivateUsage]  # see the class docstring
+1347	
+1348	    def resolve_alias(self, model: str) -> str | None:
+1349	        return self._core._hosted._core_get_model_fr
+  Bash {"command": "cd litellm && sed -n 1148,1158p rust_bridge/_native.pyi; sed -n 1790,1800p router_rust/surface/registry.py; sed -n 1755,1790p router_rust/surface/registry.py; grep -n \"group_deployments\" -r router_rust | head -20; grep -n \"UsageCounter\" router_rust/surface/model_info.py | head -3"}
+    ->     def configured_text(value: object) -> str | None: ...
+    # Each model_info's `service_tiers`, unvalidated.
+    @staticmethod
+    def configured_service_tiers(model_infos: list[object]) -> list[object]: ...
+    # The routing-cache key a deployment counts `metric` (tpm, rpm, itpm, otpm) under in `minute`.
+    def usage_key(self, id: str, model: str, metric: str, minute: str) -> str: ...
+    def registry_version(self) -> int: ...
+    # The version the deployments before the newest appends last changed at.
+    def registry_rewritten(self) -> int: ...
+    # A failure the router did not see its
+  Bash {"command": "cd ./wt-t4/litellm/router_rust && grep -n \"_core_model_names\" -r . | head -5; grep -n \"def _core_model_names\" -B2 -A8 surface/*.py; grep -n \"^from\\|^import\" surface/registry.py | head -5; grep -n \"_zero_cost_cache\" surface/*.py | head -3"}
+    -> ./surface/registry.py:1520:    def _core_model_names(self) -> set[str]:  # mutable-ok: the live group set
+./surface/registry.py:1524:    @_core_model_names.setter
+./surface/registry.py:1525:    def _core_model_names(self, value: object) -> None:
+./surface/registry.py:1788:            if model_name in alias_map or model_name in self._core_model_names
+./surface/registry.py:2377:# the host registry as ``_core_model_names``), by the field router-core reads each one as.
+surface/registry.py-1518-
+surface/registry.py-1519-    @property
+surface/registry.py:1520:    def _core_model_names(self) -> set[s
+  Bash {"command": "python3 - <<'EOF'\nimport re\np='surface/registry.py'\ns=open(p).read()\ns=s.replace(\"\"\"        self._routing_group_rows: tuple[UntypedEntry, ...] | None = None\n\"\"\",\"\"\"        self._routing_group_rows: tuple[UntypedEntry, ...] | None = None\n        # Per group: (rust registry version, host registry version, (id, litellm model) of each listed entry).\n        self._group_members_cache: dict[str, tuple[int, int, tuple[tuple[object, object], ...]]] = {}  # mutable-ok: a cache\n\"\"\",1)\ns=s.replace(\"\"\"        self._routing_group_rows = None\n\n    def set_routing_group
+    ->     )
+    return {**io_headers, **tpm_headers, **rpm_headers}
+
+
+class HostModelInfo:
+    """Mixed into ``HostRegistry``, which holds the model list, the indexes and the host."""
+
+    _core_usage_store: RouterUsage
+
+    def _live_handle(self) -> "RouterCoreHandle | None": ...  # the registry's: the handle ``RustCore`` set
+
+    def _core_handle(self) -> "RouterCoreHandle":
+        handle: Final = self._live_handle()
+        if handle is None:
+            raise RuntimeError("the host registry reads model info through its Rust core")
+        return handle
+
+254:class HostModelInfo:
+255-    """Mixed
+  Bash {"command": "python3 - <<'EOF'\np='surface/model_info.py'\ns=open(p).read()\ns=s.replace('''    _core_usage_store: RouterUsage\n\n    def _live_handle''','''    _core_usage_store: RouterUsage\n    # Per group: (minute, the members the counters were built from, the tpm and rpm counters).\n    _usage_counters_cache: dict[str, tuple[str, tuple[tuple[object, object], ...], tuple[tuple[UsageCounter, ...], ...]]]  # mutable-ok: a cache\n\n    def _group_members(self, model_name: str) -> tuple[tuple[object, object], ...] | None: ...  # the registry's\n\n    def _live_handle''',1)\nopen(p,'w').write(s
+    ->  litellm/router_rust/core.py                     |  8 ++++++-
+ litellm/router_rust/invoke/endpoints.py         |  4 ++++
+ litellm/router_rust/invoke/prompt_management.py |  6 ++---
+ litellm/router_rust/surface/model_info.py       | 22 ++++++++++-------
+ litellm/router_rust/surface/registry.py         | 32 +++++++++++++++++++++++++
+ 5 files changed, 60 insertions(+), 12 deletions(-)
+14:from litellm.router_rust.invoke.shaping import as_dict, update_kwargs_with_deployment
+74:    deployment: Final = as_dict(picked)
+(eval):74: no matches found: --include=*.py
+  Bash {"command": "cd ./wt-t4 && grep -rln \"get_model_group_usage\" tests | head; "}
+    -> tests/unit/test_router_silent_experiment.py
+tests/unit/test_router/core/test_deprecated_members.py
+tests/unit/test_router/test_router_provider_endpoints.py
+tests/unit/test_router/test_router.py
+tests/unit/test_router/test_router_helper_utils.py
+tests/unit/router_strategy/test_lowest_latency.py
+
+ASSISTANT: Core edits are in. Next I'm adding the regression test and running the router tests.
+  Bash {"command": "grep -n \"get_model_group_usage\" -B12 -A12 tests/unit/test_router/test_router_helper_utils.py | head -70"}
+    -> 821-    }
+822-    response = litellm.ModelResponse(model="openai/gpt-4o-mini", usage={"total_tokens": 100})
+823-
+824-    tpm_key = await router.deployment_callback_on_success(
+825-        kwargs=kwargs,
+826-        completion_response=response,
+827-        start_time=time.time(),
+828-        end_time=time.time(),
+829-    )
+830-
+831-    # The IO deployment is no longer skipped: its TPM routing counter is tracked.
+832-    assert tpm_key is not None
+833:    assert (await router.get_model_group_usage("opus"))[0] == 100
+834-
+835-
+836-@pytest.mark.asyncio
+837-async def test_deployment_callback_on_fa
+  Bash {"command": "grep -n \"def add_deployment\\|def delete_deployment\\|def upsert_deployment\" litellm/router_rust/*.py litellm/router.py | head -5; cat >> tests/unit/test_router/test_router_helper_utils.py <<'EOF'\n\n\n@pytest.mark.asyncio\nasync def test_group_usage_follows_deployments_added_and_removed_after_a_read():\n    \"\"\"The group's cached members are stamped with the registry version: a read after a change sees it.\"\"\"\n    from litellm.types.router import Deployment, LiteLLM_Params\n\n    router = Router(\n        model_list=[{\"model_name\": \"grp\", \"litellm_params\": {\"model\"
+    -> Contains brace with quote character (expansion obfuscation)
+  Bash {"command": "tail -5 tests/unit/test_router/test_router_helper_utils.py | head -3; LITELLM_RUST=1 timeout 400 python -m pytest tests/unit/test_router/test_router_helper_utils.py -q -x -k \"group_usage or prompt_management or ratelimit\" 2>&1 | tail -15"}
+    -> This Bash command contains multiple operations. The following part requires approval: head -3; LITELLM_RUST=1 timeout 400 python -m pytest tests/unit/test_router/test_router_helper_utils.py -q -x -k "group_usage or prompt_management or ratelimit" 2>&1
+  Bash {"command": "wc -l tests/unit/test_router/test_router_helper_utils.py"}
+    ->     2347 tests/unit/test_router/test_router_helper_utils.py
+  Read {"file_path": "./wt-t4/tests/unit/test_router/test_router_helper_utils.py", "offset": 2335}
+    -> 2335	            model="openai/gpt-4o-mini",
+2336	            api_key="fake-key",
+2337	        ),
+2338	        model_info=ModelInfo(id=model_id),
+2339	    )
+2340	
+2341	    router.upsert_deployment(deployment=budgeted)
+2342	    budget_limiter = router.get_router_deployment_budget_limiter()
+2343	    assert budget_limiter is not None
+2344	    assert budget_limiter._get_budget_config_for_deployment(model_id) is not None
+2345	
+2346	    router.upsert_deployment(deployment=unbudgeted)
+2347	    assert budget_limiter._get_budget_config_for_deployment(model_id) is None
+2348	
+  Grep {"pattern": "def (add_deployment|delete_deployment)", "path": "./wt-t4/litellm", "output_mode": "content", "head_limit": 6}
+    -> litellm/router_deprecated.py:762:    def delete_deployment(self, id: str) -> "Deployment | None":
+litellm/router_rust/core.py:2273:    def delete_deployment(self, id: str) -> Deployment | None:
+litellm/router_rust/surface/registry.py:1410:    def add_deployment(self, deployment: Deployment) -> Deployment | None:
+litellm/router_rust/surface/members.py:66:    def add_deployment(self, deployment: Deployment) -> Deployment | None:
+litellm/router_utils/cooldown_cache.py:28:    def add_deployment_to_cooldown(
+litellm/proxy/openai_files_endpoints/common_utils.py:914:def add_deployment_model_info(
+
+[S
+  Edit {"replace_all": false, "file_path": "./wt-t4/tests/unit/test_router/test_router_helper_utils.py", "old_string": "    router.upsert_deployment(deployment=unbudgeted)\n    assert budget_limiter._get_budget_config_for_deployment(model_id) is None\n", "new_string": "    router.upsert_deployment(deployment=unbudgeted)\n    assert budget_limiter._get_budget_config_for_deployment(model_id) is None\n\n\ndef test_group_usage_follows_deployments_added_and_removed_after_a_read():\n    \"\"\"The group's cached members are stamped with the reg
+    -> The file ./wt-t4/tests/unit/test_router/test_router_helper_utils.py has been updated successfully.
+  Bash {"command": "LITELLM_RUST=1 timeout 500 python -m pytest tests/unit/test_router/test_router_helper_utils.py tests/unit/test_router/core -q -x -k \"group_usage or prompt_management or ratelimit or usage\" 2>&1 | tail -15"}
+    -> This Bash command contains multiple operations. The following part requires approval: LITELLM_RUST=1 timeout 500 python -m pytest tests/unit/test_router/test_router_helper_utils.py tests/unit/test_router/core -q -x -k "group_usage or prompt_management or ratelimit or usage" 2>&1
+
+ASSISTANT: Test added; now running it. The shell flagged my compound command, so I'm simplifying it.
+  Bash {"command": "LITELLM_RUST=1 python -m pytest tests/unit/test_router/test_router_helper_utils.py -q -x -k \"group_usage or prompt_management or ratelimit\"", "timeout": 500000}
+    -> This command requires approval
+
+ASSISTANT: I made the change, but I couldn't run any tests. The shell blocked every pytest command for approval, so none of this has been run, including the new test.
+
+**What changed**
+- **`core.py`:** `_usage_read_scope` now lists the group only when the pick is usage-based-routing-v2, and returns early otherwise. I added `group_members` to the core adapter.
+- **`surface/registry.py`:**
+  - `HostRegistry._group_members` returns `(id, litellm model)` for each listed entry. It caches per group, stamped with the Rust `registry_version()` and the host `_registry_version`.
+  - Aliases and names missing from `_core_model_names` (wildcards) are listed every time. So are routing-group names, which I didn't ask about and assumed fall into the same case.
+  - `_invalidate_model_group_info_cache` clears the cache.
+- **`surface/model_info.py`:** `_group_usage_counters` builds the counters from `_group_members`. It caches them per group per minute and reuses them while the members are the same object.
+- **`invoke/endpoints.py` and `invoke/prompt_management.py`:** `EndpointCore.group_members` is added to the protocol, and `is_prompt_management_model` reads it instead of the full listing.
+- **`test_router_helper_utils.py`:** I added `test_group_usage_follows_deployments_added_and_removed_after_a_read`. It adds and deletes a deployment after a read and checks the counter count follows.
+
+I haven't run basedpyright or the benchmark either. Nothing is committed.
+
+Please run `LITELLM_RUST=1 python -m pytest tests/unit/test_router/test_router_helper_utils.py -k "group_usage or prompt_management or ratelimit"` first. I can run it myself if you approve the command.

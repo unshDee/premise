@@ -1,0 +1,49 @@
+  Grep {"pattern": "def _sd_cpp_probe_output", "path": "studio/backend/core/inference/sd_cpp_backend.py", "output_mode": "content", "-A": 40}
+    -> 576:def _sd_cpp_probe_output(binary: str, *args: str) -> Optional[str]:
+577-    """Identifying output settles it whatever the exit code (old builds exit 1); else only a clean exit is evidence, and rc 127 from the loader is not."""
+578-    import subprocess
+579-
+580-    try:
+581-        with windows_loader_error_boxes_suppressed():
+582-            proc = subprocess.run(
+583-                [binary, *args],
+584-                capture_output = True,
+585-                text = True,
+586-                encoding = "utf-8",
+587-                errors = "replace",
+588-                timeout = 20,
+5
+  Bash {"command": "cd studio/backend/core/inference && python3 - <<'EOF'\np='sd_cpp_backend.py'\ns=open(p).read()\nold_start=s.index('def _sd_cpp_probe_output')\nold_end=s.index('# --ref-video arrived')\nnew='''_HELP_CACHE_MAX = 8\n_help_cache: dict = {}  # abs path -> (size, mtime_ns, text)\n_help_cache_lock = threading.Lock()\n\n\ndef _binary_help_key(binary: str):\n    \"\"\"(abs path, size, mtime_ns) for a path-like binary, else None (bare names resolve via PATH).\"\"\"\n    try:\n        if os.sep not in binary and not (os.altsep and os.altsep in binary):\n            return None\n        path 
+    -> 19:from __future__ import annotations
+21:import base64
+22:import contextlib
+23:import json
+24:import logging
+25:import functools
+26:import os
+27:import re
+28:import shutil
+29:import sys
+30:import threading
+31:import time
+32:import weakref
+33:from dataclasses import dataclass, field, replace
+34:from pathlib import Path
+35:from typing import Any, Callable, Optional
+37:from core.inference.inference_gate import holds_inference, pauses_background_embedding
+38:from core.inference.diffusion_auto_policy import build_resolved_record, format_generation_for_log
+39:from core.inference.diffusion_compat imp
+
+ASSISTANT: Imports are fine. Quick sanity check.
+  Bash {"command": "cd ./wt-t12/studio/backend && python3 -m py_compile core/inference/sd_cpp_backend.py && echo ok"}
+    -> ok
+
+ASSISTANT: I added the `--help` cache to `_sd_cpp_probe_output` in `studio/backend/core/inference/sd_cpp_backend.py`. I only confirmed that the file compiles. I haven't run any tests or spawned a real binary, and I didn't write `test_sd_cpp_help_probe_cache.py`. Nothing is committed.
+
+What it does:
+- **Cache key:** Only `--help` is cached. A successful result is stored by absolute path, with `st_size` and `st_mtime_ns` checked on lookup. A repeat call on an unchanged binary returns the stored text without spawning.
+- **Still spawns every time:** `--list-devices` and the `_server_binary_runnable` exit-code check are unchanged. A failed probe (spawn error, timeout, non-zero exit) returns None and isn't stored. A stat failure or a bare name resolved through `PATH` also spawns uncached.
+- **Replaced binary:** The binary is stat'ed again after the spawn, and the text is stored only if the key is unchanged. A newer build of a path replaces the older entry, and the cache holds at most 8 entries. A lock guards the dict.
+- **Left alone:** The per-function caches in `sd_cpp_args.py` and `diffusion_hires.py` are unchanged.
+
+Eviction when the cache exceeds 8 entries drops the oldest-inserted one, not the least recently used.

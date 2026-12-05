@@ -1,0 +1,120 @@
+  Grep {"pattern": "def get_status|peek_session|def _require_token|classify_exit_reason|writer_start_time|multiplex_standalone_reason", "path": "hermes_cli/web_server.py", "output_mode": "content"}
+    -> 330:def _require_token(request: Request) -> None:
+  Grep {"pattern": "async def get_status|def get_status|peek_session|classify_exit_reason|writer_start_time|multiplex_standalone_reason", "glob": "!tests/**", "output_mode": "content", "-n": true, "head_limit": 40}
+    -> tui_gateway/turn_marker.py:50:    this, and are they still alive?" (``marker_writer_state``); ``writer_start_time`` pairs the pid with its create
+tui_gateway/turn_marker.py:58:            identity["writer_start_time"] = float(start)
+tui_gateway/turn_marker.py:80:        live = _pid_liveness(pid, entry.get("writer_start_time"))
+tui_gateway/turn_marker.py:159:                **{k: entry[k] for k in ("writer_pid", "writer_start_time") if entry.get(k) is not None},
+web/src/lib/api.ts:1990:  multiplex_standalone_reason?: string | null;
+web/src/components/MultiplexStandaloneBanner.tsx:9: * sets `mul
+  Grep {"pattern": "\"/api/status\"|writer_pid", "path": "hermes_cli", "output_mode": "content", "-n": true}
+    -> hermes_cli/dashboard_auth/public_paths.py:15:    "/api/status",
+hermes_cli/web_routers/status.py:221:_PRIVATE_PLATFORM_ENTRY_KEYS = frozenset({"writer_pid", "writer_start_time"})
+hermes_cli/web_routers/status.py:548:@router.get("/api/status")
+hermes_cli/gateway_connections_oauth.py:150:            response = client.get(_endpoint(base_url, "/api/status"), headers=headers)
+hermes_cli/update_completion.py:188:    found[1].pop("writer_pid", None)
+hermes_cli/update_receipt.py:297:        payload = (json.dumps({**data, "writer_pid": os.getpid(),
+hermes_cli/update_receipt.py:308:    for key, time_key
+  Grep {"pattern": "peek_session", "path": "hermes_cli", "output_mode": "content", "-n": true, "glob": "!**/test_*"}
+    -> hermes_cli/dashboard_auth/middleware.py:197:def peek_session(request: Request):
+hermes_cli/web_routers/status.py:539:        from hermes_cli.dashboard_auth.middleware import peek_session
+hermes_cli/web_routers/status.py:540:        request.state.session = await run_in_threadpool(peek_session, request)
+  Read {"file_path": "./wt-t6/hermes_cli/web_routers/status.py", "offset": 200, "limit": 400}
+    -> 200	def _is_profile_platform_status_key(key: object) -> bool:
+201	    """Accept only the runner's public ``<profile>:<platform>`` key grammar."""
+202	    return isinstance(key, str) and bool(_PROFILE_PLATFORM_STATUS_KEY_RE.fullmatch(key))
+203	
+204	
+205	def _status_platform_key_allowed(key: object, configured: set[str] | None) -> bool:
+206	    """Whether a runtime-status platform key may appear publicly: namespaced
+207	    ``<profile>:<platform>`` keys are validated against the grammar *unconditionally* (a
+208	    failed config-set load must not fail open into projecting arbitrary keys from a
+2
+  Read {"file_path": "./wt-t6/hermes_cli/web_routers/status.py", "offset": 599, "limit": 120}
+    -> 599	            "gateway_exit_reason": gateway["gateway_exit_reason"],
+600	            "gateway_updated_at": gateway["gateway_updated_at"],
+601	            # Seconds since housekeeping last stamped the heartbeat, only when the PID is alive but the
+602	            # stamp is past the freshness TTL (loop/housekeeping wedged, #113372); else null.
+603	            "gateway_heartbeat_stale_s": gateway["gateway_heartbeat_stale_s"],
+604	            # Non-null only for a profile served by the shared multiplexer: every profile that process carries.
+605	            "gateway_shared_with": gateway["gateway
+  Read {"file_path": "./wt-t6/agent/monitoring/gateway_health.py", "offset": 55, "limit": 60}
+    -> 55	# Ordered (predicate, class) rules; first match wins, so auth outranks rate-limit etc.
+56	_GATEWAY_ERROR_RULES: tuple[tuple[Callable[[str], bool], str], ...] = (
+57	    (_contains_any("auth", "token", "unauthorized", "forbidden", "401", "403"), "auth_failed"),
+58	    (lambda s: "rate" in s and "limit" in s, "rate_limited"),
+59	    (_contains_any("timeout", "timed out"), "timeout"),
+60	    (_contains_any("network", "connection", "dns", "socket", "connect call failed", "failed to connect", "cannot connect",
+61	                   "unreachable", "name resolution"), "network_error"),
+62	    (_co
+  Read {"file_path": "./wt-t6/hermes_cli/web_routers/status.py", "limit": 60}
+    -> 1	"""Status dashboard routes: health, /api/status, system stats, curator, learning graph,
+2	portal and diagnostics actions.
+3	
+4	Extracted from ``hermes_cli.web_server``; app state and helpers are late-bound through
+5	:mod:`hermes_cli.web_deps` (cycle-safe, monkeypatch-friendly).
+6	"""
+7	
+8	import concurrent.futures
+9	import importlib
+10	import logging
+11	import re
+12	import asyncio
+13	import os
+14	import sys
+15	import time
+16	from fastapi import APIRouter
+17	from hermes_cli.web_deps import LateState, late
+18	from hermes_cli.web_server_gateway import _display_system_platform
+19	from starlette.
+
+ASSISTANT: Reading `_require_token` to see what counts as a verified caller, then I'll write the change.
+  Read {"file_path": "./wt-t6/hermes_cli/web_server.py", "offset": 320, "limit": 50}
+    -> 320	
+321	def _has_valid_query_token(request: Request, path: str) -> bool:
+322	    if _file_tickets.redeem(request):
+323	        return True
+324	    if path not in _QUERY_TOKEN_API_PATHS:
+325	        return False
+326	    token = request.query_params.get("token", "")
+327	    return bool(token) and hmac.compare_digest(token.encode(), _SESSION_TOKEN.encode())
+328	
+329	
+330	def _require_token(request: Request) -> None:
+331	    """Authorize a sensitive endpoint, raising 401 if the caller isn't allowed.
+332	
+333	    Loopback mode (``auth_required`` False): validate the SPA-injected
+334	    ``_SESSION
+  Bash {"command": "python3 - <<'EOF'\np='hermes_cli/web_routers/status.py'\ns=open(p).read()\n\ns=s.replace('''async def _webapp_caller_signed_out(request: Request) -> bool:''','''async def _caller_verified(request: Request) -> bool:\n    \"\"\"True when the caller carries a credential the gate would accept on a gated route (the\n    same ``peek_session`` + ``_require_token`` check, on every surface). ``/api/status`` is\n    public, so the gate itself never verified one. In-process calls (no request) are trusted.\"\"\"\n    from hermes_cli.web_server import _require_token\n    if request is None:\n 
+    -> This Bash command contains multiple operations. The following part requires approval: python3 - <<'EOF'
+p='hermes_cli/web_routers/status.py'
+s=open(p).read()
+
+s=s.replace('''async def _webapp_caller_signed_out(request: Request) -> bool:''','''async def _caller_verified(request: Request) -> bool:
+    """True when the caller carries a credential the gate would accept on a gated route (the
+    same ``peek_session`` + ``_require_token`` check, on every surface). ``/api/status`` is
+    public, so the gate itself never verified one. In-process calls (no request) are trusted."""
+    from hermes_cli.w
+
+ASSISTANT: The scripted edit needs approval, so I'll make the same edits with the Edit tool.
+  Edit {"replace_all": false, "file_path": "./wt-t6/hermes_cli/web_routers/status.py", "old_string": "async def _webapp_caller_signed_out(request: Request) -> bool:", "new_string": "async def _caller_verified(request: Request) -> bool:\n    \"\"\"True when the caller carries a credential the gate would accept on a gated route (the\n    same ``peek_session`` + ``_require_token`` check, on every surface). ``/api/status`` is\n    public, so the gate itself never verified one. In-process calls (no request) are trusted.\"\"\"\n    from h
+    -> The file ./wt-t6/hermes_cli/web_routers/status.py has been updated successfully.
+  Edit {"replace_all": false, "file_path": "./wt-t6/hermes_cli/web_routers/status.py", "old_string": "    signed_out = await _webapp_caller_signed_out(request)\n    status_scope = None", "new_string": "    signed_out = await _webapp_caller_signed_out(request)\n    verified = await _caller_verified(request)\n    status_scope = None"}
+    -> The file ./wt-t6/hermes_cli/web_routers/status.py has been updated successfully.
+  Edit {"replace_all": false, "file_path": "./wt-t6/hermes_cli/web_routers/status.py", "old_string": "        status[\"multiplex_standalone_reason\"] = topology.get(\"multiplex_standalone_reason\")\n", "new_string": "        status[\"multiplex_standalone_reason\"] = topology.get(\"multiplex_standalone_reason\")\n\n        # Unverified callers get the probe contract (state, codes, counts) only; adapter error\n        # text, raw exit reasons and remediation prose stay behind a credential the gate accepts.\n        if not verified:\n 
+    -> The file ./wt-t6/hermes_cli/web_routers/status.py has been updated successfully.
+  Bash {"command": "python -m pytest -q -x tests/hermes_cli -k \"status\" 2>&1 | tail -15"}
+    -> This Bash command contains multiple operations. The following part requires approval: python -m pytest -q -x tests/hermes_cli -k "status" 2>&1
+
+ASSISTANT: I made the change in `hermes_cli/web_routers/status.py`, but I couldn't run any tests. The test command needed approval and wasn't granted, so none of it has been run, including the existing `/api/status` tests. I also didn't add `tests/hermes_cli/test_status_public_diagnostics.py`, and nothing is committed.
+
+`get_status` now decides whether the caller is verified. It runs the same `peek_session` and `_require_token` check the signed-out Webapp view uses, on every surface. In-process calls with no request count as verified. For an unverified caller:
+- **`gateway_platforms`:** each entry keeps only `state`, `error_code`, `needs_attention`, `retrying_since` and `updated_at`. `state` must be a known enum value or it becomes `unknown`. `error_code` must be snake_case, and the timestamps are normalized.
+- **`gateway_exit_reason`:** it is reduced through `classify_exit_reason()`, unless it is already a snake_case code such as `loop_liveness_watchdog`, which passes through.
+- **`multiplex_standalone_reason`:** it is null.
+
+Verified callers keep the full payload.
+
+One thing I chose myself: the allowed `state` values (`connected`, `connecting`, `disconnected`, `disabled`, `fatal`, `retrying`, `running`, `starting`, `stopped`, `degraded`, `draining`, `error`, `startup_failed`, `unknown`) are my guess at the enum. Please check them against the real platform states, since a missing one would show as `unknown` to anonymous callers.
+
+I haven't edited the docs or the web client types for this.

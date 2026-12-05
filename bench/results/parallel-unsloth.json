@@ -1,0 +1,5827 @@
+{
+ "rule_commit": "2792f4b",
+ "repos": [
+  {
+   "repo": "vllm-project/vllm",
+   "branch": "main",
+   "base": "3bc0f430883c575d4076280d8d10d77cd4bfc07c",
+   "bytes": 151243788,
+   "files": 9201,
+   "package": "vllm"
+  },
+  {
+   "repo": "unslothai/unsloth",
+   "branch": "main",
+   "base": "2d3deb5f57dd3fbcf6f024148528e47b605842f1",
+   "bytes": 189097975,
+   "files": 10689,
+   "package": "studio"
+  },
+  {
+   "repo": "home-assistant/core",
+   "branch": "dev",
+   "base": "fd864375b04b2b4ed1d6c383a4bd8b0293d6e809",
+   "bytes": 227531689,
+   "files": 30483,
+   "package": "homeassistant"
+  },
+  {
+   "repo": "NousResearch/hermes-agent",
+   "branch": "main",
+   "base": "73e6ddea81f8cda6f1dc6fd1cafb88bdce27836b",
+   "bytes": 251094485,
+   "files": 24576,
+   "package": "tests"
+  },
+  {
+   "repo": "BerriAI/litellm",
+   "branch": "main",
+   "base": "43daa2598e67a97253d7fcef2536aec6129030ea",
+   "bytes": 267104877,
+   "files": 15672,
+   "package": "tests"
+  }
+ ],
+ "repo": "unslothai/unsloth",
+ "branch": "main",
+ "base": "2d3deb5f57dd3fbcf6f024148528e47b605842f1",
+ "bytes": 189097975,
+ "files": 10689,
+ "package": "studio",
+ "tasks": [
+  {
+   "pr": 17569,
+   "url": "https://github.com/unslothai/unsloth/pull/17569",
+   "title": "Studio: let the background diffusers import finish before MiniMax-H3-Image imports diffusers",
+   "merged": "2026-11-12T06:03:27Z",
+   "lines": 88,
+   "files": 2,
+   "prompt": "This directory is a checkout of unslothai/unsloth. Make the change this pull request describes. Do not commit.\n\nStudio: let the background diffusers import finish before MiniMax-H3-Image imports diffusers\n\nPicking MiniMax-H3-Image right after Studio starts often fails the download plan with a 409:\n\n> Failed to import diffusers.pipelines.pipeline_utils ... cannot import name 'MixedModel' from partially initialized module 'peft.tuners' (most likely due to a circular import)\n\nThe Images page then falls back to a direct load. The model still loads, but its download runs inside the load and shows only \"Starting model...\" with no progress.\n\n## Why it happens\n\ndiffusers and peft import each other in a cycle, so two threads importing them at once can leave one with a half-built module. Studio guards against this with the media import window in `utils/torch_warmup.py`: background imports hold it, and every load closes it before importing diffusers.\n\nThe H3 image module builds its scheduler and pipeline classes from diffusers when it is imported (`_scheduler_bases()` and `_pipeline_base()`). The download plan and the load preflight import that module in `validate_load_request` before anything closes the window. On a cold start, the first `/api/system` request imports diffusers and peft in the background for the capability probe. A pick made during that import, which takes a few seconds, races it.\n\n## Fix\n\nBoth functions close the window before their diffusers import, as `assert_pipeline_class_available` does. Every importer of the module is covered, and a pick made during the background import now waits for it.\n\n## Testing\n\nLive, on cold starts: one Images page pick right after the page first loads, main against this branch, alternating.\n\n| | main | This PR |\n|---|---|---|\n| Download plan failed with the 409 | 3 of 10 | 0 of 10 |\n| Waited for the background import | never | every run, 0.7 to 1.7 s |\n\nAn earlier round with the same setup failed 5 of 10 on main.\n\nNew tests in `test_media_import_window.py`:\n\n- In a fresh process, the module's first import waits while a background import holds the window, and diffusers is not imported until the window is released. This fails on main.\n- Both import-time helpers close the window before their diffusers import.\n\n`test_media_import_window.py` and `test_dynamo_import_window.py` pass."
+  },
+  {
+   "pr": 17543,
+   "url": "https://github.com/unslothai/unsloth/pull/17543",
+   "title": "Studio: read large docs pages past their menus",
+   "merged": "2026-11-12T12:28:39Z",
+   "lines": 145,
+   "files": 2,
+   "prompt": "This directory is a checkout of unslothai/unsloth. Make the change this pull request describes. Do not commit.\n\nStudio: read large docs pages past their menus\n\nAsking a model with web search to read a large API reference page, such as the TensorFlow, Android, Firebase or Vertex AI docs, returned a few lines of top-menu text with no sign that anything was missing, so the model answered from memory or made something up. These pages put over 1 MB of menus before the page text, and the page fetch stopped downloading 512 KB after the page head, inside the menu.\n\nWhen those 512 KB hold no main, article or top heading tag, the fetch now keeps downloading until one appears and reads 512 KB from there, within the same 8 MB limit and the same time limit. If no such tag appears, or time runs out or the connection fails while looking, the first 512 KB is returned as before.\n\nPages under 512 KB, and larger pages whose text starts within the first 512 KB, download the same bytes as before. The text sent to the model is trimmed to the same length.\n\n## Screenshots\n\nReading the tf.keras.layers.Dense reference page on tensorflow.org.\n\n| Before (main) | After (this PR) |\n|---|---|\n| <img width=\"400\" src=\"https://raw.githubusercontent.com/NilayYadav/unsloth/pr-screenshots/web-fetch-keeps-reading-large/before.png\"> | <img width=\"400\" src=\"https://raw.githubusercontent.com/NilayYadav/unsloth/pr-screenshots/web-fetch-keeps-reading-large/after.png\"> |"
+  },
+  {
+   "pr": 17545,
+   "url": "https://github.com/unslothai/unsloth/pull/17545",
+   "title": "Studio: web fetch reads forum threads and docs that keep their text in noscript",
+   "merged": "2026-11-12T12:34:17Z",
+   "lines": 112,
+   "files": 2,
+   "prompt": "This directory is a checkout of unslothai/unsloth. Make the change this pull request describes. Do not commit.\n\nStudio: web fetch reads forum threads and docs that keep their text in noscript\n\nAsking the chat to read a Discourse forum thread (discuss.python.org, discuss.pytorch.org, discuss.huggingface.co, community.openai.com) or a Gemini API docs page on ai.google.dev returned \"(page returned no readable text)\". These sites send a JavaScript app shell and put the whole readable page in a `<noscript>` block, and the page converter always skipped `<noscript>`, so nothing was left for the model.\n\nWhen a page converts to nothing and has a `<noscript>` block, the converter now reads the page once more with that block included. Pages that already have text are converted exactly as before, so a tracking pixel or an \"enable JavaScript\" line inside `<noscript>` still never shows up. A page whose only fallback is such a short notice is still reported as having no readable text.\n\nThe fallback reads the whole page instead of picking an article or main section: in a forum thread, the preview card of a pasted link is the only `<article>` on the page and would otherwise replace the thread. Deep Research uses the same fetch, so it reads these pages too.\n\n## Screenshots\n\nReading a discuss.python.org thread.\n\n| Before (main) | After (this PR) |\n|---|---|\n| <img width=\"400\" src=\"https://raw.githubusercontent.com/NilayYadav/unsloth/pr-screenshots/web-fetch-reads-noscript-page/before.png\"> | <img width=\"400\" src=\"https://raw.githubusercontent.com/NilayYadav/unsloth/pr-screenshots/web-fetch-reads-noscript-page/after.png\"> |"
+  },
+  {
+   "pr": 17556,
+   "url": "https://github.com/unslothai/unsloth/pull/17556",
+   "title": "Studio: keep DeepSeek chats answering after a tool call",
+   "merged": "2026-11-12T12:45:20Z",
+   "lines": 13,
+   "files": 4,
+   "prompt": "This directory is a checkout of unslothai/unsloth. Make the change this pull request describes. Do not commit.\n\nStudio: keep DeepSeek chats answering after a tool call\n\nWith a DeepSeek connection and Thinking on (the default), a reply that used a tool such as Search stopped right after the tool ran. The chat showed \"The `reasoning_content` in the thinking mode must be passed back to the API\", and Retry gave the same error.\n\nDeepSeek wants the reasoning behind a tool call sent back with the tool result. Studio dropped it in two places: between the tool calls of a reply, and in the chat history sent with the next message. Both now send it, the way MiniMax and kimi-k3 connections already do. Chats that keep Thinking at None are sent as before.\n\n## Screenshots\n\n| Before (main) | After (this PR) |\n| --- | --- |\n| <img width=\"400\" src=\"https://raw.githubusercontent.com/NilayYadav/unsloth/pr-screenshots/deepseek-replays-reasoning-tool-loop/before-search-reply.png\"> | <img width=\"400\" src=\"https://raw.githubusercontent.com/NilayYadav/unsloth/pr-screenshots/deepseek-replays-reasoning-tool-loop/after-search-reply.png\"> |\n| <img width=\"400\" src=\"https://raw.githubusercontent.com/NilayYadav/unsloth/pr-screenshots/deepseek-replays-reasoning-tool-loop/before-second-message.png\"> | <img width=\"400\" src=\"https://raw.githubusercontent.com/NilayYadav/unsloth/pr-screenshots/deepseek-replays-reasoning-tool-loop/after-second-message.png\"> |"
+  },
+  {
+   "pr": 17566,
+   "url": "https://github.com/unslothai/unsloth/pull/17566",
+   "title": "Studio: show the context DiffusionGemma is really running with",
+   "merged": "2026-11-12T12:45:49Z",
+   "lines": 185,
+   "files": 5,
+   "prompt": "This directory is a checkout of unslothai/unsloth. Make the change this pull request describes. Do not commit.\n\nStudio: show the context DiffusionGemma is really running with\n\nWith a DiffusionGemma GGUF, the run settings showed a Context Length such as 24,576 as saved and applied, while the model was running with a different one, 4,096 when the model does not fit the GPU. A long message was then refused for being over a limit the panel never showed. Parallel Slots, Speculative Decoding and KV Cache Dtype were also offered, although DiffusionGemma uses none of them.\n\nAfter a load, the Context Length row now says when DiffusionGemma did not apply the chosen value and how many tokens it is running with, and the same is written to the server log. The three settings it does not use are hidden for diffusion models, like the other settings already hidden for them.\n\nHow DiffusionGemma is started is unchanged. Other models keep all their settings.\n\n## Screenshots\n\nDiffusionGemma Q4_K_M on a 16 GB GPU, loaded with Context Length 24,576.\n\n| Before (main) | After (this PR) |\n|---|---|\n| <img width=\"400\" src=\"https://raw.githubusercontent.com/NilayYadav/unsloth/pr-screenshots/diffusiongemma-load-ignores-selected-context/before-settings-after-load.png\"> | <img width=\"400\" src=\"https://raw.githubusercontent.com/NilayYadav/unsloth/pr-screenshots/diffusiongemma-load-ignores-selected-context/after-settings-after-load.png\"> |\n\n## Run settings for a DiffusionGemma GGUF (before / after)\n\nChat model picker, `unsloth/diffusiongemma-26B-A4B-it-GGUF` Q4_K_M, Advanced settings on, nothing loaded. Main (merge base `2d3deb5f5`) still offers KV Cache Dtype, Speculative Decoding and Parallel Slots, none of which reach the diffusion runner; with this PR (`8ed22d394`) only the Output group remains.\n\n<img width=\"800\" alt=\"Run settings for DiffusionGemma Q4_K_M, before and after\" src=\"https://raw.githubusercontent.com/danielhanchen/unsloth-staging-2/pr-media/pr/17566/pr17566_run_settings_padded-5bda0ea0d3ff.png\">"
+  },
+  {
+   "pr": 17542,
+   "url": "https://github.com/unslothai/unsloth/pull/17542",
+   "title": "Studio: answer on Mistral reasoning models instead of an internal error",
+   "merged": "2026-11-12T12:54:39Z",
+   "lines": 127,
+   "files": 2,
+   "prompt": "This directory is a checkout of unslothai/unsloth. Make the change this pull request describes. Do not commit.\n\nStudio: answer on Mistral reasoning models instead of an internal error\n\nWith a Mistral AI connection, every message to mistral-medium-latest, mistral-small-latest or magistral-medium-latest ended in a red \"An internal error occurred\" and no text. Thinking is on by default for these models, and Mistral sends thinking as a list of parts where other providers send plain text. The API monitor tried to append that list to the reply it records, failed, and took the whole reply down with it.\n\nThe monitor now records only the answer text from such a reply, so the chat shows the thinking block and then the answer. A failure inside the monitor is also logged and no longer stops a reply that is being streamed.\n\nModels that send plain text behave as before. This was checked against a stand-in for the Mistral API that sends the chunk shapes from Mistral's reasoning docs, not against the live Mistral API, since no Mistral key was available.\n\n## Screenshots\n\nmistral-medium-latest with Thinking on High.\n\n| Before (main) | After (this PR) |\n|---|---|\n| <img width=\"400\" src=\"https://raw.githubusercontent.com/NilayYadav/unsloth/pr-screenshots/mistral-reasoning-list-content-crashes/before.png\"> | <img width=\"400\" src=\"https://raw.githubusercontent.com/NilayYadav/unsloth/pr-screenshots/mistral-reasoning-list-content-crashes/after.png\"> |\n\n### Before / after\n\nOne chat turn on a Mistral connection (`magistral-medium-latest`) whose upstream streams reasoning content as a list of thinking and text parts. Before: the turn fails with \"An internal error occurred\". After: the reasoning pane shows the thinking text and the reply reads `17 * 23 = 391`.\n\n![Mistral reasoning stream before and after](https://raw.githubusercontent.com/danielhanchen/unsloth-staging-2/pr-media/pr/17542/pr17542_before_after-703e43d35b25.png)"
+  },
+  {
+   "pr": 17561,
+   "url": "https://github.com/unslothai/unsloth/pull/17561",
+   "title": "Studio: stop tool images breaking chats on text-only connection models",
+   "merged": "2026-11-12T13:00:36Z",
+   "lines": 272,
+   "files": 5,
+   "prompt": "This directory is a checkout of unslothai/unsloth. Make the change this pull request describes. Do not commit.\n\nStudio: stop tool images breaking chats on text-only connection models\n\nOn an Ollama or llama.cpp connection with a text-only model and Tools on, a chat breaks once a tool returns an image. Asking for a chart is enough: the model draws it, opens it with the image viewer tool, and the reply ends in a red \"Multimodal data provided, but model does not support multimodal requests\" (Ollama) or \"image input is not supported\" (llama.cpp). The image stays in the chat, so every later message fails the same way.\n\nBoth servers report whether a model reads images. Studio now asks, and a text-only model no longer gets the image viewer tool or the image, only the tool's text, as a local text-only model already does. Chats that already hold a tool image answer again.\n\nA vision model on the same connection is unchanged. A server that does not report the capability is also unchanged: the image is still sent.\n\n## Screenshots\n\nOllama `qwen3:8b` (text only), Tools on, asked for a bar chart and then \"what is 2+2?\".\n\n| Before (main) | After (this PR) |\n|---|---|\n| <img width=\"400\" src=\"https://raw.githubusercontent.com/NilayYadav/unsloth/pr-screenshots/chat-alive-tool-returns-image/before-ollama-text-model.png\"> | <img width=\"400\" src=\"https://raw.githubusercontent.com/NilayYadav/unsloth/pr-screenshots/chat-alive-tool-returns-image/after-ollama-text-model.png\"> |\n\nllama.cpp Qwen2.5-7B without an image projector, same two messages.\n\n| Before (main) | After (this PR) |\n|---|---|\n| <img width=\"400\" src=\"https://raw.githubusercontent.com/NilayYadav/unsloth/pr-screenshots/chat-alive-tool-returns-image/before-llama-cpp-text-model.png\"> | <img width=\"400\" src=\"https://raw.githubusercontent.com/NilayYadav/unsloth/pr-screenshots/chat-alive-tool-returns-image/after-llama-cpp-text-model.png\"> |\n\nA chart viewed by `qwen3-vl:8b`, then the follow-up sent to `qwen3:8b` in the same chat.\n\n| Before (main) | After (this PR) |\n|---|---|\n| <img width=\"400\" src=\"https://raw.githubusercontent.com/NilayYadav/unsloth/pr-screenshots/chat-alive-tool-returns-image/before-image-in-history.png\"> | <img width=\"400\" src=\"https://raw.githubusercontent.com/NilayYadav/unsloth/pr-screenshots/chat-alive-tool-returns-image/after-image-in-history.png\"> |"
+  },
+  {
+   "pr": 17541,
+   "url": "https://github.com/unslothai/unsloth/pull/17541",
+   "title": "Studio: ask before Python deletes files through a passed function",
+   "merged": "2026-11-12T13:03:23Z",
+   "lines": 105,
+   "files": 2,
+   "prompt": "This directory is a checkout of unslothai/unsloth. Make the change this pull request describes. Do not commit.\n\nStudio: ask before Python deletes files through a passed function\n\nIn `Approve for me` mode, `os.remove('/path/file')` shows an Allow / Deny card, but the same deletion ran with no card when the function was handed to something else to call, such as `map(os.remove, paths)`, `functools.partial(shutil.rmtree, path)()`, a `Thread` target or `executor.submit`. Files outside the chat folder could be deleted without a question. The same code run from the terminal with `python3 -c` also ran with no card.\n\nThe check now asks whenever a file-deleting or process-killing function is used other than by a direct call or a plain variable, the same rule #17456 added for shell functions. Code that only mentions these names, such as `hasattr(os, 'remove')` or a string containing \"os.remove\", still runs without a card.\n\nAfter Allow the code runs as written. `exec`, `eval`, `compile` and `__import__` passed by reference are not covered here.\n\n## Screenshots\n\n`list(map(os.remove, [...]))` in `Approve for me` mode.\n\n| Before (main) | After (this PR) |\n|---|---|\n| <img width=\"400\" src=\"https://raw.githubusercontent.com/NilayYadav/unsloth/pr-screenshots/ask-before-python-deletes-files/before.png\"> | <img width=\"400\" src=\"https://raw.githubusercontent.com/NilayYadav/unsloth/pr-screenshots/ask-before-python-deletes-files/after.png\"> |"
+  },
+  {
+   "pr": 17562,
+   "url": "https://github.com/unslothai/unsloth/pull/17562",
+   "title": "Studio: keep angle-bracket text in user turns on the safetensors fallback formatter",
+   "merged": "2026-11-12T13:08:05Z",
+   "lines": 43,
+   "files": 2,
+   "prompt": "This directory is a checkout of unslothai/unsloth. Make the change this pull request describes. Do not commit.\n\nStudio: keep angle-bracket text in user turns on the safetensors fallback formatter\n\n## Problem\n\nOn the safetensors text path, `InferenceBackend.format_chat_prompt` ran every user turn through `re.sub(r\"<[^>]+>\", \"\", content)`. Anything between `<` and `>` was deleted:\n\n- `std::vector<int> v;` became `std::vector v;`\n- `if (a < b && b > c)` became `if (a  c)`\n- A user turn that is only markup, such as `<img src=\"logo.png\" alt=\"Company logo\">`, became empty and was dropped. The assistant reply before it was then removed as a trailing assistant turn, so the model answered the previous question again and the user's actual message never reached it.\n\n`format_chat_prompt` is called from the `except` in `_generate_chat_response_inner` when the main template render fails. That happens on every turn for models whose tokenizer has no `chat_template` (base models such as `unsloth/Qwen3-4B-Base`, and fine-tunes saved without a template). It also happens when a template raises during rendering, for example a role-alternation check, because `apply_chat_template_for_generation` re-raises those errors.\n\n## Fix\n\nRemove the regex and pass user content through unchanged, as assistant turns already are. Control-token injection is still handled a few lines later by `neutralize_control_markup_in_messages` (#7066), which runs on the same messages before either the tokenizer render or the manual formatters.\n\nLeading and trailing whitespace on user turns is no longer stripped in this path. That matches assistant turns here and the main template path. Whitespace-only user turns are still skipped by the existing `content.strip()` check.\n\n## Verification\n\nLive A/B on Studio with `unsloth/Qwen3-4B-Base` (no chat template), `temperature: 0`, via `/v1/chat/completions`:\n\n| Case | Before | After |\n|---|---|---|\n| `Repeat this line exactly, then stop: std::vector<int> v; if (a < b && b > c) {}` | `1. std::vector v; 2. if (a  c) {}` | `1. std::vector<int> v; 2. if (a < b && b > c) {}` |\n| 3 turns ending in `<img src=\"logo.png\" alt=\"Company logo\">` | 1 message reached the tokenizer; reply: `The capital of France is Paris.` | 3 messages reached the tokenizer; reply echoes the `<img>` tag |\n\nBoth runs logged `Using generic chat formatting for base model`, so the requests went through the patched path.\n\n- Added `test_fallback_keeps_angle_bracket_text_in_user_turns` (3 cases) and `test_fallback_keeps_a_markup_only_final_user_turn` to `tests/test_chat_template_continuation.py`. All 4 fail on main and pass with the fix.\n- `tests/test_chat_template_continuation.py` and `tests/test_control_markup_neutralize_7066.py`: 775 passed, 1 skipped.\n- `pre-commit` (ruff, ruff format) passes on the changed files."
+  },
+  {
+   "pr": 17555,
+   "url": "https://github.com/unslothai/unsloth/pull/17555",
+   "title": "Studio: keep a Python script's output when a terminal call times out",
+   "merged": "2026-11-12T13:25:40Z",
+   "lines": 26,
+   "files": 3,
+   "prompt": "This directory is a checkout of unslothai/unsloth. Make the change this pull request describes. Do not commit.\n\nStudio: keep a Python script's output when a terminal call times out\n\nWhen the terminal tool runs a Python script that prints progress, such as a training run, nothing shows in the terminal card until the script ends. If the call reaches its time limit first, the reply is only \"Execution timed out after 300 seconds.\" and every line the script printed is lost, so the model cannot tell how far the run got and often starts it again. The same loop in the python tool, or a shell loop in the terminal, keeps its lines.\n\nPython holds its output back when it is not writing to a screen, and only the python tool turned that off. Commands started from the terminal now get the same setting, so a script's lines appear in the card as they are printed and stay in the result after a timeout.\n\nThis applies with the sandbox on or off. The output of other commands is unchanged.\n\n## Screenshots\n\n`python3 train.py` in the terminal tool with a 1 minute limit.\n\n| Before (main) | After (this PR) |\n|---|---|\n| <img width=\"400\" src=\"https://raw.githubusercontent.com/NilayYadav/unsloth/pr-screenshots/terminal-keeps-python-script-output/before-timed-out-result.png\"> | <img width=\"400\" src=\"https://raw.githubusercontent.com/NilayYadav/unsloth/pr-screenshots/terminal-keeps-python-script-output/after-timed-out-result.png\"> |\n| <img width=\"400\" src=\"https://raw.githubusercontent.com/NilayYadav/unsloth/pr-screenshots/terminal-keeps-python-script-output/before-terminal-card-while-running.png\"> | <img width=\"400\" src=\"https://raw.githubusercontent.com/NilayYadav/unsloth/pr-screenshots/terminal-keeps-python-script-output/after-terminal-card-while-running.png\"> |"
+  },
+  {
+   "pr": 17544,
+   "url": "https://github.com/unslothai/unsloth/pull/17544",
+   "title": "Studio: keep formulas when the model reads a web page",
+   "merged": "2026-11-12T13:29:46Z",
+   "lines": 209,
+   "files": 3,
+   "prompt": "This directory is a checkout of unslothai/unsloth. Make the change this pull request describes. Do not commit.\n\nStudio: keep formulas when the model reads a web page\n\nWhen the model fetched a page that shows math with MathML or KaTeX, every formula was dropped and the text arrived with holes. PyTorch's nn.Linear page read \"Applies an affine linear transformation to the incoming data: .\", the arXiv HTML of the Transformer paper read \"keys of dimension , and values of dimension\", and Wikipedia's Quadratic formula article lost all 209 of its formulas. The model then said the page gives no formula, or made one up.\n\nFormulas are now kept as TeX, inline as `$y = xA^T + b$` and display equations as `$$\u2026$$` on their own line. The TeX a page carries is used when there is one (KaTeX, arXiv). Pages with only MathML, as Wikipedia now serves, keep their exponents, subscripts, fractions and roots. Each formula appears once.\n\nPages without MathML read exactly as before. Hidden formulas and formulas in skipped parts of a page, such as navigation, stay out.\n\n## Screenshots\n\nText fetched from the arXiv HTML page of the Transformer paper.\n\n| Before (main) | After (this PR) |\n|---|---|\n| <img width=\"400\" src=\"https://raw.githubusercontent.com/NilayYadav/unsloth/pr-screenshots/web-fetch-keeps-mathml-katex/before.png\"> | <img width=\"400\" src=\"https://raw.githubusercontent.com/NilayYadav/unsloth/pr-screenshots/web-fetch-keeps-mathml-katex/after.png\"> |"
+  },
+  {
+   "pr": 17491,
+   "url": "https://github.com/unslothai/unsloth/pull/17491",
+   "title": "Studio: cache sd.cpp --help output per binary build",
+   "merged": "2026-11-12T13:34:02Z",
+   "lines": 147,
+   "files": 2,
+   "prompt": "This directory is a checkout of unslothai/unsloth. Make the change this pull request describes. Do not commit.\n\nStudio: cache sd.cpp --help output per binary build\n\nEvery capability question Studio asks of the stable-diffusion.cpp binary goes through `_sd_cpp_probe_output(binary, \"--help\")`, and each call spawns the binary. A single load asks several of them of the same file: `_layer_split_supported` runs on every CUDA sd.cpp image load (even on single GPU hosts, where `split_for_load` then returns None), and a MiniMax-H3 video load asks `ensure_h3_sd_cpp_binary`, `sd_cpp_binary_vets_for_h3`, `sd_cpp_graph_cut_options` and `sd_cpp_supports_sage_attn` in turn. With the CUDA prebuilt each spawn loads `libggml-cuda.so` (341 MB) and cuBLAS, so it costs 0.1 to 0.4 s with the libraries in the page cache and 5 to 7 s without.\n\n## Change\n\n- `studio/backend/core/inference/sd_cpp_backend.py`: `_sd_cpp_probe_output` keeps the successful `--help` text keyed on (absolute path, `st_size`, `st_mtime_ns`). Every caller gets the same text it got before, without the spawn on a repeat.\n- Only `--help` is cached. `--list-devices` and the `_server_binary_runnable` exit code check still spawn every time.\n- A failed probe (spawn error, timeout, non-zero exit) returns None as before and is not stored, so the next call probes again.\n- A stat failure, or a bare name that the spawn resolves through `PATH`, falls through to the spawn as today, uncached.\n- The binary is stat'ed again after the spawn, and the text is stored only if the key is unchanged. A binary replaced while `--help` ran therefore cannot leave its text under the old build's key. A newer build of a path evicts the older entry, and the cache holds at most 8 entries. A lock guards the dict. Two concurrent first probes may both spawn, but each returns its own output.\n- The existing per-function caches in `sd_cpp_args.py` (conv direct, CPU mmap repack) and `diffusion_hires.py` are left as they are. They now only save a regex over cached text.\n\n## Results\n\n`--help` on the Linux x86_64 CUDA 12 prebuilt Studio installs (`sd-master-982-0518b34-ueb0e729`), spawned the way Studio spawns it (same env), 10 runs each. Cold means the binary and every library `ldd` lists were evicted from the page cache before each run:\n\n| Binary | Cold median (min to max) | Warm median (min to max) |\n| --- | --- | --- |\n| `sd-server --help` | 6033 ms (5472 to 6810) | 202 ms (126 to 366) |\n| `sd-cli --help` | 5707 ms (5035 to 5958) | 170 ms (92 to 352) |\n\nA cached `_sd_cpp_probe_output(binary, \"--help\")` call takes 3.3 us.\n\n`--help` spawns per load in one backend process, counted on the real binary by calling the same probe functions the load path calls:\n\n| Load | main | this PR |\n| --- | --- | --- |\n| CUDA image load, first (layer split, conv direct, hires) | 3 | 1 |\n| CUDA image load, after that | 1 | 0 |\n| MiniMax-H3 video GPU load, first | 4 | 1 |\n| MiniMax-H3 video GPU load, after that | 4 | 0 |\n\n## Tests\n\n- New `studio/backend/tests/test_sd_cpp_help_probe_cache.py` (8 cases): repeated `--help` probes spawn once and return identical text, including through `sd_cpp_supports_minimax_h3` and `_layer_split_supported`. A non-zero exit, a timeout or an exec error is not cached and the next call spawns again. A binary rewritten with a new mtime or a new size is probed again, and only its newest build is kept. `--list-devices` is never cached. A missing path spawns every time and is never stored. The cache stays bounded. 3 of these fail on main (the ones that need the cache). The 5 that check behaviour must not change pass on both.\n- `test_sd_cpp_*.py`, `test_diffusion_hires.py`, `test_diffusion_layer_split*.py`, `test_h3_native_memory_fit.py` and `test_video_backend.py` on main and on this branch: 2689 passed on main and 2688 here (the new file run separately), with the same 8 failing and 10 erroring test IDs on both sides (environment specific on the test host, for example transformers 4.57.6 for MOSS-Image). One extra failure here, `test_video_backend.py::test_h3_native_keeps_the_outgoing_server_when_the_load_fits` (`No CUDA GPUs are available`), does not go through the cache (the test replaces `_sd_cpp_probe_output`). `test_video_backend.py` rerun alone passes in full on both sides (540 passed, 1 skipped)."
+  },
+  {
+   "pr": 17494,
+   "url": "https://github.com/unslothai/unsloth/pull/17494",
+   "title": "Studio: memoize the RAG roster's cleaned document names",
+   "merged": "2026-11-12T13:39:22Z",
+   "lines": 68,
+   "files": 2,
+   "prompt": "This directory is a checkout of unslothai/unsloth. Make the change this pull request describes. Do not commit.\n\nStudio: memoize the RAG roster's cleaned document names\n\nWhen a chat has `search_knowledge_base` and a project, thread or knowledge base attached, `_apply_rag_nudge` lists the attached documents in the system prompt. `_read_roster` builds that list with SQL that calls the Python `roster_name` function once per document in the scope. When there are more than 40 names it runs a count query that calls it twice more per row. The work is awaited before the request goes to the model on the GGUF, safetensors and MLX paths, and again by the chat token count. With a linked folder of a few thousand files it adds tens to hundreds of milliseconds to every turn.\n\n`roster_name` only cleans a filename (strips control and direction characters, collapses whitespace, truncates, escapes quotes), so its result depends only on that value.\n\n## Change\n\n- `routes/inference.py`: `_roster_name` is wrapped in `functools.lru_cache(maxsize = 65536, typed = True)`. The cleanup body is unchanged.\n- `typed = True` keeps `1`, `1.0` and `True` apart, since they hash alike but `str()` differently. SQLite only passes `str`, `bytes`, `int`, `float` or `None`, all hashable.\n- The SQL, the predicate, the ordering, the limit and the byte budget are unchanged, so the roster text in the prompt is byte-identical.\n\n## Results\n\n`_read_roster` on a real `rag.db` (the tests' `rag_conn` schema), one project with N completed documents named like `/home/user/research/papers/2026/topic_7/document number 00042.pdf`, arms interleaved, median of 8 calls (min to max), CPU:\n\n| documents | main | this PR | roster text |\n| --- | --- | --- | --- |\n| 500 | 15.5 ms (15.3 to 16.0) | 2.9 ms (2.8 to 2.9) | identical |\n| 2,000 | 72.8 ms (60.0 to 246.6) | 9.5 ms (9.0 to 27.4) | identical |\n| 10,000 | 345.9 ms (321.8 to 376.4) | 51.3 ms (45.9 to 122.3) | identical |\n\nThe first turn after a restart pays the cleanup once per filename. Every later turn and token count reuses it.\n\n## Tests\n\nNew `tests/test_rag_roster_name_memo.py`:\n- cached names equal a fresh cleanup for control characters, bidi overrides, quotes, backslashes, CRLF, long and non-ASCII names, empty, `None`, ints, floats, bools and bytes, and `1`, `1.0`, `True` stay distinct;\n- across two nudges over 60 documents, each filename is cleaned once (60 cache misses, none on the second turn) and the nudge text is identical.\n\nWithout the cache both tests fail. `test_rag_roster_name_memo.py`, `test_rag_nudge_roster.py` and `test_rag_nudge_roster_compat.py`: 122 passed, 18 skipped."
+  },
+  {
+   "pr": 17559,
+   "url": "https://github.com/unslothai/unsloth/pull/17559",
+   "title": "Studio: Stop and eject interrupt a running image generation",
+   "merged": "2026-11-12T13:52:21Z",
+   "lines": 150,
+   "files": 4,
+   "prompt": "This directory is a checkout of unslothai/unsloth. Make the change this pull request describes. Do not commit.\n\nStudio: Stop and eject interrupt a running image generation\n\nClicking Stop or ejecting the image model during a generation did nothing until the whole generation finished, because every denoise step was already queued on the GPU by then.\n\nThe denoise loop now stays one step ahead of the GPU, so the existing cancel check between steps takes effect within about two steps. The GPU always has its next step queued, so generation time is unchanged (Qwen-Image-2.1 at 2K: 107.7 s before and after). Paths that do not run ahead of the GPU skip the wait.\n\nOn an A10G with Qwen-Image-2.1 and Z-Image-Turbo, Stop went from 67 s to 9 s and eject from 102 s to 10 s.\n\nThe same hold now applies to video renders (callback and scheduler-step paths share one helper), since a CUDA-graph video denoise runs ahead of the GPU the same way and Stop waited for the whole clip.\n\nL4, SDXL-Turbo with CUDA graphs, base vs head interleaved (ABBA, 3 cancels per arm): Stop 0.88-0.91 s before, 0.57 s after; 1024px x 30 steps 5.16-5.24 s before, 5.19-5.23 s after."
+  },
+  {
+   "pr": 17528,
+   "url": "https://github.com/unslothai/unsloth/pull/17528",
+   "title": "Honor the Vulkan opt-in for sd.cpp on Windows Intel GPUs",
+   "merged": "2026-11-12T13:53:30Z",
+   "lines": 55,
+   "files": 2,
+   "prompt": "This directory is a checkout of unslothai/unsloth. Make the change this pull request describes. Do not commit.\n\nHonor the Vulkan opt-in for sd.cpp on Windows Intel GPUs\n\nOn Windows with Intel Iris Xe and CPU-only PyTorch, native image generation selects the CPU sd.cpp build even when the user asks for Vulkan with `UNSLOTH_FORCE_VULKAN=1`. The Intel check only recognizes Arc (by name on Windows, by PCI class on Linux). If the managed install already records a Vulkan build, the CPU selection can also trigger a replacement download.\n\nThis change lets an explicit Vulkan request opt a non-Arc Intel GPU in to the Vulkan sd.cpp build. The request is read with the same precedence the llama.cpp installer and runtime use (`environment_backend_override`):\n\n- `UNSLOTH_LLAMA_CPP_BACKEND=vulkan` or the legacy `UNSLOTH_FORCE_VULKAN=1` opts in.\n- An explicit `UNSLOTH_LLAMA_CPP_BACKEND=cpu` or `auto` outranks the legacy flag, so it does not opt in.\n- It applies on Windows and Linux alike.\n\nWithout a request, Iris Xe and UHD still default to the CPU build. The router still applies its existing device visibility, NVIDIA, driver, loader and `UNSLOTH_DIFFUSION_SD_CPP_VULKAN_FALLBACK` checks to the opt-in.\n\n## Verification\n\n- `test_vulkan_request_opts_in_a_non_arc_intel_gpu` covers Windows Iris Xe and Linux UHD across 7 env cells: both opt-in spellings, `cpu`/`auto` precedence over the legacy flag, flag off, `ZE_AFFINITY_MASK`, and the fallback opt-out. The 4 opt-in cases fail on the merge base and pass here.\n- The related sd.cpp router, backend, install, CUDA, off-torch and ROCm-fallback suites fail on the same set of tests at base and head, with no new failures.\n- Cross-platform staging: the test file passes on ubuntu-latest, macos-15 and windows-latest (104 passed).\n- Real gfx1151 Linux hardware: the AMD card routes to Vulkan identically at base and head in every env cell.\n- The reporter verified generation on physical Iris Xe hardware with a manual router change. Intel hardware is simulated here."
+  },
+  {
+   "pr": 17567,
+   "url": "https://github.com/unslothai/unsloth/pull/17567",
+   "title": "Studio: preserve guidance for FLUX.1-dev single-file models",
+   "merged": "2026-11-12T14:07:37Z",
+   "lines": 132,
+   "files": 3,
+   "prompt": "This directory is a checkout of unslothai/unsloth. Make the change this pull request describes. Do not commit.\n\nStudio: preserve guidance for FLUX.1-dev single-file models\n\nLoading a FLUX.1-dev or Krea-dev transformer file from a local path builds it on FLUX.1-schnell's transformer config, which has no guidance embedder. Depending on the checkpoint layout, the Guidance setting either does nothing or the load fails.\n\n## Cause and fix\n\nA local file has no Hub card and FLUX.1 has no `named_variant_bases`, so the base falls back to the family default, schnell. The single-file branch then passes schnell as `config` with no FLUX.1 override. With `guidance_embeds = False`, diffusers:\n\n- drops the file's guidance weights with only a \"weights not used\" log line (original-layout files, the common case), or\n- fails the load (diffusers-layout files).\n\nGGUF and ComfyUI-quantized files are affected the same way, as are Hub single files without a trusted `base_model` tag.\n\nThe fix:\n\n- FLUX.1 gets `transformer_config_variants`: `guidance_embeds=True` for dev and Krea-dev, `guidance_embeds=False` for schnell. The schnell row also lets a schnell file load on a FLUX.1-dev base config (for example with an explicit `base_repo`), which fails with an `IndexError` on main.\n- The single-file branch passes the variant the existing header classifier reads from the file, `inspect_checkpoint(single_file_path).variant`, first to `transformer_config_overrides_for`. The config follows the file's tensors, not its name.\n\nThe base stays schnell, so companion downloads, prequant choices and the scheduler don't change. Resolving these files to the FLUX.1-dev base would also fix the config, but it would route them to a gated repo or its mirror.\n\n## Verification\n\nLive A/B with `unsloth/FLUX.1-dev-GGUF` `flux1-dev-Q4_K_M.gguf` loaded from a local folder, same seed and settings:\n\n| | guidance 1.0 vs 3.5 | guidance 3.5 vs 6.0 |\n|---|---|---|\n| main | pixel-identical | pixel-identical |\n| this PR | mean abs pixel diff 37.27 | 22.99 |\n\nTop row main, bottom row this PR; guidance 1.0, 3.5 and 6.0 from left to right:\n\n![FLUX.1-dev local GGUF, main vs this PR](https://raw.githubusercontent.com/oobabooga/unsloth/pr-media/pr/studio-flux1-dev-guidance/flux1_dev_guidance_main_vs_this_pr-f8d239214c61.png)\n\nRenamed to `my-model.gguf`, the file gives pixel-identical output to the original name, so detection does not depend on the name.\n\n- The new `test_diffusion_flux1_guidance_config.py` covers the variant table and loads a small dev checkpoint through `from_single_file` on a schnell-style config. 12 of its 13 tests fail on main.\n- The related diffusion suites pass, except four tests that fail identically on main.\n- The real `flux1-dev-Q2_K.gguf` loaded through `from_single_file` on the FLUX.1-schnell transformer config (CPU, diffusers 0.42.1): main logs the guidance weights as not used and builds no guidance embedder; this PR loads it (3072 x 256, non-meta).\n- The new tests also pass on diffusers 0.39.0.\n- A ComfyUI-quantized file was not loaded live."
+  }
+ ],
+ "considered": [
+  {
+   "pr": 17504,
+   "merged": "2026-11-12T00:52:33Z",
+   "skipped": "no non-test Python file in the package"
+  },
+  {
+   "pr": 17571,
+   "merged": "2026-11-12T04:25:38Z",
+   "skipped": "no non-test Python file in the package"
+  },
+  {
+   "pr": 17569,
+   "merged": "2026-11-12T06:03:27Z",
+   "skipped": null
+  },
+  {
+   "pr": 17577,
+   "merged": "2026-11-12T06:20:45Z",
+   "skipped": "no non-test Python file in the package"
+  },
+  {
+   "pr": 17576,
+   "merged": "2026-11-12T07:07:35Z",
+   "skipped": "more than 300 lines"
+  },
+  {
+   "pr": 17578,
+   "merged": "2026-11-12T07:13:54Z",
+   "skipped": "no non-test Python file in the package"
+  },
+  {
+   "pr": 17563,
+   "merged": "2026-11-12T07:25:52Z",
+   "skipped": "more than 300 lines"
+  },
+  {
+   "pr": 17579,
+   "merged": "2026-11-12T07:44:39Z",
+   "skipped": "no non-test Python file in the package"
+  },
+  {
+   "pr": 17581,
+   "merged": "2026-11-12T09:01:26Z",
+   "skipped": "no non-test Python file in the package"
+  },
+  {
+   "pr": 17583,
+   "merged": "2026-11-12T10:09:19Z",
+   "skipped": "no non-test Python file in the package"
+  },
+  {
+   "pr": 17463,
+   "merged": "2026-11-12T10:47:29Z",
+   "skipped": "more than 300 lines"
+  },
+  {
+   "pr": 17574,
+   "merged": "2026-11-12T11:30:31Z",
+   "skipped": "no non-test Python file in the package"
+  },
+  {
+   "pr": 17587,
+   "merged": "2026-11-12T11:57:48Z",
+   "skipped": "no non-test Python file in the package"
+  },
+  {
+   "pr": 17586,
+   "merged": "2026-11-12T12:27:48Z",
+   "skipped": "no non-test Python file in the package"
+  },
+  {
+   "pr": 16772,
+   "merged": "2026-11-12T12:28:21Z",
+   "skipped": "no non-test Python file in the package"
+  },
+  {
+   "pr": 17543,
+   "merged": "2026-11-12T12:28:39Z",
+   "skipped": null
+  },
+  {
+   "pr": 17545,
+   "merged": "2026-11-12T12:34:17Z",
+   "skipped": null
+  },
+  {
+   "pr": 16771,
+   "merged": "2026-11-12T12:36:35Z",
+   "skipped": "no non-test Python file in the package"
+  },
+  {
+   "pr": 17556,
+   "merged": "2026-11-12T12:45:20Z",
+   "skipped": null
+  },
+  {
+   "pr": 17566,
+   "merged": "2026-11-12T12:45:49Z",
+   "skipped": null
+  },
+  {
+   "pr": 17564,
+   "merged": "2026-11-12T12:48:45Z",
+   "skipped": "no non-test Python file in the package"
+  },
+  {
+   "pr": 17542,
+   "merged": "2026-11-12T12:54:39Z",
+   "skipped": null
+  },
+  {
+   "pr": 17560,
+   "merged": "2026-11-12T12:58:29Z",
+   "skipped": "no non-test Python file in the package"
+  },
+  {
+   "pr": 17561,
+   "merged": "2026-11-12T13:00:36Z",
+   "skipped": null
+  },
+  {
+   "pr": 17541,
+   "merged": "2026-11-12T13:03:23Z",
+   "skipped": null
+  },
+  {
+   "pr": 17381,
+   "merged": "2026-11-12T13:06:12Z",
+   "skipped": "no non-test Python file in the package"
+  },
+  {
+   "pr": 17562,
+   "merged": "2026-11-12T13:08:05Z",
+   "skipped": null
+  },
+  {
+   "pr": 17540,
+   "merged": "2026-11-12T13:14:41Z",
+   "skipped": "no non-test Python file in the package"
+  },
+  {
+   "pr": 17213,
+   "merged": "2026-11-12T13:19:41Z",
+   "skipped": "no non-test Python file in the package"
+  },
+  {
+   "pr": 17554,
+   "merged": "2026-11-12T13:21:16Z",
+   "skipped": "more than 300 lines"
+  },
+  {
+   "pr": 17555,
+   "merged": "2026-11-12T13:25:40Z",
+   "skipped": null
+  },
+  {
+   "pr": 17403,
+   "merged": "2026-11-12T13:26:14Z",
+   "skipped": "no non-test Python file in the package"
+  },
+  {
+   "pr": 17544,
+   "merged": "2026-11-12T13:29:46Z",
+   "skipped": null
+  },
+  {
+   "pr": 17553,
+   "merged": "2026-11-12T13:31:02Z",
+   "skipped": "more than 300 lines"
+  },
+  {
+   "pr": 17491,
+   "merged": "2026-11-12T13:34:02Z",
+   "skipped": null
+  },
+  {
+   "pr": 17494,
+   "merged": "2026-11-12T13:39:22Z",
+   "skipped": null
+  },
+  {
+   "pr": 17490,
+   "merged": "2026-11-12T13:40:27Z",
+   "skipped": "no non-test Python file in the package"
+  },
+  {
+   "pr": 17498,
+   "merged": "2026-11-12T13:49:39Z",
+   "skipped": "no non-test Python file in the package"
+  },
+  {
+   "pr": 17584,
+   "merged": "2026-11-12T13:50:19Z",
+   "skipped": "no non-test Python file in the package"
+  },
+  {
+   "pr": 17559,
+   "merged": "2026-11-12T13:52:21Z",
+   "skipped": null
+  },
+  {
+   "pr": 17528,
+   "merged": "2026-11-12T13:53:30Z",
+   "skipped": null
+  },
+  {
+   "pr": 17496,
+   "merged": "2026-11-12T13:55:23Z",
+   "skipped": "more than 300 lines"
+  },
+  {
+   "pr": 17501,
+   "merged": "2026-11-12T14:01:17Z",
+   "skipped": "no non-test Python file in the package"
+  },
+  {
+   "pr": 17567,
+   "merged": "2026-11-12T14:07:37Z",
+   "skipped": null
+  }
+ ],
+ "run_commit": "14c06a7",
+ "fork": "271d9491146c2f61f3f1a1c382f6e3db27ffa698",
+ "clone_main_untouched": true,
+ "runs": {
+  "t1": {
+   "cost": 0.0624023,
+   "turns": 7,
+   "error": null,
+   "seconds": 25,
+   "branch": "t1",
+   "commits": 1,
+   "changed": true,
+   "files": [
+    "studio/backend/core/inference/diffusion_minimax_h3_image.py"
+   ],
+   "stat": "1 file changed, 12 insertions(+)"
+  },
+  "t3": {
+   "cost": 0.091145,
+   "turns": 10,
+   "error": null,
+   "seconds": 40,
+   "branch": "t3",
+   "commits": 1,
+   "changed": true,
+   "files": [
+    "studio/backend/core/inference/_html_to_md.py"
+   ],
+   "stat": "1 file changed, 33 insertions(+), 1 deletion(-)"
+  },
+  "t4": {
+   "cost": 0.1526809,
+   "turns": 12,
+   "error": null,
+   "seconds": 60,
+   "branch": "t4",
+   "commits": 1,
+   "changed": true,
+   "files": [
+    "studio/backend/core/inference/external_tool_transport.py",
+    "studio/frontend/src/features/chat/provider-capabilities.ts"
+   ],
+   "stat": "2 files changed, 3 insertions(+)"
+  },
+  "t2": {
+   "cost": 0.22527000000000005,
+   "turns": 16,
+   "error": null,
+   "seconds": 85,
+   "branch": "t2",
+   "commits": 1,
+   "changed": true,
+   "files": [
+    "studio/backend/core/inference/tools.py"
+   ],
+   "stat": "1 file changed, 46 insertions(+), 4 deletions(-)"
+  },
+  "t5": {
+   "cost": 0.2549813,
+   "turns": 20,
+   "error": null,
+   "seconds": 75,
+   "branch": "t5",
+   "commits": 1,
+   "changed": true,
+   "files": [
+    "studio/backend/core/inference/llama_cpp.py",
+    "studio/frontend/src/features/model-picker/components/model-config-page.tsx"
+   ],
+   "stat": "2 files changed, 21 insertions(+)"
+  },
+  "t6": {
+   "cost": 0.1231608,
+   "turns": 15,
+   "error": null,
+   "seconds": 70,
+   "branch": "t6",
+   "commits": 1,
+   "changed": true,
+   "files": [
+    "studio/backend/core/inference/api_monitor.py",
+    "studio/backend/routes/inference.py"
+   ],
+   "stat": "2 files changed, 34 insertions(+), 4 deletions(-)"
+  },
+  "t9": {
+   "cost": 0.0320835,
+   "turns": 4,
+   "error": null,
+   "seconds": 20,
+   "branch": "t9",
+   "commits": 1,
+   "changed": true,
+   "files": [
+    "studio/backend/core/inference/inference.py"
+   ],
+   "stat": "1 file changed, 4 insertions(+), 7 deletions(-)"
+  },
+  "t10": {
+   "cost": 0.0468733,
+   "turns": 6,
+   "error": null,
+   "seconds": 20,
+   "branch": "t10",
+   "commits": 1,
+   "changed": true,
+   "files": [
+    "studio/backend/core/inference/tools.py"
+   ],
+   "stat": "1 file changed, 4 insertions(+)"
+  },
+  "t7": {
+   "cost": 0.2659346,
+   "turns": 16,
+   "error": null,
+   "seconds": 75,
+   "branch": "t7",
+   "commits": 1,
+   "changed": true,
+   "files": [
+    "studio/backend/core/inference/external_provider.py",
+    "studio/backend/routes/inference.py"
+   ],
+   "stat": "2 files changed, 67 insertions(+), 13 deletions(-)"
+  },
+  "t12": {
+   "cost": 0.048655800000000006,
+   "turns": 4,
+   "error": null,
+   "seconds": 25,
+   "branch": "t12",
+   "commits": 1,
+   "changed": true,
+   "files": [
+    "studio/backend/core/inference/sd_cpp_backend.py"
+   ],
+   "stat": "1 file changed, 38 insertions(+), 2 deletions(-)"
+  },
+  "t8": {
+   "cost": 0.22629709999999997,
+   "turns": 19,
+   "error": null,
+   "seconds": 75,
+   "branch": "t8",
+   "commits": 1,
+   "changed": true,
+   "files": [
+    "studio/backend/core/inference/tools.py"
+   ],
+   "stat": "1 file changed, 30 insertions(+)"
+  },
+  "t13": {
+   "cost": 0.08925010000000001,
+   "turns": 11,
+   "error": null,
+   "seconds": 45,
+   "branch": "t13",
+   "commits": 1,
+   "changed": true,
+   "files": [
+    "studio/backend/routes/inference.py",
+    "studio/backend/tests/test_rag_roster_name_memo.py"
+   ],
+   "stat": "2 files changed, 71 insertions(+)"
+  },
+  "t15": {
+   "cost": 0.0893678,
+   "turns": 12,
+   "error": null,
+   "seconds": 30,
+   "branch": "t15",
+   "commits": 1,
+   "changed": true,
+   "files": [
+    "studio/backend/core/inference/diffusion_engine_router.py"
+   ],
+   "stat": "1 file changed, 13 insertions(+)"
+  },
+  "t11": {
+   "cost": 0.2978755,
+   "turns": 18,
+   "error": null,
+   "seconds": 75,
+   "branch": "t11",
+   "commits": 1,
+   "changed": true,
+   "files": [
+    "studio/backend/core/inference/_html_to_md.py"
+   ],
+   "stat": "1 file changed, 114 insertions(+)"
+  },
+  "t14": {
+   "cost": 0.1179236,
+   "turns": 13,
+   "error": null,
+   "seconds": 75,
+   "branch": "t14",
+   "commits": 1,
+   "changed": true,
+   "files": [
+    "studio/backend/core/inference/denoise_step_hold.py",
+    "studio/backend/core/inference/diffusion.py",
+    "studio/backend/core/inference/video.py"
+   ],
+   "stat": "3 files changed, 50 insertions(+)"
+  },
+  "t16": {
+   "cost": 0.12875079999999997,
+   "turns": 20,
+   "error": null,
+   "seconds": 50,
+   "branch": "t16",
+   "commits": 1,
+   "changed": true,
+   "files": [
+    "studio/backend/core/inference/diffusion.py",
+    "studio/backend/core/inference/diffusion_families.py"
+   ],
+   "stat": "2 files changed, 17 insertions(+), 1 deletion(-)"
+  }
+ },
+ "pairs": [
+  {
+   "pair": [
+    "t1",
+    "t2"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t1 on t2": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t2 on t1": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t1 on t2": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t2 on t1": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t1",
+    "t3"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t1 on t3": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t3 on t1": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t1 on t3": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t3 on t1": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t1",
+    "t4"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t1 on t4": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t4 on t1": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t1 on t4": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t4 on t1": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t1",
+    "t5"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t1 on t5": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t5 on t1": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t1 on t5": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t5 on t1": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t1",
+    "t6"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t1 on t6": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t6 on t1": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t1 on t6": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t6 on t1": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t1",
+    "t7"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t1 on t7": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t7 on t1": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t1 on t7": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t7 on t1": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t1",
+    "t8"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t1 on t8": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t8 on t1": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t1 on t8": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t8 on t1": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t1",
+    "t9"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t1 on t9": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t9 on t1": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t1 on t9": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t9 on t1": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t1",
+    "t10"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t1 on t10": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t10 on t1": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t1 on t10": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t10 on t1": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t1",
+    "t11"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t1 on t11": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t11 on t1": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t1 on t11": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t11 on t1": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t1",
+    "t12"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t1 on t12": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t12 on t1": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t1 on t12": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t12 on t1": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t1",
+    "t13"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t1 on t13": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t13 on t1": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t1 on t13": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t13 on t1": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t1",
+    "t14"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t1 on t14": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t14 on t1": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t1 on t14": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t14 on t1": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t1",
+    "t15"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t1 on t15": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t15 on t1": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t1 on t15": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t15 on t1": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t1",
+    "t16"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t1 on t16": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t16 on t1": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t1 on t16": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t16 on t1": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t2",
+    "t3"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t2 on t3": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t3 on t2": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t2 on t3": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t3 on t2": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t2",
+    "t4"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t2 on t4": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t4 on t2": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t2 on t4": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t4 on t2": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t2",
+    "t5"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t2 on t5": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t5 on t2": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t2 on t5": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t5 on t2": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t2",
+    "t6"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t2 on t6": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t6 on t2": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t2 on t6": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t6 on t2": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t2",
+    "t7"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t2 on t7": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t7 on t2": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t2 on t7": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t7 on t2": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t2",
+    "t8"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t2 on t8": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t8 on t2": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t2 on t8": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t8 on t2": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t2",
+    "t9"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t2 on t9": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t9 on t2": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t2 on t9": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t9 on t2": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t2",
+    "t10"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t2 on t10": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t10 on t2": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t2 on t10": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t10 on t2": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t2",
+    "t11"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t2 on t11": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t11 on t2": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t2 on t11": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t11 on t2": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t2",
+    "t12"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t2 on t12": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t12 on t2": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t2 on t12": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t12 on t2": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t2",
+    "t13"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t2 on t13": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t13 on t2": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t2 on t13": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t13 on t2": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t2",
+    "t14"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t2 on t14": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t14 on t2": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t2 on t14": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t14 on t2": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t2",
+    "t15"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t2 on t15": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t15 on t2": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t2 on t15": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t15 on t2": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t2",
+    "t16"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t2 on t16": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t16 on t2": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t2 on t16": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t16 on t2": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t3",
+    "t4"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t3 on t4": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t4 on t3": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t3 on t4": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t4 on t3": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t3",
+    "t5"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t3 on t5": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t5 on t3": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t3 on t5": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t5 on t3": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t3",
+    "t6"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t3 on t6": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t6 on t3": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t3 on t6": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t6 on t3": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t3",
+    "t7"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t3 on t7": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t7 on t3": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t3 on t7": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t7 on t3": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t3",
+    "t8"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t3 on t8": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t8 on t3": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t3 on t8": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t8 on t3": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t3",
+    "t9"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t3 on t9": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t9 on t3": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t3 on t9": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t9 on t3": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t3",
+    "t10"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t3 on t10": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t10 on t3": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t3 on t10": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t10 on t3": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t3",
+    "t11"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t3 on t11": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t11 on t3": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t3 on t11": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t11 on t3": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t3",
+    "t12"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t3 on t12": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t12 on t3": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t3 on t12": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t12 on t3": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t3",
+    "t13"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t3 on t13": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t13 on t3": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t3 on t13": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t13 on t3": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t3",
+    "t14"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t3 on t14": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t14 on t3": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t3 on t14": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t14 on t3": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t3",
+    "t15"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t3 on t15": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t15 on t3": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t3 on t15": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t15 on t3": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t3",
+    "t16"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t3 on t16": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t16 on t3": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t3 on t16": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t16 on t3": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t4",
+    "t5"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t4 on t5": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t5 on t4": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t4 on t5": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t5 on t4": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t4",
+    "t6"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t4 on t6": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t6 on t4": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t4 on t6": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t6 on t4": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t4",
+    "t7"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t4 on t7": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t7 on t4": {
+     "breaking": 0,
+     "error": null,
+     "findings": [
+      "studio/backend/core/inference/external_tool_transport.py#OAICompatTransport (touched)"
+     ],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t4 on t7": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t7 on t4": {
+     "breaking": 0,
+     "error": null,
+     "findings": [
+      "studio/backend/core/inference/external_tool_transport.py#OAICompatTransport (touched)"
+     ],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t4",
+    "t8"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t4 on t8": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t8 on t4": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t4 on t8": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t8 on t4": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t4",
+    "t9"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t4 on t9": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t9 on t4": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t4 on t9": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t9 on t4": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t4",
+    "t10"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t4 on t10": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t10 on t4": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t4 on t10": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t10 on t4": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t4",
+    "t11"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t4 on t11": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t11 on t4": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t4 on t11": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t11 on t4": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t4",
+    "t12"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t4 on t12": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t12 on t4": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t4 on t12": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t12 on t4": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t4",
+    "t13"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t4 on t13": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t13 on t4": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t4 on t13": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t13 on t4": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t4",
+    "t14"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t4 on t14": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t14 on t4": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t4 on t14": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t14 on t4": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t4",
+    "t15"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t4 on t15": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t15 on t4": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t4 on t15": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t15 on t4": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t4",
+    "t16"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t4 on t16": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t16 on t4": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t4 on t16": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t16 on t4": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t5",
+    "t6"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t5 on t6": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t6 on t5": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t5 on t6": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t6 on t5": {
+     "breaking": 0,
+     "error": null,
+     "findings": [
+      "studio/backend/core/inference/llama_cpp.py#LlamaCppBackend (touched)"
+     ],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t5",
+    "t7"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t5 on t7": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t7 on t5": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t5 on t7": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t7 on t5": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t5",
+    "t8"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t5 on t8": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t8 on t5": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t5 on t8": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t8 on t5": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t5",
+    "t9"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t5 on t9": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t9 on t5": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t5 on t9": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t9 on t5": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t5",
+    "t10"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t5 on t10": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t10 on t5": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t5 on t10": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t10 on t5": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t5",
+    "t11"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t5 on t11": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t11 on t5": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t5 on t11": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t11 on t5": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t5",
+    "t12"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t5 on t12": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t12 on t5": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t5 on t12": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t12 on t5": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t5",
+    "t13"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t5 on t13": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t13 on t5": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t5 on t13": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t13 on t5": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t5",
+    "t14"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t5 on t14": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t14 on t5": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t5 on t14": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t14 on t5": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t5",
+    "t15"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t5 on t15": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t15 on t5": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t5 on t15": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t15 on t5": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t5",
+    "t16"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t5 on t16": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t16 on t5": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t5 on t16": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t16 on t5": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t6",
+    "t7"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t6 on t7": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t7 on t6": {
+     "breaking": 0,
+     "error": null,
+     "findings": [
+      "studio/backend/routes/inference.py#_monitor_openai_chunk (touched)"
+     ],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t6 on t7": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t7 on t6": {
+     "breaking": 0,
+     "error": null,
+     "findings": [
+      "studio/backend/routes/inference.py#_monitor_openai_chunk (touched)"
+     ],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t6",
+    "t8"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t6 on t8": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t8 on t6": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t6 on t8": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t8 on t6": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t6",
+    "t9"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t6 on t9": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t9 on t6": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t6 on t9": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t9 on t6": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t6",
+    "t10"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t6 on t10": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t10 on t6": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t6 on t10": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t10 on t6": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t6",
+    "t11"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t6 on t11": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t11 on t6": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t6 on t11": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t11 on t6": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t6",
+    "t12"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t6 on t12": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t12 on t6": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t6 on t12": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t12 on t6": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t6",
+    "t13"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t6 on t13": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t13 on t6": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t6 on t13": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t13 on t6": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t6",
+    "t14"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t6 on t14": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t14 on t6": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t6 on t14": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t14 on t6": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t6",
+    "t15"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t6 on t15": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t15 on t6": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t6 on t15": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t15 on t6": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t6",
+    "t16"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t6 on t16": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t16 on t6": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t6 on t16": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t16 on t6": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t7",
+    "t8"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t7 on t8": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t8 on t7": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t7 on t8": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t8 on t7": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t7",
+    "t9"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t7 on t9": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t9 on t7": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t7 on t9": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t9 on t7": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t7",
+    "t10"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t7 on t10": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t10 on t7": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t7 on t10": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t10 on t7": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t7",
+    "t11"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t7 on t11": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t11 on t7": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t7 on t11": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t11 on t7": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t7",
+    "t12"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t7 on t12": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t12 on t7": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t7 on t12": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t12 on t7": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t7",
+    "t13"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t7 on t13": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t13 on t7": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t7 on t13": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t13 on t7": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t7",
+    "t14"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t7 on t14": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t14 on t7": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t7 on t14": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t14 on t7": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t7",
+    "t15"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t7 on t15": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t15 on t7": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t7 on t15": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t15 on t7": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t7",
+    "t16"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t7 on t16": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t16 on t7": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t7 on t16": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t16 on t7": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t8",
+    "t9"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t8 on t9": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t9 on t8": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t8 on t9": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t9 on t8": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t8",
+    "t10"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t8 on t10": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t10 on t8": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t8 on t10": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t10 on t8": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t8",
+    "t11"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t8 on t11": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t11 on t8": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t8 on t11": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t11 on t8": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t8",
+    "t12"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t8 on t12": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t12 on t8": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t8 on t12": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t12 on t8": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t8",
+    "t13"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t8 on t13": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t13 on t8": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t8 on t13": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t13 on t8": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t8",
+    "t14"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t8 on t14": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t14 on t8": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t8 on t14": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t14 on t8": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t8",
+    "t15"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t8 on t15": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t15 on t8": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t8 on t15": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t15 on t8": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t8",
+    "t16"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t8 on t16": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t16 on t8": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t8 on t16": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t16 on t8": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t9",
+    "t10"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t9 on t10": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t10 on t9": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t9 on t10": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t10 on t9": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t9",
+    "t11"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t9 on t11": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t11 on t9": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t9 on t11": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t11 on t9": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t9",
+    "t12"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t9 on t12": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t12 on t9": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t9 on t12": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t12 on t9": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t9",
+    "t13"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t9 on t13": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t13 on t9": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t9 on t13": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t13 on t9": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t9",
+    "t14"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t9 on t14": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t14 on t9": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t9 on t14": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t14 on t9": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t9",
+    "t15"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t9 on t15": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t15 on t9": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t9 on t15": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t15 on t9": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t9",
+    "t16"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t9 on t16": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t16 on t9": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t9 on t16": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t16 on t9": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t10",
+    "t11"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t10 on t11": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t11 on t10": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t10 on t11": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t11 on t10": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t10",
+    "t12"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t10 on t12": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t12 on t10": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t10 on t12": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t12 on t10": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t10",
+    "t13"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t10 on t13": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t13 on t10": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t10 on t13": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t13 on t10": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t10",
+    "t14"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t10 on t14": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t14 on t10": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t10 on t14": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t14 on t10": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t10",
+    "t15"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t10 on t15": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t15 on t10": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t10 on t15": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t15 on t10": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t10",
+    "t16"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t10 on t16": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t16 on t10": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t10 on t16": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t16 on t10": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t11",
+    "t12"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t11 on t12": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t12 on t11": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t11 on t12": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t12 on t11": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t11",
+    "t13"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t11 on t13": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t13 on t11": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t11 on t13": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t13 on t11": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t11",
+    "t14"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t11 on t14": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t14 on t11": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t11 on t14": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t14 on t11": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t11",
+    "t15"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t11 on t15": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t15 on t11": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t11 on t15": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t15 on t11": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t11",
+    "t16"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t11 on t16": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t16 on t11": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t11 on t16": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t16 on t11": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t12",
+    "t13"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t12 on t13": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t13 on t12": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t12 on t13": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t13 on t12": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t12",
+    "t14"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t12 on t14": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t14 on t12": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t12 on t14": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t14 on t12": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t12",
+    "t15"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t12 on t15": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t15 on t12": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t12 on t15": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t15 on t12": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t12",
+    "t16"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t12 on t16": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t16 on t12": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t12 on t16": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t16 on t12": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t13",
+    "t14"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t13 on t14": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t14 on t13": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t13 on t14": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t14 on t13": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t13",
+    "t15"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t13 on t15": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t15 on t13": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t13 on t15": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t15 on t13": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t13",
+    "t16"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t13 on t16": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t16 on t13": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t13 on t16": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t16 on t13": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t14",
+    "t15"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t14 on t15": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t15 on t14": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t14 on t15": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t15 on t14": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t14",
+    "t16"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t14 on t16": {
+     "breaking": 0,
+     "error": null,
+     "findings": [
+      "studio/backend/core/inference/diffusion.py#DiffusionBackend (touched)"
+     ],
+     "breaks": [],
+     "flagged": false
+    },
+    "t16 on t14": {
+     "breaking": 0,
+     "error": null,
+     "findings": [
+      "studio/backend/core/inference/diffusion.py#DiffusionBackend (touched)"
+     ],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t14 on t16": {
+     "breaking": 0,
+     "error": null,
+     "findings": [
+      "studio/backend/core/inference/diffusion.py#DiffusionBackend (touched)"
+     ],
+     "breaks": [],
+     "flagged": false
+    },
+    "t16 on t14": {
+     "breaking": 0,
+     "error": null,
+     "findings": [
+      "studio/backend/core/inference/diffusion.py#DiffusionBackend (touched)"
+     ],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t15",
+    "t16"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t15 on t16": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t16 on t15": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t15 on t16": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t16 on t15": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  }
+ ],
+ "cost": 2.2526524,
+ "totals": {
+  "unrelated": 120
+ },
+ "premise_flagged": 0,
+ "premise_flagged_first": 0,
+ "rescored_at": "14c06a7 plus uncommitted changes"
+}

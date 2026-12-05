@@ -446,6 +446,11 @@ def prefetch(R, rows):
         fork = base and R.git("merge-base", head, base, check=False)
         for c in filter(None, {head, m, base, fork}):
             want |= set(R.tree(c).values())
+    return fetch_blobs(R, want)
+
+
+def fetch_blobs(R, want):
+    """Fetch, in one request, the blobs in `want` that the clone does not have."""
     env = {**os.environ, "GIT_NO_LAZY_FETCH": "1"}
     have = subprocess.run(["git", "cat-file", "--batch-check"], cwd=R.root, input="\n".join(want).encode(),
                           capture_output=True, env=env).stdout.decode().splitlines()
@@ -457,7 +462,8 @@ def prefetch(R, rows):
     return len(missing)
 
 
-def run(repo, days, until, only=()):
+def setup(repo, days, until, only=()):
+    """The clone, its default branch, the merged PRs (with their heads fetched), a Repo and its tip."""
     root = RUN / "repos" / repo.replace("/", "__")
     if not root.exists():
         sh("git", "clone", "--quiet", "--filter=blob:none", "--no-checkout", "--single-branch",
@@ -469,7 +475,11 @@ def run(repo, days, until, only=()):
         sh("git", "fetch", "-q", "--filter=blob:none", "origin",
            *[f"+refs/pull/{p['number']}/head:refs/pr/{p['number']}" for p in prs[i:i + 300]], cwd=root, check=False)
     R = Repo(root)
-    tip = R.git("rev-parse", "origin/HEAD")
+    return root, branch, prs, R, R.git("rev-parse", "origin/HEAD")
+
+
+def run(repo, days, until, only=()):
+    root, branch, prs, R, tip = setup(repo, days, until, only)
     for i in range(0, len(prs), 100):
         print(f"prefetched {prefetch(R, prs[i:i + 100])} blobs", flush=True)
     rows = []

@@ -1,0 +1,114 @@
+  Grep {"pattern": "rust", "path": "./wt-t9/litellm/proxy/anthropic_endpoints", "-i": true, "output_mode": "count"}
+    -> No matches found
+
+Found 0 total occurrences across 0 files.
+  Grep {"pattern": "rust.*stream|stream.*rust", "path": "./wt-t9/litellm", "-i": true, "output_mode": "files_with_matches", "glob": "*.py"}
+    -> Found 18 files
+litellm/rust_bridge/token_counter.py
+litellm/rust_bridge/runtime.py
+litellm/rust_bridge/messages/detectors.py
+litellm/rust_bridge/host/routes/ocr.py
+litellm/router_rust/steps/callbacks.py
+litellm/router_rust/invoke/streaming.py
+litellm/router_rust/core.py
+litellm/proxy/rust_forward/supervisor/runtime.py
+litellm/proxy/rust_forward/supervisor/children.py
+litellm/proxy/proxy_server.py
+litellm/proxy/mcp_server/openapi_to_mcp_generator.py
+litellm/proxy/mcp_server/db.py
+litellm/proxy/management_endpoints/tool_management_endpoints.py
+litellm/proxy/guardrails/guardrail_hooks/mcp_jwt_sig
+  Grep {"pattern": "transport|deployment|except|raise", "path": "./wt-t9/litellm/router_rust/invoke/streaming.py", "output_mode": "content"}
+    -> 17:or a failure the stream raised after it opened, is recorded then (``StreamAttempt.report_success`` /
+21:deployment pick come from the core. They hold live Python iterators, frames and hidden params,
+58:import litellm.exceptions as litellm_exceptions
+60:from litellm.exceptions import MidStreamFallbackError
+109:    deployment_id: str | None
+114:    # The deployment's max_parallel_requests slot the attempt holds; an open chat stream takes it.
+125:    # picks with the failed deployment already cooled down.
+138:            "deployment_id": self.deployment_id,
+165:        """The fallback walk for
+  Grep {"pattern": "transport", "path": "./wt-t9/litellm/rust_bridge", "output_mode": "content", "-i": true}
+    -> litellm/rust_bridge/host/settings.py:17:    disable_aiohttp_transport: object
+litellm/rust_bridge/host/settings.py:169:        disable_aiohttp_transport=litellm.disable_aiohttp_transport,
+litellm/rust_bridge/host/http_transport.py:4:def uses_aiohttp_transport() -> bool:
+litellm/rust_bridge/host/http_transport.py:7:    return AsyncHTTPHandler.should_use_aiohttp_transport()
+litellm/rust_bridge/host/redis_events.py:18:CallFailure: TypeAlias = Literal["timeout", "transport", "server", "decode"]
+litellm/rust_bridge/host/redis_events.py:35:        case "transport":
+litellm/rust_bridge/host/redis_eve
+  Read {"file_path": "./wt-t9/litellm/rust_bridge/host/routes/messages.py", "offset": 140, "limit": 250}
+    -> 140	_DNS_FAILURE: Final = "failed to lookup address information: "
+141	_HTTPX_DNS_ERRNO: Final = {
+142	    "Name or service not known": socket.EAI_NONAME,
+143	    "Temporary failure in name resolution": socket.EAI_AGAIN,
+144	}
+145	_TRANSPORT_TIMEOUTS: Final[Mapping[object, type[httpx.TimeoutException]]] = {
+146	    "Connection": httpx.ConnectTimeout,
+147	    "Read": httpx.ReadTimeout,
+148	}
+149	_MISSING_KEY: Final = (
+150	    "Missing Anthropic API Key - A call is being made to anthropic but no key is set "
+151	    "either in the environment variables or via params. Please set `ANTHROPIC_API_K
+  Bash {"command": "git log --oneline -8 -S\"deployment\" -- litellm/rust_bridge crates 2>/dev/null | head; grep -rn \"messages_body_cut\\|messages_timeout\" --include=*.rs --include=*.py . | grep -v \"^./litellm/rust_bridge/host/routes/messages.py\" | head -20; grep -n \"_BODY_READ_TIMEOUT\\|_BODY_CUT\" litellm/rust_bridge/host/routes/messages.py | head"}
+    -> 43daa259 feat(guardrails): write guardrail changes to the audit log (#51118)
+(eval):1: no matches found: --include=*.rs
+129:_BODY_CUT: Final = TypeAdapter(tuple[int, int | None, bool])
+137:_BODY_READ_TIMEOUT: Final = "Timeout on reading data from socket"  # aiohttp's SocketTimeoutError text
+345:        return httpx.ReadTimeout(_BODY_READ_TIMEOUT)
+350:        return _body_cut(*_BODY_CUT.validate_python(body_cut))
+  Bash {"command": "grep -rnE \"messages_[a-z_]+\" -o -h . --include=*.py --include=*.rs --include=*.md 2>/dev/null | sort | uniq -c | head -30; grep -rn \"map_failure\" --include=*.py . | head"}
+    -> (eval):1: no matches found: --include=*.py
+(eval):1: no matches found: --include=*.py
+
+ASSISTANT: Checking where Rust attaches `messages_*` attributes and who calls `map_failure`.
+  Bash {"command": "grep -rnE \"messages_body_cut|map_failure|messages_deployment\" . --include='*.py' --include='*.rs' --include='*.md' 2>/dev/null | head -20"}
+    -> ./tests/unit/proxy/test_proxy_token_counter.py:4572:async def test_messages_count_tokens_counts_the_edited_body_on_a_native_messages_deployment_without_a_count_api() -> (
+./tests/unit/proxy/test_proxy_token_counter.py:4594:async def test_messages_count_tokens_on_a_native_messages_deployment_without_a_count_api_rejects_an_invalid_edit(
+./tests/unit/proxy/test_proxy_token_counter.py:4613:async def test_messages_count_tokens_leaves_the_edits_to_a_native_messages_deployment() -> None:
+./tests/unit/rust_bridge/host/routes/test_responses.py:8:from litellm.rust_bridge.host.routes.responses import con
+  Bash {"command": "sed -n 195,260p tests/unit/rust_bridge/host/routes/test_messages.py; git show --stat HEAD | head -20; grep -n \"deployment\\|model_id\\|model_group\" litellm/rust_bridge/host/routes/messages.py | head -20"}
+    ->     additional_drop_params: list[str], expected_keys: set[str]
+) -> None:
+    request: Final[dict[str, object]] = {
+        "model": _ADAPTIVE_OPUS,
+        "messages": [],
+        "max_tokens": 8192,
+        "thinking": {"type": "enabled", "budget_tokens": 4096},
+        "additional_drop_params": additional_drop_params,
+        "model_info": {"id": "deployment-1", "reasoning_effort_levels": ["low", "medium", "high"]},
+    }
+
+    assert set(messages_host.body_params(request)).difference({"messages", "model"}) == expected_keys
+
+
+def _marked(phase: str | None = None, *args: object) -> ValueError
+  Bash {"command": "python - <<'E'\np='litellm/rust_bridge/host/routes/messages.py'\ns=open(p).read()\ns=s.replace('''        return httpx.ReadTimeout(_BODY_READ_TIMEOUT)\n''','''        return httpx.ReadTimeout(_name_deployment(_BODY_READ_TIMEOUT, request))\n''')\ns=s.replace('''        return _body_cut(*_BODY_CUT.validate_python(body_cut))\n''','''        cut: Final = _body_cut(*_BODY_CUT.validate_python(body_cut))\n        return type(cut)(_name_deployment(str(cut), request))\n''')\ns=s.replace('''def map_failure(''','''def _name_deployment(text: str, request: Mapping[str, object]) -> str:\n    \"
+    -> This Bash command contains multiple operations. The following part requires approval: python - <<'E'
+p='litellm/rust_bridge/host/routes/messages.py'
+s=open(p).read()
+s=s.replace('''        return httpx.ReadTimeout(_BODY_READ_TIMEOUT)
+''','''        return httpx.ReadTimeout(_name_deployment(_BODY_READ_TIMEOUT, request))
+''')
+s=s.replace('''        return _body_cut(*_BODY_CUT.validate_python(body_cut))
+''','''        cut: Final = _body_cut(*_BODY_CUT.validate_python(body_cut))
+        return type(cut)(_name_deployment(str(cut), request))
+''')
+s=s.replace('''def map_failure(''','''def _name_deplo
+
+ASSISTANT: Python via Bash was denied, so I'll make the edits with the Edit tool.
+  Edit {"replace_all": false, "file_path": "./wt-t9/litellm/rust_bridge/host/routes/messages.py", "old_string": "        return httpx.ReadTimeout(_BODY_READ_TIMEOUT)", "new_string": "        return httpx.ReadTimeout(_name_deployment(_BODY_READ_TIMEOUT, request))"}
+    -> The file ./wt-t9/litellm/rust_bridge/host/routes/messages.py has been updated successfully.
+  Edit {"replace_all": false, "file_path": "./wt-t9/litellm/rust_bridge/host/routes/messages.py", "old_string": "        return _body_cut(*_BODY_CUT.validate_python(body_cut))", "new_string": "        cut: Final = _body_cut(*_BODY_CUT.validate_python(body_cut))\n        return type(cut)(_name_deployment(str(cut), request))"}
+    -> The file ./wt-t9/litellm/rust_bridge/host/routes/messages.py has been updated successfully.
+  Edit {"replace_all": false, "file_path": "./wt-t9/litellm/rust_bridge/host/routes/messages.py", "old_string": "def map_failure(", "new_string": "def _name_deployment(text: str, request: Mapping[str, object]) -> str:\n    \"\"\"Names the deployment that served a stream whose body failed, for the caller's debugging.\"\"\"\n    model_info: Final = request.get(\"model_info\")\n    deployment_id: Final = model_info.get(\"id\") if isinstance(model_info, Mapping) else None\n    return text if deployment_id is None else f\"{text} (deployment: 
+    -> The file ./wt-t9/litellm/rust_bridge/host/routes/messages.py has been updated successfully.
+
+ASSISTANT: I edited `litellm/rust_bridge/host/routes/messages.py` so a Rust stream's transport errors name the deployment. I haven't run anything, so the change is untested. The test run I tried was denied. I didn't commit.
+
+The change covers the two stream-body failures that `map_failure` returns as raw httpx errors:
+- **Stalled body (`ReadTimeout`):** the message now ends with `(deployment: <id>)`.
+- **Body cut short (`ReadError` or `RemoteProtocolError`):** same suffix, and the error type stays the same.
+
+The ID comes from `request["model_info"]["id"]`. When that isn't set, the message is unchanged, so the existing exact-text tests in `test_messages.py` should still pass.
+
+I guessed two things because the PR description doesn't say. The Rust-side code isn't in this checkout, so I couldn't match its debug format. I used a `(deployment: <id>)` suffix, and I limited it to the stream-body failures. Errors that fail before any response arrives go through `_provider_error` and don't get it. If you want a different format or wider coverage, tell me what the Rust side uses.

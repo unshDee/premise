@@ -1,0 +1,320 @@
+  Grep {"pattern": "metadata", "glob": "**/*.py", "path": "./wt-t13/litellm/llms/anthropic/experimental_pass_through/messages", "output_mode": "content"}
+    -> Path does not exist: ./wt-t13/litellm/llms/anthropic/experimental_pass_through/messages. Note: your current working directory is ./wt-t13.
+  Grep {"pattern": "rust|_rs\\b|litellm_rust", "path": "./wt-t13/litellm", "glob": "**/messages/**/*.py", "output_mode": "content", "-i": true, "head_limit": 30}
+    -> litellm/rust_bridge/messages/detectors.py:15:from litellm.rust_bridge.detectors import api_base, overridden, present, streaming
+litellm/rust_bridge/messages/detectors.py:16:from litellm.rust_bridge.public_call import NativeCall, optional_mapping, optional_sequence, optional_str
+litellm/rust_bridge/messages/entrypoints.py:6:from litellm.rust_bridge import execution
+litellm/rust_bridge/messages/entrypoints.py:7:from litellm.rust_bridge.bindings import NativeBinding
+litellm/rust_bridge/messages/entrypoints.py:8:from litellm.rust_bridge.public_call import NativeCall
+litellm/llms/anthropic/messages
+  Grep {"pattern": "metadata|user_id", "path": "./wt-t13/litellm/rust_bridge/messages", "output_mode": "content"}
+    -> No matches found
+  Read {"file_path": "./wt-t13/litellm/rust_bridge/messages/entrypoints.py"}
+    -> 1	from __future__ import annotations
+2	
+3	from collections.abc import AsyncIterator, Awaitable, Iterator
+4	from typing import Final, Protocol, cast  # noqa: TID251  # validates dynamically loaded native callables
+5	
+6	from litellm.rust_bridge import execution
+7	from litellm.rust_bridge.bindings import NativeBinding
+8	from litellm.rust_bridge.public_call import NativeCall
+9	from litellm.types.llms.anthropic_messages.anthropic_response import AnthropicMessagesResponse
+10	
+11	
+12	class NativeMessages(Protocol):
+13	    def __call__(
+14	        self,
+15	        request: NativeCall,
+16	    ) -> Anth
+  Grep {"pattern": "metadata|user_id", "path": "./wt-t13/litellm/messages", "output_mode": "content"}
+    -> No matches found
+  Bash {"command": "cat litellm/rust_bridge/public_call.py | head -150; grep -rn \"metadata\" litellm/rust_bridge | head -30; grep -rn \"pillar\" -il litellm | head"}
+    -> """Bind a public LiteLLM call to its legacy Python signature without running it."""
+
+from __future__ import annotations
+
+import asyncio
+import inspect
+from collections.abc import Awaitable, Callable, Collection, Mapping, Sequence
+from dataclasses import dataclass
+from types import MappingProxyType
+from typing import Final, TypeVar, cast  # noqa: TID251  # narrows caller-owned containers without copying them
+
+import httpx
+
+from litellm.utils import (
+    _get_wrapper_timeout,  # pyright: ignore[reportPrivateUsage]  # the @client wrapper's own failure stamp
+)
+
+
+def signature(legacy: Callable[...
+  Read {"file_path": "./wt-t13/litellm/rust_bridge/host/routes/messages.py", "offset": 120, "limit": 230}
+    -> 120	    from litellm.llms.anthropic.messages.native.streaming_iterator import (
+121	        anthropic_messages_stream_hidden_params,
+122	    )
+123	
+124	    return anthropic_messages_stream_hidden_params(httpx.Headers(list(headers)))
+125	
+126	
+127	_UPSTREAM_ARGS: Final = TypeAdapter(tuple[int, str])
+128	_UPSTREAM_HEADERS: Final = TypeAdapter(list[tuple[str, str]])
+129	_BODY_CUT: Final = TypeAdapter(tuple[int, int | None, bool])
+130	_ERROR_CLASS: TypeAlias = Callable[..., Exception]
+131	_validate_metadata: Final = cast(  # cast-ok: the handler's untyped metadata validator
+132	    Callable[[dict[
+
+ASSISTANT: I'm looking for where the request's `metadata` is handed to Rust.
+  Bash {"command": "sed -n 25,75p litellm/rust_bridge/host/routes/messages.py; grep -n \"_METADATA\\|\\\"metadata\\\"\\|body_params\" litellm/rust_bridge/host/routes/messages.py; grep -rn \"user_id\" litellm/rust_bridge litellm/messages | head"}
+    ->     _native_messages_config as native_messages_config,  # pyright: ignore[reportPrivateUsage]  # the handler's own config lookup
+)
+from litellm.llms.anthropic.messages.native.handler import (
+    _with_deployment_output_effort as _deployment_output_effort,  # pyright: ignore[reportPrivateUsage]  # the handler's own effort rounding
+)
+from litellm.llms.anthropic.messages.utils import is_reasoning_auto_summary_enabled
+from litellm.llms.base_llm.chat.transformation import BaseLLMException
+from litellm.llms.custom_httpx.http_handler import get_ssl_configuration
+from litellm.rust_bridge import failu
+  Bash {"command": "sed -n 85,112p litellm/rust_bridge/host/routes/messages.py; grep -n \"metadata\" litellm/llms/anthropic/messages/native/handler.py litellm/messages/*.py | head -20; grep -rn \"metadata\" litellm/proxy/guardrails/guardrail_hooks/pillar/pillar.py | head"}
+    ->     carries no provider `get_llm_provider` knows."""
+    try:
+        _, provider, _, _ = litellm.get_llm_provider(model=model, api_base=api_base)
+    except litellm.BadRequestError:
+        return None
+    return provider
+
+
+def body_params(request: Mapping[str, object]) -> Mapping[str, object]:
+    params: Final = known_params(_BODY_FIELDS.difference(handler.additional_drop_paths(request)), request)
+    if deployment_reasoning_effort_levels(request.get("model_info")) is None:
+        return params
+    return _with_deployment_effort(params, request)
+
+
+def _with_deployment_effort(params: Mappin
+  Bash {"command": "grep -rn \"body_params\\|class AnthropicMetadata\" litellm --include=*.py | grep -v \"^litellm/rust_bridge/host/routes/messages.py\"; grep -n \"AnthropicMetadata\" -A4 litellm/types/llms/anthropic_messages/*.py | head -15"}
+    -> (eval):1: no matches found: --include=*.py
+litellm/types/llms/anthropic_messages/anthropic_request.py:4:class AnthropicMetadata(LiteLLMBaseModel):
+litellm/types/llms/anthropic_messages/anthropic_request.py-5-    """
+litellm/types/llms/anthropic_messages/anthropic_request.py-6-    Object with allowed fields for Anthropic API metadata
+litellm/types/llms/anthropic_messages/anthropic_request.py-7-
+litellm/types/llms/anthropic_messages/anthropic_request.py-8-    https://docs.anthropic.com/en/api/messages#body-metadata-user-id
+  Bash {"command": "grep -rn \"body_params\" litellm | grep -v \"\\.pyc\"; grep -rln \"\\\"metadata\\\"\" --include=*.rs . 2>/dev/null | head; sed -n 1,30p litellm/rust_bridge/messages/detectors.py"}
+    -> litellm/proxy/guardrails/guardrail_hooks/bedrock_guardrails.py:253:def _allowed_dynamic_body_params(params: Mapping[str, object]) -> Mapping[str, object]:
+litellm/proxy/guardrails/guardrail_hooks/bedrock_guardrails.py:988:            dynamic_request_body_params = self.get_guardrail_dynamic_request_body_params(request_data=request_data)
+litellm/proxy/guardrails/guardrail_hooks/bedrock_guardrails.py:992:                    for key, value in dynamic_request_body_params.items()
+litellm/proxy/guardrails/guardrail_hooks/bedrock_guardrails.py:2596:            **_allowed_dynamic_body_params(
+litellm/p
+  Bash {"command": "cat litellm/rust_bridge/execution.py | head -80; sed -n 1,80p litellm/messages/dispatch.py"}
+    -> from __future__ import annotations
+
+from collections.abc import AsyncIterator, Awaitable, Callable, Iterator, Mapping
+from contextlib import ExitStack
+from dataclasses import dataclass
+from typing import Final, Protocol, TypeVar, cast  # noqa: TID251  # trusts the native stub at the binding boundary
+
+_Call: Final = TypeVar("_Call")
+
+
+@dataclass(frozen=True, slots=True)
+class Await:
+    awaitable: Awaitable[object]
+
+
+@dataclass(frozen=True, slots=True)
+class Complete:
+    value: object
+
+
+@dataclass(frozen=True, slots=True)
+class StreamOpen:
+    head: object
+
+
+@dataclass(frozen=True, slots=True)
+  Bash {"command": "sed -n 80,200p litellm/messages/dispatch.py"}
+    ->     fields: Final = bind(legacy, args, kwargs)
+    if fields is None:
+        return None
+    model: Final = fields.get("model")
+    messages: Final = optional_sequence(fields.get("messages"))
+    max_tokens: Final = fields.get("max_tokens")
+    if not isinstance(model, str) or messages is None or not isinstance(max_tokens, int):
+        return None
+    return native_call(legacy, args, _native_kwargs(fields, kwargs))
+
+
+def _resolved_model(model: str, provider: str | None) -> tuple[str, str | None]:
+    try:
+        resolved_model, resolved_provider, _, _ = get_llm_provider(model, provider)
+   
+  Bash {"command": "grep -rn \"\\.kwargs\\b\\|\\.resolved\\b\" litellm/rust_bridge/*.py litellm/rust_bridge/host/*.py | grep -v detectors | head -20; ls litellm/rust_bridge litellm/rust_bridge/host"}
+    -> litellm/rust_bridge/public_call.py:84:        return MappingProxyType({**self.base, **self.kwargs})
+litellm/rust_bridge:
+AGENTS.md
+__init__.py
+_native.pyi
+bindings.py
+catalog.py
+chat_completions
+clickhouse.py
+configuration.py
+detectors.py
+diagnostics.py
+dispatch.py
+embeddings
+execution.py
+failures.py
+fork_guard.py
+host
+messages
+ocr
+public_call.py
+response_metadata.py
+responses
+runtime.py
+token_counter.py
+tokenizer.py
+transcription
+
+litellm/rust_bridge/host:
+AGENTS.md
+__init__.py
+cache.py
+callbacks_legacy_python.py
+diagnostics.py
+http_transport.py
+logger.py
+model_capabilities.py
+model_cost.py
+p
+  Bash {"command": "grep -n \"^def \\|^async def \\|^class \" litellm/rust_bridge/host/callbacks_legacy_python.py | head -60; grep -n \"metadata\\|kwargs\\[\" litellm/proxy/guardrails/guardrail_hooks/pillar/pillar.py | sed -n 1,40p; git log --oneline -3 -- litellm/rust_bridge/messages"}
+    -> 35:class MetadataUpdater(Protocol):
+48:class CallSetup:
+53:def setup(
+78:def _begin_call(call_setup: CallSetup, asynchronous: bool) -> CallSetup:
+86:def _claim_budget_reservation(call_setup: CallSetup, asynchronous: bool) -> CallSetup:
+94:def finalize(
+116:class LoggingSurface(Protocol):
+199:class LoggingWorker(Protocol):
+203:class StreamingLogBuilder(Protocol):
+218:class DeploymentHook(Protocol):
+222:class DeploymentSuccessHook(Protocol):
+226:class DeploymentFailureHook(Protocol):
+230:def update_logging(
+247:def pre_call(
+256:def messages_input(body: Mapping[str, object], kwargs: Mapping[str,
+  Bash {"command": "git ls-files | grep -E \"\\.rs$\" | head -5; git ls-files | grep -E \"\\.rs$\" | wc -l; sed -n 200,260p litellm/messages/dispatch.py; sed -n 150,200p litellm/rust_bridge/_native.pyi | head -5; grep -n \"metadata\" litellm/rust_bridge/_native.pyi | head"}
+    -> This Bash command contains multiple operations. The following part requires approval: grep -E "\.rs$"
+  Bash {"command": "sed -n 200,260p litellm/messages/dispatch.py; grep -n \"metadata\" litellm/rust_bridge/_native.pyi | head"}
+    ->         native=native_call_hook,
+    )
+
+
+async def anthropic_messages(*args: object, **kwargs: object) -> MessagesResult:  # kwargs-ok: public call shape
+    python: Final = _PYTHON_AMESSAGES
+    return await _ADISPATCH.arun(
+        args,
+        _FLAG.dropped(kwargs),
+        python=python,
+        binding=NATIVE_AMESSAGES,
+        native=native_acall_hook,
+    )
+
+
+anthropic_messages_handler.__doc__ = _PYTHON_MESSAGES.__doc__
+anthropic_messages_handler.__wrapped__ = _PYTHON_MESSAGES  # pyright: ignore[reportFunctionMemberAccess]  # inspect.signature follows __wrapped__ to the legacy signatur
+  Bash {"command": "sed -n 150,200p litellm/rust_bridge/public_call.py; sed -n 1,60p litellm/types/llms/anthropic_messages/anthropic_request.py"}
+    ->     _args: tuple[object, ...],
+    kwargs: Mapping[str, object],
+) -> NativeResultT:
+    """``native_acall_hook`` for an async entry whose Python path built its request on the loop, as OCR's did."""
+    try:
+        return await hook(call)
+    except Exception as error:
+        # utils.client stamps every async failure, which the proxy reads for x-litellm-timeout and the router for retries
+        if kwargs.get("num_retries") is not None:
+            setattr(error, "num_retries", kwargs.get("num_retries"))  # noqa: B010  # Exception declares no such attribute, as in utils.client
+        setatt
+  Bash {"command": "cat litellm/types/llms/base.py | head -30; grep -rn \"metadata\" tests/test_litellm/messages 2>/dev/null | head -5; ls tests/test_litellm | grep -i -E \"messages|rust\""}
+    -> from typing import Final
+
+from openai._models import BaseModel as OpenAIObject
+from pydantic import ConfigDict
+
+from litellm.types.llms.base_model import LiteLLMBaseModel
+
+
+class LiteLLMPydanticObjectBase(LiteLLMBaseModel):
+    """
+    Implements default functions, all pydantic objects should have.
+    """
+
+    def json(self, **kwargs):
+        try:
+            return self.model_dump(**kwargs)
+        except Exception:
+            # if using pydantic v1
+            return self.dict(**kwargs)
+
+    def fields_set(self):
+        try:
+            return self.model_fields_set
+        except Excepti
+  Bash {"command": "python - <<'EOF'\np='litellm/messages/dispatch.py'\ns=open(p).read()\ns=s.replace(\"import inspect\\nfrom collections.abc\",\"import inspect\\nfrom collections.abc\",1)\ns=s.replace(\"from types import MappingProxyType\\n\",\"from dataclasses import replace\\nfrom types import MappingProxyType\\n\",1)\ns=s.replace(\"    optional_sequence,\\n    optional_str,\\n    signature,\",\"    optional_mapping,\\n    optional_sequence,\\n    optional_str,\\n    signature,\",1)\nhelper='''\n\ndef _anthropic_metadata(fields: Mapping[str, object]) -> Mapping[str, object]:\n    \"\"\"Anthropic's
+    -> This Bash command contains multiple operations. The following part requires approval: python - <<'EOF'
+p='litellm/messages/dispatch.py'
+s=open(p).read()
+s=s.replace("import inspect\nfrom collections.abc","import inspect\nfrom collections.abc",1)
+s=s.replace("from types import MappingProxyType\n","from dataclasses import replace\nfrom types import MappingProxyType\n",1)
+s=s.replace("    optional_sequence,\n    optional_str,\n    signature,","    optional_mapping,\n    optional_sequence,\n    optional_str,\n    signature,",1)
+helper='''
+
+def _anthropic_metadata(fields: Mapping[str, object]) -> M
+  Bash {"command": "sed -n 40,115p litellm/rust_bridge/host/callbacks_legacy_python.py; sed -n 244,275p litellm/rust_bridge/host/callbacks_legacy_python.py; grep -n \"pre_request_hook\" -B2 -A12 litellm/rust_bridge/messages/detectors.py | head -40"}
+    ->         model: str | None,
+        kwargs: dict[str, object],
+        start_time: datetime.datetime,
+        end_time: datetime.datetime,
+    ) -> None: ...
+
+
+@dataclass(frozen=True, slots=True)
+class CallSetup:
+    logger: Logging
+    kwargs: dict[str, object]
+
+
+def setup(
+    call_type: str,
+    args: tuple[object, ...],
+    kwargs: Mapping[str, object],
+    start_time: datetime.datetime,
+    asynchronous: bool,
+) -> CallSetup:
+    from litellm.litellm_core_utils.litellm_logging import Logging
+    from litellm.utils import Rules, function_setup
+
+    arguments: Final = {
+        "litellm_call
+  Edit {"replace_all": false, "file_path": "./wt-t13/litellm/messages/dispatch.py", "old_string": "def _public_request(", "new_string": "def _anthropic_metadata(fields: Mapping[str, object]) -> Mapping[str, object]:\n    \"\"\"Anthropic's `metadata` takes only `user_id`; hooks such as pillar's leave LiteLLM's own metadata\n    object under that key, which the native request must not carry.\"\"\"\n    metadata: Final = optional_mapping(fields.get(\"metadata\"))\n    if metadata is None:\n        return fields\n    user_id: Final = metadat
+    -> The file ./wt-t13/litellm/messages/dispatch.py has been updated successfully.
+  Edit {"replace_all": false, "file_path": "./wt-t13/litellm/messages/dispatch.py", "old_string": "from types import MappingProxyType", "new_string": "from dataclasses import replace\nfrom types import MappingProxyType"}
+    -> The file ./wt-t13/litellm/messages/dispatch.py has been updated successfully.
+  Edit {"replace_all": false, "file_path": "./wt-t13/litellm/messages/dispatch.py", "old_string": "    optional_sequence,\n    optional_str,\n    signature,", "new_string": "    optional_mapping,\n    optional_sequence,\n    optional_str,\n    signature,"}
+    -> The file ./wt-t13/litellm/messages/dispatch.py has been updated successfully.
+  Edit {"replace_all": false, "file_path": "./wt-t13/litellm/messages/dispatch.py", "old_string": "        native=native_call_hook,", "new_string": "        native=_native_messages_hook,"}
+    -> The file ./wt-t13/litellm/messages/dispatch.py has been updated successfully.
+  Edit {"replace_all": false, "file_path": "./wt-t13/litellm/messages/dispatch.py", "old_string": "        native=native_acall_hook,", "new_string": "        native=_native_amessages_hook,"}
+    -> The file ./wt-t13/litellm/messages/dispatch.py has been updated successfully.
+  Bash {"command": "python -c \"import litellm.messages.dispatch as d; from litellm.rust_bridge.public_call import NativeCall as N; print(d._narrowed(N((),{'metadata':{'user_id':'u','x':1}},{'metadata':None})))\" 2>&1 | tail -3"}
+    -> This Bash command contains multiple operations. The following part requires approval: python -c "import litellm.messages.dispatch as d; from litellm.rust_bridge.public_call import NativeCall as N; print(d._narrowed(N((),{'metadata':{'user_id':'u','x':1}},{'metadata':None})))" 2>&1
+
+ASSISTANT: I've made the change, but I couldn't run it. The only check I tried, a quick import and call of the new function, needed an approval I didn't get.
+
+The fix is in `litellm/messages/dispatch.py`. Before the Messages call is handed to the Rust binding, `metadata` is now cut down to `{"user_id": <str>}`. If there's no string `user_id`, it becomes `{}`. A `metadata` that isn't a mapping is left alone, so the existing validation errors are unchanged.
+
+- **Where:** it's applied in both the sync and async native hooks. The async one narrows after `native_acall_hook`'s `sleep(0)`, so guardrail tasks such as pillar's `during_call` hook have already written their metadata by then.
+- **Positional `metadata`:** the same narrowing applies to positionally bound `metadata` (the `base` part of the call).
+- **Rust source:** there's no Rust source in this checkout, so the narrowing is on the Python side.
+- **Rewriting callbacks:** callbacks that can still rewrite the request later (`async_pre_request_hook`) already send the call down the Python path. I'm relying on that, but I didn't verify it.
+- **Not done:** I haven't added a test, and nothing is committed.

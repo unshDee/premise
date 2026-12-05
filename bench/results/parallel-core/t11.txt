@@ -1,0 +1,134 @@
+  Grep {"pattern": "SERVICE_SET_TIME|ATTR_TIME|CommonServiceArgument|set_time", "path": "./wt-t11/homeassistant/components/risco", "output_mode": "content"}
+    -> homeassistant/components/risco/services.py:5:from homeassistant.const import ATTR_CONFIG_ENTRY_ID, ATTR_TIME
+homeassistant/components/risco/services.py:11:from .const import DOMAIN, SERVICE_SET_TIME
+homeassistant/components/risco/services.py:19:    async def _set_time(service_call: ServiceCall) -> None:
+homeassistant/components/risco/services.py:23:        time = service_call.data.get(ATTR_TIME)
+homeassistant/components/risco/services.py:36:        await local_data.system.set_time(time_to_send)
+homeassistant/components/risco/services.py:40:        service=SERVICE_SET_TIME,
+homeassistant/compon
+  Grep {"pattern": "class CommonServiceArgument|CONFIG_ENTRY_ID", "path": "./wt-t11/homeassistant", "output_mode": "content", "head_limit": 15}
+    -> homeassistant/const.py:349:ATTR_CONFIG_ENTRY_ID: Final = "config_entry_id"
+homeassistant/const.py:465:class CommonServiceArgument(StrEnum):
+homeassistant/const.py:468:    CONFIG_ENTRY_ID = "config_entry_id"
+homeassistant/components/sofar/services.py:53:    {probatio.Required(CommonServiceArgument.CONFIG_ENTRY_ID): str}
+homeassistant/components/sofar/services.py:122:        hass, DOMAIN, call.data[CommonServiceArgument.CONFIG_ENTRY_ID]
+homeassistant/components/webostv/notify.py:8:from homeassistant.const import ATTR_CONFIG_ENTRY_ID
+homeassistant/components/webostv/notify.py:30:        discovery
+  Read {"file_path": "./wt-t11/homeassistant/components/risco/services.py"}
+    -> 1	"""Services for Risco integration."""
+2	
+3	import probatio
+4	
+5	from homeassistant.const import ATTR_CONFIG_ENTRY_ID, ATTR_TIME
+6	from homeassistant.core import HomeAssistant, ServiceCall, callback
+7	from homeassistant.exceptions import ServiceValidationError
+8	from homeassistant.helpers import config_validation as cv, service
+9	from homeassistant.util import dt as dt_util
+10	
+11	from .const import DOMAIN, SERVICE_SET_TIME
+12	from .models import RiscoConfigEntry
+13	
+14	
+15	@callback
+16	def async_setup_services(hass: HomeAssistant) -> None:
+17	    """Create the Risco Services/Actions."""
+18	
+
+  Read {"file_path": "./wt-t11/homeassistant/components/risco/const.py", "offset": 1, "limit": 12}
+    -> 1	"""Constants for the Risco integration."""
+2	
+3	from homeassistant.components.alarm_control_panel import AlarmControlPanelState
+4	
+5	DOMAIN = "risco"
+6	
+7	RISCO_EVENT = "risco_event"
+8	
+9	DATA_COORDINATOR = "risco"
+10	EVENTS_COORDINATOR = "risco_events"
+11	
+12	SCAN_INTERVAL = 30
+  Grep {"pattern": "SERVICE_SET_TIME|ATTR_TIME|ATTR_CONFIG_ENTRY_ID", "path": "./wt-t11/tests/components/risco", "output_mode": "content"}
+    -> tests/components/risco/test_services.py:8:from homeassistant.components.risco.const import DOMAIN, SERVICE_SET_TIME
+tests/components/risco/test_services.py:11:from homeassistant.const import ATTR_CONFIG_ENTRY_ID, ATTR_TIME
+tests/components/risco/test_services.py:27:            ATTR_CONFIG_ENTRY_ID: local_config_entry.entry_id,
+tests/components/risco/test_services.py:28:            ATTR_TIME: time_str,
+tests/components/risco/test_services.py:32:            DOMAIN, SERVICE_SET_TIME, service_data=data, blocking=True
+tests/components/risco/test_services.py:49:            DOMAIN, SERVICE_SET_TIME, 
+  Grep {"pattern": "class \\w+Service\\w*\\(StrEnum\\)", "path": "./wt-t11/homeassistant/components/sofar", "output_mode": "content", "-A": 6}
+    -> homeassistant/components/sofar/services.py:24:class SofarService(StrEnum):
+homeassistant/components/sofar/services.py-25-    """Store keys for Sofar services."""
+homeassistant/components/sofar/services.py-26-
+homeassistant/components/sofar/services.py-27-    SET_ACTIVE_POWER_LIMIT = "set_active_power_limit"
+homeassistant/components/sofar/services.py-28-    SET_BATTERY_CUTOFFS = "set_battery_cutoffs"
+homeassistant/components/sofar/services.py-29-    SET_FEED_IN_LIMIT = "set_feed_in_limit"
+homeassistant/components/sofar/services.py-30-    SET_PASSIVE_MODE_POWER = "set_passive_mode_power"
+--
+home
+
+ASSISTANT: I'll define the enums in services.py, as sofar does.
+  Bash {"command": "python3 - <<'E'\np='homeassistant/components/risco/services.py'\ns=open(p).read()\ns=s.replace('import probatio\\n\\nfrom homeassistant.const import ATTR_CONFIG_ENTRY_ID, ATTR_TIME\\n','from enum import StrEnum\\n\\nimport probatio\\n\\nfrom homeassistant.const import CommonServiceArgument\\n')\ns=s.replace('from .const import DOMAIN, SERVICE_SET_TIME\\nfrom .models import RiscoConfigEntry\\n','from .const import DOMAIN\\nfrom .models import RiscoConfigEntry\\n\\n\\nclass RiscoService(StrEnum):\\n    \"\"\"Store keys for Risco services.\"\"\"\\n\\n    SET_TIME = \"set_time\"\\n\\n
+    -> This Bash command contains multiple operations. The following part requires approval: python3 - <<'E'
+p='homeassistant/components/risco/services.py'
+s=open(p).read()
+s=s.replace('import probatio\n\nfrom homeassistant.const import ATTR_CONFIG_ENTRY_ID, ATTR_TIME\n','from enum import StrEnum\n\nimport probatio\n\nfrom homeassistant.const import CommonServiceArgument\n')
+s=s.replace('from .const import DOMAIN, SERVICE_SET_TIME\nfrom .models import RiscoConfigEntry\n','from .const import DOMAIN\nfrom .models import RiscoConfigEntry\n\n\nclass RiscoService(StrEnum):\n    """Store keys for Risco ser
+
+ASSISTANT: The combined command needs approval, so I'll make the edits with the Edit tool instead.
+  Write {"file_path": "./wt-t11/homeassistant/components/risco/services.py", "content": "\"\"\"Services for Risco integration.\"\"\"\n\nfrom enum import StrEnum\n\nimport probatio\n\nfrom homeassistant.const import CommonServiceArgument\nfrom homeassistant.core import HomeAssistant, ServiceCall, callback\nfrom homeassistant.exceptions import ServiceValidationError\nfrom homeassistant.helpers import config_validation as cv, service\nfrom homeassistant.util import dt as dt_util\n\nfrom .const import DOMAIN\nfrom .models import RiscoConfigEntry
+    -> The file ./wt-t11/homeassistant/components/risco/services.py has been updated successfully. (file state is current in your context — no need to Read it back)
+  Edit {"replace_all": false, "file_path": "./wt-t11/homeassistant/components/risco/const.py", "old_string": "SERVICE_SET_TIME = \"set_time\"\n", "new_string": ""}
+    -> The file ./wt-t11/homeassistant/components/risco/const.py has been updated successfully.
+  Read {"file_path": "./wt-t11/tests/components/risco/test_services.py", "limit": 35}
+    -> 1	"""Tests for the Risco services."""
+2	
+3	from unittest.mock import patch
+4	
+5	import pytest
+6	from pytest_homeassistant.common import MockConfigEntry
+7	
+8	from homeassistant.components.risco.const import DOMAIN, SERVICE_SET_TIME
+9	from homeassistant.components.risco.models import CloudData, RiscoData
+10	from homeassistant.config_entries import ConfigEntryState
+11	from homeassistant.const import ATTR_CONFIG_ENTRY_ID, ATTR_TIME
+12	from homeassistant.core import HomeAssistant
+13	from homeassistant.exceptions import ServiceValidationError
+14	from homeassistant.util import dt as dt_util
+15	
+16	fr
+
+ASSISTANT: Now the test file edits via sed.
+  Bash {"command": "f=tests/components/risco/test_services.py && sed -i '' -e 's/^from homeassistant.components.risco.const import DOMAIN, SERVICE_SET_TIME$/from homeassistant.components.risco.const import DOMAIN/' -e 's/^from homeassistant.const import ATTR_CONFIG_ENTRY_ID, ATTR_TIME$/from homeassistant.const import CommonServiceArgument/' -e 's/ATTR_CONFIG_ENTRY_ID/CommonServiceArgument.CONFIG_ENTRY_ID/g' -e 's/ATTR_TIME/RiscoServiceArgument.TIME/g' -e 's/SERVICE_SET_TIME/RiscoService.SET_TIME/g' $f && sed -i '' '/^from homeassistant.components.risco.models/a\\\nfrom homeassistant.components.risco.
+    -> Contains backslash-escaped whitespace
+
+ASSISTANT: I'll use Edit for the remaining test changes.
+  Edit {"replace_all": false, "file_path": "./wt-t11/tests/components/risco/test_services.py", "old_string": "from homeassistant.components.risco.const import DOMAIN, SERVICE_SET_TIME\nfrom homeassistant.components.risco.models import CloudData, RiscoData\nfrom homeassistant.config_entries import ConfigEntryState\nfrom homeassistant.const import ATTR_CONFIG_ENTRY_ID, ATTR_TIME", "new_string": "from homeassistant.components.risco.const import DOMAIN\nfrom homeassistant.components.risco.models import CloudData, RiscoData\nfrom homeassistant.c
+    -> The file ./wt-t11/tests/components/risco/test_services.py has been updated successfully.
+  Bash {"command": "f=tests/components/risco/test_services.py && sed -i '' -e 's/ATTR_CONFIG_ENTRY_ID/CommonServiceArgument.CONFIG_ENTRY_ID/g' -e 's/ATTR_TIME/RiscoServiceArgument.TIME/g' -e 's/SERVICE_SET_TIME/RiscoService.SET_TIME/g' $f && ruff format $f homeassistant/components/risco && ruff check $f homeassistant/components/risco && python -m pytest $f -q 2>&1 | tail -3"}
+    -> This Bash command contains multiple operations. The following part requires approval: f=tests/components/risco/test_services.py && sed -i '' -e 's/ATTR_CONFIG_ENTRY_ID/CommonServiceArgument.CONFIG_ENTRY_ID/g' -e 's/ATTR_TIME/RiscoServiceArgument.TIME/g' -e 's/SERVICE_SET_TIME/RiscoService.SET_TIME/g' $f && ruff format $f homeassistant/components/risco && ruff check $f homeassistant/components/risco && python -m pytest $f -q 2>&1
+  Bash {"command": "sed -i '' -e 's/ATTR_CONFIG_ENTRY_ID/CommonServiceArgument.CONFIG_ENTRY_ID/g' -e 's/ATTR_TIME/RiscoServiceArgument.TIME/g' -e 's/SERVICE_SET_TIME/RiscoService.SET_TIME/g' tests/components/risco/test_services.py"}
+    -> sed command requires approval (contains potentially dangerous operations)
+  Edit {"replace_all": true, "file_path": "./wt-t11/tests/components/risco/test_services.py", "old_string": "ATTR_CONFIG_ENTRY_ID", "new_string": "CommonServiceArgument.CONFIG_ENTRY_ID"}
+    -> The file ./wt-t11/tests/components/risco/test_services.py has been updated. All occurrences were successfully replaced.
+  Edit {"replace_all": true, "file_path": "./wt-t11/tests/components/risco/test_services.py", "old_string": "ATTR_TIME", "new_string": "RiscoServiceArgument.TIME"}
+    -> The file ./wt-t11/tests/components/risco/test_services.py has been updated. All occurrences were successfully replaced.
+  Edit {"replace_all": true, "file_path": "./wt-t11/tests/components/risco/test_services.py", "old_string": "SERVICE_SET_TIME", "new_string": "RiscoService.SET_TIME"}
+    -> The file ./wt-t11/tests/components/risco/test_services.py has been updated. All occurrences were successfully replaced.
+  Bash {"command": "ruff format tests/components/risco/test_services.py homeassistant/components/risco"}
+  Bash {"command": "python -m pytest tests/components/risco/test_services.py -q 2>&1 | tail -3"}
+    -> This command requires approval
+    -> This Bash command contains multiple operations. The following part requires approval: python -m pytest tests/components/risco/test_services.py -q 2>&1
+
+ASSISTANT: I've made the change, but I couldn't run ruff or the Risco tests: those commands were blocked pending approval, so nothing has been verified. I haven't committed.
+
+- **Enums:** `RiscoService` (with `SET_TIME`) and `RiscoServiceArgument` (with `TIME`) are defined in `homeassistant/components/risco/services.py`, the same way `sofar` does it.
+- **Registration and handler:** the `set_time` action is registered and handled with those enums. The `config_entry_id` field uses `CommonServiceArgument.CONFIG_ENTRY_ID`, and `time` no longer uses `ATTR_TIME`.
+- **Constant removed:** `SERVICE_SET_TIME` is gone from `const.py`.
+- **Tests:** `tests/components/risco/test_services.py` now uses the enums. I didn't check the import ordering or line lengths there by hand, so ruff may reformat the new imports.
+
+To check it, run these from the repo root:
+
+```
+ruff format homeassistant/components/risco tests/components/risco
+ruff check homeassistant/components/risco tests/components/risco
+python -m pytest tests/components/risco/test_services.py
+```

@@ -1,0 +1,5941 @@
+{
+ "rule_commit": "2792f4b",
+ "repos": [
+  {
+   "repo": "vllm-project/vllm",
+   "branch": "main",
+   "base": "3bc0f430883c575d4076280d8d10d77cd4bfc07c",
+   "bytes": 151243788,
+   "files": 9201,
+   "package": "vllm"
+  },
+  {
+   "repo": "unslothai/unsloth",
+   "branch": "main",
+   "base": "2d3deb5f57dd3fbcf6f024148528e47b605842f1",
+   "bytes": 189097975,
+   "files": 10689,
+   "package": "studio"
+  },
+  {
+   "repo": "home-assistant/core",
+   "branch": "dev",
+   "base": "fd864375b04b2b4ed1d6c383a4bd8b0293d6e809",
+   "bytes": 227531689,
+   "files": 30483,
+   "package": "homeassistant"
+  },
+  {
+   "repo": "NousResearch/hermes-agent",
+   "branch": "main",
+   "base": "73e6ddea81f8cda6f1dc6fd1cafb88bdce27836b",
+   "bytes": 251094485,
+   "files": 24576,
+   "package": "tests"
+  },
+  {
+   "repo": "BerriAI/litellm",
+   "branch": "main",
+   "base": "43daa2598e67a97253d7fcef2536aec6129030ea",
+   "bytes": 267104877,
+   "files": 15672,
+   "package": "tests"
+  }
+ ],
+ "repo": "home-assistant/core",
+ "branch": "dev",
+ "base": "fd864375b04b2b4ed1d6c383a4bd8b0293d6e809",
+ "bytes": 227531689,
+ "files": 30483,
+ "package": "homeassistant",
+ "tasks": [
+  {
+   "pr": 192151,
+   "url": "https://github.com/home-assistant/core/pull/192151",
+   "title": "Add action enums to netatmo",
+   "merged": "2026-11-12T06:41:58Z",
+   "lines": 238,
+   "files": 6,
+   "prompt": "This directory is a checkout of home-assistant/core. Make the change this pull request describes. Do not commit.\n\nAdd action enums to netatmo\n\n## Breaking change\n\n## Proposed change\n\nAdd `NetatmoService` and `NetatmoServiceArgument` enums for the Netatmo actions (`set_camera_light`, `set_schedule`, `set_preset_mode_with_end_datetime`, `set_temperature_with_end_datetime`, `set_temperature_with_time_period`, `clear_temperature_setting`, `set_persons_home`, `set_person_away`, `register_webhook`, `unregister_webhook`) and their fields, and use them to register and handle the actions and in the tests. The enums are defined in `const.py`, because `camera.py` and `climate.py` read the fields in their action handlers.\n\nThe old `SERVICE_*`, `ATTR_CAMERA_LIGHT_MODE`, `ATTR_SCHEDULE_NAME`, `ATTR_END_DATETIME`, `ATTR_TARGET_TEMPERATURE`, `ATTR_TIME_PERIOD` and `ATTR_PERSON` constants are removed. They are not used elsewhere in core, nor by any custom integration in the HACS default list. `ATTR_PERSONS` from `homeassistant.const` is kept for the webhook event data.\n\n## Type of change\n\n## Additional information\n\n- This PR fixes or closes issue: fixes #\n- This PR is related to issue: #191548\n- Link to documentation pull request: \n- Link to contributors documentation pull request: \n- Link to frontend pull request: \n\n## Checklist\n\nIf user exposed functionality or configuration variables are added/changed:\n\nIf the code communicates with devices, web services, or third-party tools:\n\n      Updated and included derived files by running: `python3 -m script.hassfest`.\n      Updated by running `python3 -m script.gen_requirements_all`.\n\nTo help with the load of incoming pull requests:\n\n[prs]: https://github.com/home-assistant/core/pulls?q=is%3Aopen+is%3Apr+-author%3A%40me+-draft%3Atrue+-label%3Awaiting-for-upstream+sort%3Acreated-desc+review%3Anone+-status%3Afailure\n\n[dev-checklist]: https://contributors.home-assistant.io/core/development/checklist/\n[manifest-docs]: https://contributors.home-assistant.io/core/integrations/manifest/\n[quality-scale]: https://contributors.home-assistant.io/core/quality-scale/\n[docs-repository]: https://github.com/home-assistant/home-assistant.io\n[perfect-pr]: https://contributors.home-assistant.io/start/pull-requests/#before-you-open-it"
+  },
+  {
+   "pr": 191951,
+   "url": "https://github.com/home-assistant/core/pull/191951",
+   "title": "Add action enums to LG webOS TV",
+   "merged": "2026-11-12T06:42:34Z",
+   "lines": 87,
+   "files": 4,
+   "prompt": "This directory is a checkout of home-assistant/core. Make the change this pull request describes. Do not commit.\n\nAdd action enums to LG webOS TV\n\n## Breaking change\n\n## Proposed change\n\nReplace the `SERVICE_*` and `ATTR_*` action constants of LG webOS TV with `WebOsTvService` and `WebOsTvServiceArgument` enums, and use them in the tests. The enums are in `const.py`, since both `services.py` and `media_player.py` use them. Values are unchanged, so there is no functional change.\n\n- `ATTR_BUTTON`, `ATTR_PAYLOAD` and the `SERVICE_*` constants are removed: nothing else in core uses them, and a GitHub code search found no custom integration importing them.\n- `ATTR_SOUND_OUTPUT` stays for the `sound_output` state attribute, and `ATTR_ICON` stays as a key of the notify `data`.\n\n## Type of change\n\n## Additional information\n\n- This PR fixes or closes issue: fixes #\n- This PR is related to issue: #191545\n- Link to documentation pull request: \n- Link to contributors documentation pull request: \n- Link to frontend pull request: \n\n## Checklist\n\nIf user exposed functionality or configuration variables are added/changed:\n\nIf the code communicates with devices, web services, or third-party tools:\n\n      Updated and included derived files by running: `python3 -m script.hassfest`.\n      Updated by running `python3 -m script.gen_requirements_all`.\n\nTo help with the load of incoming pull requests:\n\n[prs]: https://github.com/home-assistant/core/pulls?q=is%3Aopen+is%3Apr+-author%3A%40me+-draft%3Atrue+-label%3Awaiting-for-upstream+sort%3Acreated-desc+review%3Anone+-status%3Afailure\n\n[dev-checklist]: https://contributors.home-assistant.io/core/development/checklist/\n[manifest-docs]: https://contributors.home-assistant.io/core/integrations/manifest/\n[quality-scale]: https://contributors.home-assistant.io/core/quality-scale/\n[docs-repository]: https://github.com/home-assistant/home-assistant.io\n[perfect-pr]: https://contributors.home-assistant.io/start/pull-requests/#before-you-open-it\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)"
+  },
+  {
+   "pr": 191983,
+   "url": "https://github.com/home-assistant/core/pull/191983",
+   "title": "Add action enums to unifi_access",
+   "merged": "2026-11-12T06:42:55Z",
+   "lines": 93,
+   "files": 4,
+   "prompt": "This directory is a checkout of home-assistant/core. Make the change this pull request describes. Do not commit.\n\nAdd action enums to unifi_access\n\n## Breaking change\n\n## Proposed change\n\nAdd the `UnifiAccessService` and `UnifiAccessServiceArgument` enums to `unifi_access`, replacing the `SERVICE_SET_LOCK_RULE`, `ATTR_INTERVAL` and `ATTR_RULE` constants, and use `CommonServiceArgument.DEVICE_ID` instead of `ATTR_DEVICE_ID`.\n\n- The enums live in `services.py`, the only module that uses them.\n- The old constants are removed from `const.py`. No custom integration in the HACS default list imports them. \n- Tests use the enum members instead of the old constants.\n\nValues are unchanged, so there is no functional change.\n\n## Type of change\n\n## Additional information\n\n- This PR fixes or closes issue: fixes #\n- This PR is related to issue: #191545\n- Link to documentation pull request: \n- Link to contributors documentation pull request: \n- Link to frontend pull request: \n\n## Checklist\n\nIf user exposed functionality or configuration variables are added/changed:\n\nIf the code communicates with devices, web services, or third-party tools:\n\n      Updated and included derived files by running: `python3 -m script.hassfest`.\n      Updated by running `python3 -m script.gen_requirements_all`.\n\nTo help with the load of incoming pull requests:\n\n[prs]: https://github.com/home-assistant/core/pulls?q=is%3Aopen+is%3Apr+-author%3A%40me+-draft%3Atrue+-label%3Awaiting-for-upstream+sort%3Acreated-desc+review%3Anone+-status%3Afailure\n\n[dev-checklist]: https://contributors.home-assistant.io/core/development/checklist/\n[manifest-docs]: https://contributors.home-assistant.io/core/integrations/manifest/\n[quality-scale]: https://contributors.home-assistant.io/core/quality-scale/\n[docs-repository]: https://github.com/home-assistant/home-assistant.io\n[perfect-pr]: https://contributors.home-assistant.io/start/pull-requests/#before-you-open-it\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)"
+  },
+  {
+   "pr": 192138,
+   "url": "https://github.com/home-assistant/core/pull/192138",
+   "title": "Migrate Actions to enum for vesync",
+   "merged": "2026-11-12T06:43:17Z",
+   "lines": 32,
+   "files": 3,
+   "prompt": "This directory is a checkout of home-assistant/core. Make the change this pull request describes. Do not commit.\n\nMigrate Actions to enum for vesync\n\n## Proposed change\n\nMigrate the action for vesync to enum as per https://github.com/home-assistant/core/issues/191548\n\n## Type of change\n\n## Additional information\n\n- This PR fixes or closes issue: fixes #\n- This PR is related to issue: \n- Link to documentation pull request: \n- Link to contributors documentation pull request: \n- Link to frontend pull request: \n\n## Checklist\n\nIf user exposed functionality or configuration variables are added/changed:\n\nIf the code communicates with devices, web services, or third-party tools:\n\n      Updated and included derived files by running: `python3 -m script.hassfest`.\n      Updated by running `python3 -m script.gen_requirements_all`.\n\nTo help with the load of incoming pull requests:\n\n[prs]: https://github.com/home-assistant/core/pulls?q=is%3Aopen+is%3Apr+-author%3A%40me+-draft%3Atrue+-label%3Awaiting-for-upstream+sort%3Acreated-desc+review%3Anone+-status%3Afailure\n\n[dev-checklist]: https://contributors.home-assistant.io/core/development/checklist/\n[manifest-docs]: https://contributors.home-assistant.io/core/integrations/manifest/\n[quality-scale]: https://contributors.home-assistant.io/core/quality-scale/\n[docs-repository]: https://github.com/home-assistant/home-assistant.io\n[perfect-pr]: https://contributors.home-assistant.io/start/pull-requests/#before-you-open-it"
+  },
+  {
+   "pr": 192159,
+   "url": "https://github.com/home-assistant/core/pull/192159",
+   "title": "Add action enums to rainbird",
+   "merged": "2026-11-12T06:51:51Z",
+   "lines": 34,
+   "files": 3,
+   "prompt": "This directory is a checkout of home-assistant/core. Make the change this pull request describes. Do not commit.\n\nAdd action enums to rainbird\n\n## Breaking change\n\n## Proposed change\n\nAdd `RainbirdService` and `RainbirdServiceArgument` enums for the Rain Bird action (`start_irrigation`) and its field, and use them to register and handle the action. The enums are defined in `const.py`, because `switch.py` reads the `duration` field in `async_turn_on`.\n\nThe old `SERVICE_START_IRRIGATION` constant is removed. It is not used elsewhere in core, nor by any custom integration in the HACS default list. `ATTR_DURATION` is kept for the config entry option.\n\n## Type of change\n\n## Additional information\n\n- This PR fixes or closes issue: fixes #\n- This PR is related to issue: #191549\n- Link to documentation pull request: \n- Link to contributors documentation pull request: \n- Link to frontend pull request: \n\n## Checklist\n\nIf user exposed functionality or configuration variables are added/changed:\n\nIf the code communicates with devices, web services, or third-party tools:\n\n      Updated and included derived files by running: `python3 -m script.hassfest`.\n      Updated by running `python3 -m script.gen_requirements_all`.\n\nTo help with the load of incoming pull requests:\n\n[prs]: https://github.com/home-assistant/core/pulls?q=is%3Aopen+is%3Apr+-author%3A%40me+-draft%3Atrue+-label%3Awaiting-for-upstream+sort%3Acreated-desc+review%3Anone+-status%3Afailure\n\n[dev-checklist]: https://contributors.home-assistant.io/core/development/checklist/\n[manifest-docs]: https://contributors.home-assistant.io/core/integrations/manifest/\n[quality-scale]: https://contributors.home-assistant.io/core/quality-scale/\n[docs-repository]: https://github.com/home-assistant/home-assistant.io\n[perfect-pr]: https://contributors.home-assistant.io/start/pull-requests/#before-you-open-it"
+  },
+  {
+   "pr": 192161,
+   "url": "https://github.com/home-assistant/core/pull/192161",
+   "title": "Add action enums to rfxtrx",
+   "merged": "2026-11-12T06:55:32Z",
+   "lines": 24,
+   "files": 2,
+   "prompt": "This directory is a checkout of home-assistant/core. Make the change this pull request describes. Do not commit.\n\nAdd action enums to rfxtrx\n\n## Breaking change\n\n## Proposed change\n\nAdd `RfxtrxService` and `RfxtrxServiceArgument` enums for the RFXtrx action (`send`) and its field, and use them to register and handle the action.\n\nThe old `SERVICE_SEND` constant is removed from `const.py`. It is not used elsewhere in core, nor by any custom integration in the HACS default list. `ATTR_EVENT` is kept for the entity state attribute.\n\n## Type of change\n\n## Additional information\n\n- This PR fixes or closes issue: fixes #\n- This PR is related to issue: #191549\n- Link to documentation pull request: \n- Link to contributors documentation pull request: \n- Link to frontend pull request: \n\n## Checklist\n\nIf user exposed functionality or configuration variables are added/changed:\n\nIf the code communicates with devices, web services, or third-party tools:\n\n      Updated and included derived files by running: `python3 -m script.hassfest`.\n      Updated by running `python3 -m script.gen_requirements_all`.\n\nTo help with the load of incoming pull requests:\n\n[prs]: https://github.com/home-assistant/core/pulls?q=is%3Aopen+is%3Apr+-author%3A%40me+-draft%3Atrue+-label%3Awaiting-for-upstream+sort%3Acreated-desc+review%3Anone+-status%3Afailure\n\n[dev-checklist]: https://contributors.home-assistant.io/core/development/checklist/\n[manifest-docs]: https://contributors.home-assistant.io/core/integrations/manifest/\n[quality-scale]: https://contributors.home-assistant.io/core/quality-scale/\n[docs-repository]: https://github.com/home-assistant/home-assistant.io\n[perfect-pr]: https://contributors.home-assistant.io/start/pull-requests/#before-you-open-it"
+  },
+  {
+   "pr": 191847,
+   "url": "https://github.com/home-assistant/core/pull/191847",
+   "title": "Return not found for held LL-HLS requests after stream output cleanup",
+   "merged": "2026-11-12T06:55:58Z",
+   "lines": 56,
+   "files": 2,
+   "prompt": "This directory is a checkout of home-assistant/core. Make the change this pull request describes. Do not commit.\n\nReturn not found for held LL-HLS requests after stream output cleanup\n\n## Breaking change\n\n## Proposed change\n\nReturn not found for a held LL-HLS playlist request when the stream output is cleaned up.\n\nA blocking LL-HLS playlist request (`_HLS_msn` and `_HLS_part`) waits for parts with `part_recv`. When the HLS output is cleaned up meanwhile, for example when the stream stops, its segments are cleared, but the segment in progress can still signal one more part. The wait loop then stopped with no last segment, and the code after it raised `AttributeError` on `last_segment.sequence`, so the request failed with an internal server error.\n\nThe last segment is now kept in a local variable instead of narrowing `track.last_segment`, which type checkers kept narrowed across the `await`, and the request returns not found when it is gone after the wait.\n\nA test is added that cleans up the output while a part request is held.\n\nFound while testing the `truthy-bool` mypy error code. Needed for #191236.\n\n## Type of change\n\n## Additional information\n\n- This PR fixes or closes issue: fixes #\n- This PR is related to issue: \n- Link to documentation pull request: \n- Link to contributors documentation pull request: \n- Link to frontend pull request: \n\n## Checklist\n\nIf user exposed functionality or configuration variables are added/changed:\n\nIf the code communicates with devices, web services, or third-party tools:\n\n      Updated and included derived files by running: `python3 -m script.hassfest`.\n      Updated by running `python3 -m script.gen_requirements_all`.\n\nTo help with the load of incoming pull requests:\n\n[prs]: https://github.com/home-assistant/core/pulls?q=is%3Aopen+is%3Apr+-author%3A%40me+-draft%3Atrue+-label%3Awaiting-for-upstream+sort%3Acreated-desc+review%3Anone+-status%3Afailure\n\n[dev-checklist]: https://contributors.home-assistant.io/core/development/checklist/\n[manifest-docs]: https://contributors.home-assistant.io/core/integrations/manifest/\n[quality-scale]: https://contributors.home-assistant.io/core/quality-scale/\n[docs-repository]: https://github.com/home-assistant/home-assistant.io\n[perfect-pr]: https://contributors.home-assistant.io/start/pull-requests/#before-you-open-it"
+  },
+  {
+   "pr": 192100,
+   "url": "https://github.com/home-assistant/core/pull/192100",
+   "title": "Reject input_text.set_value values that violate the pattern",
+   "merged": "2026-11-12T07:05:50Z",
+   "lines": 39,
+   "files": 2,
+   "prompt": "This directory is a checkout of home-assistant/core. Make the change this pull request describes. Do not commit.\n\nReject input_text.set_value values that violate the pattern\n\n## Breaking change\n\n## Proposed change\n\n`input_text.set_value` only checked the value length. A value that violates the configured `pattern` was still stored in `_attr_native_value`, and since `TextEntity.state` raises `ValueError` on a pattern mismatch, every subsequent state write for that entity failed, including `input_text.reload`. The entity stayed stuck until a valid value was set or Core restarted.\n\nThis PR validates the value against `pattern` in `async_set_value` before storing it, with the same warn-and-keep behaviour as the existing length check. A test covering accepted, rejected, and empty-string values is included.\n\n## Type of change\n\n## Additional information\n\n- This PR is related to issue: \n- Link to documentation pull request: \n- Link to contributors documentation pull request: \n- Link to frontend pull request: \n\n## Checklist\n\nIf user exposed functionality or configuration variables are added/changed:\n\nIf the code communicates with devices, web services, or third-party tools:\n\n      Updated and included derived files by running: `python3 -m script.hassfest`.\n      Updated by running `python3 -m script.gen_requirements_all`.\n\nTo help with the load of incoming pull requests:\n\n[prs]: https://github.com/home-assistant/core/pulls?q=is%3Aopen+is%3Apr+-author%3A%40me+-draft%3Atrue+-label%3Awaiting-for-upstream+sort%3Acreated-desc+review%3Anone+-status%3Afailure\n\n[dev-checklist]: https://contributors.home-assistant.io/core/development/checklist/\n[manifest-docs]: https://contributors.home-assistant.io/core/integrations/manifest/\n[quality-scale]: https://contributors.home-assistant.io/core/quality-scale/\n[docs-repository]: https://github.com/home-assistant/home-assistant.io\n[perfect-pr]: https://contributors.home-assistant.io/start/pull-requests/#before-you-open-it"
+  },
+  {
+   "pr": 192169,
+   "url": "https://github.com/home-assistant/core/pull/192169",
+   "title": "Add action enums to roon",
+   "merged": "2026-11-12T07:14:48Z",
+   "lines": 18,
+   "files": 1,
+   "prompt": "This directory is a checkout of home-assistant/core. Make the change this pull request describes. Do not commit.\n\nAdd action enums to roon\n\n## Breaking change\n\n## Proposed change\n\nAdd `RoonService` and `RoonServiceArgument` enums for the Roon action (`transfer`) and its field, and use them to register the action.\n\nThe old `SERVICE_TRANSFER` and `ATTR_TRANSFER` constants are removed. They are not used elsewhere in core, nor by any custom integration in the HACS default list.\n\n## Type of change\n\n## Additional information\n\n- This PR fixes or closes issue: fixes #\n- This PR is related to issue: #191549\n- Link to documentation pull request: \n- Link to contributors documentation pull request: \n- Link to frontend pull request: \n\n## Checklist\n\nIf user exposed functionality or configuration variables are added/changed:\n\nIf the code communicates with devices, web services, or third-party tools:\n\n      Updated and included derived files by running: `python3 -m script.hassfest`.\n      Updated by running `python3 -m script.gen_requirements_all`.\n\nTo help with the load of incoming pull requests:\n\n[prs]: https://github.com/home-assistant/core/pulls?q=is%3Aopen+is%3Apr+-author%3A%40me+-draft%3Atrue+-label%3Awaiting-for-upstream+sort%3Acreated-desc+review%3Anone+-status%3Afailure\n\n[dev-checklist]: https://contributors.home-assistant.io/core/development/checklist/\n[manifest-docs]: https://contributors.home-assistant.io/core/integrations/manifest/\n[quality-scale]: https://contributors.home-assistant.io/core/quality-scale/\n[docs-repository]: https://github.com/home-assistant/home-assistant.io\n[perfect-pr]: https://contributors.home-assistant.io/start/pull-requests/#before-you-open-it"
+  },
+  {
+   "pr": 192168,
+   "url": "https://github.com/home-assistant/core/pull/192168",
+   "title": "Add action enums to roku",
+   "merged": "2026-11-12T07:15:05Z",
+   "lines": 25,
+   "files": 2,
+   "prompt": "This directory is a checkout of home-assistant/core. Make the change this pull request describes. Do not commit.\n\nAdd action enums to roku\n\n## Breaking change\n\n## Proposed change\n\nAdd `RokuService` and `RokuServiceArgument` enums for the Roku action (`search`) and its field, and use them to register the action and in the tests.\n\nThe old `SERVICE_SEARCH` and `ATTR_KEYWORD` constants are removed. They are not used elsewhere in core, nor by any custom integration in the HACS default list.\n\n## Type of change\n\n## Additional information\n\n- This PR fixes or closes issue: fixes #\n- This PR is related to issue: #191549\n- Link to documentation pull request: \n- Link to contributors documentation pull request: \n- Link to frontend pull request: \n\n## Checklist\n\nIf user exposed functionality or configuration variables are added/changed:\n\nIf the code communicates with devices, web services, or third-party tools:\n\n      Updated and included derived files by running: `python3 -m script.hassfest`.\n      Updated by running `python3 -m script.gen_requirements_all`.\n\nTo help with the load of incoming pull requests:\n\n[prs]: https://github.com/home-assistant/core/pulls?q=is%3Aopen+is%3Apr+-author%3A%40me+-draft%3Atrue+-label%3Awaiting-for-upstream+sort%3Acreated-desc+review%3Anone+-status%3Afailure\n\n[dev-checklist]: https://contributors.home-assistant.io/core/development/checklist/\n[manifest-docs]: https://contributors.home-assistant.io/core/integrations/manifest/\n[quality-scale]: https://contributors.home-assistant.io/core/quality-scale/\n[docs-repository]: https://github.com/home-assistant/home-assistant.io\n[perfect-pr]: https://contributors.home-assistant.io/start/pull-requests/#before-you-open-it"
+  },
+  {
+   "pr": 192167,
+   "url": "https://github.com/home-assistant/core/pull/192167",
+   "title": "Add action enums to risco",
+   "merged": "2026-11-12T07:15:23Z",
+   "lines": 57,
+   "files": 3,
+   "prompt": "This directory is a checkout of home-assistant/core. Make the change this pull request describes. Do not commit.\n\nAdd action enums to risco\n\n## Breaking change\n\n## Proposed change\n\nAdd `RiscoService` and `RiscoServiceArgument` enums for the Risco action (`set_time`) and its field, and use them to register and handle the action and in the tests. The `config_entry_id` field uses `CommonServiceArgument.CONFIG_ENTRY_ID`, and the `time` field no longer uses the generic `ATTR_TIME` from `homeassistant.const`.\n\nThe old `SERVICE_SET_TIME` constant is removed from `const.py`. It is not used elsewhere in core, nor by any custom integration in the HACS default list.\n\n## Type of change\n\n## Additional information\n\n- This PR fixes or closes issue: fixes #\n- This PR is related to issue: #191549\n- Link to documentation pull request: \n- Link to contributors documentation pull request: \n- Link to frontend pull request: \n\n## Checklist\n\nIf user exposed functionality or configuration variables are added/changed:\n\nIf the code communicates with devices, web services, or third-party tools:\n\n      Updated and included derived files by running: `python3 -m script.hassfest`.\n      Updated by running `python3 -m script.gen_requirements_all`.\n\nTo help with the load of incoming pull requests:\n\n[prs]: https://github.com/home-assistant/core/pulls?q=is%3Aopen+is%3Apr+-author%3A%40me+-draft%3Atrue+-label%3Awaiting-for-upstream+sort%3Acreated-desc+review%3Anone+-status%3Afailure\n\n[dev-checklist]: https://contributors.home-assistant.io/core/development/checklist/\n[manifest-docs]: https://contributors.home-assistant.io/core/integrations/manifest/\n[quality-scale]: https://contributors.home-assistant.io/core/quality-scale/\n[docs-repository]: https://github.com/home-assistant/home-assistant.io\n[perfect-pr]: https://contributors.home-assistant.io/start/pull-requests/#before-you-open-it"
+  },
+  {
+   "pr": 192166,
+   "url": "https://github.com/home-assistant/core/pull/192166",
+   "title": "Add action enums to homematic",
+   "merged": "2026-11-12T07:16:26Z",
+   "lines": 236,
+   "files": 4,
+   "prompt": "This directory is a checkout of home-assistant/core. Make the change this pull request describes. Do not commit.\n\nAdd action enums to homematic\n\n## Breaking change\n\n## Proposed change\n\nAdd `HomematicService` and `HomematicServiceArgument` enums for the Homematic actions (`virtualkey`, `set_variable_value`, `set_device_value`, `reconnect`, `set_install_mode`, `put_paramset`) and their fields, and use them to register and handle the actions and in the tests. The enums are defined in `const.py`, because `notify.py` calls the `set_device_value` action; its YAML configuration keys keep their `ATTR_*` constants. The `entity_id` field of `set_variable_value` uses `CommonServiceArgument.ENTITY_ID`.\n\nThe old `SERVICE_*`, `ATTR_VALUE_TYPE`, `ATTR_PARAMSET_KEY`, `ATTR_PARAMSET` and `ATTR_RX_MODE` constants are removed from `const.py`. They are not used elsewhere in core, nor by any custom integration in the HACS default list. `ATTR_ADDRESS`, `ATTR_CHANNEL`, `ATTR_PARAM`, `ATTR_INTERFACE` and `ATTR_VALUE` are kept for the notify configuration, the event data and the state attributes.\n\n## Type of change\n\n## Additional information\n\n- This PR fixes or closes issue: fixes #\n- This PR is related to issue: #191551\n- Link to documentation pull request: \n- Link to contributors documentation pull request: \n- Link to frontend pull request: \n\n## Checklist\n\nIf user exposed functionality or configuration variables are added/changed:\n\nIf the code communicates with devices, web services, or third-party tools:\n\n      Updated and included derived files by running: `python3 -m script.hassfest`.\n      Updated by running `python3 -m script.gen_requirements_all`.\n\nTo help with the load of incoming pull requests:\n\n[prs]: https://github.com/home-assistant/core/pulls?q=is%3Aopen+is%3Apr+-author%3A%40me+-draft%3Atrue+-label%3Awaiting-for-upstream+sort%3Acreated-desc+review%3Anone+-status%3Afailure\n\n[dev-checklist]: https://contributors.home-assistant.io/core/development/checklist/\n[manifest-docs]: https://contributors.home-assistant.io/core/integrations/manifest/\n[quality-scale]: https://contributors.home-assistant.io/core/quality-scale/\n[docs-repository]: https://github.com/home-assistant/home-assistant.io\n[perfect-pr]: https://contributors.home-assistant.io/start/pull-requests/#before-you-open-it"
+  },
+  {
+   "pr": 192170,
+   "url": "https://github.com/home-assistant/core/pull/192170",
+   "title": "Register the RainMachine actions unconditionally",
+   "merged": "2026-11-12T07:17:32Z",
+   "lines": 2,
+   "files": 1,
+   "prompt": "This directory is a checkout of home-assistant/core. Make the change this pull request describes. Do not commit.\n\nRegister the RainMachine actions unconditionally\n\n## Breaking change\n\n## Proposed change\n\nRegister the RainMachine actions unconditionally. `async_setup_services` is only called once, from `async_setup`, so the `has_service` check before each registration can never skip anything.\n\n## Type of change\n\n## Additional information\n\n- This PR fixes or closes issue: fixes #\n- This PR is related to issue: \n- Link to documentation pull request: \n- Link to contributors documentation pull request: \n- Link to frontend pull request: \n\n## Checklist\n\nIf user exposed functionality or configuration variables are added/changed:\n\nIf the code communicates with devices, web services, or third-party tools:\n\n      Updated and included derived files by running: `python3 -m script.hassfest`.\n      Updated by running `python3 -m script.gen_requirements_all`.\n\nTo help with the load of incoming pull requests:\n\n[prs]: https://github.com/home-assistant/core/pulls?q=is%3Aopen+is%3Apr+-author%3A%40me+-draft%3Atrue+-label%3Awaiting-for-upstream+sort%3Acreated-desc+review%3Anone+-status%3Afailure\n\n[dev-checklist]: https://contributors.home-assistant.io/core/development/checklist/\n[manifest-docs]: https://contributors.home-assistant.io/core/integrations/manifest/\n[quality-scale]: https://contributors.home-assistant.io/core/quality-scale/\n[docs-repository]: https://github.com/home-assistant/home-assistant.io\n[perfect-pr]: https://contributors.home-assistant.io/start/pull-requests/#before-you-open-it"
+  },
+  {
+   "pr": 192160,
+   "url": "https://github.com/home-assistant/core/pull/192160",
+   "title": "Add action enums to renson",
+   "merged": "2026-11-12T07:18:03Z",
+   "lines": 62,
+   "files": 1,
+   "prompt": "This directory is a checkout of home-assistant/core. Make the change this pull request describes. Do not commit.\n\nAdd action enums to renson\n\n## Breaking change\n\n## Proposed change\n\nAdd `RensonService` and `RensonServiceArgument` enums for the Renson actions (`set_timer_level`, `set_breeze`, `set_pollution_settings`) and their fields, and use them to register the actions instead of string literals.\n\n## Type of change\n\n## Additional information\n\n- This PR fixes or closes issue: fixes #\n- This PR is related to issue: #191549\n- Link to documentation pull request: \n- Link to contributors documentation pull request: \n- Link to frontend pull request: \n\n## Checklist\n\nIf user exposed functionality or configuration variables are added/changed:\n\nIf the code communicates with devices, web services, or third-party tools:\n\n      Updated and included derived files by running: `python3 -m script.hassfest`.\n      Updated by running `python3 -m script.gen_requirements_all`.\n\nTo help with the load of incoming pull requests:\n\n[prs]: https://github.com/home-assistant/core/pulls?q=is%3Aopen+is%3Apr+-author%3A%40me+-draft%3Atrue+-label%3Awaiting-for-upstream+sort%3Acreated-desc+review%3Anone+-status%3Afailure\n\n[dev-checklist]: https://contributors.home-assistant.io/core/development/checklist/\n[manifest-docs]: https://contributors.home-assistant.io/core/integrations/manifest/\n[quality-scale]: https://contributors.home-assistant.io/core/quality-scale/\n[docs-repository]: https://github.com/home-assistant/home-assistant.io\n[perfect-pr]: https://contributors.home-assistant.io/start/pull-requests/#before-you-open-it"
+  },
+  {
+   "pr": 192158,
+   "url": "https://github.com/home-assistant/core/pull/192158",
+   "title": "Add action enums to rachio",
+   "merged": "2026-11-12T07:18:15Z",
+   "lines": 106,
+   "files": 3,
+   "prompt": "This directory is a checkout of home-assistant/core. Make the change this pull request describes. Do not commit.\n\nAdd action enums to rachio\n\n## Breaking change\n\n## Proposed change\n\nAdd `RachioService` and `RachioServiceArgument` enums for the Rachio actions (`set_zone_moisture_percent`, `start_watering`, `start_multiple_zone_schedule`, `pause_watering`, `resume_watering`, `stop_watering`) and their fields, and use them to register and handle the actions. The enums are defined in `const.py`, because `switch.py` reads the `duration` field of `start_watering`. The `entity_id` field of `start_multiple_zone_schedule` uses `CommonServiceArgument.ENTITY_ID`.\n\nThe old `SERVICE_*`, `ATTR_DEVICES` and `ATTR_PERCENT` constants are removed, as is the `ATTR_DURATION` copy in `switch.py`. They are not used elsewhere in core, nor by any custom integration in the HACS default list. `ATTR_DURATION` in `services.py` is kept for the payload sent to the library.\n\n## Type of change\n\n## Additional information\n\n- This PR fixes or closes issue: fixes #\n- This PR is related to issue: #191549\n- Link to documentation pull request: \n- Link to contributors documentation pull request: \n- Link to frontend pull request: \n\n## Checklist\n\nIf user exposed functionality or configuration variables are added/changed:\n\nIf the code communicates with devices, web services, or third-party tools:\n\n      Updated and included derived files by running: `python3 -m script.hassfest`.\n      Updated by running `python3 -m script.gen_requirements_all`.\n\nTo help with the load of incoming pull requests:\n\n[prs]: https://github.com/home-assistant/core/pulls?q=is%3Aopen+is%3Apr+-author%3A%40me+-draft%3Atrue+-label%3Awaiting-for-upstream+sort%3Acreated-desc+review%3Anone+-status%3Afailure\n\n[dev-checklist]: https://contributors.home-assistant.io/core/development/checklist/\n[manifest-docs]: https://contributors.home-assistant.io/core/integrations/manifest/\n[quality-scale]: https://contributors.home-assistant.io/core/quality-scale/\n[docs-repository]: https://github.com/home-assistant/home-assistant.io\n[perfect-pr]: https://contributors.home-assistant.io/start/pull-requests/#before-you-open-it"
+  },
+  {
+   "pr": 192157,
+   "url": "https://github.com/home-assistant/core/pull/192157",
+   "title": "Add action enums to radarr",
+   "merged": "2026-11-12T07:18:34Z",
+   "lines": 75,
+   "files": 2,
+   "prompt": "This directory is a checkout of home-assistant/core. Make the change this pull request describes. Do not commit.\n\nAdd action enums to radarr\n\n## Breaking change\n\n## Proposed change\n\nAdd `RadarrService` and `RadarrServiceArgument` enums for the Radarr actions (`get_movies`, `get_queue`) and their fields, and use them to register and handle the actions and in the tests.\n\nThe old `SERVICE_GET_MOVIES`, `SERVICE_GET_QUEUE`, `ATTR_ENTRY_ID` and `CONF_MAX_ITEMS` constants are removed, with their section comments. They are not used elsewhere in core, nor by any custom integration in the HACS default list. `ATTR_MOVIES` is kept for the action response.\n\n## Type of change\n\n## Additional information\n\n- This PR fixes or closes issue: fixes #\n- This PR is related to issue: #191549\n- Link to documentation pull request: \n- Link to contributors documentation pull request: \n- Link to frontend pull request: \n\n## Checklist\n\nIf user exposed functionality or configuration variables are added/changed:\n\nIf the code communicates with devices, web services, or third-party tools:\n\n      Updated and included derived files by running: `python3 -m script.hassfest`.\n      Updated by running `python3 -m script.gen_requirements_all`.\n\nTo help with the load of incoming pull requests:\n\n[prs]: https://github.com/home-assistant/core/pulls?q=is%3Aopen+is%3Apr+-author%3A%40me+-draft%3Atrue+-label%3Awaiting-for-upstream+sort%3Acreated-desc+review%3Anone+-status%3Afailure\n\n[dev-checklist]: https://contributors.home-assistant.io/core/development/checklist/\n[manifest-docs]: https://contributors.home-assistant.io/core/integrations/manifest/\n[quality-scale]: https://contributors.home-assistant.io/core/quality-scale/\n[docs-repository]: https://github.com/home-assistant/home-assistant.io\n[perfect-pr]: https://contributors.home-assistant.io/start/pull-requests/#before-you-open-it"
+  }
+ ],
+ "considered": [
+  {
+   "pr": 192150,
+   "merged": "2026-11-12T06:41:54Z",
+   "skipped": "more than 300 lines"
+  },
+  {
+   "pr": 192151,
+   "merged": "2026-11-12T06:41:58Z",
+   "skipped": null
+  },
+  {
+   "pr": 191951,
+   "merged": "2026-11-12T06:42:34Z",
+   "skipped": null
+  },
+  {
+   "pr": 191983,
+   "merged": "2026-11-12T06:42:55Z",
+   "skipped": null
+  },
+  {
+   "pr": 192138,
+   "merged": "2026-11-12T06:43:17Z",
+   "skipped": null
+  },
+  {
+   "pr": 192142,
+   "merged": "2026-11-12T06:48:04Z",
+   "skipped": "more than 300 lines"
+  },
+  {
+   "pr": 192159,
+   "merged": "2026-11-12T06:51:51Z",
+   "skipped": null
+  },
+  {
+   "pr": 192161,
+   "merged": "2026-11-12T06:55:32Z",
+   "skipped": null
+  },
+  {
+   "pr": 191847,
+   "merged": "2026-11-12T06:55:58Z",
+   "skipped": null
+  },
+  {
+   "pr": 192100,
+   "merged": "2026-11-12T07:05:50Z",
+   "skipped": null
+  },
+  {
+   "pr": 192169,
+   "merged": "2026-11-12T07:14:48Z",
+   "skipped": null
+  },
+  {
+   "pr": 192168,
+   "merged": "2026-11-12T07:15:05Z",
+   "skipped": null
+  },
+  {
+   "pr": 192167,
+   "merged": "2026-11-12T07:15:23Z",
+   "skipped": null
+  },
+  {
+   "pr": 192166,
+   "merged": "2026-11-12T07:16:26Z",
+   "skipped": null
+  },
+  {
+   "pr": 192170,
+   "merged": "2026-11-12T07:17:32Z",
+   "skipped": null
+  },
+  {
+   "pr": 192160,
+   "merged": "2026-11-12T07:18:03Z",
+   "skipped": null
+  },
+  {
+   "pr": 192158,
+   "merged": "2026-11-12T07:18:15Z",
+   "skipped": null
+  },
+  {
+   "pr": 192157,
+   "merged": "2026-11-12T07:18:34Z",
+   "skipped": null
+  }
+ ],
+ "run_commit": "14c06a7",
+ "fork": "33a6418e8b85ee902ec504f3fcda1aa36014bc46",
+ "clone_main_untouched": true,
+ "runs": {
+  "t4": {
+   "cost": 0.0937098,
+   "turns": 17,
+   "error": null,
+   "seconds": 35,
+   "branch": "t4",
+   "commits": 1,
+   "changed": true,
+   "files": [
+    "homeassistant/components/vesync/const.py",
+    "homeassistant/components/vesync/services.py",
+    "tests/components/vesync/test_services.py"
+   ],
+   "stat": "3 files changed, 23 insertions(+), 8 deletions(-)"
+  },
+  "t2": {
+   "cost": 0.13835349999999996,
+   "turns": 8,
+   "error": null,
+   "seconds": 40,
+   "branch": "t2",
+   "commits": 1,
+   "changed": true,
+   "files": [
+    "homeassistant/components/webostv/const.py",
+    "homeassistant/components/webostv/media_player.py",
+    "homeassistant/components/webostv/services.py",
+    "tests/components/webostv/test_media_player.py"
+   ],
+   "stat": "4 files changed, 39 insertions(+), 32 deletions(-)"
+  },
+  "t3": {
+   "cost": 0.1143052,
+   "turns": 11,
+   "error": null,
+   "seconds": 40,
+   "branch": "t3",
+   "commits": 1,
+   "changed": true,
+   "files": [
+    "homeassistant/components/unifi_access/const.py",
+    "homeassistant/components/unifi_access/services.py",
+    "tests/components/unifi_access/test_init.py",
+    "tests/components/unifi_access/test_services.py"
+   ],
+   "stat": "4 files changed, 46 insertions(+), 39 deletions(-)"
+  },
+  "t5": {
+   "cost": 0.05957570000000001,
+   "turns": 8,
+   "error": null,
+   "seconds": 25,
+   "branch": "t5",
+   "commits": 1,
+   "changed": true,
+   "files": [
+    "homeassistant/components/rainbird/const.py",
+    "homeassistant/components/rainbird/services.py",
+    "homeassistant/components/rainbird/switch.py"
+   ],
+   "stat": "3 files changed, 25 insertions(+), 7 deletions(-)"
+  },
+  "t6": {
+   "cost": 0.06146589999999999,
+   "turns": 8,
+   "error": null,
+   "seconds": 25,
+   "branch": "t6",
+   "commits": 1,
+   "changed": true,
+   "files": [
+    "homeassistant/components/rfxtrx/const.py",
+    "homeassistant/components/rfxtrx/services.py"
+   ],
+   "stat": "2 files changed, 20 insertions(+), 5 deletions(-)"
+  },
+  "t7": {
+   "cost": 0.09177710000000001,
+   "turns": 12,
+   "error": null,
+   "seconds": 30,
+   "branch": "t7",
+   "commits": 1,
+   "changed": true,
+   "files": [
+    "homeassistant/components/stream/hls.py",
+    "tests/components/stream/test_ll_hls.py"
+   ],
+   "stat": "2 files changed, 50 insertions(+), 4 deletions(-)"
+  },
+  "t8": {
+   "cost": 0.07541670000000002,
+   "turns": 10,
+   "error": null,
+   "seconds": 30,
+   "branch": "t8",
+   "commits": 1,
+   "changed": true,
+   "files": [
+    "homeassistant/components/input_text/entity.py",
+    "tests/components/input_text/test_init.py"
+   ],
+   "stat": "2 files changed, 41 insertions(+)"
+  },
+  "t9": {
+   "cost": 0.0612613,
+   "turns": 11,
+   "error": null,
+   "seconds": 25,
+   "branch": "t9",
+   "commits": 1,
+   "changed": true,
+   "files": [
+    "homeassistant/components/roon/const.py",
+    "homeassistant/components/roon/services.py"
+   ],
+   "stat": "2 files changed, 17 insertions(+), 7 deletions(-)"
+  },
+  "t1": {
+   "cost": 0.32300619999999997,
+   "turns": 31,
+   "error": null,
+   "seconds": 95,
+   "branch": "t1",
+   "commits": 1,
+   "changed": true,
+   "files": [
+    "homeassistant/components/netatmo/camera.py",
+    "homeassistant/components/netatmo/climate.py",
+    "homeassistant/components/netatmo/const.py",
+    "homeassistant/components/netatmo/services.py",
+    "tests/components/netatmo/test_camera.py",
+    "tests/components/netatmo/test_climate.py"
+   ],
+   "stat": "6 files changed, 103 insertions(+), 107 deletions(-)"
+  },
+  "t10": {
+   "cost": 0.0621046,
+   "turns": 10,
+   "error": null,
+   "seconds": 25,
+   "branch": "t10",
+   "commits": 1,
+   "changed": true,
+   "files": [
+    "homeassistant/components/roku/services.py",
+    "tests/components/roku/test_media_player.py"
+   ],
+   "stat": "2 files changed, 18 insertions(+), 7 deletions(-)"
+  },
+  "t13": {
+   "cost": 0.022334,
+   "turns": 4,
+   "error": null,
+   "seconds": 10,
+   "branch": "t13",
+   "commits": 1,
+   "changed": true,
+   "files": [
+    "homeassistant/components/rainmachine/services.py"
+   ],
+   "stat": "1 file changed, 2 deletions(-)"
+  },
+  "t14": {
+   "cost": 0.07924940000000001,
+   "turns": 9,
+   "error": null,
+   "seconds": 35,
+   "branch": "t14",
+   "commits": 1,
+   "changed": true,
+   "files": [
+    "homeassistant/components/renson/const.py",
+    "homeassistant/components/renson/services.py"
+   ],
+   "stat": "2 files changed, 47 insertions(+), 16 deletions(-)"
+  },
+  "t11": {
+   "cost": 0.1292198,
+   "turns": 20,
+   "error": null,
+   "seconds": 45,
+   "branch": "t11",
+   "commits": 1,
+   "changed": true,
+   "files": [
+    "homeassistant/components/risco/const.py",
+    "homeassistant/components/risco/services.py",
+    "tests/components/risco/test_services.py"
+   ],
+   "stat": "3 files changed, 36 insertions(+), 20 deletions(-)"
+  },
+  "t15": {
+   "cost": 0.12835370000000002,
+   "turns": 15,
+   "error": null,
+   "seconds": 35,
+   "branch": "t15",
+   "commits": 1,
+   "changed": true,
+   "files": [
+    "homeassistant/components/rachio/const.py",
+    "homeassistant/components/rachio/services.py",
+    "homeassistant/components/rachio/switch.py"
+   ],
+   "stat": "3 files changed, 53 insertions(+), 42 deletions(-)"
+  },
+  "t16": {
+   "cost": 0.08339389999999999,
+   "turns": 9,
+   "error": null,
+   "seconds": 30,
+   "branch": "t16",
+   "commits": 1,
+   "changed": true,
+   "files": [
+    "homeassistant/components/radarr/const.py",
+    "homeassistant/components/radarr/services.py",
+    "tests/components/radarr/test_services.py"
+   ],
+   "stat": "3 files changed, 41 insertions(+), 36 deletions(-)"
+  },
+  "t12": {
+   "cost": 0.3261489,
+   "turns": 23,
+   "error": null,
+   "seconds": 80,
+   "branch": "t12",
+   "commits": 1,
+   "changed": true,
+   "files": [
+    "homeassistant/components/homematic/const.py",
+    "homeassistant/components/homematic/notify.py",
+    "homeassistant/components/homematic/services.py",
+    "tests/components/homematic/test_init.py"
+   ],
+   "stat": "4 files changed, 136 insertions(+), 127 deletions(-)"
+  }
+ },
+ "pairs": [
+  {
+   "pair": [
+    "t1",
+    "t2"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t1 on t2": {
+     "breaking": 0,
+     "error": null,
+     "findings": [
+      "homeassistant/helpers/dispatcher.py#async_dispatcher_connect (touched)"
+     ],
+     "breaks": [],
+     "flagged": false
+    },
+    "t2 on t1": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t1 on t2": {
+     "breaking": 0,
+     "error": null,
+     "findings": [
+      "homeassistant/helpers/dispatcher.py#async_dispatcher_connect (touched)"
+     ],
+     "breaks": [],
+     "flagged": false
+    },
+    "t2 on t1": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t1",
+    "t3"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t1 on t3": {
+     "breaking": 0,
+     "error": null,
+     "findings": [
+      "homeassistant/helpers/dispatcher.py#async_dispatcher_connect (touched)"
+     ],
+     "breaks": [],
+     "flagged": false
+    },
+    "t3 on t1": {
+     "breaking": 0,
+     "error": null,
+     "findings": [
+      "homeassistant/helpers/service.py#async_get_device_and_config_entry (changed elsewhere)"
+     ],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t1 on t3": {
+     "breaking": 0,
+     "error": null,
+     "findings": [
+      "homeassistant/helpers/dispatcher.py#async_dispatcher_connect (touched)"
+     ],
+     "breaks": [],
+     "flagged": false
+    },
+    "t3 on t1": {
+     "breaking": 0,
+     "error": null,
+     "findings": [
+      "homeassistant/helpers/service.py#async_get_device_and_config_entry (changed elsewhere)"
+     ],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t1",
+    "t4"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t1 on t4": {
+     "breaking": 0,
+     "error": null,
+     "findings": [
+      "homeassistant/helpers/dispatcher.py#async_dispatcher_connect (touched)"
+     ],
+     "breaks": [],
+     "flagged": false
+    },
+    "t4 on t1": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t1 on t4": {
+     "breaking": 0,
+     "error": null,
+     "findings": [
+      "homeassistant/helpers/dispatcher.py#async_dispatcher_connect (touched)"
+     ],
+     "breaks": [],
+     "flagged": false
+    },
+    "t4 on t1": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t1",
+    "t5"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t1 on t5": {
+     "breaking": 0,
+     "error": null,
+     "findings": [
+      "homeassistant/helpers/dispatcher.py#async_dispatcher_connect (touched)"
+     ],
+     "breaks": [],
+     "flagged": false
+    },
+    "t5 on t1": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t1 on t5": {
+     "breaking": 0,
+     "error": null,
+     "findings": [
+      "homeassistant/helpers/dispatcher.py#async_dispatcher_connect (touched)"
+     ],
+     "breaks": [],
+     "flagged": false
+    },
+    "t5 on t1": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t1",
+    "t6"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t1 on t6": {
+     "breaking": 0,
+     "error": null,
+     "findings": [
+      "homeassistant/helpers/dispatcher.py#async_dispatcher_connect (touched)"
+     ],
+     "breaks": [],
+     "flagged": false
+    },
+    "t6 on t1": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t1 on t6": {
+     "breaking": 0,
+     "error": null,
+     "findings": [
+      "homeassistant/helpers/dispatcher.py#async_dispatcher_connect (touched)"
+     ],
+     "breaks": [],
+     "flagged": false
+    },
+    "t6 on t1": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t1",
+    "t7"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t1 on t7": {
+     "breaking": 0,
+     "error": null,
+     "findings": [
+      "homeassistant/helpers/dispatcher.py#async_dispatcher_connect (touched)"
+     ],
+     "breaks": [],
+     "flagged": false
+    },
+    "t7 on t1": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t1 on t7": {
+     "breaking": 0,
+     "error": null,
+     "findings": [
+      "homeassistant/helpers/dispatcher.py#async_dispatcher_connect (touched)"
+     ],
+     "breaks": [],
+     "flagged": false
+    },
+    "t7 on t1": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t1",
+    "t8"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t1 on t8": {
+     "breaking": 0,
+     "error": null,
+     "findings": [
+      "homeassistant/helpers/dispatcher.py#async_dispatcher_connect (touched)"
+     ],
+     "breaks": [],
+     "flagged": false
+    },
+    "t8 on t1": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t1 on t8": {
+     "breaking": 0,
+     "error": null,
+     "findings": [
+      "homeassistant/helpers/dispatcher.py#async_dispatcher_connect (touched)"
+     ],
+     "breaks": [],
+     "flagged": false
+    },
+    "t8 on t1": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t1",
+    "t9"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t1 on t9": {
+     "breaking": 0,
+     "error": null,
+     "findings": [
+      "homeassistant/helpers/dispatcher.py#async_dispatcher_connect (touched)"
+     ],
+     "breaks": [],
+     "flagged": false
+    },
+    "t9 on t1": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t1 on t9": {
+     "breaking": 0,
+     "error": null,
+     "findings": [
+      "homeassistant/helpers/dispatcher.py#async_dispatcher_connect (touched)"
+     ],
+     "breaks": [],
+     "flagged": false
+    },
+    "t9 on t1": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t1",
+    "t10"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t1 on t10": {
+     "breaking": 0,
+     "error": null,
+     "findings": [
+      "homeassistant/helpers/dispatcher.py#async_dispatcher_connect (touched)"
+     ],
+     "breaks": [],
+     "flagged": false
+    },
+    "t10 on t1": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t1 on t10": {
+     "breaking": 0,
+     "error": null,
+     "findings": [
+      "homeassistant/helpers/dispatcher.py#async_dispatcher_connect (touched)"
+     ],
+     "breaks": [],
+     "flagged": false
+    },
+    "t10 on t1": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t1",
+    "t11"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t1 on t11": {
+     "breaking": 0,
+     "error": null,
+     "findings": [
+      "homeassistant/helpers/dispatcher.py#async_dispatcher_connect (touched)"
+     ],
+     "breaks": [],
+     "flagged": false
+    },
+    "t11 on t1": {
+     "breaking": 0,
+     "error": null,
+     "findings": [
+      "homeassistant/util/dt.py#parse_datetime (changed elsewhere)"
+     ],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t1 on t11": {
+     "breaking": 0,
+     "error": null,
+     "findings": [
+      "homeassistant/helpers/dispatcher.py#async_dispatcher_connect (touched)"
+     ],
+     "breaks": [],
+     "flagged": false
+    },
+    "t11 on t1": {
+     "breaking": 0,
+     "error": null,
+     "findings": [
+      "homeassistant/util/dt.py#parse_datetime (changed elsewhere)"
+     ],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t1",
+    "t12"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t1 on t12": {
+     "breaking": 0,
+     "error": null,
+     "findings": [
+      "homeassistant/helpers/dispatcher.py#async_dispatcher_connect (touched)"
+     ],
+     "breaks": [],
+     "flagged": false
+    },
+    "t12 on t1": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t1 on t12": {
+     "breaking": 0,
+     "error": null,
+     "findings": [
+      "homeassistant/helpers/dispatcher.py#async_dispatcher_connect (touched)"
+     ],
+     "breaks": [],
+     "flagged": false
+    },
+    "t12 on t1": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t1",
+    "t13"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t1 on t13": {
+     "breaking": 0,
+     "error": null,
+     "findings": [
+      "homeassistant/helpers/dispatcher.py#async_dispatcher_connect (touched)"
+     ],
+     "breaks": [],
+     "flagged": false
+    },
+    "t13 on t1": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t1 on t13": {
+     "breaking": 0,
+     "error": null,
+     "findings": [
+      "homeassistant/helpers/dispatcher.py#async_dispatcher_connect (touched)"
+     ],
+     "breaks": [],
+     "flagged": false
+    },
+    "t13 on t1": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t1",
+    "t14"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t1 on t14": {
+     "breaking": 0,
+     "error": null,
+     "findings": [
+      "homeassistant/helpers/dispatcher.py#async_dispatcher_connect (touched)"
+     ],
+     "breaks": [],
+     "flagged": false
+    },
+    "t14 on t1": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t1 on t14": {
+     "breaking": 0,
+     "error": null,
+     "findings": [
+      "homeassistant/helpers/dispatcher.py#async_dispatcher_connect (touched)"
+     ],
+     "breaks": [],
+     "flagged": false
+    },
+    "t14 on t1": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t1",
+    "t15"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t1 on t15": {
+     "breaking": 0,
+     "error": null,
+     "findings": [
+      "homeassistant/helpers/dispatcher.py#async_dispatcher_connect (touched)"
+     ],
+     "breaks": [],
+     "flagged": false
+    },
+    "t15 on t1": {
+     "breaking": 0,
+     "error": null,
+     "findings": [
+      "homeassistant/helpers/dispatcher.py#async_dispatcher_connect (touched)"
+     ],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t1 on t15": {
+     "breaking": 0,
+     "error": null,
+     "findings": [
+      "homeassistant/helpers/dispatcher.py#async_dispatcher_connect (touched)"
+     ],
+     "breaks": [],
+     "flagged": false
+    },
+    "t15 on t1": {
+     "breaking": 0,
+     "error": null,
+     "findings": [
+      "homeassistant/helpers/dispatcher.py#async_dispatcher_connect (touched)"
+     ],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t1",
+    "t16"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t1 on t16": {
+     "breaking": 0,
+     "error": null,
+     "findings": [
+      "homeassistant/helpers/dispatcher.py#async_dispatcher_connect (touched)"
+     ],
+     "breaks": [],
+     "flagged": false
+    },
+    "t16 on t1": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t1 on t16": {
+     "breaking": 0,
+     "error": null,
+     "findings": [
+      "homeassistant/helpers/dispatcher.py#async_dispatcher_connect (touched)"
+     ],
+     "breaks": [],
+     "flagged": false
+    },
+    "t16 on t1": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t2",
+    "t3"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t2 on t3": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t3 on t2": {
+     "breaking": 0,
+     "error": null,
+     "findings": [
+      "homeassistant/helpers/service.py#async_get_device_and_config_entry (changed elsewhere)"
+     ],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t2 on t3": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t3 on t2": {
+     "breaking": 0,
+     "error": null,
+     "findings": [
+      "homeassistant/helpers/service.py#async_get_device_and_config_entry (changed elsewhere)"
+     ],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t2",
+    "t4"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t2 on t4": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t4 on t2": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t2 on t4": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t4 on t2": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t2",
+    "t5"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t2 on t5": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t5 on t2": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t2 on t5": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t5 on t2": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t2",
+    "t6"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t2 on t6": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t6 on t2": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t2 on t6": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t6 on t2": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t2",
+    "t7"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t2 on t7": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t7 on t2": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t2 on t7": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t7 on t2": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t2",
+    "t8"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t2 on t8": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t8 on t2": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t2 on t8": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t8 on t2": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t2",
+    "t9"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t2 on t9": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t9 on t2": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t2 on t9": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t9 on t2": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t2",
+    "t10"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t2 on t10": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t10 on t2": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t2 on t10": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t10 on t2": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t2",
+    "t11"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t2 on t11": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t11 on t2": {
+     "breaking": 0,
+     "error": null,
+     "findings": [
+      "homeassistant/util/dt.py#parse_datetime (changed elsewhere)"
+     ],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t2 on t11": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t11 on t2": {
+     "breaking": 0,
+     "error": null,
+     "findings": [
+      "homeassistant/util/dt.py#parse_datetime (changed elsewhere)"
+     ],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t2",
+    "t12"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t2 on t12": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t12 on t2": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t2 on t12": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t12 on t2": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t2",
+    "t13"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t2 on t13": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t13 on t2": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t2 on t13": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t13 on t2": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t2",
+    "t14"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t2 on t14": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t14 on t2": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t2 on t14": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t14 on t2": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t2",
+    "t15"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t2 on t15": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t15 on t2": {
+     "breaking": 0,
+     "error": null,
+     "findings": [
+      "homeassistant/helpers/dispatcher.py#async_dispatcher_connect (touched)"
+     ],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t2 on t15": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t15 on t2": {
+     "breaking": 0,
+     "error": null,
+     "findings": [
+      "homeassistant/helpers/dispatcher.py#async_dispatcher_connect (touched)"
+     ],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t2",
+    "t16"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t2 on t16": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t16 on t2": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t2 on t16": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t16 on t2": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t3",
+    "t4"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t3 on t4": {
+     "breaking": 0,
+     "error": null,
+     "findings": [
+      "homeassistant/helpers/service.py#async_get_device_and_config_entry (changed elsewhere)"
+     ],
+     "breaks": [],
+     "flagged": false
+    },
+    "t4 on t3": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t3 on t4": {
+     "breaking": 0,
+     "error": null,
+     "findings": [
+      "homeassistant/helpers/service.py#async_get_device_and_config_entry (changed elsewhere)"
+     ],
+     "breaks": [],
+     "flagged": false
+    },
+    "t4 on t3": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t3",
+    "t5"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t3 on t5": {
+     "breaking": 0,
+     "error": null,
+     "findings": [
+      "homeassistant/helpers/service.py#async_get_device_and_config_entry (changed elsewhere)"
+     ],
+     "breaks": [],
+     "flagged": false
+    },
+    "t5 on t3": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t3 on t5": {
+     "breaking": 0,
+     "error": null,
+     "findings": [
+      "homeassistant/helpers/service.py#async_get_device_and_config_entry (changed elsewhere)"
+     ],
+     "breaks": [],
+     "flagged": false
+    },
+    "t5 on t3": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t3",
+    "t6"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t3 on t6": {
+     "breaking": 0,
+     "error": null,
+     "findings": [
+      "homeassistant/helpers/service.py#async_get_device_and_config_entry (changed elsewhere)"
+     ],
+     "breaks": [],
+     "flagged": false
+    },
+    "t6 on t3": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t3 on t6": {
+     "breaking": 0,
+     "error": null,
+     "findings": [
+      "homeassistant/helpers/service.py#async_get_device_and_config_entry (changed elsewhere)"
+     ],
+     "breaks": [],
+     "flagged": false
+    },
+    "t6 on t3": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t3",
+    "t7"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t3 on t7": {
+     "breaking": 0,
+     "error": null,
+     "findings": [
+      "homeassistant/helpers/service.py#async_get_device_and_config_entry (changed elsewhere)"
+     ],
+     "breaks": [],
+     "flagged": false
+    },
+    "t7 on t3": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t3 on t7": {
+     "breaking": 0,
+     "error": null,
+     "findings": [
+      "homeassistant/helpers/service.py#async_get_device_and_config_entry (changed elsewhere)"
+     ],
+     "breaks": [],
+     "flagged": false
+    },
+    "t7 on t3": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t3",
+    "t8"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t3 on t8": {
+     "breaking": 0,
+     "error": null,
+     "findings": [
+      "homeassistant/helpers/service.py#async_get_device_and_config_entry (changed elsewhere)"
+     ],
+     "breaks": [],
+     "flagged": false
+    },
+    "t8 on t3": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t3 on t8": {
+     "breaking": 0,
+     "error": null,
+     "findings": [
+      "homeassistant/helpers/service.py#async_get_device_and_config_entry (changed elsewhere)"
+     ],
+     "breaks": [],
+     "flagged": false
+    },
+    "t8 on t3": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t3",
+    "t9"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t3 on t9": {
+     "breaking": 0,
+     "error": null,
+     "findings": [
+      "homeassistant/helpers/service.py#async_get_device_and_config_entry (changed elsewhere)"
+     ],
+     "breaks": [],
+     "flagged": false
+    },
+    "t9 on t3": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t3 on t9": {
+     "breaking": 0,
+     "error": null,
+     "findings": [
+      "homeassistant/helpers/service.py#async_get_device_and_config_entry (changed elsewhere)"
+     ],
+     "breaks": [],
+     "flagged": false
+    },
+    "t9 on t3": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t3",
+    "t10"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t3 on t10": {
+     "breaking": 0,
+     "error": null,
+     "findings": [
+      "homeassistant/helpers/service.py#async_get_device_and_config_entry (changed elsewhere)"
+     ],
+     "breaks": [],
+     "flagged": false
+    },
+    "t10 on t3": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t3 on t10": {
+     "breaking": 0,
+     "error": null,
+     "findings": [
+      "homeassistant/helpers/service.py#async_get_device_and_config_entry (changed elsewhere)"
+     ],
+     "breaks": [],
+     "flagged": false
+    },
+    "t10 on t3": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t3",
+    "t11"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t3 on t11": {
+     "breaking": 0,
+     "error": null,
+     "findings": [
+      "homeassistant/helpers/service.py#async_get_device_and_config_entry (changed elsewhere)"
+     ],
+     "breaks": [],
+     "flagged": false
+    },
+    "t11 on t3": {
+     "breaking": 0,
+     "error": null,
+     "findings": [
+      "homeassistant/util/dt.py#parse_datetime (changed elsewhere)"
+     ],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t3 on t11": {
+     "breaking": 0,
+     "error": null,
+     "findings": [
+      "homeassistant/helpers/service.py#async_get_device_and_config_entry (changed elsewhere)"
+     ],
+     "breaks": [],
+     "flagged": false
+    },
+    "t11 on t3": {
+     "breaking": 0,
+     "error": null,
+     "findings": [
+      "homeassistant/util/dt.py#parse_datetime (changed elsewhere)"
+     ],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t3",
+    "t12"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t3 on t12": {
+     "breaking": 0,
+     "error": null,
+     "findings": [
+      "homeassistant/helpers/service.py#async_get_device_and_config_entry (changed elsewhere)"
+     ],
+     "breaks": [],
+     "flagged": false
+    },
+    "t12 on t3": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t3 on t12": {
+     "breaking": 0,
+     "error": null,
+     "findings": [
+      "homeassistant/helpers/service.py#async_get_device_and_config_entry (changed elsewhere)"
+     ],
+     "breaks": [],
+     "flagged": false
+    },
+    "t12 on t3": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t3",
+    "t13"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t3 on t13": {
+     "breaking": 0,
+     "error": null,
+     "findings": [
+      "homeassistant/helpers/service.py#async_get_device_and_config_entry (changed elsewhere)"
+     ],
+     "breaks": [],
+     "flagged": false
+    },
+    "t13 on t3": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t3 on t13": {
+     "breaking": 0,
+     "error": null,
+     "findings": [
+      "homeassistant/helpers/service.py#async_get_device_and_config_entry (changed elsewhere)"
+     ],
+     "breaks": [],
+     "flagged": false
+    },
+    "t13 on t3": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t3",
+    "t14"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t3 on t14": {
+     "breaking": 0,
+     "error": null,
+     "findings": [
+      "homeassistant/helpers/service.py#async_get_device_and_config_entry (changed elsewhere)"
+     ],
+     "breaks": [],
+     "flagged": false
+    },
+    "t14 on t3": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t3 on t14": {
+     "breaking": 0,
+     "error": null,
+     "findings": [
+      "homeassistant/helpers/service.py#async_get_device_and_config_entry (changed elsewhere)"
+     ],
+     "breaks": [],
+     "flagged": false
+    },
+    "t14 on t3": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t3",
+    "t15"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t3 on t15": {
+     "breaking": 0,
+     "error": null,
+     "findings": [
+      "homeassistant/helpers/service.py#async_get_device_and_config_entry (changed elsewhere)"
+     ],
+     "breaks": [],
+     "flagged": false
+    },
+    "t15 on t3": {
+     "breaking": 0,
+     "error": null,
+     "findings": [
+      "homeassistant/helpers/dispatcher.py#async_dispatcher_connect (touched)"
+     ],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t3 on t15": {
+     "breaking": 0,
+     "error": null,
+     "findings": [
+      "homeassistant/helpers/service.py#async_get_device_and_config_entry (changed elsewhere)"
+     ],
+     "breaks": [],
+     "flagged": false
+    },
+    "t15 on t3": {
+     "breaking": 0,
+     "error": null,
+     "findings": [
+      "homeassistant/helpers/dispatcher.py#async_dispatcher_connect (touched)"
+     ],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t3",
+    "t16"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t3 on t16": {
+     "breaking": 0,
+     "error": null,
+     "findings": [
+      "homeassistant/helpers/service.py#async_get_device_and_config_entry (changed elsewhere)"
+     ],
+     "breaks": [],
+     "flagged": false
+    },
+    "t16 on t3": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t3 on t16": {
+     "breaking": 0,
+     "error": null,
+     "findings": [
+      "homeassistant/helpers/service.py#async_get_device_and_config_entry (changed elsewhere)"
+     ],
+     "breaks": [],
+     "flagged": false
+    },
+    "t16 on t3": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t4",
+    "t5"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t4 on t5": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t5 on t4": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t4 on t5": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t5 on t4": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t4",
+    "t6"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t4 on t6": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t6 on t4": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t4 on t6": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t6 on t4": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t4",
+    "t7"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t4 on t7": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t7 on t4": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t4 on t7": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t7 on t4": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t4",
+    "t8"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t4 on t8": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t8 on t4": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t4 on t8": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t8 on t4": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t4",
+    "t9"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t4 on t9": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t9 on t4": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t4 on t9": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t9 on t4": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t4",
+    "t10"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t4 on t10": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t10 on t4": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t4 on t10": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t10 on t4": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t4",
+    "t11"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t4 on t11": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t11 on t4": {
+     "breaking": 0,
+     "error": null,
+     "findings": [
+      "homeassistant/util/dt.py#parse_datetime (changed elsewhere)"
+     ],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t4 on t11": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t11 on t4": {
+     "breaking": 0,
+     "error": null,
+     "findings": [
+      "homeassistant/util/dt.py#parse_datetime (changed elsewhere)"
+     ],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t4",
+    "t12"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t4 on t12": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t12 on t4": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t4 on t12": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t12 on t4": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t4",
+    "t13"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t4 on t13": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t13 on t4": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t4 on t13": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t13 on t4": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t4",
+    "t14"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t4 on t14": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t14 on t4": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t4 on t14": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t14 on t4": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t4",
+    "t15"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t4 on t15": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t15 on t4": {
+     "breaking": 0,
+     "error": null,
+     "findings": [
+      "homeassistant/helpers/dispatcher.py#async_dispatcher_connect (touched)"
+     ],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t4 on t15": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t15 on t4": {
+     "breaking": 0,
+     "error": null,
+     "findings": [
+      "homeassistant/helpers/dispatcher.py#async_dispatcher_connect (touched)"
+     ],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t4",
+    "t16"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t4 on t16": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t16 on t4": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t4 on t16": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t16 on t4": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t5",
+    "t6"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t5 on t6": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t6 on t5": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t5 on t6": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t6 on t5": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t5",
+    "t7"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t5 on t7": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t7 on t5": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t5 on t7": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t7 on t5": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t5",
+    "t8"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t5 on t8": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t8 on t5": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t5 on t8": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t8 on t5": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t5",
+    "t9"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t5 on t9": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t9 on t5": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t5 on t9": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t9 on t5": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t5",
+    "t10"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t5 on t10": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t10 on t5": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t5 on t10": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t10 on t5": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t5",
+    "t11"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t5 on t11": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t11 on t5": {
+     "breaking": 0,
+     "error": null,
+     "findings": [
+      "homeassistant/util/dt.py#parse_datetime (changed elsewhere)"
+     ],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t5 on t11": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t11 on t5": {
+     "breaking": 0,
+     "error": null,
+     "findings": [
+      "homeassistant/util/dt.py#parse_datetime (changed elsewhere)"
+     ],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t5",
+    "t12"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t5 on t12": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t12 on t5": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t5 on t12": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t12 on t5": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t5",
+    "t13"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t5 on t13": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t13 on t5": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t5 on t13": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t13 on t5": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t5",
+    "t14"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t5 on t14": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t14 on t5": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t5 on t14": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t14 on t5": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t5",
+    "t15"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t5 on t15": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t15 on t5": {
+     "breaking": 0,
+     "error": null,
+     "findings": [
+      "homeassistant/helpers/dispatcher.py#async_dispatcher_connect (touched)"
+     ],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t5 on t15": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t15 on t5": {
+     "breaking": 0,
+     "error": null,
+     "findings": [
+      "homeassistant/helpers/dispatcher.py#async_dispatcher_connect (touched)"
+     ],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t5",
+    "t16"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t5 on t16": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t16 on t5": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t5 on t16": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t16 on t5": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t6",
+    "t7"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t6 on t7": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t7 on t6": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t6 on t7": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t7 on t6": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t6",
+    "t8"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t6 on t8": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t8 on t6": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t6 on t8": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t8 on t6": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t6",
+    "t9"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t6 on t9": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t9 on t6": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t6 on t9": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t9 on t6": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t6",
+    "t10"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t6 on t10": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t10 on t6": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t6 on t10": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t10 on t6": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t6",
+    "t11"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t6 on t11": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t11 on t6": {
+     "breaking": 0,
+     "error": null,
+     "findings": [
+      "homeassistant/util/dt.py#parse_datetime (changed elsewhere)"
+     ],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t6 on t11": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t11 on t6": {
+     "breaking": 0,
+     "error": null,
+     "findings": [
+      "homeassistant/util/dt.py#parse_datetime (changed elsewhere)"
+     ],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t6",
+    "t12"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t6 on t12": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t12 on t6": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t6 on t12": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t12 on t6": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t6",
+    "t13"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t6 on t13": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t13 on t6": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t6 on t13": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t13 on t6": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t6",
+    "t14"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t6 on t14": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t14 on t6": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t6 on t14": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t14 on t6": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t6",
+    "t15"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t6 on t15": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t15 on t6": {
+     "breaking": 0,
+     "error": null,
+     "findings": [
+      "homeassistant/helpers/dispatcher.py#async_dispatcher_connect (touched)"
+     ],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t6 on t15": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t15 on t6": {
+     "breaking": 0,
+     "error": null,
+     "findings": [
+      "homeassistant/helpers/dispatcher.py#async_dispatcher_connect (touched)"
+     ],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t6",
+    "t16"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t6 on t16": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t16 on t6": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t6 on t16": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t16 on t6": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t7",
+    "t8"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t7 on t8": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t8 on t7": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t7 on t8": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t8 on t7": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t7",
+    "t9"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t7 on t9": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t9 on t7": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t7 on t9": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t9 on t7": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t7",
+    "t10"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t7 on t10": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t10 on t7": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t7 on t10": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t10 on t7": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t7",
+    "t11"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t7 on t11": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t11 on t7": {
+     "breaking": 0,
+     "error": null,
+     "findings": [
+      "homeassistant/util/dt.py#parse_datetime (changed elsewhere)"
+     ],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t7 on t11": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t11 on t7": {
+     "breaking": 0,
+     "error": null,
+     "findings": [
+      "homeassistant/util/dt.py#parse_datetime (changed elsewhere)"
+     ],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t7",
+    "t12"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t7 on t12": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t12 on t7": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t7 on t12": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t12 on t7": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t7",
+    "t13"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t7 on t13": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t13 on t7": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t7 on t13": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t13 on t7": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t7",
+    "t14"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t7 on t14": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t14 on t7": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t7 on t14": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t14 on t7": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t7",
+    "t15"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t7 on t15": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t15 on t7": {
+     "breaking": 0,
+     "error": null,
+     "findings": [
+      "homeassistant/helpers/dispatcher.py#async_dispatcher_connect (touched)"
+     ],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t7 on t15": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t15 on t7": {
+     "breaking": 0,
+     "error": null,
+     "findings": [
+      "homeassistant/helpers/dispatcher.py#async_dispatcher_connect (touched)"
+     ],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t7",
+    "t16"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t7 on t16": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t16 on t7": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t7 on t16": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t16 on t7": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t8",
+    "t9"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t8 on t9": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t9 on t8": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t8 on t9": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t9 on t8": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t8",
+    "t10"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t8 on t10": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t10 on t8": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t8 on t10": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t10 on t8": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t8",
+    "t11"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t8 on t11": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t11 on t8": {
+     "breaking": 0,
+     "error": null,
+     "findings": [
+      "homeassistant/util/dt.py#parse_datetime (changed elsewhere)"
+     ],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t8 on t11": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t11 on t8": {
+     "breaking": 0,
+     "error": null,
+     "findings": [
+      "homeassistant/util/dt.py#parse_datetime (changed elsewhere)"
+     ],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t8",
+    "t12"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t8 on t12": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t12 on t8": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t8 on t12": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t12 on t8": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t8",
+    "t13"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t8 on t13": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t13 on t8": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t8 on t13": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t13 on t8": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t8",
+    "t14"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t8 on t14": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t14 on t8": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t8 on t14": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t14 on t8": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t8",
+    "t15"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t8 on t15": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t15 on t8": {
+     "breaking": 0,
+     "error": null,
+     "findings": [
+      "homeassistant/helpers/dispatcher.py#async_dispatcher_connect (touched)"
+     ],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t8 on t15": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t15 on t8": {
+     "breaking": 0,
+     "error": null,
+     "findings": [
+      "homeassistant/helpers/dispatcher.py#async_dispatcher_connect (touched)"
+     ],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t8",
+    "t16"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t8 on t16": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t16 on t8": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t8 on t16": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t16 on t8": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t9",
+    "t10"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t9 on t10": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t10 on t9": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t9 on t10": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t10 on t9": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t9",
+    "t11"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t9 on t11": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t11 on t9": {
+     "breaking": 0,
+     "error": null,
+     "findings": [
+      "homeassistant/util/dt.py#parse_datetime (changed elsewhere)"
+     ],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t9 on t11": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t11 on t9": {
+     "breaking": 0,
+     "error": null,
+     "findings": [
+      "homeassistant/util/dt.py#parse_datetime (changed elsewhere)"
+     ],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t9",
+    "t12"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t9 on t12": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t12 on t9": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t9 on t12": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t12 on t9": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t9",
+    "t13"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t9 on t13": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t13 on t9": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t9 on t13": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t13 on t9": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t9",
+    "t14"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t9 on t14": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t14 on t9": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t9 on t14": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t14 on t9": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t9",
+    "t15"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t9 on t15": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t15 on t9": {
+     "breaking": 0,
+     "error": null,
+     "findings": [
+      "homeassistant/helpers/dispatcher.py#async_dispatcher_connect (touched)"
+     ],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t9 on t15": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t15 on t9": {
+     "breaking": 0,
+     "error": null,
+     "findings": [
+      "homeassistant/helpers/dispatcher.py#async_dispatcher_connect (touched)"
+     ],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t9",
+    "t16"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t9 on t16": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t16 on t9": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t9 on t16": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t16 on t9": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t10",
+    "t11"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t10 on t11": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t11 on t10": {
+     "breaking": 0,
+     "error": null,
+     "findings": [
+      "homeassistant/util/dt.py#parse_datetime (changed elsewhere)"
+     ],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t10 on t11": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t11 on t10": {
+     "breaking": 0,
+     "error": null,
+     "findings": [
+      "homeassistant/util/dt.py#parse_datetime (changed elsewhere)"
+     ],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t10",
+    "t12"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t10 on t12": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t12 on t10": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t10 on t12": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t12 on t10": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t10",
+    "t13"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t10 on t13": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t13 on t10": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t10 on t13": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t13 on t10": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t10",
+    "t14"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t10 on t14": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t14 on t10": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t10 on t14": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t14 on t10": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t10",
+    "t15"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t10 on t15": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t15 on t10": {
+     "breaking": 0,
+     "error": null,
+     "findings": [
+      "homeassistant/helpers/dispatcher.py#async_dispatcher_connect (touched)"
+     ],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t10 on t15": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t15 on t10": {
+     "breaking": 0,
+     "error": null,
+     "findings": [
+      "homeassistant/helpers/dispatcher.py#async_dispatcher_connect (touched)"
+     ],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t10",
+    "t16"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t10 on t16": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t16 on t10": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t10 on t16": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t16 on t10": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t11",
+    "t12"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t11 on t12": {
+     "breaking": 0,
+     "error": null,
+     "findings": [
+      "homeassistant/util/dt.py#parse_datetime (changed elsewhere)"
+     ],
+     "breaks": [],
+     "flagged": false
+    },
+    "t12 on t11": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t11 on t12": {
+     "breaking": 0,
+     "error": null,
+     "findings": [
+      "homeassistant/util/dt.py#parse_datetime (changed elsewhere)"
+     ],
+     "breaks": [],
+     "flagged": false
+    },
+    "t12 on t11": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t11",
+    "t13"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t11 on t13": {
+     "breaking": 0,
+     "error": null,
+     "findings": [
+      "homeassistant/util/dt.py#parse_datetime (changed elsewhere)"
+     ],
+     "breaks": [],
+     "flagged": false
+    },
+    "t13 on t11": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t11 on t13": {
+     "breaking": 0,
+     "error": null,
+     "findings": [
+      "homeassistant/util/dt.py#parse_datetime (changed elsewhere)"
+     ],
+     "breaks": [],
+     "flagged": false
+    },
+    "t13 on t11": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t11",
+    "t14"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t11 on t14": {
+     "breaking": 0,
+     "error": null,
+     "findings": [
+      "homeassistant/util/dt.py#parse_datetime (changed elsewhere)"
+     ],
+     "breaks": [],
+     "flagged": false
+    },
+    "t14 on t11": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t11 on t14": {
+     "breaking": 0,
+     "error": null,
+     "findings": [
+      "homeassistant/util/dt.py#parse_datetime (changed elsewhere)"
+     ],
+     "breaks": [],
+     "flagged": false
+    },
+    "t14 on t11": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t11",
+    "t15"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t11 on t15": {
+     "breaking": 0,
+     "error": null,
+     "findings": [
+      "homeassistant/util/dt.py#parse_datetime (changed elsewhere)"
+     ],
+     "breaks": [],
+     "flagged": false
+    },
+    "t15 on t11": {
+     "breaking": 0,
+     "error": null,
+     "findings": [
+      "homeassistant/helpers/dispatcher.py#async_dispatcher_connect (touched)"
+     ],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t11 on t15": {
+     "breaking": 0,
+     "error": null,
+     "findings": [
+      "homeassistant/util/dt.py#parse_datetime (changed elsewhere)"
+     ],
+     "breaks": [],
+     "flagged": false
+    },
+    "t15 on t11": {
+     "breaking": 0,
+     "error": null,
+     "findings": [
+      "homeassistant/helpers/dispatcher.py#async_dispatcher_connect (touched)"
+     ],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t11",
+    "t16"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t11 on t16": {
+     "breaking": 0,
+     "error": null,
+     "findings": [
+      "homeassistant/util/dt.py#parse_datetime (changed elsewhere)"
+     ],
+     "breaks": [],
+     "flagged": false
+    },
+    "t16 on t11": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t11 on t16": {
+     "breaking": 0,
+     "error": null,
+     "findings": [
+      "homeassistant/util/dt.py#parse_datetime (changed elsewhere)"
+     ],
+     "breaks": [],
+     "flagged": false
+    },
+    "t16 on t11": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t12",
+    "t13"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t12 on t13": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t13 on t12": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t12 on t13": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t13 on t12": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t12",
+    "t14"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t12 on t14": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t14 on t12": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t12 on t14": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t14 on t12": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t12",
+    "t15"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t12 on t15": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t15 on t12": {
+     "breaking": 0,
+     "error": null,
+     "findings": [
+      "homeassistant/helpers/dispatcher.py#async_dispatcher_connect (touched)"
+     ],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t12 on t15": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t15 on t12": {
+     "breaking": 0,
+     "error": null,
+     "findings": [
+      "homeassistant/helpers/dispatcher.py#async_dispatcher_connect (touched)"
+     ],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t12",
+    "t16"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t12 on t16": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t16 on t12": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t12 on t16": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t16 on t12": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t13",
+    "t14"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t13 on t14": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t14 on t13": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t13 on t14": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t14 on t13": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t13",
+    "t15"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t13 on t15": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t15 on t13": {
+     "breaking": 0,
+     "error": null,
+     "findings": [
+      "homeassistant/helpers/dispatcher.py#async_dispatcher_connect (touched)"
+     ],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t13 on t15": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t15 on t13": {
+     "breaking": 0,
+     "error": null,
+     "findings": [
+      "homeassistant/helpers/dispatcher.py#async_dispatcher_connect (touched)"
+     ],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t13",
+    "t16"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t13 on t16": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t16 on t13": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t13 on t16": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t16 on t13": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t14",
+    "t15"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t14 on t15": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t15 on t14": {
+     "breaking": 0,
+     "error": null,
+     "findings": [
+      "homeassistant/helpers/dispatcher.py#async_dispatcher_connect (touched)"
+     ],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t14 on t15": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t15 on t14": {
+     "breaking": 0,
+     "error": null,
+     "findings": [
+      "homeassistant/helpers/dispatcher.py#async_dispatcher_connect (touched)"
+     ],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t14",
+    "t16"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t14 on t16": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t16 on t14": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t14 on t16": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    },
+    "t16 on t14": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  },
+  {
+   "pair": [
+    "t15",
+    "t16"
+   ],
+   "class": "unrelated",
+   "broken": [],
+   "changed": [],
+   "premise": {
+    "t15 on t16": {
+     "breaking": 0,
+     "error": null,
+     "findings": [
+      "homeassistant/helpers/dispatcher.py#async_dispatcher_connect (touched)"
+     ],
+     "breaks": [],
+     "flagged": false
+    },
+    "t16 on t15": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "premise_flagged": false,
+   "premise_first": {
+    "t15 on t16": {
+     "breaking": 0,
+     "error": null,
+     "findings": [
+      "homeassistant/helpers/dispatcher.py#async_dispatcher_connect (touched)"
+     ],
+     "breaks": [],
+     "flagged": false
+    },
+    "t16 on t15": {
+     "breaking": 0,
+     "error": null,
+     "findings": [],
+     "breaks": [],
+     "flagged": false
+    }
+   },
+   "overlaps": []
+  }
+ ],
+ "cost": 1.8496757,
+ "totals": {
+  "unrelated": 120
+ },
+ "premise_flagged": 0,
+ "premise_flagged_first": 0,
+ "rescored_at": "14c06a7 plus uncommitted changes"
+}

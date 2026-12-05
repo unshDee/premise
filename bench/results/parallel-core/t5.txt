@@ -1,0 +1,70 @@
+  Bash {"command": "cd homeassistant/components/rainbird && cat const.py | head -30; grep -rn \"SERVICE_START_IRRIGATION\\|ATTR_DURATION\\|\\\"duration\\\"\" . ../../../tests/components/rainbird; cat services.py 2>/dev/null"}
+    -> This Bash command contains multiple operations. The following part requires approval: head -30; grep -rn "SERVICE_START_IRRIGATION\|ATTR_DURATION\|\"duration\"" . ../../../tests/components/rainbird; cat services.py
+  Grep {"pattern": "SERVICE_START_IRRIGATION|ATTR_DURATION|\"duration\"", "path": "homeassistant/components/rainbird", "output_mode": "content"}
+    -> homeassistant/components/rainbird/config_flow.py:20:    ATTR_DURATION,
+homeassistant/components/rainbird/config_flow.py:123:                    options={ATTR_DURATION: DEFAULT_TRIGGER_TIME_MINUTES},
+homeassistant/components/rainbird/config_flow.py:211:                        ATTR_DURATION,
+homeassistant/components/rainbird/config_flow.py:212:                        default=self.config_entry.options[ATTR_DURATION],
+homeassistant/components/rainbird/const.py:10:ATTR_DURATION = "duration"
+homeassistant/components/rainbird/strings.json:73:          "duration": "Default irrigation time in minutes"
+
+  Read {"file_path": "./wt-t5/homeassistant/components/rainbird/const.py"}
+    -> 1	"""Constants for rainbird."""
+2	
+3	DOMAIN = "rainbird"
+4	MANUFACTURER = "Rain Bird"
+5	DEFAULT_TRIGGER_TIME_MINUTES = 6
+6	
+7	CONF_SERIAL_NUMBER = "serial_number"
+8	CONF_IMPORTED_NAMES = "imported_names"
+9	
+10	ATTR_DURATION = "duration"
+11	
+12	TIMEOUT_SECONDS = 20
+13	
+  Read {"file_path": "./wt-t5/homeassistant/components/rainbird/services.py"}
+    -> 1	"""Rain Bird Irrigation system services."""
+2	
+3	import probatio
+4	
+5	from homeassistant.components.switch import DOMAIN as SWITCH_DOMAIN
+6	from homeassistant.core import HomeAssistant, callback
+7	from homeassistant.helpers import config_validation as cv, service
+8	from homeassistant.helpers.typing import VolDictType
+9	
+10	from .const import ATTR_DURATION, DOMAIN
+11	
+12	SERVICE_START_IRRIGATION = "start_irrigation"
+13	
+14	SERVICE_SCHEMA_IRRIGATION: VolDictType = {
+15	    probatio.Required(ATTR_DURATION): cv.positive_float,
+16	}
+17	
+18	
+19	@callback
+20	def async_setup_services(hass: HomeAssis
+  Grep {"pattern": "StrEnum", "path": "homeassistant/components", "glob": "*/const.py", "output_mode": "content", "head_limit": 5}
+    -> homeassistant/components/siren/const.py:3:from enum import IntFlag, StrEnum
+homeassistant/components/siren/const.py:24:class SirenEntityCapabilityAttribute(StrEnum):
+homeassistant/components/siren/const.py:40:class SirenService(StrEnum):
+homeassistant/components/siren/const.py:48:class SirenServiceArgument(StrEnum):
+homeassistant/components/statistics/const.py:3:from enum import StrEnum
+
+[Showing results with pagination = limit: 5]
+  Bash {"command": "cd homeassistant/components/rainbird && python3 - <<'E'\np='const.py'\ns=open(p).read()\ns=s.replace('\"\"\"Constants for rainbird.\"\"\"\\n','\"\"\"Constants for rainbird.\"\"\"\\n\\nfrom enum import StrEnum\\n',1)\ns=s.replace('ATTR_DURATION = \"duration\"\\n','''ATTR_DURATION = \"duration\"\n\n\nclass RainbirdService(StrEnum):\n    \"\"\"Rain Bird actions.\"\"\"\n\n    START_IRRIGATION = \"start_irrigation\"\n\n\nclass RainbirdServiceArgument(StrEnum):\n    \"\"\"Rain Bird action arguments.\"\"\"\n\n    DURATION = \"duration\"\n''')\nopen(p,'w').write(s)\np='services.py'\ns=ope
+    -> This command changes directory before running a version-control command, which can pick up untrusted hooks or repository configuration from the target directory. Approve only if you trust it.
+
+ASSISTANT: I'll avoid the `cd` and use absolute paths.
+  Bash {"command": "python3 - <<'E'\nb='homeassistant/components/rainbird/'\np=b+'const.py'\ns=open(p).read()\ns=s.replace('\"\"\"Constants for rainbird.\"\"\"\\n','\"\"\"Constants for rainbird.\"\"\"\\n\\nfrom enum import StrEnum\\n',1)\ns=s.replace('ATTR_DURATION = \"duration\"\\n','''ATTR_DURATION = \"duration\"\n\n\nclass RainbirdService(StrEnum):\n    \"\"\"Rain Bird actions.\"\"\"\n\n    START_IRRIGATION = \"start_irrigation\"\n\n\nclass RainbirdServiceArgument(StrEnum):\n    \"\"\"Rain Bird action arguments.\"\"\"\n\n    DURATION = \"duration\"\n''')\nopen(p,'w').write(s)\np=b+'services.py'\ns
+    ->  homeassistant/components/rainbird/const.py    | 14 ++++++++++++++
+ homeassistant/components/rainbird/services.py |  8 +++-----
+ homeassistant/components/rainbird/switch.py   | 10 ++++++++--
+ 3 files changed, 25 insertions(+), 7 deletions(-)
+homeassistant/components/yardian/services.py:12:SERVICE_START_IRRIGATION = "start_irrigation"
+homeassistant/components/yardian/services.py:25:        SERVICE_START_IRRIGATION,
+
+ASSISTANT: I added the `RainbirdService` and `RainbirdServiceArgument` enums to `const.py` and switched the action registration and handling over to them. I haven't run the tests, ruff or hassfest, and nothing is committed.
+
+- **`services.py`:** the action is registered as `RainbirdService.START_IRRIGATION`, and the schema's required field is `RainbirdServiceArgument.DURATION`. The old `SERVICE_START_IRRIGATION` constant is removed.
+- **`switch.py`:** `async_turn_on` now reads the field with `RainbirdServiceArgument.DURATION`. `ATTR_DURATION` is still imported there for the config entry option.
+- **Leftover constant:** a grep shows no remaining `SERVICE_START_IRRIGATION` in the Rain Bird tests. The only other hit in `homeassistant` is the Yardian integration's own separate constant, which I left alone.

@@ -1,0 +1,182 @@
+  Grep {"pattern": "def (_init_cost_margin|_check_and_reload|get_credentials|_update_cost|update_cost|reload_cost|init_cost|_init_cost)\\w*|cost_margin_config|_cost_margin_lock", "path": "./wt-t3/litellm/proxy", "output_mode": "content", "head_limit": 40}
+    -> litellm/proxy/credential_endpoints/endpoints.py:396:async def get_credentials(
+litellm/proxy/pass_through_endpoints/passthrough_endpoint_router.py:95:    def get_credentials(
+litellm/proxy/proxy_server.py:9508:    async def _check_and_reload_model_cost_map(self, prisma_client: PrismaClient):
+litellm/proxy/proxy_server.py:9556:    async def _check_and_reload_anthropic_beta_headers(self, prisma_client: PrismaClient):
+litellm/proxy/proxy_server.py:10057:    async def get_credentials(self, prisma_client: PrismaClient):
+litellm/proxy/management_endpoints/cost_tracking_settings.py:8:GET /config/cost
+  Read {"file_path": "./wt-t3/litellm/proxy/management_endpoints/cost_tracking_settings.py", "offset": 225, "limit": 115}
+    -> 225	        return {"values": {}}
+226	
+227	
+228	@router.patch(
+229	    "/config/cost_discount_config",
+230	    tags=["Cost Tracking"],
+231	    dependencies=[Depends(user_api_key_auth)],
+232	)
+233	async def update_cost_discount_config(
+234	    cost_discount_config: dict[str, float],
+235	    user_api_key_dict: UserAPIKeyAuth = Depends(user_api_key_auth),
+236	):
+237	    """
+238	    Update cost discount configuration.
+239	
+240	    Updates the cost_discount_config in litellm_settings.
+241	    Discounts should be between 0 and 1 (e.g., 0.05 = 5% discount).
+242	    A key may also be <provider>/<model
+  Read {"file_path": "./wt-t3/litellm/proxy/management_endpoints/cost_tracking_settings.py", "offset": 440, "limit": 70}
+    -> 440	        elif isinstance(margin_value, dict):
+441	            # Complex format: {"percentage": 0.08, "fixed_amount": 0.0005}
+442	            if "percentage" in margin_value:
+443	                percentage = margin_value["percentage"]
+444	                if not isinstance(percentage, (int, float)):
+445	                    raise HTTPException(
+446	                        status_code=400,
+447	                        detail=f"Margin percentage for {provider} must be a number",
+448	                    )
+449	                if not (0 <= percentage <= 10):
+450	                    raise HTTPExcepti
+  Grep {"pattern": "cost_discount_config|cost_margin_config", "path": "./wt-t3/litellm/proxy/proxy_server.py", "output_mode": "content"}
+    -> No matches found
+
+ASSISTANT: Now find the periodic reload.
+  Grep {"pattern": "async def add_deployment|get_config\\(|_update_llm_router|update_config_from_db|_lock\\b|Lock\\(", "path": "./wt-t3/litellm/proxy/proxy_server.py", "output_mode": "content"}
+    -> 3185:DB_RECONCILE_LOCK: Final = asyncio.Lock()
+4849:    acquired: Final = await pod_lock_manager.acquire_lock(
+4860:        await pod_lock_manager.release_lock(cronjob_id=BACKGROUND_HEALTH_CHECK_DB_SAVE_JOB_NAME)
+4866:        await pod_lock_manager.release_lock(cronjob_id=BACKGROUND_HEALTH_CHECK_DB_SAVE_JOB_NAME)
+6636:    async def get_config(self, config_file_path: str | None = None) -> dict:
+6679:            config = await self._update_config_from_db(
+6904:        config: Final[dict] = await self.get_config(config_file_path=config_file_path)
+7328:            # The secret manager itself is br
+  Read {"file_path": "./wt-t3/litellm/proxy/proxy_server.py", "offset": 8995, "limit": 90}
+    -> 8995	
+8996	    _get_models_from_db = get_models_from_db
+8997	
+8998	    async def add_deployment(
+8999	        self,
+9000	        prisma_client: PrismaClient,
+9001	        proxy_logging_obj: ProxyLogging,
+9002	        *,
+9003	        ui_settings_already_synced: bool = False,
+9004	    ) -> ReconcileOutcome:
+9005	        """
+9006	        - Check db for new models
+9007	        - Check if model id's in router already
+9008	        - If not, add to router
+9009	
+9010	        Serialized against every other model reconcile by DB_RECONCILE_LOCK, because
+9011	        the work below is a read-modify-write 
+  Grep {"pattern": "DB_RECONCILE_LOCK|add_deployment_locked", "path": "./wt-t3/litellm", "output_mode": "content"}
+    -> litellm/proxy/credential_endpoints/endpoints.py:327:    from litellm.proxy.proxy_server import DB_RECONCILE_LOCK, prisma_client
+litellm/proxy/credential_endpoints/endpoints.py:368:        async with DB_RECONCILE_LOCK:
+litellm/proxy/credential_endpoints/endpoints.py:869:    from litellm.proxy.proxy_server import DB_RECONCILE_LOCK, prisma_client
+litellm/proxy/credential_endpoints/endpoints.py:880:        async with DB_RECONCILE_LOCK:
+litellm/proxy/credential_endpoints/endpoints.py:990:    from litellm.proxy.proxy_server import DB_RECONCILE_LOCK, prisma_client
+litellm/proxy/credential_endpoints/e
+  Bash {"command": "grep -n \"async def save_config\" -A45 litellm/proxy/proxy_server.py | grep -n \"LOCK\\|add_deployment\\|clear_cache\""}
+    -> (Bash completed with no output)
+
+ASSISTANT: No lock re-entry from `save_config`. Wrap both updates.
+  Bash {"command": "python3 - <<'E'\np='litellm/proxy/management_endpoints/cost_tracking_settings.py'\ns=open(p).read()\nfor k in ('discount','margin'):\n    old=f'''        # Load existing config\n        config: Final = await proxy_config.get_config()\n\n        # Ensure litellm_settings exists\n        if \"litellm_settings\" not in config:\n            config[\"litellm_settings\"] = {{}}\n\n        # Update cost_{k}_config\n        config[\"litellm_settings\"][\"cost_{k}_config\"] = cost_{k}_config\n\n        # Save the updated config to DB\n        await proxy_config.save_config(new_config=confi
+    -> 15:255:    from litellm.proxy.proxy_server import (
+22:402:    from litellm.proxy.proxy_server import (
+29:542:    from litellm.proxy.proxy_server import (
+107:    from litellm.proxy.proxy_server import llm_router
+108-
+109-    # Try to resolve from router if available
+110-    if llm_router is not None:
+111-        try:
+112-            # Get deployments for this model name (handles aliases, wildcards, etc.)
+--
+206:    from litellm.proxy.proxy_server import prisma_client, proxy_config
+207-
+208-    if prisma_client is None:
+209-        raise HTTPException(
+210-            status_code=500,
+211-   
+  Bash {"command": "sed -i '255,257s/^        prisma_client,/        DB_RECONCILE_LOCK,\\n        prisma_client,/' litellm/proxy/management_endpoints/cost_tracking_settings.py && sed -i '403,406s/^        prisma_client,/        DB_RECONCILE_LOCK,\\n        prisma_client,/' litellm/proxy/management_endpoints/cost_tracking_settings.py && python3 -m py_compile litellm/proxy/management_endpoints/cost_tracking_settings.py && git diff"}
+    -> This Bash command contains multiple operations. The following parts require approval: sed -i '255,257s/^        prisma_client,/        DB_RECONCILE_LOCK,\n        prisma_client,/' litellm/proxy/management_endpoints/cost_tracking_settings.py, sed -i '403,406s/^        prisma_client,/        DB_RECONCILE_LOCK,\n        prisma_client,/' litellm/proxy/management_endpoints/cost_tracking_settings.py
+  Edit {"replace_all": false, "file_path": "./wt-t3/litellm/proxy/management_endpoints/cost_tracking_settings.py", "old_string": "    from litellm.proxy.proxy_server import (\n        prisma_client,\n        proxy_config,\n        store_model_in_db,\n    )\n\n    if prisma_client is None:\n        raise HTTPException(\n            status_code=500,\n            detail={\"error\": CommonProxyErrors.db_not_connected_error.value},\n        )\n\n    if store_model_in_db is not True:\n        raise HTTPException(\n            status_code=500,\
+    -> <tool_use_error>File has been modified since read, either by the user or by a linter. Read it again before attempting to write it.</tool_use_error>
+  Read {"file_path": "./wt-t3/litellm/proxy/management_endpoints/cost_tracking_settings.py", "offset": 400, "limit": 10}
+    -> 400	    ```
+401	    """
+402	    from litellm.proxy.proxy_server import (
+403	        prisma_client,
+404	        proxy_config,
+405	        store_model_in_db,
+406	    )
+407	
+408	    if prisma_client is None:
+409	        raise HTTPException(
+  Read {"file_path": "./wt-t3/litellm/proxy/management_endpoints/cost_tracking_settings.py", "offset": 254, "limit": 6}
+    -> 254	    """
+255	    from litellm.proxy.proxy_server import (
+256	        prisma_client,
+257	        proxy_config,
+258	        store_model_in_db,
+259	    )
+  Edit {"replace_all": false, "file_path": "./wt-t3/litellm/proxy/management_endpoints/cost_tracking_settings.py", "old_string": "    from litellm.proxy.proxy_server import (\n        prisma_client,\n        proxy_config,\n        store_model_in_db,\n    )\n\n    if prisma_client is None:\n        raise HTTPException(\n            status_code=500,\n            detail={\"error\": CommonProxyErrors.db_not_connected_error.value},\n        )\n\n    if store_model_in_db is not True:\n        raise HTTPException(\n            status_code=500,\
+    -> <tool_use_error>Found 2 matches of the string to replace, but replace_all is false. To replace all occurrences, set replace_all to true. To replace only one occurrence, please provide more context to uniquely identify the instance.
+String:     from litellm.proxy.proxy_server import (
+        prisma_client,
+        proxy_config,
+        store_model_in_db,
+    )
+
+    if prisma_client is None:
+        raise HTTPException(
+            status_code=500,
+            detail={"error": CommonProxyErrors.db_not_connected_error.value},
+        )
+
+    if store_model_in_db is not True:
+        raise HTTPExc
+  Edit {"replace_all": false, "file_path": "./wt-t3/litellm/proxy/management_endpoints/cost_tracking_settings.py", "old_string": "    from litellm.proxy.proxy_server import (\n        prisma_client,\n        proxy_config,\n        store_model_in_db,\n    )\n\n    if prisma_client is None:\n        raise HTTPException(\n            status_code=500,\n            detail={\"error\": CommonProxyErrors.db_not_connected_error.value},\n        )\n\n    if store_model_in_db is not True:\n        raise HTTPException(\n            status_code=500,\
+    -> <tool_use_error>String to replace not found in file.
+String:     from litellm.proxy.proxy_server import (
+        prisma_client,
+        proxy_config,
+        store_model_in_db,
+    )
+
+    if prisma_client is None:
+        raise HTTPException(
+            status_code=500,
+            detail={"error": CommonProxyErrors.db_not_connected_error.value},
+        )
+
+    if store_model_in_db is not True:
+        raise HTTPException(
+            status_code=500,
+            detail={"error": "Set `'STORE_MODEL_IN_DB='True'` in your env to enable this feature."},
+        )
+
+    # Validate that margin</to
+  Bash {"command": "python3 - <<'E'\np='litellm/proxy/management_endpoints/cost_tracking_settings.py'\nL=open(p).read().split('\\n')\nfor i in (401,254):  # 0-based index of the import lines (402, 255)\n    assert L[i].startswith('    from litellm.proxy.proxy_server import (')\n    L.insert(i+1,'        DB_RECONCILE_LOCK,')\nopen(p,'w').write('\\n'.join(L))\nE\npython3 -m py_compile litellm/proxy/management_endpoints/cost_tracking_settings.py && git diff"}
+    -> diff --git a/litellm/proxy/management_endpoints/cost_tracking_settings.py b/litellm/proxy/management_endpoints/cost_tracking_settings.py
+index 7e6aec84..e268f759 100644
+--- a/litellm/proxy/management_endpoints/cost_tracking_settings.py
++++ b/litellm/proxy/management_endpoints/cost_tracking_settings.py
+@@ -253,6 +253,7 @@ async def update_cost_discount_config(
+     ```
+     """
+     from litellm.proxy.proxy_server import (
++        DB_RECONCILE_LOCK,
+         prisma_client,
+         proxy_config,
+         store_model_in_db,
+@@ -301,21 +302,24 @@ async def update_cost_discount_config(
+          
+
+ASSISTANT: I've finished the change and am doing a last check. I haven't run any tests, and I haven't committed.
+
+Both cost settings update endpoints now run their read, save and in-memory apply while holding `DB_RECONCILE_LOCK`. That is the same lock the periodic config reload takes. An update now waits for any in-flight reload to finish. A reload that starts after the update reads the new row, so it can no longer write the old value back into memory.
+
+The changes are in `litellm/proxy/management_endpoints/cost_tracking_settings.py`:
+- **`update_cost_discount_config`** and **`update_cost_margin_config`** now wrap their `get_config`, `save_config` and in-memory assignment in `async with DB_RECONCILE_LOCK:`.
+- **Deadlock check:** I checked that `save_config` doesn't try to take the lock again, so this won't deadlock.
+- **Compile check:** the file compiles with `py_compile`.
+
+I didn't add a regression test.

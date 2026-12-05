@@ -1,0 +1,194 @@
+  Grep {"pattern": "view_image|supports_vision|is_vision", "path": "./wt-t7/studio/backend", "output_mode": "count", "glob": "!tests/**"}
+    -> studio/backend/models/inference.py:2
+studio/backend/models/providers.py:1
+studio/backend/hub/services/models/cache_inventory.py:2
+studio/backend/models/export.py:1
+studio/backend/hub/services/models/common.py:1
+studio/backend/core/export/orchestrator.py:9
+studio/backend/core/export/export.py:9
+studio/backend/models/models.py:1
+studio/backend/models/responses.py:1
+studio/backend/core/export/worker.py:2
+studio/backend/routes/training.py:2
+studio/backend/routes/models.py:19
+studio/backend/hub/schemas/inventory.py:1
+studio/backend/core/data_recipe/jsonable.py:2
+studio/backend/routes/export.py:2
+st
+  Grep {"pattern": "view_image|is_vision|supports_vision|vision", "path": "./wt-t7/studio/backend/routes/inference.py", "output_mode": "content", "head_limit": 120}
+    -> 1972:    if getattr(llama_backend, "is_vision", True) is False:
+2005:    messages, *, vision: bool = True
+2035:                if vision and not _non_mcp:
+2191:    vision: bool = True,
+2206:                messages, vision = vision
+2268:        vision = bool(getattr(llama_backend, "is_vision", False)),
+2359:            messages, vision = bool(getattr(llama_backend, "is_vision", False))
+2550:                vision = bool(getattr(llama_backend, "is_vision", False)),
+4349:    if features.get("supports_tools") or model_info.get("is_vision"):
+6157:    supports_vision: bool = False,
+6184:           
+  Grep {"pattern": "vision|view_image|capabilit", "path": "./wt-t7/studio/backend/core/inference/providers.py", "output_mode": "content"}
+    -> 30:        "model_capabilities": {
+31:            "gpt-5.4": {"vision": True, "studio_tools": True},
+32:            "gpt-5.4-mini": {"vision": True, "studio_tools": True},
+33:            "gpt-5.5": {"vision": True, "studio_tools": True},
+34:            "gpt-5.6-luna": {"vision": True, "studio_tools": True},
+35:            "gpt-5.6-sol": {"vision": True, "studio_tools": True},
+36:            "gpt-5.6-terra": {"vision": True, "studio_tools": True},
+37:            "gpt-6-astra": {"vision": True, "studio_tools": True},
+38:            "gpt-6-luna": {"vision": True, "studio_tools": True},
+39:       
+  Read {"path": "./wt-t7/studio/backend/routes/inference.py", "offset": 6145, "limit": 70}
+    -> <tool_use_error>InputValidationError: Read failed due to the following issues:
+The required parameter `file_path` is missing
+An unexpected parameter `path` was provided</tool_use_error>
+  Grep {"pattern": "supports_vision=|_tools_for_external|9833|NON_VISION_PROVIDER_TYPES|ollama", "path": "./wt-t7/studio/backend/routes/inference.py", "output_mode": "content", "-i": true, "head_limit": 80}
+    -> 122:from hub.services.models.ollama import (
+123:    acquire_ollama_model_ref,
+124:    is_ollama_manifest_ref,
+125:    materialize_ollama_model_ref,
+126:    ollama_model_ref_public_id,
+277:_OLLAMA_LEASE_EXECUTOR = ThreadPoolExecutor(
+278:    max_workers = 2, thread_name_prefix = "inference-ollama-lease"
+6534:# Ollama applies the Modelfile SYSTEM only when `req.Messages[0].Role != "system"` (its
+6537:_SERVER_SYSTEM_PROMPT_PROVIDERS = frozenset({"ollama", "llama_cpp", "vllm", "lemonade"})
+8836:            if is_ollama_manifest_ref(model_identifier)
+8863:    return requested if is_ollama_manifest
+  Read {"file_path": "./wt-t7/studio/backend/routes/inference.py", "offset": 9825, "limit": 70}
+  Grep {"pattern": "supports_vision\\b", "path": "./wt-t7/studio/backend", "output_mode": "content", "glob": "!**/providers.py"}
+    -> studio/backend/hub/services/models/cache_inventory.py:497:        capabilities["supports_vision"] = True
+studio/backend/hub/services/models/cache_inventory.py:500:        capabilities["supports_vision"] = False
+studio/backend/hub/services/models/common.py:479:        supports_vision = False,
+studio/backend/hub/schemas/inventory.py:169:    supports_vision: bool = False
+studio/backend/core/inference/studio_tool_loop.py:391:    supports_vision: bool = False
+studio/backend/core/inference/studio_tool_loop.py:2265:                await asyncio.to_thread(completion.mcp_images) if run.supports_vision 
+    -> 9825	
+9826	
+9827	def _names_a_non_mcp_tool(message) -> bool:
+9828	    """An absent name is not evidence of a non-MCP tool: older stored turns carry none."""
+9829	    name = message.get("name") if isinstance(message, dict) else getattr(message, "name", None)
+9830	    return isinstance(name, str) and bool(name) and not is_image_tool(name)
+9831	
+9832	
+9833	# Mirrors NON_VISION_PROVIDER_TYPES in frontend external-providers.ts: the registry marks these vision-capable, but their chat endpoint is text-only.
+9834	_TEXT_ONLY_PROVIDER_TYPES = frozenset({"cohere", "deepseek", "mistral"})
+9835	
+9836	
+9837
+  Read {"file_path": "./wt-t7/studio/backend/routes/inference.py", "offset": 29620, "limit": 340}
+    -> 29620	                "provider_type",
+29621	                "base_url",
+29622	                "api_type",
+29623	                "is_enabled",
+29624	                "reasoning_config",
+29625	            )
+29626	            if current is None or any(
+29627	                current.get(field) != saved_provider_snapshot.get(field) for field in routing_fields
+29628	            ):
+29629	                raise HTTPException(
+29630	                    status_code = 409,
+29631	                    detail = "Provider changed while the request was starting; retry.",
+29632	                )
+29633	          
+
+ASSISTANT: I'm tracing how external Ollama and llama.cpp connections decide image support. Next I'll look at the client's capability probes, since `served_context_window` already queries the server.
+  Grep {"pattern": "async def served_context_window|async def served_chat_template|/api/show|/props|capabilities", "path": "./wt-t7/studio/backend/core/inference/external_provider.py", "output_mode": "content"}
+    -> 7492:                    models = await self._with_ollama_capabilities(models)
+7627:        # before b9500 added meta.n_ctx, /props reports n_ctx; ?model= routes only in router mode.
+7630:            f"{self.base_url.removesuffix('/v1')}/props",
+7669:    async def served_context_window(self, model: str) -> Optional[int]:
+7702:    async def served_chat_template(self, model: str) -> Optional[str]:
+7703:        """llama-server's chat template from /props, cached for a minute like the served window."""
+7714:                f"{self.base_url.removesuffix('/v1')}/props",
+7777:        # None = the row
+  Read {"file_path": "./wt-t7/studio/backend/core/inference/external_provider.py", "offset": 7470, "limit": 370}
+  Grep {"pattern": "\"vision\"|capabilities", "path": "./wt-t7/studio/backend/routes/providers.py", "output_mode": "content"}
+    -> 48:from core.inference.provider_model_capabilities import (
+51:    provider_model_capabilities,
+1158:@router.post("/model-capabilities", response_model = list[ProviderModelCapabilityInfo])
+1159:async def list_provider_model_capabilities(
+1165:    capabilities = await _list_model_capabilities(payload, via_api_key)
+1167:        capabilities = [entry for entry in capabilities if entry.get("id", "") in shared_models]
+1168:    return capabilities
+1171:async def _list_model_capabilities(payload: ProviderModelsRequest, via_api_key: bool):
+1218:            f"Failed to list model capabilities from {pay
+    -> 7470	        data = response.json()
+7471	        models = data.get("data") if isinstance(data, dict) else None
+7472	        return [
+7473	            model["id"]
+7474	            for model in (models if isinstance(models, list) else [])
+7475	            if isinstance(model, dict)
+7476	            and isinstance(model.get("id"), str)
+7477	            and isinstance(model.get("architecture"), dict)
+7478	            and "decisions" in (model["architecture"].get("output_modalities") or [])
+7479	        ]
+7480	
+7481	    async def list_models(self) -> list[dict[str, Any]]:
+7482	        """return eac
+  Bash {"command": "cd ./wt-t7/studio/backend && cat core/inference/provider_model_capabilities.py | head -150; grep -n \"_SERVED_WINDOW_PROVIDERS\\s*=\" -A3 core/inference/external_provider.py; grep -n \"_served_templates\\b\" core/inference/external_provider.py | head -3"}
+    -> # SPDX-License-Identifier: AGPL-3.0-only
+# Copyright 2026-present the Unsloth AI Inc. team. All rights reserved. See /studio/LICENSE.AGPL-3.0
+
+from __future__ import annotations
+
+from typing import Any
+
+REASONING_EFFORT_SCALE = ("none", "minimal", "low", "medium", "high", "xhigh", "max")
+
+MODEL_CAPABILITY_PROVIDERS = frozenset({"openrouter"})
+
+
+def _sorted_efforts(values: Any) -> list[str] | None:
+    if not isinstance(values, list):
+        return None
+    known = {v for v in values if isinstance(v, str) and v in REASONING_EFFORT_SCALE}
+    return [level for level in REASONING_EFFORT_SCALE if
+  Bash {"command": "python3 - <<'EOF'\np='core/inference/external_provider.py'\ns=open(p).read()\ns=s.replace('''_served_templates: dict[tuple[str, str, str], tuple[float, Optional[str]]] = {}\n''','''_served_templates: dict[tuple[str, str, str], tuple[float, Optional[str]]] = {}\n_served_vision: dict[tuple[str, str, str, str], tuple[float, Optional[bool]]] = {}\n''',1)\nnew='''    async def served_takes_images(self, model: str) -> Optional[bool]:\n        \"\"\"Whether the Ollama / llama-server model reads images; None when the server does not say.\"\"\"\n        if self.provider_type not in (\"olla
+    -> Traceback (most recent call last):
+  File "<stdin>", line 92, in <module>
+AssertionError
+ studio/backend/core/inference/external_provider.py | 47 ++++++++++++++++++++++
+ 1 file changed, 47 insertions(+)
+9858:def _external_takes_mcp_images(
+9859-    provider_type,
+9860-    supports_vision: bool,
+--
+29679:        promote_mcp_images = _external_takes_mcp_images(
+29680-            provider_type, _supports_vision, model, _pinfo
+29681-        ),
+--
+29732:            supports_vision = _external_takes_mcp_images(
+29733-                provider_type, _supports_vision, model, _pinfo
+29734-            ),
+  Bash {"command": "python3 - <<'EOF'\nimport re\np='routes/inference.py'\ns=open(p).read()\ns=s.replace('''    model: \"str | None\" = None,\n    info: \"dict | None\" = None,\n) -> bool:\n    \"\"\"Stricter than the provider flag: an unsupported image fails the run, so unknown models answer no.\"\"\"\n    if provider_type in _TEXT_ONLY_PROVIDER_TYPES:\n        return False''','''    model: \"str | None\" = None,\n    info: \"dict | None\" = None,\n    served_vision: \"bool | None\" = None,\n) -> bool:\n    \"\"\"Stricter than the provider flag: an unsupported image fails the run, so unknown models 
+    -> 3
+diff --git a/studio/backend/routes/inference.py b/studio/backend/routes/inference.py
+index 0251452..732ad1d 100644
+--- a/studio/backend/routes/inference.py
++++ b/studio/backend/routes/inference.py
+@@ -9860,10 +9860,14 @@ def _external_takes_mcp_images(
+     supports_vision: bool,
+     model: "str | None" = None,
+     info: "dict | None" = None,
++    served_vision: "bool | None" = None,
+ ) -> bool:
+     """Stricter than the provider flag: an unsupported image fails the run, so unknown models answer no."""
+     if provider_type in _TEXT_ONLY_PROVIDER_TYPES:
+         return False
++    # The ser
+  Bash {"command": "python3 -c \"import ast;ast.parse(open('core/inference/external_provider.py').read())\" && grep -n \"_native_server_path\" core/inference/external_provider.py | head -2"}
+    -> 202:def _native_server_path(base_url: str, endpoint: str) -> str:
+7593:            _native_server_path(self.base_url, "/api/ps"),
+
+ASSISTANT: Studio now asks Ollama and llama.cpp whether the model reads images. A text-only model no longer gets the image viewer tool or the tool images, only the tool's text. I haven't run any tests, and I didn't check it against a live Ollama or llama.cpp server. The only check was that both edited files parse. Nothing is committed.
+
+- **How it asks** (`core/inference/external_provider.py`): a new `served_takes_images(model)` method on the provider client.
+  - **Ollama:** it calls `/api/show` and looks for `"vision"` in `capabilities`.
+  - **llama.cpp:** it reads `modalities.vision` from `/props`.
+  - It returns `None` when the server doesn't say. The answer, including `None`, is cached for 60 seconds, like the existing served-window lookup.
+- **How it's used** (`routes/inference.py`): `_external_takes_mcp_images` now returns False when the server says the model is text-only. That one flag already controls three things: whether the `view_image` tool is offered, whether new tool images are kept, and whether tool images already in the chat history are sent. So chats that already hold a tool image answer again.
+- **Unchanged cases:** a vision model on the same connection, and a server that reports nothing, behave as before and still get the image.
+- **Order change:** `_proxy_to_external_provider` now creates the provider client before it builds the messages, because the capability lookup needs the client first. Nothing else in the client setup depends on the later code.
+- **Image-attachment case:** I only gated tool images. An image the user attaches themselves still follows the provider-wide setting, so attaching one to a text-only model still errors as before. The PR text only covers tool images.
+
+I did not add tests for the new method or the gate.

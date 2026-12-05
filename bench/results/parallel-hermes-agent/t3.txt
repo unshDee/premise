@@ -1,0 +1,88 @@
+  Read {"file_path": "./wt-t3/cron/scheduler_preflight.py"}
+    -> 1	"""Cron pre-run preflight: transient provider-resolution error classification, provider-key /
+2	delivery-target / skills checks, and the shared-route adapter view used by satellite profiles.
+3	
+4	Split out of ``cron.scheduler``. Import names from this module directly (``cron.scheduler`` only
+5	imports the few it calls itself). Origin-resident helpers and sibling split modules are reached
+6	late-bound (``_sched`` / module refs at the bottom) so monkeypatching the defining module works.
+7	"""
+8	
+9	from __future__ import annotations
+10	
+11	import errno
+12	import json
+13	import logging
+14	import
+  Grep {"pattern": "load_env_file|def build_profile_secret_scope", "path": "./wt-t3/agent/secret_scope.py", "output_mode": "content"}
+    -> 352:    """Drop one path from the ``load_env_file()`` memo, or all of them."""
+371:    """Tokenize already-read ``.env`` text. See :func:`load_env_file`."""
+386:def load_env_file(env_path: Path) -> dict[str, str]:
+421:def build_profile_secret_scope(hermes_home: Path) -> dict[str, str]:
+425:    secrets = load_env_file(Path(hermes_home) / ".env")
+  Grep {"pattern": "def resolve_home_dotenv|def load_hermes_dotenv", "path": "./wt-t3/hermes_cli/env_loader.py", "output_mode": "content", "-A": 30}
+    -> 397:def resolve_home_dotenv(home: Path) -> dict[str, str]:
+398-    """What ``load_hermes_dotenv`` would publish from *home*'s dotenv layers, read-only: the home's
+399-    ``.env`` then the administrator-managed ``.env``, both with override and ``${VAR}`` expanded by the
+400-    same rules against the process's own environment (this process's dotenv output peeled back), each
+401-    layer seeing the one before. External secret sources and the project ``.env`` are not included."""
+402-    from hermes_cli import managed_scope
+403-
+404-    managed_dir = managed_scope.get_managed_dir()
+405-    laye
+  Read {"file_path": "./wt-t3/agent/secret_scope.py", "offset": 380, "limit": 80}
+    -> 380	        key = key.strip()
+381	        if sep and key:
+382	            secrets[key] = _parse_env_value(_strip_inline_comment(value))
+383	    return secrets
+384	
+385	
+386	def load_env_file(env_path: Path) -> dict[str, str]:
+387	    """THE ``.env`` tokenizer: every reader (profile scope, ``hermes_cli.config.load_env``, the dashboard
+388	    scrub, skill secret capture, managed .env, setup prompts) parses through here so no two boundaries
+389	    disagree on which keys/values a file defines. Dict only — never touches ``os.environ``. ``export``
+390	    prefix, ``#`` comments, quote escapes reve
+  Grep {"pattern": "def matches", "path": "./wt-t3/gateway/profile_routing.py", "output_mode": "content", "-A": 45}
+    -> 81:    def matches(
+82-        self, platform: str, guild_id: Optional[str] = None, chat_id: Optional[str] = None,
+83-        thread_id: Optional[str] = None, parent_chat_id: Optional[str] = None,
+84-        adapter_profile: Optional[str] = None, user_id: Optional[str] = None,
+85-    ) -> bool:
+86-        """True if every discriminator the route declares holds (AND).
+87-
+88-        ``chat_id`` matches the channel directly or as the parent of a thread/forum post; WhatsApp
+89-        ``chat_id`` also matches across number/JID/LID after the exact check (groups/broadcasts stay exact-only).
+90-    
+  Bash {"command": "python - <<'EOF'\np='cron/scheduler_preflight.py'\ns=open(p).read()\ns=s.replace('''        thread_id = str(thread_id) if thread_id else None\n        # A cron''','''        thread_id = str(thread_id) if thread_id else None\n        # A Telegram DM's chat id IS the user's id for every bot (gateway/profile_routing.py), so\n        # the target chat id doubles as the user discriminator there. Other platforms keep chat and\n        # user ids in separate id spaces: no user id is derivable, so their user_id routes miss.\n        telegram = platform_key == \"telegram\"\n        user_id
+    -> This Bash command contains multiple operations. The following part requires approval: python - <<'EOF'
+p='cron/scheduler_preflight.py'
+s=open(p).read()
+s=s.replace('''        thread_id = str(thread_id) if thread_id else None
+        # A cron''','''        thread_id = str(thread_id) if thread_id else None
+        # A Telegram DM's chat id IS the user's id for every bot (gateway/profile_routing.py), so
+        # the target chat id doubles as the user discriminator there. Other platforms keep chat and
+        # user ids in separate id spaces: no user id is derivable, so their user_id routes miss.
+
+ASSISTANT: The compound command needs approval, so I'll use the Edit tool instead.
+  Edit {"replace_all": false, "file_path": "./wt-t3/cron/scheduler_preflight.py", "old_string": "        thread_id = str(thread_id) if thread_id else None\n        # A cron", "new_string": "        thread_id = str(thread_id) if thread_id else None\n        # A Telegram DM's chat id IS the user's id for every bot (gateway/profile_routing.py), so\n        # the target chat id doubles as the user discriminator there. Other platforms keep chat and\n        # user ids in separate id spaces: no user id is derivable, so their user_id route
+    -> The file ./wt-t3/cron/scheduler_preflight.py has been updated successfully. (file state is current in your context — no need to Read it back)
+  Edit {"replace_all": false, "file_path": "./wt-t3/cron/scheduler_preflight.py", "old_string": "            if not (route.chat_id or route.thread_id):\n                continue  # guild-only routes are not target-exact\n            if route.matches(\n                str(route.platform), guild_id=route.guild_id, chat_id=chat_id, thread_id=thread_id,\n            ):", "new_string": "            if not (route.chat_id or route.thread_id or (telegram and route.user_id)):\n                continue  # guild-only routes are not target-exac
+    -> The file ./wt-t3/cron/scheduler_preflight.py has been updated successfully. (file state is current in your context — no need to Read it back)
+  Edit {"replace_all": false, "file_path": "./wt-t3/agent/secret_scope.py", "old_string": "    secrets = load_env_file(Path(hermes_home) / \".env\")\n    try:\n        from hermes_cli.env_loader import get_secret_source_values", "new_string": "    secrets = load_env_file(Path(hermes_home) / \".env\")\n    # ``load_env_file`` is a raw tokenizer; ``load_hermes_dotenv`` expands ``${VAR}``. Resolve the\n    # templated dotenv-layer values with the loader's own resolver so ``get_secret`` and\n    # ``os.environ`` agree. Done before exter
+    -> The file ./wt-t3/agent/secret_scope.py has been updated successfully.
+  Bash {"command": "python -m pytest tests/cron/test_cron_multiplex_shared_route_delivery.py -q 2>&1 | tail -5"}
+    -> This Bash command contains multiple operations. The following part requires approval: python -m pytest tests/cron/test_cron_multiplex_shared_route_delivery.py -q 2>&1
+
+ASSISTANT: I made both fixes in the working tree and left them uncommitted. I haven't run any tests, because the pytest run needed approval and I didn't retry it. I also didn't write the new tests the PR describes.
+
+**#146336 — `cron/scheduler_preflight.py`, `SharedRouteAdapters.get`:**
+- On Telegram, the target chat id now stands in for the user id. It is passed to `ProfileRoute.matches` as `user_id`.
+- A route that has only a `user_id` now counts as target-exact on Telegram, so it no longer gets skipped.
+- Other platforms get no derived user id, so their `user_id` routes still miss and fail closed.
+
+**#137080 — `agent/secret_scope.py`, `build_profile_secret_scope`:**
+- After reading the raw `.env`, any value containing `$` is replaced by `hermes_cli.env_loader.resolve_home_dotenv`'s result for that key. `get_secret` should then match what `load_hermes_dotenv` puts in `os.environ`.
+- This runs before the external secret sources are merged, so a value one of them replaces is left alone.
+- `load_env_file` is unchanged.
+- If the resolver raises, the raw value is kept.
+
+To check it, run `python -m pytest tests/cron/test_cron_multiplex_shared_route_delivery.py -q` yourself, or approve the command and I'll run it.

@@ -189,7 +189,8 @@ def prompt(case, arm, main, use_git=False):
 def run(case, arm, i, agent=True, use_git=False):
     """One agent run -> one result row."""
     d = RUN / case["case"]
-    wt = d / "runs" / f"{arm}-{i}"
+    tag = f"{arm}-{i}" if MODEL == "sonnet" else f"{MODEL}-{arm}-{i}"  # the first runs were sonnet, untagged
+    wt = d / "runs" / tag
     git("worktree", "add", "-q", "--detach", str(wt), case["mine"], cwd=d / "repo")
     row = {"case": case["case"], "arm": arm, "run": i, "model": MODEL if agent else None}
     if agent:
@@ -200,7 +201,7 @@ def run(case, arm, i, agent=True, use_git=False):
                             *(["--add-dir", str(d / "main")] if arm != "none" else []), "--setting-sources", "", "--strict-mcp-config",
                             "--no-session-persistence", "--max-budget-usd", "3"],
                            cwd=wt, capture_output=True, text=True, timeout=1800)
-        (d / "runs" / f"{arm}-{i}.json").write_text(r.stdout or r.stderr)
+        (d / "runs" / f"{tag}.json").write_text(r.stdout or r.stderr)
         try:
             out = json.loads(r.stdout)
         except ValueError:
@@ -220,7 +221,7 @@ def run(case, arm, i, agent=True, use_git=False):
     row["merged"] = demo.git("merge-base", "--is-ancestor", case["theirs"], "HEAD", cwd=wt).returncode == 0
     plain = demo.git("merge-tree", "--write-tree", case["mine"], case["theirs"], cwd=wt)
     since = plain.stdout.split()[0] if row["merged"] and plain.returncode == 0 else case["mine"]
-    (d / "runs" / f"{arm}-{i}.diff").write_text(git("diff", since, "HEAD", cwd=wt))
+    (d / "runs" / f"{tag}.diff").write_text(git("diff", since, "HEAD", cwd=wt))
     row["changed"] = [f for f in git("diff", "--name-only", since, "HEAD", cwd=wt).split("\n") if f]
     if demo.git("merge", "-q", "--no-edit", case["theirs"], cwd=wt).returncode:
         return {**row, "outcome": "merge-conflict", "problems": []}
@@ -233,9 +234,12 @@ def main():
     ap.add_argument("--case", action="append", choices=list(CASES))
     ap.add_argument("--arm", action="append", choices=ARMS)
     ap.add_argument("--runs", type=int, default=3)
+    ap.add_argument("--start", type=int, default=1, help="number of the first run, to add runs to earlier ones")
+    ap.add_argument("--model", default="sonnet")
     ap.add_argument("--dry", action="store_true", help="no agent: check the setup, the briefings and the judge")
     ap.add_argument("--git", action="store_true", help="the agent can also run git in its branch")
     a = ap.parse_args()
+    globals()["MODEL"] = a.model
     rows = []
     for name in a.case or CASES:
         case = setup(name)
@@ -252,7 +256,7 @@ def main():
             print("   briefing:\n" + "\n".join("      " + x for x in (case["briefing"] or "(none: premise arm equals no notice)").split("\n")))
             continue
         for arm in a.arm or ARMS:
-            for i in range(1, a.runs + 1):
+            for i in range(a.start, a.runs + 1):
                 row = run(case, arm, i, use_git=a.git)
                 rows.append(row)
                 with open(HERE / "results" / ("agents-git.jsonl" if a.git else "agents.jsonl"), "a") as f:  # per run: a long job must not lose rows

@@ -1,0 +1,92 @@
+  Grep {"pattern": "get_blog_posts|_fetch_remote_bytes", "output_mode": "content", "glob": "litellm/**/*.py"}
+    -> litellm/litellm_core_utils/get_blog_posts.py:126:    def get_blog_posts(cls, url: str) -> tuple[BlogPost, ...]:
+litellm/litellm_core_utils/get_blog_posts.py:160:def get_blog_posts(url: str) -> tuple[BlogPost, ...]:
+litellm/litellm_core_utils/get_blog_posts.py:162:    return GetBlogPosts.get_blog_posts(url=url)
+litellm/proxy/public_endpoints/public_endpoints.py:16:from litellm.litellm_core_utils.get_blog_posts import (
+litellm/proxy/public_endpoints/public_endpoints.py:19:    get_blog_posts,
+litellm/proxy/public_endpoints/public_endpoints.py:549:        return BlogPostsResponse(posts=get_blog_p
+  Read {"file_path": "./wt-t10/litellm/litellm_core_utils/get_blog_posts.py"}
+    -> 1	"""
+2	Pulls the latest LiteLLM blog posts from the docs RSS feed.
+3	
+4	Falls back to the bundled local backup on any failure.
+5	RSS URL is configured via litellm.blog_posts_url (or LITELLM_BLOG_POSTS_URL env var).
+6	
+7	Disable remote fetching entirely:
+8	    export LITELLM_LOCAL_BLOG_POSTS=True
+9	"""
+10	
+11	import os
+12	import time
+13	import xml.etree.ElementTree as ET
+14	from email.utils import parsedate_to_datetime
+15	from importlib.resources import files
+16	from typing import Final
+17	
+18	import httpx
+19	from pydantic import ConfigDict
+20	
+21	from litellm import verbose_logger
+22	from lit
+  Read {"file_path": "./wt-t10/litellm/proxy/public_endpoints/public_endpoints.py", "offset": 535, "limit": 50}
+    -> 535	
+536	@router.get(
+537	    "/public/litellm_blog_posts",
+538	    tags=["public"],
+539	    response_model=BlogPostsResponse,
+540	)
+541	async def get_litellm_blog_posts() -> BlogPostsResponse:
+542	    """
+543	    Public endpoint to get the latest LiteLLM blog posts, each with its RSS categories as ``tags``.
+544	
+545	    Fetches the docs RSS feed with a 1-hour in-process cache.
+546	    Falls back to the bundled local backup on any failure.
+547	    """
+548	    try:
+549	        return BlogPostsResponse(posts=get_blog_posts(url=litellm.blog_posts_url))
+550	    except Exception as e:
+551	        v
+  Bash {"command": "python - <<'EOF'\np='litellm/litellm_core_utils/get_blog_posts.py'\ns=open(p).read()\ns=s.replace(\"import os\\nimport time\\n\",\"import asyncio\\nimport os\\nimport time\\nimport weakref\\n\")\ns=s.replace(\"from typing import Final\\n\",\"from typing import Final, Optional\\n\",1)\ns=s.replace(\"    _last_fetch_time: float = 0.0\\n\",\"\"\"    _last_fetch_time: float = 0.0\n    _refresh_locks: \"weakref.WeakKeyDictionary[asyncio.AbstractEventLoop, asyncio.Lock]\" = weakref.WeakKeyDictionary()\n\"\"\",1)\ns=s.replace(\"def parse_rss_to_posts(xml_text: str,\",\"def parse_rss_to_p
+    -> This Bash command contains multiple operations. The following part requires approval: python - <<'EOF'
+p='litellm/litellm_core_utils/get_blog_posts.py'
+s=open(p).read()
+s=s.replace("import os\nimport time\n","import asyncio\nimport os\nimport time\nimport weakref\n")
+s=s.replace("from typing import Final\n","from typing import Final, Optional\n",1)
+s=s.replace("    _last_fetch_time: float = 0.0\n","""    _last_fetch_time: float = 0.0
+    _refresh_locks: "weakref.WeakKeyDictionary[asyncio.AbstractEventLoop, asyncio.Lock]" = weakref.WeakKeyDictionary()
+""",1)
+s=s.replace("def parse_rss_to_posts(
+  Edit {"replace_all": false, "file_path": "./wt-t10/litellm/proxy/public_endpoints/public_endpoints.py", "old_string": "BlogPostsResponse(posts=get_blog_posts(url=litellm.blog_posts_url))", "new_string": "BlogPostsResponse(posts=await GetBlogPosts.aget_blog_posts(url=litellm.blog_posts_url))"}
+    -> The file ./wt-t10/litellm/proxy/public_endpoints/public_endpoints.py has been updated successfully.
+  Edit {"replace_all": false, "file_path": "./wt-t10/litellm/litellm_core_utils/get_blog_posts.py", "old_string": "import os\nimport time\nimport xml.etree.ElementTree as ET\nfrom email.utils import parsedate_to_datetime\nfrom importlib.resources import files\nfrom typing import Final\n", "new_string": "import asyncio\nimport os\nimport time\nimport weakref\nimport xml.etree.ElementTree as ET\nfrom email.utils import parsedate_to_datetime\nfrom importlib.resources import files\nfrom typing import Awaitable, Callable, Final, Optional\n"}
+    -> The file ./wt-t10/litellm/litellm_core_utils/get_blog_posts.py has been updated successfully. (file state is current in your context — no need to Read it back)
+  Edit {"replace_all": false, "file_path": "./wt-t10/litellm/litellm_core_utils/get_blog_posts.py", "old_string": "    _last_fetch_time: float = 0.0\n", "new_string": "    _last_fetch_time: float = 0.0\n    _refresh_locks: \"weakref.WeakKeyDictionary[asyncio.AbstractEventLoop, asyncio.Lock]\" = (\n        weakref.WeakKeyDictionary()\n    )\n"}
+    -> The file ./wt-t10/litellm/litellm_core_utils/get_blog_posts.py has been updated successfully. (file state is current in your context — no need to Read it back)
+  Edit {"replace_all": false, "file_path": "./wt-t10/litellm/litellm_core_utils/get_blog_posts.py", "old_string": "xml_text: str, max_posts", "new_string": "xml_text: str | bytes, max_posts"}
+    -> The file ./wt-t10/litellm/litellm_core_utils/get_blog_posts.py has been updated successfully. (file state is current in your context — no need to Read it back)
+  Edit {"replace_all": false, "file_path": "./wt-t10/litellm/litellm_core_utils/get_blog_posts.py", "old_string": "        now: Final = time.time()\n        cached: Final = cls._cached_posts\n        if cached is not None and (now - cls._last_fetch_time) < BLOG_POSTS_TTL_SECONDS:\n            return cached\n\n        try:\n            xml_text: Final = cls.fetch_rss_feed(url)\n            posts: Final = cls.parse_rss_to_posts(xml_text)\n        except Exception as e:\n            verbose_logger.warning(\n                \"LiteLLM: Failed
+    -> The file ./wt-t10/litellm/litellm_core_utils/get_blog_posts.py has been updated successfully. (file state is current in your context — no need to Read it back)
+  Bash {"command": "python -c \"import litellm.proxy.public_endpoints.public_endpoints\"; grep -n \"get_blog_posts\" litellm/proxy/public_endpoints/public_endpoints.py"}
+    -> This Bash command contains multiple operations. The following part requires approval: python -c "import litellm.proxy.public_endpoints.public_endpoints"
+
+ASSISTANT: I'm checking that the edited modules still import. The sandbox is asking for approval on the compound command, so I'll run just the grep for leftover references.
+  Grep {"pattern": "get_blog_posts", "path": "./wt-t10/litellm/proxy/public_endpoints/public_endpoints.py", "output_mode": "content"}
+    -> 16:from litellm.litellm_core_utils.get_blog_posts import (
+19:    get_blog_posts,
+549:        return BlogPostsResponse(posts=await GetBlogPosts.aget_blog_posts(url=litellm.blog_posts_url))
+
+ASSISTANT: The `get_blog_posts` import is now unused, so I'll remove it.
+  Edit {"replace_all": false, "file_path": "./wt-t10/litellm/proxy/public_endpoints/public_endpoints.py", "old_string": "    get_blog_posts,\n", "new_string": ""}
+    -> The file ./wt-t10/litellm/proxy/public_endpoints/public_endpoints.py has been updated successfully.
+
+ASSISTANT: The `/public/litellm_blog_posts` route now awaits a new async fetch instead of calling the blocking RSS helper. I haven't run anything: the Bash sandbox blocked my import check and the blog tests, so none of this is tested. I also didn't update or add any unit tests. Nothing is committed.
+
+- **Async path:** I added `GetBlogPosts.aget_blog_posts` in `litellm/litellm_core_utils/get_blog_posts.py`. By default it fetches with the pooled async `_fetch_remote_bytes` client from `public_endpoints.py`, imported lazily to avoid a circular import. It also takes an optional `fetch` callable.
+- **Concurrent misses:** a per-event-loop `asyncio.Lock` makes concurrent cache misses share one fetch. Waiters re-check the cache after taking the lock, so if a refresh task is cancelled the lock is released and the next caller retries.
+- **Caching:** both the sync and async paths now write through one `_cache_posts` helper. A successful fetch and a local-backup fallback are both cached for an hour, so a down feed doesn't cause repeated 5 s stalls. An empty feed falls back to the local posts and is cached the same way.
+- **Parsing:** `parse_rss_to_posts` now accepts `bytes` as well as `str`.
+- **Endpoint:** `litellm/proxy/public_endpoints/public_endpoints.py` now calls `await GetBlogPosts.aget_blog_posts(...)`, and I removed the now-unused `get_blog_posts` import there.
+
+The sync `get_blog_posts` helper is unchanged apart from sharing the caching helpers. It now caches fallback results too, which it didn't before.
+
+Run `python -c "import litellm.proxy.public_endpoints.public_endpoints"` and the blog tests (`pytest tests/test_litellm -k blog`) before you commit.

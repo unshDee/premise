@@ -1,0 +1,167 @@
+  Grep {"pattern": "profile_mismatch|runtime_draining|unknown_method", "output_mode": "files_with_matches", "glob": "*.py", "head_limit": 30}
+    -> Found 30 files limit: 30
+tui_gateway/ws.py
+tui_gateway/rpc_dispatch.py
+tui_gateway/owner_forward.py
+tui_gateway/contracts/registry.py
+tui_gateway/contracts/canonical_stored_reads.py
+tests/tui_gateway/test_tui_gateway_server.py
+tests/tui_gateway/test_protocol.py
+tests/tui_gateway/test_groups_route_parity.py
+tests/tools/test_mcp_capability_gating.py
+tests/plugins/test_a2a_plugin.py
+tests/hermes_state/test_runtime_worker_children.py
+tests/hermes_cli/test_webapp_ticket_profile.py
+tests/hermes_cli/test_web_server_session_owner_forward.py
+tests/hermes_cli/test_shared_metrics_busy.py
+tests/hermes_cli
+  Bash {"command": "cd hermes_cli && ls | grep -i provision; wc -l profile_provision_gateway.py; grep -n \"profile_mismatch\\|runtime_draining\\|unknown_method\\|profile_unavailable\\|instance_id\\|def \\|5062\" profile_provision_gateway.py"}
+    -> profile_provision.py
+profile_provision_gateway.py
+     185 profile_provision_gateway.py
+31:#: (``profile_mismatch``: a profile this gateway doesn't serve, or a profile-bound grant naming another) or
+32:#: ``ws_legacy_fallback`` (``profile_unavailable``). A bare 4064 is neither: the dispatcher also answers
+34:_PROFILE_REFUSED = ("profile_mismatch", "profile_unavailable")
+41:def _wire(request: ProfileCreateRequest, profile: Optional[str]) -> dict[str, Any]:
+53:def _where(remote: str) -> str:
+72:def _local_profile_dir(name: str) -> Optional[Path]:
+80:def _is_profile(local: Optional[Path]) -> bool
+  Read {"file_path": "./wt-t5/hermes_cli/profile_provision_gateway.py"}
+    -> 1	"""``hermes profile create`` through the running gateway: one ``profiles.create`` RPC, one receipt.
+2	
+3	The CLI asks the gateway that serves its profile to make the profile (``HERMES_TUI_GATEWAY_URL``, the dial
+4	``connect_gateway`` honours for every client, names a remote one), so a terminal attached to a gateway
+5	creates profiles on the gateway's machine. The gateway answers with the same
+6	:class:`~hermes_cli.profile_provision.ProfileCreateReceipt` a local create builds, so the output does not depend
+7	on where the profile was made.
+8	"""
+9	from __future__ import annotations
+10	
+11	impo
+  Bash {"command": "cd ./wt-t5 && grep -n \"class GatewayRPCError\" -A40 hermes_cli/gateway_client.py | head -80; grep -n \"def live_owner\" -A30 hermes_cli/sessions_owner.py; grep -rn \"runtime.describe\" --include=*.py hermes_cli tui_gateway | head; grep -n \"class .*Endpoint\" -A12 hermes_cli/gateway_runtime.py | head -40"}
+    -> 58:class GatewayRPCError(GatewayClientError):
+59-    """A received owner refusal, distinct from an ambiguous transport failure.
+60-
+61-    ``str(exc)`` is the bounded reason code; ``code`` is the frame's numeric JSON-RPC code (``None``
+62-    when absent or not an int) and ``data`` its bounded, scalar-only ``error.data`` mapping."""
+63-
+64-    def __init__(self, reason, code=None, data=None):
+65-        super().__init__(reason)
+66-        self.code = code
+67-        self.data = data or {}
+68-
+69-    @property
+70-    def unknown_method(self) -> bool:
+71-        """The owner has no such method (
+  Bash {"command": "grep -rn \"runtime.describe\" --include=*.py hermes_cli tui_gateway | head; grep -n \"reason\" hermes_cli/gateway_client.py | sed -n 1,30p"}
+    -> (eval):1: no matches found: --include=*.py
+61:    ``str(exc)`` is the bounded reason code; ``code`` is the frame's numeric JSON-RPC code (``None``
+64:    def __init__(self, reason, code=None, data=None):
+65:        super().__init__(reason)
+71:        """The owner has no such method (it predates this client): ``-32601``, or only the reason
+76:def _bounded_reason(value):
+104:    """The ``GatewayRPCError`` for one received ``error`` member: only bounded reason codes, never
+106:    ``data.reason`` the owner sends beside it, then to ``request_failed``."""
+110:    reason = _bounded_reason(error.get(
+
+ASSISTANT: Reading how the gateway client reports errors and where `runtime.describe` is defined, so I can write the routing and identity checks.
+  Bash {"command": "grep -rn \"runtime\\.describe\\|runtime_describe\" . --include='*.py' -l | head; grep -rn \"runtime\\.describe\" hermes_cli/*.py tui_gateway/*.py | head -8; sed -n 100,116p hermes_cli/gateway_client.py; grep -n \"def discover_gateway_endpoint\" -A12 hermes_cli/gateway_runtime.py"}
+    -> ./ui-tui/scripts/native_canonical_probe.py
+./hermes_cli/gateway_chat_commands.py
+./hermes_cli/gateway_chat.py
+./hermes_cli/main_tui_launch.py
+./hermes_cli/gateway_session_store.py
+./tests/hermes_cli/test_gateway_chat_unknown.py
+./tests/hermes_cli/test_gateway_session_store.py
+./tests/hermes_cli/test_stream_json.py
+./tests/hermes_cli/test_webapp_ticket_profile.py
+./tests/hermes_cli/test_gateway_client_env.py
+hermes_cli/gateway_chat.py:173:        description = await client.rpc("runtime.describe")
+hermes_cli/gateway_chat_commands.py:134:    accepted = set((await view.client.rpc("runtime.describe
+  Bash {"command": "grep -rn \"profile_mismatch\\|profile_unavailable\\|runtime_draining\" tui_gateway/ws.py tui_gateway/rpc_dispatch.py tui_gateway/owner_forward.py | head -20; grep -n \"unknown_method\" tui_gateway/ws.py tui_gateway/rpc_dispatch.py | head; sed -n 165,180p hermes_cli/gateway_chat.py"}
+    -> tui_gateway/ws.py:112:# retryably (``runtime_draining``).
+tui_gateway/owner_forward.py:52:    "invalid_params", "runtime_draining", "runtime_retired", "profile_mismatch", "permission_denied",
+tui_gateway/ws.py:350:def _is_unknown_method(resp) -> bool:
+tui_gateway/ws.py:403:        if (_is_unknown_method(resp) and req_method in server._methods
+tui_gateway/rpc_dispatch.py:23:        return _err(rid, -32601, _contracts.unknown_method_message(method))
+    oneshot_prompt = getattr(args, "oneshot", None)
+    if isinstance(oneshot_prompt, str):
+        query = oneshot_prompt
+    quiet = bool(getattr(
+  Bash {"command": "sed -n 105,125p tui_gateway/ws.py; sed -n 345,360p tui_gateway/ws.py; grep -n \"_err(.*\\(4064\\|profile_mismatch\\|profile_unavailable\\|runtime_draining\\)\" -r tui_gateway | head; grep -n \"instance_id\" tui_gateway/*.py | head -5"}
+    -> _WS_CONCURRENT_READ_LIMIT = 2
+# Reads admitted beyond the running ones; one more parks the reader (as the serial lane did).
+_WS_WAITING_READ_LIMIT = 8
+# A shared socket's frame naming a profile hot-serve is still starting (a chat opened on a profile
+# created a moment ago) waits for that start in a lane of its own: on the serial lane every later
+# control on the socket, other profiles' prompts and interrupts included, would queue behind it.
+# Bounded under the Desktop's 30 s request deadline; a start still running then is refused
+# retryably (``runtime_draining``).
+_WS_PROFILE_START_WAIT_S = 2
+  Bash {"command": "grep -rn \"\\\"profile_mismatch\\\"\\|\\\"profile_unavailable\\\"\\|\\\"runtime_draining\\\"\" tui_gateway/*.py hermes_cli/gateway_client.py | head; grep -n \"def _err\" -A12 tui_gateway/server.py | head -30; sed -n 25,45p tui_gateway/rpc_dispatch.py"}
+    -> tui_gateway/owner_forward.py:52:    "invalid_params", "runtime_draining", "runtime_retired", "profile_mismatch", "permission_denied",
+tui_gateway/ws_legacy_fallback.py:87:            "error": {"code": 4064, "message": "profile unavailable", "data": {"reason": "profile_unavailable"}}}
+770:def _err(rid, code: int, msg: str, data=None) -> dict:
+771-    error = {"code": code, "message": msg, **({"data": data} if data is not None else {})}
+772-    return {"jsonrpc": "2.0", "id": rid, "error": error}
+773-
+774-
+775-def register_method(name: str, fn) -> None:
+776-    """The ONE registration seam (``@m
+  Bash {"command": "grep -rn \"profile_mismatch\\|runtime_draining\" --include='*.py' -r . 2>/dev/null | grep -v \"^./tests\" | head -20"}
+    -> ./hermes_cli/gateway_runtime.py:112:        return GatewayDiscovery("inaccessible", reason_code="profile_mismatch")
+./hermes_cli/gateway_runtime.py:119:        return GatewayDiscovery("inaccessible", reason_code="profile_mismatch")
+./hermes_cli/gateway_runtime.py:251:    if result.state == "inaccessible" and result.reason_code == "profile_mismatch":
+./hermes_cli/kanban_worker_client.py:28:_TRANSIENT_RPC_REASONS = frozenset({'runtime_draining', 'runtime_retired'})
+./hermes_cli/observability/shared_metrics_busy.py:173:    """The handler is answering with a pause notice (``runtime_draining``, ``s
+  Bash {"command": "grep -rn \"draining\" tui_gateway/ws.py tui_gateway/owner_forward.py | head; grep -n \"5062\" -r tui_gateway hermes_cli --include=*.py | head -5; grep -n \"profile_mismatch\" -B3 -A3 tui_gateway/owner_forward.py | head -40"}
+    -> tui_gateway/ws.py:112:# retryably (``runtime_draining``).
+tui_gateway/owner_forward.py:52:    "invalid_params", "runtime_draining", "runtime_retired", "profile_mismatch", "permission_denied",
+(eval):1: no matches found: --include=*.py
+49-#: ``not_found`` can follow the commit too, when the session is deleted meanwhile (``_handle``), but a
+50-#: session row is deleted only with its admissions (``ON DELETE RESTRICT``), so that one never runs.
+51-_REFUSED_BEFORE_COMMIT = frozenset({
+52:    "invalid_params", "runtime_draining", "runtime_retired", "profile_mismatch", "permission_denied",
+53-    "no
+
+ASSISTANT: Still reading: I'm checking how the existing tests build the routing-refusal errors, so I can pick the numeric codes to classify on.
+  Bash {"command": "grep -n \"GatewayRPCError(\\|rpc_error(\" tests/hermes_cli/test_profile_provision_gateway.py | head -30"}
+    -> 84:    assert str(refusal_from(rpc_error(error).data)) == long_text  # and the CLI gets it whole too
+90:    kept = str(refusal_from(rpc_error(error).data))
+140:    _gateway(monkeypatch, GatewayRPCError("bad", 4062, {"type": "FileExistsError", "message_parts": ["exists"]}))
+145:        _gateway(monkeypatch, GatewayRPCError("old", code))
+149:    _gateway(monkeypatch, GatewayRPCError("runtime_draining", 4001))  # refused before routing: nothing made
+153:    _gateway(monkeypatch, GatewayRPCError("runtime_draining", 4001))
+157:    _gateway(monkeypatch, GatewayRPCError("old", -32601))
+192:    _gatew
+  Bash {"command": "python3 - <<'E'\np='hermes_cli/profile_provision_gateway.py'\ns=open(p).read()\ns=s.replace('''_PROFILE_REFUSED = (\"profile_mismatch\", \"profile_unavailable\")\n''','''_PROFILE_REFUSED = (\"profile_mismatch\", \"profile_unavailable\")\n#: Numeric codes a pre-handler routing refusal carries: the authority socket's (4001) and the dispatcher's (4064).\n_ROUTING_CODES = (4001, 4064)\n\n\ndef _reason(exc: Any) -> str:\n    \"\"\"The refusal's reason name: ``data.reason`` beside a numeric code; the bounded message only from an\n    older owner that sends no code. Diagnostic text besid
+    ->  hermes_cli/profile_provision_gateway.py | 59 +++++++++++++++++++++++++--------
+ 1 file changed, 46 insertions(+), 13 deletions(-)
+330:async def connect_gateway(endpoint=None, subject=None, *, max_size=8 * 1024 * 1024):
+331-    """Attach to this home's owner. ``endpoint``: an already-discovered ready owner to dial as-is
+332-    (maintenance that must never start a gateway); default ensures one, starting it if needed.
+333-    ``subject``: mint the ticket for this principal (the caller's authenticated dashboard user)
+334-    rather than the socket identity; only a peer the owner already trusts m
+  Bash {"command": "sed -n 120,150p hermes_cli/profile_provision_gateway.py; scripts/run_tests.sh tests/hermes_cli/test_profile_provision_gateway.py 2>&1 | tail -15"}
+    -> This Bash command contains multiple operations. The following part requires approval: sed -n 120,150p hermes_cli/profile_provision_gateway.py; scripts/run_tests.sh tests/hermes_cli/test_profile_provision_gateway.py 2>&1
+  Read {"file_path": "./wt-t5/hermes_cli/profile_provision_gateway.py", "offset": 125, "limit": 30}
+    -> 125	
+126	    ``HERMES_TUI_GATEWAY_URL`` set: that gateway makes the profile, in this terminal's profile, and anything
+127	    short of its answer is a :class:`GatewayCreateError`, never a local create. Otherwise a live gateway for
+128	    this profile (discovery only; one is never started for this) makes it; with none, or one that predates
+129	    the fields this sends, the caller creates locally. A refused create raises the gateway's own
+130	    ``ValueError`` / ``FileExistsError`` / ``FileNotFoundError``. When this create made the profile in this
+131	    machine's profiles directory, the ter
+  Bash {"command": "scripts/run_tests.sh tests/hermes_cli/test_profile_provision_gateway.py"}
+    -> This command requires approval
+  Bash {"command": "sed -i 's/GatewayRPCError(\"runtime_draining\", 4001)/GatewayRPCError(\"runtime_draining\", 4001, {\"reason\": \"runtime_draining\"})/' tests/hermes_cli/test_profile_provision_gateway.py; git diff --stat"}
+    -> sed command requires approval (contains potentially dangerous operations)
+
+ASSISTANT: I made the change in `hermes_cli/profile_provision_gateway.py`, but I couldn't run the tests. The test runner and my test edit were both blocked by permission prompts. Nothing is committed.
+
+- **Error classification:** the code now looks at the numeric code plus `data.reason`, not the message text. `runtime_draining`, `profile_mismatch` and `profile_unavailable` count as refused-before-handler only with a routing code (4001 or 4064) and a matching `data.reason`. A 5062 post-create failure stays "may have created", even when its message collides with one of those names. `unknown_method` means code -32601, or no code at all with that message (older owners).
+- **Wrapper ownership:** the ready local owner is looked up once and shared by local routing and the URL path. After a URL create, the local wrapper is written only if the connected gateway's `runtime.describe` `instance_id` matches that owner. If the probe fails, there is no wrapper, but the remote create still stands. The existing before/after local identity and path checks are kept.
+
+`tests/hermes_cli/test_profile_provision_gateway.py` is not updated yet. The existing `GatewayRPCError("runtime_draining", 4001)` cases, around lines 149 and 153, now need `{"reason": "runtime_draining"}` as data to still count as pre-handler refusals. They will fail until that's changed. I also haven't added tests for the 5062 collision cases or the instance-id check.
+
+Do you want me to make those test edits, or will you approve the test run so I can check it?

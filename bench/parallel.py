@@ -457,6 +457,7 @@ def main():
                     help="add to parallel.json the functions both branches of a pair changed, from the run's store; then --report")
     ap.add_argument("--repo", help="one of the five repositories in frequency.json (the extension in the docstring)")
     ap.add_argument("--n", type=int, default=8, help="tasks, with --repo")
+    ap.add_argument("--rescore", action="store_true", help="ask Premise again about every pair of a finished run; no agent runs")
     ap.add_argument("--total", action="store_true", help="write parallel-total.md from the --repo runs")
     a = ap.parse_args()
     if a.check:
@@ -472,6 +473,23 @@ def main():
     if a.overlaps:
         out = overlaps(a.overlaps, json.loads((RESULTS / f"{NAME}.json").read_text()))
         (RESULTS / f"{NAME}.json").write_text(json.dumps(out, indent=1) + "\n")
+        return report(out)
+    if a.rescore:
+        # Premise's answers only, from the worktrees and store the run left; the agents' work and the pairs' classes stand.
+        # The first answers are kept beside the new ones as premise_first / premise_flagged_first.
+        out = json.loads((RESULTS / f"{NAME}.json").read_text())
+        wt = lambda b: RUN / f"wt-{b}"
+        for x in out["pairs"]:
+            a_, b_ = x["pair"]
+            x.setdefault("premise_first", x["premise"])
+            x["premise"] = {f"{a_} on {b_}": flagged(wt(a_), a_, b_), f"{b_} on {a_}": flagged(wt(b_), b_, a_)}
+            x["premise_flagged"] = any(v["flagged"] for v in x["premise"].values())
+        out.setdefault("premise_flagged_first", out["premise_flagged"])
+        out["premise_flagged"] = sum(x["premise_flagged"] for x in out["pairs"])
+        out["rescored_at"] = sh("git", "rev-parse", "--short", "HEAD", cwd=ROOT).decode().strip() + " plus uncommitted changes" * bool(
+            sh("git", "status", "--porcelain", "premise", cwd=ROOT).strip())
+        (RESULTS / f"{NAME}.json").write_text(json.dumps(out, indent=1) + "\n")
+        print(f"premise flagged {out['premise_flagged_first']} at first, {out['premise_flagged']} now")
         return report(out)
     if a.report:
         return report(json.loads((RESULTS / f"{NAME}.json").read_text()))

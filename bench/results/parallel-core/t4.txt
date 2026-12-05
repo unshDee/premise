@@ -1,0 +1,124 @@
+  Grep {"pattern": "action|ACTION", "path": "./wt-t4/homeassistant/components/vesync", "output_mode": "count"}
+    -> homeassistant/components/vesync/quality_scale.yaml:3
+
+Found 3 total occurrences across 1 file.
+  Bash {"command": "cd homeassistant/components/vesync; ls; grep -n -i \"action\\|service\" quality_scale.yaml services.yaml 2>/dev/null | head -20; grep -rn \"SERVICE_\\|_service\\|\\\"mode\\\"\\|MODE\" --include=*.py . | head -30"}
+    -> __init__.py
+binary_sensor.py
+button.py
+common.py
+config_flow.py
+const.py
+coordinator.py
+diagnostics.py
+entity.py
+fan.py
+humidifier.py
+icons.json
+light.py
+manifest.json
+number.py
+quality_scale.yaml
+select.py
+sensor.py
+services.py
+services.yaml
+strings.json
+switch.py
+update.py
+quality_scale.yaml:3:  action-setup: done
+quality_scale.yaml:10:  docs-actions: done
+quality_scale.yaml:31:  action-exceptions: todo
+(eval):1: no matches found: --include=*.py
+  Bash {"command": "cd ./wt-t4/homeassistant/components/vesync; cat services.py services.yaml; grep -n -A12 '\"services\"' strings.json"}
+    -> """Support for VeSync Services."""
+
+from pyvesync.utils.errors import VeSyncError
+
+from homeassistant.config_entries import ConfigEntryState
+from homeassistant.core import HomeAssistant, ServiceCall, callback
+from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
+from homeassistant.helpers.dispatcher import async_dispatcher_send
+
+from .const import DOMAIN, SERVICE_UPDATE_DEVS, VS_DEVICES, VS_DISCOVERY
+from .coordinator import VesyncConfigEntry
+
+
+@callback
+def async_setup_services(hass: HomeAssistant) -> None:
+    """Handle for services."""
+
+    hass.services.async_regi
+  Bash {"command": "cd ./wt-t4; grep -rn \"SERVICE_UPDATE_DEVS\" homeassistant/components/vesync tests/components/vesync; grep -n \"^from\\|^import\\|SERVICE_UPDATE\" homeassistant/components/vesync/const.py"}
+    -> homeassistant/components/vesync/services.py:10:from .const import DOMAIN, SERVICE_UPDATE_DEVS, VS_DEVICES, VS_DISCOVERY
+homeassistant/components/vesync/services.py:19:        DOMAIN, SERVICE_UPDATE_DEVS, async_new_device_discovery
+homeassistant/components/vesync/const.py:5:SERVICE_UPDATE_DEVS = "update_devices"
+tests/components/vesync/test_services.py:9:from homeassistant.components.vesync.const import DOMAIN, SERVICE_UPDATE_DEVS
+tests/components/vesync/test_services.py:31:        await hass.services.async_call(DOMAIN, SERVICE_UPDATE_DEVS, {}, blocking=True)
+tests/components/vesync/test_servic
+  Bash {"command": "cd ./wt-t4; sed -n 1,8p homeassistant/components/vesync/const.py"}
+    -> """Constants for VeSync Component."""
+
+DOMAIN = "vesync"
+VS_DISCOVERY = "vesync_discovery_{}"
+SERVICE_UPDATE_DEVS = "update_devices"
+
+UPDATE_INTERVAL = 60
+UPDATE_INTERVAL_ENERGY = 60 * 60 * 6
+
+ASSISTANT: Converting the service-name constant into a `StrEnum` called `VeSyncAction`, then updating the usages.
+  Bash {"command": "cd ./wt-t4\npython3 - <<'E'\nimport re\np='homeassistant/components/vesync/const.py'\ns=open(p).read()\ns=s.replace('\"\"\"Constants for VeSync Component.\"\"\"\\n','\"\"\"Constants for VeSync Component.\"\"\"\\n\\nfrom enum import StrEnum\\n',1)\ns=s.replace('SERVICE_UPDATE_DEVS = \"update_devices\"\\n','\\n\\nclass VeSyncAction(StrEnum):\\n    \"\"\"Actions provided by the VeSync integration.\"\"\"\\n\\n    UPDATE_DEVICES = \"update_devices\"\\n')\nopen(p,'w').write(s)\np='homeassistant/components/vesync/services.py'\n
+    -> This Bash command contains multiple operations. The following part requires approval: cd ./wt-t4
+python3 - <<'E'
+import re
+p='homeassistant/components/vesync/const.py'
+s=open(p).read()
+s=s.replace('"""Constants for VeSync Component."""\n','"""Constants for VeSync Component."""\n\nfrom enum import StrEnum\n',1)
+s=s.replace('SERVICE_UPDATE_DEVS = "update_devices"\n','\n\nclass VeSyncAction(StrEnum):\n    """Actions provided by the VeSync integration."""\n\n    UPDATE_DEVICES = "update_devices"\n')
+open(p,'w').write(s)
+p='homeassistant/
+
+ASSISTANT: I'll do the edits with the Edit tool instead.
+  Edit {"replace_all": false, "file_path": "./wt-t4/homeassistant/components/vesync/const.py", "old_string": "\"\"\"Constants for VeSync Component.\"\"\"\n\nDOMAIN = \"vesync\"\nVS_DISCOVERY = \"vesync_discovery_{}\"\nSERVICE_UPDATE_DEVS = \"update_devices\"\n", "new_string": "\"\"\"Constants for VeSync Component.\"\"\"\n\nfrom enum import StrEnum\n\nDOMAIN = \"vesync\"\nVS_DISCOVERY = \"vesync_discovery_{}\"\n\n\nclass VeSyncAction(StrEnum):\n    \"\"\"Actions provided by the VeSync integration.\"\"\"\n\n    UPDATE_DEVICES = \"update_devic
+    -> The file ./wt-t4/homeassistant/components/vesync/const.py has been updated successfully.
+  Edit {"replace_all": false, "file_path": "./wt-t4/homeassistant/components/vesync/services.py", "old_string": "DOMAIN, SERVICE_UPDATE_DEVS, VS_DEVICES, VS_DISCOVERY", "new_string": "DOMAIN, VS_DEVICES, VS_DISCOVERY, VeSyncAction"}
+    -> The file ./wt-t4/homeassistant/components/vesync/services.py has been updated successfully.
+  Edit {"replace_all": false, "file_path": "./wt-t4/homeassistant/components/vesync/services.py", "old_string": "    hass.services.async_register(\n        DOMAIN, SERVICE_UPDATE_DEVS, async_new_device_discovery\n    )", "new_string": "    hass.services.async_register(\n        DOMAIN, VeSyncAction.UPDATE_DEVICES, async_new_device_discovery\n    )"}
+    -> The file ./wt-t4/homeassistant/components/vesync/services.py has been updated successfully.
+  Bash {"command": "sed -i '' 's/SERVICE_UPDATE_DEVS/VeSyncAction.UPDATE_DEVICES/g; s/import DOMAIN, VeSyncAction.UPDATE_DEVICES/import DOMAIN, VeSyncAction/' tests/components/vesync/test_services.py && git diff --stat && ruff check homeassistant/components/vesync tests/components/vesync && python3 -m pytest tests/components/vesync/test_services.py -q 2>&1 | tail -3"}
+    -> This Bash command contains multiple operations. The following part requires approval: sed -i '' 's/SERVICE_UPDATE_DEVS/VeSyncAction.UPDATE_DEVICES/g; s/import DOMAIN, VeSyncAction.UPDATE_DEVICES/import DOMAIN, VeSyncAction/' tests/components/vesync/test_services.py && git diff --stat && ruff check homeassistant/components/vesync tests/components/vesync && python3 -m pytest tests/components/vesync/test_services.py -q 2>&1
+  Bash {"command": "sed -i '' 's/SERVICE_UPDATE_DEVS/VeSyncAction.UPDATE_DEVICES/g; s/import DOMAIN, VeSyncAction.UPDATE_DEVICES/import DOMAIN, VeSyncAction/' tests/components/vesync/test_services.py"}
+    -> sed command requires approval (contains potentially dangerous operations)
+
+ASSISTANT: I'll edit the test file with the Edit tool.
+  Read {"file_path": "./wt-t4/tests/components/vesync/test_services.py", "limit": 12}
+    -> 1	"""Tests for VeSync services."""
+2	
+3	from unittest.mock import AsyncMock
+4	
+5	import pytest
+6	from pyvesync import VeSync
+7	from pyvesync.utils.errors import VeSyncError
+8	
+9	from homeassistant.components.vesync.const import DOMAIN, SERVICE_UPDATE_DEVS
+10	from homeassistant.config_entries import ConfigEntry, ConfigEntryState
+11	from homeassistant.core import HomeAssistant
+12	from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
+  Edit {"replace_all": false, "file_path": "./wt-t4/tests/components/vesync/test_services.py", "old_string": "import DOMAIN, SERVICE_UPDATE_DEVS", "new_string": "import DOMAIN, VeSyncAction"}
+    -> The file ./wt-t4/tests/components/vesync/test_services.py has been updated successfully.
+  Edit {"replace_all": true, "file_path": "./wt-t4/tests/components/vesync/test_services.py", "old_string": "        await hass.services.async_call(DOMAIN, SERVICE_UPDATE_DEVS, {}, blocking=True)\n", "new_string": "        await hass.services.async_call(\n            DOMAIN, VeSyncAction.UPDATE_DEVICES, {}, blocking=True\n        )\n"}
+    -> The file ./wt-t4/tests/components/vesync/test_services.py has been updated. All occurrences were successfully replaced.
+  Edit {"replace_all": false, "file_path": "./wt-t4/tests/components/vesync/test_services.py", "old_string": "    await hass.services.async_call(DOMAIN, SERVICE_UPDATE_DEVS, {}, blocking=True)", "new_string": "    await hass.services.async_call(\n        DOMAIN, VeSyncAction.UPDATE_DEVICES, {}, blocking=True\n    )"}
+    -> The file ./wt-t4/tests/components/vesync/test_services.py has been updated successfully.
+  Bash {"command": "ruff check homeassistant/components/vesync tests/components/vesync/test_services.py"}
+    -> This command requires approval
+
+ASSISTANT: I replaced the VeSync `SERVICE_UPDATE_DEVS` constant with a `VeSyncAction` `StrEnum`. I couldn't run ruff or the tests because those commands needed approval and I didn't get it. Nothing is committed.
+
+- **`const.py`:** `VeSyncAction` has one member, `UPDATE_DEVICES = "update_devices"`, and the old constant is removed.
+- **`services.py`:** it now registers the service as `VeSyncAction.UPDATE_DEVICES`.
+- **`tests/components/vesync/test_services.py`:** the tests use the enum. I wrapped the `async_call` lines over several lines to stay under the line-length limit. I haven't run `ruff format` on them, so the wrapping may need a touch-up.
+
+I read "Actions" as the one service action VeSync registers. I couldn't open issue #191548, so I'm assuming that's what it covers.
+
+To check, run `ruff check homeassistant/components/vesync tests/components/vesync` and `pytest tests/components/vesync/test_services.py`.

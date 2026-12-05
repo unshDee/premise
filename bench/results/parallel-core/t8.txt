@@ -1,0 +1,86 @@
+  Grep {"pattern": "async_set_value", "path": "./wt-t8/homeassistant/components/input_text/__init__.py", "output_mode": "content", "-A": 20}
+    -> No matches found
+  Grep {"pattern": "^import|^from", "path": "./wt-t8/homeassistant/components/input_text/__init__.py", "output_mode": "content", "head_limit": 12}
+    -> 3:from dataclasses import dataclass
+4:import logging
+5:from typing import Any, override
+7:import probatio
+9:from homeassistant.const import (
+18:from homeassistant.core import HomeAssistant, callback
+19:from homeassistant.helpers import collection, config_validation as cv
+20:from homeassistant.helpers.entity_component import EntityComponent
+21:from homeassistant.helpers.storage import Store
+22:from homeassistant.helpers.typing import ConfigType, VolDictType
+24:from .const import (
+36:from .entity import InputText
+
+[Showing results with pagination = limit: 12]
+  Grep {"pattern": "def async_set_value|def _async_set_value", "path": "./wt-t8/homeassistant/components/input_text", "output_mode": "content", "-A": 20}
+    -> homeassistant/components/input_text/entity.py:93:    async def async_set_value(self, value: str) -> None:
+homeassistant/components/input_text/entity.py-94-        """Select new value."""
+homeassistant/components/input_text/entity.py-95-        if len(value) < self.native_min or len(value) > self.native_max:
+homeassistant/components/input_text/entity.py-96-            _LOGGER.warning(
+homeassistant/components/input_text/entity.py-97-                "Invalid value: %s (length range %s - %s)",
+homeassistant/components/input_text/entity.py-98-                value,
+homeassistant/components/input_t
+
+ASSISTANT: Check how TextEntity validates the pattern.
+  Bash {"command": "cd ./wt-t8; grep -n \"pattern\" homeassistant/components/text/__init__.py | head -20; grep -n \"pattern\\|^import\\|^from\" homeassistant/components/input_text/entity.py; grep -n \"^async def test_set_value\\|^from\\|^import\" tests/components/input_text/test_init.py | head -40"}
+    -> 3:import logging
+4:from typing import Any, Self, override
+6:from homeassistant.components.text import TextEntity
+7:from homeassistant.const import (
+14:from homeassistant.helpers import collection
+15:from homeassistant.helpers.restore_state import RestoreEntity
+16:from homeassistant.helpers.typing import ConfigType
+18:from .const import (
+51:        self._attr_pattern = config.get(CONF_PATTERN)
+3:from typing import Any
+4:from unittest.mock import patch
+6:import pytest
+7:from pytest_homeassistant.common import MockUser, mock_restore_cache
+8:from pytest_homeassistant.typing import WebSocketGener
+  Bash {"command": "cd ./wt-t8; grep -rn \"pattern\" homeassistant/components/text/*.py | head; sed -n 95,135p tests/components/input_text/test_init.py"}
+    -> homeassistant/components/text/const.py:23:    PATTERN = "pattern"
+homeassistant/components/text/const.py:28:ATTR_PATTERN = "pattern"
+homeassistant/components/text/entity.py:22:    pattern: str | None = None
+homeassistant/components/text/entity.py:30:    "pattern",
+homeassistant/components/text/entity.py:51:    _attr_pattern: str | None
+homeassistant/components/text/entity.py:53:    __pattern_cmp: re.Pattern | None = None
+homeassistant/components/text/entity.py:63:            TextEntityCapabilityAttribute.PATTERN: self.pattern,
+homeassistant/components/text/entity.py:83:        if self.pattern_
+  Bash {"command": "cd ./wt-t8; python3 - <<'E'\np='homeassistant/components/input_text/entity.py'\ns=open(p).read()\ns=s.replace(\"\"\"            return\n        self._attr_native_value = value\n\"\"\",\"\"\"            return\n        if self.pattern_cmp and not self.pattern_cmp.match(value):\n            _LOGGER.warning(\n                \"Invalid value: %s (does not match pattern %s)\",\n                value,\n                self.pattern,\n            )\n            return\n        self._attr_native_value = value\n\"\"\",1)\nopen(p,'
+    -> This Bash command contains multiple operations. The following part requires approval: cd ./wt-t8; python3 - <<'E'
+p='homeassistant/components/input_text/entity.py'
+s=open(p).read()
+s=s.replace("""            return
+        self._attr_native_value = value
+""","""            return
+        if self.pattern_cmp and not self.pattern_cmp.match(value):
+            _LOGGER.warning(
+                "Invalid value: %s (does not match pattern %s)",
+                value,
+                self.pattern,
+            )
+            return
+        sel
+
+ASSISTANT: I'll use the edit tools instead.
+  Edit {"replace_all": false, "file_path": "./wt-t8/homeassistant/components/input_text/entity.py", "old_string": "            return\n        self._attr_native_value = value", "new_string": "            return\n        if self.pattern_cmp and not self.pattern_cmp.match(value):\n            _LOGGER.warning(\n                \"Invalid value: %s (does not match pattern %s)\",\n                value,\n                self.pattern,\n            )\n            return\n        self._attr_native_value = value"}
+    -> The file ./wt-t8/homeassistant/components/input_text/entity.py has been updated successfully.
+  Edit {"replace_all": false, "file_path": "./wt-t8/tests/components/input_text/test_init.py", "old_string": "async def test_mode(", "new_string": "async def test_set_value_pattern(hass: HomeAssistant) -> None:\n    \"\"\"Test set_value rejects values that violate the pattern.\"\"\"\n    assert await async_setup_component(\n        hass,\n        DOMAIN,\n        {\n            DOMAIN: {\n                \"test_1\": {\"initial\": \"abc\", \"pattern\": \"^[a-z]+$\"},\n                \"test_2\": {},\n            }\n        },\n    )\n    ent
+    -> The file ./wt-t8/tests/components/input_text/test_init.py has been updated successfully.
+  Bash {"command": "python -m pytest tests/components/input_text/test_init.py -q 2>&1 | tail -5"}
+    -> This Bash command contains multiple operations. The following part requires approval: python -m pytest tests/components/input_text/test_init.py -q 2>&1
+
+ASSISTANT: `input_text.set_value` now checks the value against the configured `pattern` before storing it. A value that doesn't match is logged with a warning and ignored, so the previous value stays. This is the same warn-and-keep behaviour as the length check. I haven't run the tests: the shell command that runs pytest was blocked pending approval, so none of this has been run.
+
+- **Fix:** `async_set_value` in `homeassistant/components/input_text/entity.py` uses the same `pattern_cmp.match` that `TextEntity.state` uses, so anything it accepts won't raise there.
+- **Test:** `test_set_value_pattern` in `tests/components/input_text/test_init.py` covers:
+  - a valid value being accepted
+  - an invalid value being rejected
+  - the entity still accepting values afterwards
+  - an empty string with no pattern being accepted
+  - an empty string being rejected when the pattern doesn't allow it
+
+You can run it with `python -m pytest tests/components/input_text/test_init.py -q`. Nothing is committed.

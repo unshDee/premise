@@ -1,0 +1,143 @@
+  Grep {"pattern": "topk_gating", "path": "./wt-t13/vllm", "output_mode": "content"}
+    -> vllm/_aiter_ops.py:526:def _rocm_aiter_topk_gating_impl(
+vllm/_aiter_ops.py:536:    # Callers pick this op only for launches AITER's topk_gating supports (see
+vllm/_aiter_ops.py:539:    from aiter.ops.topk import topk_gating
+vllm/_aiter_ops.py:544:    topk_gating(
+vllm/_aiter_ops.py:556:def _rocm_aiter_topk_gating_fake(
+vllm/_aiter_ops.py:2205:        - Routing: topk_softmax, topk_gating, biased_grouped_topk, grouped_topk
+vllm/_aiter_ops.py:2350:    def is_topk_gating_enabled(cls) -> bool:
+vllm/_aiter_ops.py:2351:        """Use AITER `topk_gating` for softmax and sigmoid routing.
+vllm/_aiter_o
+  Grep {"pattern": "def fused_topk_bias", "path": "./wt-t13/vllm", "output_mode": "content"}
+    -> vllm/model_executor/layers/fused_moe/router/fused_topk_bias_router.py:141:def fused_topk_bias(
+  Read {"file_path": "./wt-t13/vllm/_aiter_ops.py", "offset": 520, "limit": 55}
+    -> 520	        renormalize,
+521	        num_shared_experts,
+522	        shared_expert_scoring_func,
+523	    )
+524	
+525	
+526	def _rocm_aiter_topk_gating_impl(
+527	    topk_weights: torch.Tensor,
+528	    topk_indices: torch.Tensor,
+529	    token_expert_indices: torch.Tensor,
+530	    gating_output: torch.Tensor,
+531	    renormalize: bool,
+532	    num_shared_experts: int = 0,
+533	    shared_expert_scoring_func: str = "",
+534	    score_func: str = "softmax",
+535	) -> None:
+536	    # Callers pick this op only for launches AITER's topk_gating supports (see
+537	    # dispatch_topk_softmax_func/dispatch_t
+  Read {"file_path": "./wt-t13/vllm/_aiter_ops.py", "offset": 3730, "limit": 50}
+    -> 3730	            num_shared_experts,
+3731	            shared_expert_scoring_func,
+3732	        )
+3733	        return topk_weights, topk_indices
+3734	
+3735	    @staticmethod
+3736	    def topk_gating(
+3737	        topk_weights: torch.Tensor,
+3738	        topk_indices: torch.Tensor,
+3739	        token_expert_indices: torch.Tensor,
+3740	        gating_output: torch.Tensor,
+3741	        renormalize: bool,
+3742	        num_shared_experts: int = 0,
+3743	        shared_expert_scoring_func: str = "",
+3744	        score_func: str = "softmax",
+3745	    ) -> tuple[torch.Tensor, ...]:
+3746	        torch.op
+  Read {"file_path": "./wt-t13/vllm/model_executor/layers/fused_moe/router/fused_topk_bias_router.py", "offset": 1, "limit": 260}
+    -> 1	# SPDX-License-Identifier: Apache-2.0
+2	# SPDX-FileCopyrightText: Copyright contributors to the vLLM project
+3	import functools
+4	
+5	import torch
+6	
+7	import vllm._custom_ops as ops
+8	import vllm.envs as envs
+9	from vllm._aiter_ops import rocm_aiter_ops
+10	from vllm.distributed.eplb.eplb_state import EplbLayerState
+11	from vllm.model_executor.layers.fused_moe.config import (
+12	    RoutingMethodType,
+13	    get_routing_method_type,
+14	)
+15	from vllm.model_executor.layers.fused_moe.router.base_router import (
+16	    BaseRouter,
+17	    get_moe_padding_mask,
+18	)
+19	from vllm.model_executor.lay
+  Read {"file_path": "./wt-t13/vllm/model_executor/layers/fused_moe/router/fused_topk_router.py", "offset": 50, "limit": 130}
+    -> 50	        gating_output,
+51	        renormalize,
+52	        is_padding=get_moe_padding_mask(topk_indices.shape[0]),
+53	    )
+54	
+55	    return topk_weights, topk_indices
+56	
+57	
+58	# At E=512 / top-10, AITER's topk_gating is faster than the legacy softmax
+59	# launcher through this many tokens; its one-row generic prefill path regresses
+60	# above it. Sigmoid launches share the cap.
+61	_AITER_TOPK_GATING_MAX_TOKENS = 4096
+62	
+63	
+64	def _aiter_topk_gating_supported(
+65	    topk_weights: torch.Tensor,
+66	    topk_indices: torch.Tensor,
+67	    gating_output: torch.Tensor,
+68	    num_shared_expe
+  Read {"file_path": "./wt-t13/vllm/model_executor/layers/fused_moe/router/fused_topk_bias_router.py", "offset": 252, "limit": 90}
+    -> 252	
+253	    elif rocm_aiter_ops.is_fused_moe_enabled() and scoring_func == "sigmoid":
+254	        M = hidden_states.size(0)
+255	        num_experts = gating_output.shape[-1]
+256	        num_expert_group = _aiter_get_num_expert_group(num_experts)
+257	        if _aiter_can_use_biased_grouped_topk(num_experts, topk):
+258	            topk_weights = torch.empty(
+259	                M, topk, dtype=torch.float32, device=hidden_states.device
+260	            )
+261	            topk_ids = torch.empty(
+262	                M,
+263	                topk,
+264	                dtype=torch.int32 if indices_type 
+  Grep {"pattern": "rocm_aiter_topk_gating|def is_topk_gating_enabled", "path": "./wt-t13/vllm/_aiter_ops.py", "output_mode": "content", "-A": 8, "offset": 0, "head_limit": 40}
+    -> 526:def _rocm_aiter_topk_gating_impl(
+527-    topk_weights: torch.Tensor,
+528-    topk_indices: torch.Tensor,
+529-    token_expert_indices: torch.Tensor,
+530-    gating_output: torch.Tensor,
+531-    renormalize: bool,
+532-    num_shared_experts: int = 0,
+533-    shared_expert_scoring_func: str = "",
+534-    score_func: str = "softmax",
+--
+556:def _rocm_aiter_topk_gating_fake(
+557-    topk_weights: torch.Tensor,
+558-    topk_indices: torch.Tensor,
+559-    token_expert_indices: torch.Tensor,
+560-    gating_output: torch.Tensor,
+561-    renormalize: bool,
+562-    num_shared_experts: int = 0,
+563-
+  Bash {"command": "python3 - <<'E'\np='vllm/_aiter_ops.py'\ns=open(p).read()\na='''    score_func: str = \"softmax\",\n) -> None:'''\nb='''    score_func: str = \"softmax\",\n    correction_bias: torch.Tensor | None = None,\n    routed_scaling_factor: float = 1.0,\n) -> None:'''\nassert s.count(a)==2\ns=s.replace(a,b)\ns=s.replace('''        correction_bias=None,\n        need_renorm=renormalize,\n        routed_scaling_factor=1.0,\n        score_func=score_func,''','''        correction_bias=correction_bias,\n        need_renorm=renormalize,\n        routed_scaling_factor=routed_scaling_factor,\n  
+    -> 3:from collections.abc import Callable
+5:import torch
+7:import vllm._custom_ops as ops
+8:from vllm._aiter_ops import rocm_aiter_ops
+9:from vllm.distributed.eplb.eplb_state import EplbLayerState
+10:from vllm.model_executor.layers.fused_moe.config import (
+14:from vllm.model_executor.layers.fused_moe.router.base_router import (
+ vllm/_aiter_ops.py                                 | 12 ++++++--
+ .../fused_moe/router/fused_topk_bias_router.py     | 36 ++++++++++++++++++++++
+ 2 files changed, 46 insertions(+), 2 deletions(-)
+
+ASSISTANT: I made the change but haven't run it. There's no ROCm/AITER environment here, so the `VLLM_ROCM_USE_AITER=1` test run from the PR is still to do. Nothing is committed.
+
+- **`vllm/_aiter_ops.py`**: `_rocm_aiter_topk_gating_impl`, its fake, and `rocm_aiter_ops.topk_gating` now take trailing `correction_bias: Tensor | None = None` and `routed_scaling_factor: float = 1.0`. They pass both through to AITER's `topk_gating`. Existing callers keep the old behaviour because the defaults match the previously hard-coded values.
+- **`vllm/model_executor/layers/fused_moe/router/fused_topk_bias_router.py`**: `fused_topk_bias` has a new branch for the case where AITER fused MoE is on and the scoring function is softmax. It also requires a correction bias, no hash table, no `bias_vl`, and `is_topk_gating_enabled()`.
+  - It calls `topk_gating` only if `_aiter_topk_gating_supported` accepts the launch (contiguous gating output, at most 4096 tokens). That function is imported lazily from `fused_topk_router`.
+  - Any launch that fails those checks falls through to the existing plain-torch path.
+  - The sigmoid path and the non-AITER path are untouched.
+
+As the PR describes, I added no guard against AITER returning repeated expert ids on NaN rows at larger shapes.

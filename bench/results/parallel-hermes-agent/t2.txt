@@ -1,0 +1,71 @@
+  Grep {"pattern": "gguf|\\.glob|rglob|st_size|stat\\(", "path": "./wt-t2/hermes_cli/local_runtime/bootstrap.py", "output_mode": "content", "head_limit": 60}
+    -> 17:from hermes_cli.local_runtime.gguf import SPLIT_PART_RE, model_id_from_stem
+75:    files = sorted(models_dir.glob("*.gguf"))
+86:        if not require_complete or all(f"{stem}-{i:05d}-of-{m.group(2)}.gguf" in names
+114:            for src in sorted(src_dir.glob("*.gguf")):
+345:        if os.fstat(fd).st_size == 0:
+  Grep {"pattern": "st_size|stat\\(|split|shard|def ", "path": "./wt-t2/hermes_cli/web_routers/local_models.py", "output_mode": "content", "head_limit": 120}
+    -> 43:from hermes_cli.local_runtime.gguf import split_parts
+96:    paths: list[str]            # one GGUF, or every part of a split, in order
+103:def _human_gb(n: float) -> str:
+107:def _k_label(tokens: int) -> str:
+112:def _http_error(status: int, prefix: str = ""):
+120:def _quiet(fn: Callable[[], Any], default: Any, *, warn: str | None = None, debug: str | None = None) -> Any:
+134:def _job(kind: str, target: str, model_id: str | None = None) -> dict[str, Any]:
+147:def _rate_and_eta(samples: collections.deque[tuple[float, int]], done: int,
+166:def _record_rate(job: dict[str, Any], done: int) -> 
+  Read {"file_path": "./wt-t2/hermes_cli/web_routers/local_models.py", "offset": 514, "limit": 56}
+    -> 514	
+515	
+516	def _staged_row(gguf: Path) -> dict[str, Any]:
+517	    model_id = _model_id_for(gguf)
+518	    # A split model is every part on disk; its first file can be a metadata stub of a few MB.
+519	    size = sum(p.stat().st_size for p in split_parts(gguf) or [gguf])
+520	    return {"id": model_id, "size_bytes": size, "size_label": _human_gb(size)}
+521	
+522	
+523	def _active_llamacpp_model_id() -> str | None:
+524	    """The active main model when it is one of ours (config authority: the model.provider + model.default
+525	    that /api/model/set writes)."""
+526	    def read() -> str | None:
+
+  Read {"file_path": "./wt-t2/hermes_cli/local_runtime/bootstrap.py", "offset": 66, "limit": 30}
+    -> 66	    """Non-model companion files (mmproj projectors, spec-decode drafts). A subdirectory so the
+67	    router's model listing — and staged_models() — never mistakes an asset for a servable model."""
+68	    return models_dir() / "assets"
+69	
+70	
+71	def staged_in(models_dir: Path, *, require_complete: bool = True) -> list[Path]:
+72	    """Servable GGUFs in a directory: single files, plus split GGUFs once by their first part.
+73	    With ``require_complete`` a split counts only when EVERY part is on disk — a mid-download split
+74	    is not servable and must not surface anywhere as a model."""
+  Grep {"pattern": "def split_parts", "path": "./wt-t2/hermes_cli/local_runtime/gguf.py", "output_mode": "content", "-A": 20}
+    -> 231:def split_parts(path: Path) -> list[Path] | None:
+232-    """Every on-disk part of the split ``path`` belongs to, first part first; None when ``path`` is
+233-    not a split member or no other part is present.
+234-
+235-    A split is priced as the set, never as one file: publishers lay shards out so the first part
+236-    can hold little more than metadata while the bulk sits in the later ones, so reading one part
+237-    prices the model at whatever fraction of its weights that part happens to hold."""
+238-    m = SPLIT_PART_RE.search(path.name)
+239-    if m is None:
+240-        return No
+  Bash {"command": "python3 - <<'EOF'\np='hermes_cli/local_runtime/bootstrap.py'\ns=open(p).read()\ns=s.replace('''    files = sorted(models_dir.glob(\"*.gguf\"))\n    names''','''    files = sorted(p for p in models_dir.glob(\"*.gguf\") if _is_file(p))\n    names''',1)\ns=s.replace('''def staged_in(''','''def _is_file(path: Path) -> bool:\n    \"\"\"True only when ``path`` resolves to a file; dangling symlinks and unreadable paths are not models.\"\"\"\n    try:\n        return path.is_file()\n    except OSError:\n        return False\n\n\ndef staged_in(''',1)\nopen(p,'w').write(s)\np='hermes_cli/we
+    ->  hermes_cli/local_runtime/bootstrap.py  | 10 +++++++++-
+ hermes_cli/web_routers/local_models.py | 28 ++++++++++++++++++++++------
+ 2 files changed, 31 insertions(+), 7 deletions(-)
+hermes_cli/web_routers/local_models.py:516:def _staged_row(gguf: Path) -> dict[str, Any] | None:
+hermes_cli/web_routers/local_models.py:531:def _staged_rows(mdir: Path) -> list[dict[str, Any]]:
+hermes_cli/web_routers/local_models.py:536:    return [row for row in (_staged_row(g) for g in ggufs) if row is not None]
+hermes_cli/web_routers/local_models.py:581:        "models": _staged_rows(mdir),
+
+ASSISTANT: I made the change, but I haven't run any tests, and I didn't add the regression test file the PR describes. I only checked that both edited files parse. Nothing is committed.
+
+- **`hermes_cli/local_runtime/bootstrap.py`**: `staged_in` now keeps only paths that resolve to files, so dangling symlinks and unreadable paths are dropped during discovery. This goes through a new `_is_file` helper that treats `OSError` as "not a file".
+- **`hermes_cli/web_routers/local_models.py`**:
+  - `_staged_row` now returns `None` for a model hit by a filesystem error, so only that model is skipped.
+  - For a split model, it checks that the shard count still matches the total before summing sizes. If a shard went missing since discovery, the row is skipped instead of showing a partial size.
+  - A new `_staged_rows` helper builds the status list. It also returns an empty list if listing the models directory itself raises `OSError`.
+  - Valid symlinks and complete split models still appear. A model whose file comes back shows up again on the next status poll.
+
+I also imported `SPLIT_PART_RE` into the router to read the expected shard total.

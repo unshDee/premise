@@ -1,0 +1,155 @@
+  Bash {"command": "cat scripts/build/webapp.mjs; cat scripts/bundles/desktop.py; grep -n \"tui_dist\\|web_dist\" -r scripts/bundles hermes_cli/*.py | head -50"}
+    -> #!/usr/bin/env node
+// Pure browser-renderer compilation. The workspace is prepared by the caller
+// (apps/desktop/scripts/build-webapp.mjs); the receipt certifies the checkout.
+import { constants, copyFileSync, existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, realpathSync, rmSync } from 'node:fs'
+import { dirname, isAbsolute, join, relative, resolve } from 'node:path'
+import { pathToFileURL } from 'node:url'
+import { productOutput, withProduct, workspaceTool } from './frontend-common.mjs'
+import { buildInputs, outputIntact, recordProduct, sourceHash } from './freshness.mjs'
+
+// Vi
+  Bash {"command": "cat scripts/bundles/stage.py | head -150; sed -n 30,70p scripts/bundles/native_prepared.py; grep -n \"tui\\|web\" scripts/bundles/native.py | head -60; cat scripts/build/tui.mjs | head -60; grep -rn \"is_bundled_payload\\|dist-webapp\" hermes_cli/*.py | head -30"}
+    -> """Select complete frontend products and stage the runnable native agent."""
+from __future__ import annotations
+
+import argparse
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+from scripts.bundles.native import stage_native
+
+
+def main(argv=None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--out", required=True)
+    parser.add_argument("--ref", default="HEAD")
+    parser.add_argument("--cache", t
+  Bash {"command": "cat hermes_cli/webapp.py; sed -n 300,360p hermes_cli/source_build.py; sed -n 190,215p hermes_cli/steward.py; sed -n 1,60p scripts/build/frontend-common.mjs; cat apps/desktop/scripts/build-webapp.mjs | head -80; grep -n \"frontends\\|def \\|plant\" scripts/bundles/native.py | head -80"}
+    -> """Build and launch plumbing for the browser-hosted Desktop workspace.
+
+The browser surface shares Hermes' hardened dashboard server. This module owns
+only the separate renderer artifact and the one-way handoff into that server;
+it never creates a second HTTP/WebSocket stack. The renderer is compiled by the
+shared product builders (``apps/desktop/scripts/build-webapp.mjs``), whose
+receipt inside ``dist-webapp`` decides freshness.
+"""
+
+from __future__ import annotations
+
+from contextlib import contextmanager
+import os
+from pathlib import Path
+import subprocess
+
+# Serialize renderer publication 
+
+ASSISTANT: Now where frontends are planted.
+  Bash {"command": "grep -rn \"plant_surfaces\\|\\\"frontends\\\"\\|frontends\" scripts/bundles/*.py | grep -v \"^scripts/bundles/native.py\" | head; sed -n 125,142p scripts/bundles/native.py; sed -n 355,375p scripts/bundles/native.py; grep -n \"def plant_surfaces\" -A40 scripts/bundles/*.py; sed -n 60,140p scripts/build/frontend-common.mjs; grep -n \"parseArgs\\|frontendArgs\" -B2 -A25 scripts/build/web.mjs | tail -60"}
+    -> scripts/bundles/native_prepared.py:86:            or inputs.frontends or inputs.stamp or inputs.command_dir or inputs.env
+scripts/bundles/payload.py:21:# prebuilt by CI into staged products (AgentInputs.frontends) — a sealed
+scripts/bundles/stage.py:32:        args.frontends = {"tui": args.tui.resolve(), "web": args.web.resolve()}
+scripts/bundles/stage.py:54:        args.frontends = {"tui": products / "tui", "web": products / "web"}
+        base_env.setdefault(key, str(Path.home() / directory))
+    with tempfile.TemporaryDirectory(prefix=".build-", dir=out) as work:
+        env = {**base_env, 
+  Bash {"command": "sed -n 140,200p scripts/build/frontend-common.mjs | grep -n \"frontendArgs\" -A15; sed -n 318,338p scripts/bundles/native.py; grep -n \"frontends\" -B5 -A25 scripts/bundles/payload.py | head -120; grep -rn \"tui_dist\\|\\.frontends\" scripts/bundles/native_inputs.py scripts/bundles/native_prepared.py 2>/dev/null | head; ls scripts/bundles"}
+    -> 29:export function frontendArgs(args, extra = {}) {
+30-  const { values } = parseArgs({ args, options: { source: { type: 'string' }, out: { type: 'string' }, ...extra } })
+31-  if (!values.source || !values.out) throw new Error('--source and --out are required for product builds')
+32-  return values
+33-}
+def finish_native(prepared: Path, frontends: dict[str, Path]) -> int:
+    """Consume verified job-local paths. No dependency acquisition or repair."""
+    from scripts.build.agent import assemble
+    from scripts.build.inputs import AgentInputs
+    from scripts.bundles.native_prepared import l
+  Bash {"command": "grep -rn \"frontends\\|plant_surfaces\\|tui_dist\\|web_dist\" scripts/build/*.py | head -30"}
+    -> scripts/build/agent.py:12:from scripts.build.inputs import AgentInputs, RESOURCE_ENV, project_entries, validate_frontends
+scripts/build/agent.py:31:def plant_surfaces(repo: Path, frontends: dict[str, Path]) -> None:
+scripts/build/agent.py:33:    validate_frontends(frontends)
+scripts/build/agent.py:34:    if "tui" in frontends:
+scripts/build/agent.py:35:        tui = frontends["tui"]
+scripts/build/agent.py:36:        destination = repo / "hermes_cli/tui_dist"
+scripts/build/agent.py:39:    if "web" in frontends:
+scripts/build/agent.py:40:        _copy(frontends["web"], repo / "hermes_cli/web_dis
+  Bash {"command": "sed -n 118,135p scripts/build/agent.py; grep -rn \"webapp\" nix/*.nix | head; grep -n \"isMain\" scripts/build/frontend-common.mjs; grep -n \"webapp\" tests-js/product-builders.test.mjs | head -20"}
+    ->     if referenced:
+        commands = {name: str(inputs.command_dir / name) for name in entries}
+        for command in commands.values():
+            if not Path(command).is_file():
+                raise FileNotFoundError(f"prepared command missing: {command}")
+        env = {**inputs.env, "HERMES_PYTHON": str(inputs.python), "HERMES_INSTALL_ROOT": str(repo)}
+        links = {RESOURCE_ENV[name]: (path, repo / name) for name, path in inputs.resources.items()}
+        for name, path in inputs.frontends.items():
+            key, destination = {"tui": ("HERMES_TUI_DIR", out / "ui-tui"),
+         
+  Bash {"command": "python3 - <<'E'\nimport re\np='scripts/build/webapp.mjs'\ns=open(p).read()\ns=s.replace(\"    relative(resolve(source), workspace),\\n  ]))\",\"    // Compiling in place (workspace is the checkout) has no separate mirror to protect.\\n    ...(workspace === resolve(source) ? [] : [relative(resolve(source), workspace)]),\\n  ]))\")\ns=s.replace(\"import { productOutput, withProduct,\",\"import { frontendArgs, isMain, productOutput, withProduct,\")\ns+=\"\"\"\nif (isMain(import.meta.url)) {\n  try {\n    // Compile with the checkout's own installed apps/desktop dependencies, as Nix d
+    ->  scripts/build/webapp.mjs           | 17 +++++++++++++++--
+ scripts/bundles/desktop.py         |  6 +++++-
+ scripts/bundles/native.py          |  3 ++-
+ scripts/bundles/native_prepared.py |  1 +
+ scripts/bundles/stage.py           | 14 +++++++++-----
+ 5 files changed, 32 insertions(+), 9 deletions(-)
+198:    def workspaces(self) -> list[str]:
+199-        return ["apps/desktop"] + ([] if self.variant == "light" else ["ui-tui", "web"])
+200-
+201-
+202-@dataclass(frozen=True)
+203-class PreparedDesktop:
+204-    request: BuildRequest
+205-    python: Path
+206-    node: Path
+--
+343:         *[arg for n
+  Bash {"command": "grep -rn \"prepare_webapp_renderer\\|build_source_webapp\" --include=*.py . | grep -v tests/ | head"}
+    -> (eval):1: no matches found: --include=*.py
+
+ASSISTANT: Adding the runtime branch: a bundled payload serves its shipped Webapp. Checking the callers first.
+  Grep {"pattern": "prepare_webapp_renderer|build_source_webapp", "glob": "*.py", "output_mode": "content", "head_limit": 20}
+    -> tests/hermes_cli/test_web_server_surface.py:40:    monkeypatch.setattr(webapp, "prepare_webapp_renderer", refuse)
+tests/hermes_cli/test_webapp_renderer_build.py:40:        webapp.prepare_webapp_renderer(tmp_path, skip_build=True)
+tests/hermes_cli/test_webapp_renderer_build.py:53:    assert webapp.prepare_webapp_renderer(tmp_path, skip_build=True) == dist
+tests/hermes_cli/test_webapp_renderer_build.py:59:        webapp.prepare_webapp_renderer(tmp_path, skip_build=True)
+tests/hermes_cli/test_webapp_renderer_build.py:75:    assert webapp.prepare_webapp_renderer(tmp_path) == dist
+tests/hermes_cli/
+  Bash {"command": "python3 - <<'E'\np='hermes_cli/webapp.py'\ns=open(p).read()\ns=s.replace('''    if skip_build:\n        # Reuse takes''','''    from hermes_cli.steward import is_bundled_payload\n\n    if packaged_webapp_dist() is None and is_bundled_payload(project_root):\n        # A desktop bundle ships its Webapp and drops the sources: serve it as shipped, with no\n        # freshness check, lock or build (the payload may be read-only or signed).\n        if not (dist / \"index.html\").is_file():\n            raise WebappBuildError(f\"This Hermes bundle ships no Webapp renderer at {dist}\")\n 
+    -> This Bash command contains multiple operations. The following part requires approval: python3 - <<'E'
+p='hermes_cli/webapp.py'
+s=open(p).read()
+s=s.replace('''    if skip_build:
+        # Reuse takes''','''    from hermes_cli.steward import is_bundled_payload
+
+    if packaged_webapp_dist() is None and is_bundled_payload(project_root):
+        # A desktop bundle ships its Webapp and drops the sources: serve it as shipped, with no
+        # freshness check, lock or build (the payload may be read-only or signed).
+        if not (dist / "index.html").is_file():
+            raise WebappBuildError(f
+
+ASSISTANT: Use the Edit tool instead.
+  Edit {"replace_all": false, "file_path": "./wt-t15/hermes_cli/webapp.py", "old_string": "    if skip_build:\n        # Reuse takes", "new_string": "    from hermes_cli.steward import is_bundled_payload\n\n    if packaged_webapp_dist() is None and is_bundled_payload(project_root):\n        # A desktop bundle ships its Webapp and drops the sources: serve it as shipped, with no\n        # freshness check, lock or build (the payload may be read-only or signed).\n        if not (dist / \"index.html\").is_file():\n            raise Weba
+    -> The file ./wt-t15/hermes_cli/webapp.py has been updated successfully.
+  Bash {"command": "scripts/run_tests.sh tests/hermes_cli/test_webapp_renderer_build.py tests/scripts/test_desktop_bundle_frontends.py tests/scripts/test_bundle_native.py tests/scripts/test_agent_build.py 2>&1 | tail -30"}
+    -> This Bash command contains multiple operations. The following part requires approval: scripts/run_tests.sh tests/hermes_cli/test_webapp_renderer_build.py tests/scripts/test_desktop_bundle_frontends.py tests/scripts/test_bundle_native.py tests/scripts/test_agent_build.py 2>&1
+
+ASSISTANT: I made the change but couldn't run the tests. The test command needs approval that I didn't get, so none of this has been run.
+
+- **`scripts/build/webapp.mjs`**: it now has a `--source/--out` CLI. It compiles in place with the checkout's installed `apps/desktop` dependencies, as Nix does. The overlap guard no longer protects the workspace path when the workspace is the source itself, which is what tripped it before.
+- **`scripts/bundles/desktop.py`**: for non-light variants it builds the Webapp to `products/webapp` and passes it to `finish_native`, which plants it at `hermes-agent/apps/desktop/dist-webapp`. The planting code in `scripts/build/agent.py` already handled a `webapp` product, so I left it alone.
+- **`scripts/bundles/stage.py`**:
+  - It builds the Webapp and installs the `apps/desktop` dependencies for it.
+  - It accepts `--webapp` alongside `--tui` and `--web`, and requires all three or none.
+- **`scripts/bundles/native.py`**: the CLI accepts `--webapp`, so `stage.py` can hand it to the native staging child.
+- **`scripts/bundles/native_prepared.py`**: `_source_digest` ignores `apps/desktop/dist-webapp`, like `tui_dist` and `web_dist`, so the Store pass after the bundled pass doesn't fail with "prepared bytes changed".
+- **`hermes_cli/webapp.py`**: when `is_bundled_payload` is true and `HERMES_WEBAPP_DIST` isn't set, `prepare_webapp_renderer` returns the shipped `dist-webapp`. It takes no lock and does no freshness check or build. It raises an error if `index.html` is missing or if `force` is passed. The Termux `.deb` stamps `runtime`, so it is unaffected.
+
+I didn't add or update any tests. To check it yourself, run the PR's two test commands: the pytest one and `cd tests-js && npx vitest run product-builders.test.mjs`.
+
+Nothing is committed.

@@ -1,0 +1,127 @@
+  Grep {"pattern": "vllm_flash_attn|tl\\.math|libdevice|def _rope|flash_dash_attention", "path": "./wt-t8/vllm", "glob": "*dash*", "output_mode": "content"}
+    -> vllm/model_executor/layers/dash_attention.py:268:            from vllm.v1.attention.ops.dash_attention import flash_dash_attention
+vllm/model_executor/layers/dash_attention.py:285:            output[start:end] = flash_dash_attention(
+vllm/v1/attention/ops/dash_attention.py:19:def _rope_frequencies(device, dim, pairs, base, page_base, truncate):
+vllm/v1/attention/ops/dash_attention.py:29:def _rope(
+vllm/v1/attention/ops/dash_attention.py:53:    cos = tl.extra.cuda.libdevice.cos(angle).to(dtype).to(tl.float32)
+vllm/v1/attention/ops/dash_attention.py:54:    sin = tl.extra.cuda.libdevice.sin(angle
+  Bash {"command": "grep -rli \"dash\" vllm tests --include=*.py | head -20"}
+    -> (eval):1: no matches found: --include=*.py
+  Read {"file_path": "./wt-t8/vllm/v1/attention/ops/dash_attention.py", "offset": 1, "limit": 60}
+    -> 1	# SPDX-License-Identifier: Apache-2.0
+2	# SPDX-FileCopyrightText: Copyright contributors to the vLLM project
+3	"""DASH paged KV kernels and segmented FlashAttention/FlashInfer execution."""
+4	
+5	import math
+6	from functools import cache, lru_cache
+7	
+8	import torch
+9	
+10	from vllm.model_executor.layers.dash_attention import (
+11	    page_coordinates,
+12	    page_rope,
+13	    route_blocks,
+14	)
+15	from vllm.triton_utils import tl, triton
+16	
+17	
+18	@cache
+19	def _rope_frequencies(device, dim, pairs, base, page_base, truncate):
+20	    ntok = dim // 2 - pairs
+21	    exponent = torch.arange(ntok
+  Read {"file_path": "./wt-t8/vllm/v1/attention/ops/dash_attention.py", "offset": 815, "limit": 60}
+    -> 815	    )
+816	    return wrapper, packed_mask
+817	
+818	
+819	def flash_dash_attention(q, k, v, used, bias, backend, bs, local):
+820	    """Attend gathered segments and combine normalized partial outputs.
+821	
+822	    k/v are contiguous [N*(topk*bs+local), Hkv, D]; used contains the
+823	    valid prefix length of each segment, including zero for inactive rows.
+824	    """
+825	    n, heads, dim = q.shape
+826	    topk = bias.shape[1]
+827	    groups = topk + 1
+828	    device = q.device
+829	    if q.dtype not in (torch.float16, torch.bfloat16):
+830	        raise ValueError("DASH FlashAttention/Flash
+  Bash {"command": "grep -rn \"libdevice\" vllm | head; grep -n \"FLASHINFER\\|flashinfer\\|block_size\\|num_gpu_blocks_override\\|^import\\|^from\\|def test\" tests/models/multimodal/generation/test_unlimited_ocr.py"}
+    -> vllm/v1/attention/ops/dash_attention.py:53:    cos = tl.extra.cuda.libdevice.cos(angle).to(dtype).to(tl.float32)
+vllm/v1/attention/ops/dash_attention.py:54:    sin = tl.extra.cuda.libdevice.sin(angle).to(dtype).to(tl.float32)
+vllm/v1/worker/gpu/metrics/logits.py:4:from torch._inductor.runtime.triton_helpers import libdevice
+vllm/v1/worker/gpu/metrics/logits.py:26:        is_nan = libdevice.isnan(logits).to(tl.int1)
+vllm/v1/worker/gpu/sample/gumbel.py:154:    # backend-specific libdevice log1p. The degree-8 series has absolute error
+vllm/triton_utils/__init__.py:15:    import triton.language.ex
+  Bash {"command": "sed -n 8,30p vllm/triton_utils/__init__.py; grep -rn \"flash_attn_varlen_func\" vllm/v1/attention/backends/fa_utils.py | head; sed -n 50,64p tests/models/multimodal/generation/test_unlimited_ocr.py; sed -n 205,215p tests/models/multimodal/generation/test_unlimited_ocr.py; sed -n 258,300p tests/models/multimodal/generation/test_unlimited_ocr.py"}
+    ->     TritonLanguagePlaceholder,
+    TritonPlaceholder,
+)
+
+if TYPE_CHECKING or HAS_TRITON:
+    import triton
+    import triton.language as tl
+    import triton.language.extra.libdevice as tldevice
+    from triton.experimental import gluon
+    from triton.experimental.gluon import language as gl
+    from triton.language.core import _aggregate as aggregate  # noqa: E501
+else:
+    triton = TritonPlaceholder()
+    tl = TritonLanguagePlaceholder()
+    tldevice = TritonLanguagePlaceholder()
+    gluon = TritonLanguagePlaceholder()
+    gl = TritonLanguagePlaceholder()
+    aggregate = TritonLanguagePlace
+  Bash {"command": "sed -n 12,58p vllm/v1/attention/backends/fa_utils.py; grep -n \"flashinfer\\|find_spec\" tests/models/multimodal/generation/test_unlimited_ocr.py | head"}
+    -> # Track whether upstream flash-attn is available on ROCm.
+# Set during module initialization and never modified afterwards.
+# This module-level flag avoids repeated import attempts and ensures
+# consistent behavior (similar to IS_AITER_FOUND in _aiter_ops.py).
+_ROCM_FLASH_ATTN_AVAILABLE = False
+
+if current_platform.is_cuda():
+    from vllm._custom_ops import reshape_and_cache_flash
+    from vllm.vllm_flash_attn import (  # type: ignore[attr-defined]
+        compile_flash_attn_varlen_func_from_specs,
+        flash_attn_varlen_func,
+        get_scheduler_metadata,
+    )
+
+elif current_platform.is
+
+ASSISTANT: Now edit.
+  Bash {"command": "python3 - <<'E'\np='vllm/v1/attention/ops/dash_attention.py'\ns=open(p).read()\ns=s.replace(\"from vllm.triton_utils import tl, triton\",\"from vllm.triton_utils import tl, tldevice, triton\")\ns=s.replace(\"tl.extra.cuda.libdevice.cos\",\"tldevice.cos\").replace(\"tl.extra.cuda.libdevice.sin\",\"tldevice.sin\")\ns=s.replace(\"\"\"        from vllm.v1.attention.backends.fa_utils import get_flash_attn_version\n        from vllm.vllm_flash_attn.flash_attn_interface import flash_attn_varlen_func\n\"\"\",\"\"\"        from vllm.v1.attention.backends.fa_utils import (\n            flas
+    -> # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: Copyright contributors to the vLLM project
+
+import pytest
+from PIL import Image, ImageDraw, ImageFont
+
+from vllm import SamplingParams
+from vllm.exceptions import VLLMValidationError
+from vllm.platforms import current_platform
+
+# Should be fixed by https://github.com/vllm-project/vllm/pull/66031
+pytestmark = pytest.mark.skipif(
+    current_platform.is_rocm(), reason="Unlimited-OCR-2 DASH attention is CUDA-only"
+)
+
+
+def _attention_class_names(model):
+    from vllm.model_executor.layers.attention import Attention
+
+    return [
+     
+  Bash {"command": "python3 - <<'E'\np='tests/models/multimodal/generation/test_unlimited_ocr.py'\ns=open(p).read()\ns=s.replace(\"import pytest\\n\",\"import importlib.util\\n\\nimport pytest\\n\",1)\ns=s.replace('''\n\ndef _attention_class_names''','''\nBACKENDS = [\n    \"FLASH_ATTN\",\n    pytest.param(\n        \"FLASHINFER\",\n        marks=pytest.mark.skipif(\n            importlib.util.find_spec(\"flashinfer\") is None,\n            reason=\"FlashInfer is not installed\",\n        ),\n    ),\n]\n\n\ndef _attention_class_names''',1)\nopen(p,'w').write(s)\nE\ngit diff --stat; python3 -c \"impor
+    ->  .../multimodal/generation/test_unlimited_ocr.py      | 20 +++++++++++++++++---
+ vllm/v1/attention/ops/dash_attention.py              | 12 +++++++-----
+ 2 files changed, 24 insertions(+), 8 deletions(-)
+
+ASSISTANT: I made the four changes, but I haven't run anything, and the XPU validation from the PR description was not reproduced. I only checked that the edited test file parses.
+
+- **`_rope` kernel:** it now calls `tldevice.cos` and `tldevice.sin` instead of `tl.extra.cuda.libdevice`. `tldevice` is the existing `triton.language.extra.libdevice` import in `vllm.triton_utils`, which Triton resolves per backend (CUDA keeps its CUDA symbols). The change is in `vllm/v1/attention/ops/dash_attention.py`.
+- **`flash_dash_attention`:** it now imports `flash_attn_varlen_func` from `vllm.v1.attention.backends.fa_utils`, next to `get_flash_attn_version`. That module already picks the CUDA or XPU implementation by platform. This is in the same file.
+- **FlashInfer skip:** in `tests/models/multimodal/generation/test_unlimited_ocr.py` I added a `BACKENDS` list. The `FLASHINFER` entry is skipped when `flashinfer` isn't installed, and the three parametrized tests use that list.
+- **Preemption test:** `test_unlimited_ocr2_excess_markers_survive_preemption` now passes `block_size=16`, so `num_gpu_blocks_override=80` should cause preemption again.
+
+Nothing is committed.

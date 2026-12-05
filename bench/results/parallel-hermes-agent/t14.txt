@@ -1,0 +1,303 @@
+  Grep {"pattern": "ultra", "glob": "**/*.py", "output_mode": "files_with_matches", "head_limit": 50}
+    -> Found 50 files limit: 50
+tui_gateway/server.py
+tui_gateway/methods_slash.py
+tui_gateway/methods_config_set.py
+tui_gateway/methods_config.py
+tui_gateway/contracts/config_free_tier_control.py
+tui_gateway/contracts/common.py
+tui_gateway/contracts/canonical_projections.py
+tools/delegate_tool_tuning.py
+tests/tui_gateway/test_tui_gateway_server.py
+tests/tui_gateway/test_slash_worker_real_cli_route.py
+tests/tui_gateway/test_reasoning_session_scope.py
+tests/tui_gateway/test_custom_provider_session_persistence.py
+tests/tools/test_delegation_route_fields.py
+tests/plugins/test_kanban_model_override.py
+te
+  Grep {"pattern": "qwen3\\.8|Qwen3\\.8", "-i": true, "output_mode": "files_with_matches", "head_limit": 30}
+    -> Found 30 files limit: 30
+website/static/api/model-catalog.json
+tests/tui_gateway/test_fast_session_scope.py
+tests/hermes_cli/test_runtime_provider_resolution.py
+tests/hermes_cli/test_resume_model_restore.py
+tests/hermes_cli/test_model_validation.py
+tests/hermes_cli/test_local_windows_igpu_pool.py
+tests/hermes_cli/test_local_window_compute.py
+tests/hermes_cli/test_local_runtime_picker_row.py
+tests/hermes_cli/test_local_runtime_lazy_read.py
+tests/hermes_cli/test_local_runtime_gguf.py
+tests/hermes_cli/test_local_runtime.py
+tests/hermes_cli/test_local_recommendation_policy.py
+tests/hermes_cli/test
+  Grep {"pattern": "\"ultra\"|'ultra'", "path": "./wt-t14/agent", "output_mode": "content", "head_limit": 40}
+    -> agent/anthropic_adapter.py:78:    "ultra": "max", "max": "max", "xhigh": "xhigh", "high": "high", "medium": "medium", "low": "low",
+agent/reasoning_effort.py:25:EFFORT_LADDER: tuple[str, ...] = ("none", "minimal", "low", "medium", "high", "xhigh", "max", "ultra")
+agent/reasoning_effort.py:170:        return (*supported, "ultra") if api_mode == "codex_app_server" and "max" in supported else supported
+agent/lmstudio_reasoning.py:17:# Hermes' ladder grew past LM Studio's vocabulary ("max", "ultra"); without this
+agent/lmstudio_reasoning.py:20:_LM_EFFORT_CLAMP = {"max": "xhigh", "ultra": "xhigh"}
+
+  Grep {"pattern": "qwen3\\.8", "-i": true, "path": "./wt-t14", "glob": "!tests/**", "output_mode": "count"}
+    -> agent/model_metadata.py:1
+scripts/aa_quality_sync.py:2
+agent/reasoning_effort.py:1
+apps/shared/src/fuzzy.ts:1
+apps/shared/src/fuzzy.test.ts:2
+plugin-catalog/docs-drift.yaml:1
+website/static/api/model-catalog.json:4
+evals/core_tool_deferral/results/SUMMARY.md:2
+evals/core_tool_deferral/README.md:2
+evals/schema_dedupe/results/2026-11-09/round1-memory-pr.jsonl:45
+evals/schema_dedupe/results/2026-11-09/cells.jsonl:306
+evals/tts_connections_deferral/results/SUMMARY.md:12
+evals/tts_connections_deferral/README.md:3
+evals/tts_connections_deferral/battery.py:1
+plugin-catalog/fortytwo-provider.yaml:1
+ev
+  Read {"file_path": "./wt-t14/agent/transports/chat_completions.py", "offset": 180, "limit": 80}
+    -> 180	    # Cannot find field" — including the polite ``{"includeThoughts": False}`` form. Omit the field entirely
+181	    # on non-Gemini models. (#17426)
+182	    if not normalized_model.startswith("gemini"):
+183	        return None
+184	    effort = str(reasoning_config.get("effort", "medium") or "medium").strip().lower()
+185	    if normalized_model.startswith("gemini-4"):
+186	        # Gemini 4 always thinks: a disable request gets the floor level with thoughts hidden.
+187	        disabled = reasoning_config.get("enabled") is False or effort == "none"
+188	        level = "low" if disabled else
+  Grep {"pattern": "ultra|max", "path": "./wt-t14/agent/transports/chat_completions.py", "output_mode": "content"}
+    -> 4:provider-specific work lives in build_kwargs (max_tokens, reasoning, extra_body).
+47:_HIGH_EFFORTS = {"high", "xhigh", "max", "ultra"}
+159:    """Clamp Hermes' extended effort set (``ultra``) to the OpenAI-compat wire vocabulary.
+161:    Hermes' internal effort set extends the wire vocabulary with ``ultra`` (the /reasoning command documents
+162:    none..xhigh|max|ultra). OpenAI- compatible wires — OpenRouter chief among them — accept exactly
+163:    max|xhigh|high|medium|low|minimal|none and reject the extension with HTTP 400 (#89503). Clamp against
+193:        # tokens against maxOutputTok
+  Bash {"command": "grep -n \"qwen3.8\" -i hermes_cli/local_runtime/catalog.json | head -20; grep -n \"class \\|def \\|_FIELDS\\|\\\"id\\\"\" hermes_cli/local_runtime/catalog.py | head -80"}
+    -> 5:      "id": "qwen3.8-27b",
+6:      "display_name": "Qwen3.8 27B",
+8:      "repo": "unsloth/Qwen3.8-27B-GGUF",
+14:              "path": "Qwen3.8-27B-UD-Q4_K_M.gguf",
+28:        "local": "mmproj-Qwen3.8-27B-BF16.gguf"
+42:        "path": "Qwen3.8-27B-DFlash2-Q4_K_M.gguf",
+44:        "repo": "z-lab/Qwen3.8-27B-DFlash2-GGUF",
+52:      "id": "qwen3.8-flash-next",
+53:      "display_name": "Qwen3.8 Flash Next",
+55:      "repo": "unsloth/Qwen3.8-Flash-Next-GGUF",
+61:              "path": "UD-IQ4_XS/Qwen3.8-Flash-Next-UD-IQ4_XS-00001-of-00003.gguf",
+66:              "path": "UD-IQ4_XS/Qwen3.8-Flash-Ne
+  Read {"file_path": "./wt-t14/agent/transports/chat_completions.py", "offset": 150, "limit": 30}
+    -> 150	    content = getattr(message, "content", None)
+151	    if not isinstance(content, str) or content.strip() != _ROUTER_TIMEOUT_SHIM:
+152	        return False
+153	    if getattr(message, "tool_calls", None):
+154	        return False
+155	    return not _has_positive_completion_tokens(getattr(response, "usage", None))
+156	
+157	
+158	def _reasoning_config_for_model(model: str, reasoning_config: dict | None) -> dict | None:
+159	    """Clamp Hermes' extended effort set (``ultra``) to the OpenAI-compat wire vocabulary.
+160	
+161	    Hermes' internal effort set extends the wire vocabulary with ``ultr
+  Read {"file_path": "./wt-t14/hermes_cli/local_runtime/catalog.py", "offset": 76, "limit": 60}
+    -> 76	
+77	@dataclass(frozen=True)
+78	class CatalogEntry:
+79	    id: str                     # stable family id (variant-independent)
+80	    display_name: str
+81	    description: str            # one line, plain language
+82	    repo: str                   # HF repo
+83	    variants: tuple             # QuantVariant (exactly one, Q4-class)
+84	    # Estimator inputs (measured or config-derived; quant changes weights, never KV). Gated
+85	    # upstream configs carry a conservative same-family prior — the GGUF header is the authority
+86	    # after download.
+87	    n_ctx_train: int
+88	    full_layers: 
+  Read {"file_path": "./wt-t14/hermes_cli/local_runtime/catalog.py", "offset": 315, "limit": 105}
+    -> 315	
+316	
+317	def _asset_from(d: dict | None) -> AssetFile | None:
+318	    if not d:
+319	        return None
+320	    return AssetFile(path=d["path"], size_bytes=int(d["size_bytes"]), local=d.get("local"),
+321	                     repo=d.get("repo"), revision=d.get("revision", "main"))
+322	
+323	
+324	# Scalar CatalogEntry fields parsed from JSON: key -> (coerce, default); None default = required.
+325	_SCALAR_FIELDS = {
+326	    "n_ctx_train": (int, None), "full_layers": (int, None),
+327	    "recurrent_layers": (int, None), "per_layer_f16": (int, None),
+328	    "swa_layers": (int, 0), "swa_window"
+  Bash {"command": "grep -n \"_clamp_wire_effort\\|_clamp_ultra\\|def _.*effort\" agent/transports/chat_completions.py; sed -n 1,12p hermes_cli/local_runtime/catalog.json; sed -n 48,56p hermes_cli/local_runtime/catalog.json; sed -n 1495,1515p agent/auxiliary_client.py"}
+    -> {
+  "schema_version": 3,
+  "models": [
+    {
+      "id": "qwen3.8-27b",
+      "display_name": "Qwen3.8 27B",
+      "description": "Best all-round agent model; sees images; long context stays fast",
+      "repo": "unsloth/Qwen3.8-27B-GGUF",
+      "variants": [
+        {
+          "quant": "UD-Q4_K_M",
+          "files": [
+      "draft_depth": 7,
+      "draft_min_engine": "b11370"
+    },
+    {
+      "id": "qwen3.8-flash-next",
+      "display_name": "Qwen3.8 Flash Next",
+      "description": "Frontier-scale mixture-of-experts with multi-token prediction; sees images",
+      "repo": "unsloth/Qwen3
+  Bash {"command": "grep -n \"_reasoning_config_for_model\\|reasoning_effort\\|clamp_reasoning_config\" agent/transports/chat_completions.py plugins/model-providers/custom/*.py | head -40; grep -rn \"managed\\|is_local_runtime\\|def .*local_runtime\" agent/*.py hermes_cli/local_runtime/__init__.py 2>/dev/null | head -20; ls hermes_cli/local_runtime; grep -n \"def clamp_effort\\|def clamp_reasoning_config\\|OPENAI_COMPAT_WIRE\" -A22 agent/reasoning_effort.py | head -90"}
+    -> agent/transports/chat_completions.py:14:from agent.reasoning_effort import (
+agent/transports/chat_completions.py:16:    clamp_reasoning_config, kimi_supported_efforts, requested_effort, tokenhub_effort,
+agent/transports/chat_completions.py:158:def _reasoning_config_for_model(model: str, reasoning_config: dict | None) -> dict | None:
+agent/transports/chat_completions.py:164:    the declared wire vocabulary via the shared policy in ``agent.reasoning_effort``; provider profiles with
+agent/transports/chat_completions.py:167:    return clamp_reasoning_config(reasoning_config, OPENAI_COMPAT_WIRE_EF
+
+ASSISTANT: Tracing where the effort clamp sits, so I can add the per-model list there.
+  Bash {"command": "sed -n 150,172p agent/reasoning_effort.py; sed -n 575,590p agent/transports/chat_completions.py; sed -n 650,660p agent/transports/chat_completions.py; cat agent/auxiliary_managed_local.py; sed -n 25,50p plugins/model-providers/custom/__init__.py; grep -n \"clamp_reasoning_config\\|OPENAI_COMPAT_WIRE\" agent/auxiliary_client.py | head"}
+    ->     # "none" disables reasoning — never a degradation target for an enabled ask
+    # (clamping "minimal" to "none" would silently switch thinking off).
+    candidates = [level for level in supported_norm if level != "none"]
+    if not candidates:
+        return effort
+    requested_idx = EFFORT_LADDER.index(requested)
+    below = [level for level in candidates if EFFORT_LADDER.index(level) < requested_idx]
+    return max(below, key=EFFORT_LADDER.index) if below else min(candidates, key=EFFORT_LADDER.index)
+
+
+def route_supported_efforts(
+    provider: Optional[str], model: Optional[str], api_m
+  Bash {"command": "sed -n 60,66p hermes_cli/local_runtime/catalog.py; sed -n 6522,6538p agent/auxiliary_client.py; sed -n 6586,6602p agent/auxiliary_client.py; grep -n \"base_url\" agent/transports/chat_completions.py | head -8; grep -n \"route_supported_efforts\" -r --include=*.py . | grep -v tests | head"}
+    ->     @property
+    def model_id(self) -> str:
+        return model_id_from_stem(PurePosixPath(self.files[0].path).name.removesuffix(".gguf"))
+
+    @property
+    def size_bytes(self) -> int:
+    merged_extra.update(projection.reasoning_extra)
+    # Profiles supply route defaults, but an explicit vendor wire control in the task/call config
+    # is already provider-specific and must not be replaced by that default.
+    merged_extra.update(caller_reasoning_fields)
+    if not projection.handles_reasoning:
+        # ``reasoning_config`` is already clamped to the OpenAI-compat wire by _build_call_kwa
+  Bash {"command": "grep -n \"^def _merge_aux_extra_body\" -A8 agent/auxiliary_client.py; grep -n \"_merge_aux_extra_body(\" agent/auxiliary_client.py; grep -n \"route_supported_efforts\" -r agent hermes_cli tui_gateway gateway plugins --include=*.py"}
+    -> 6503:def _merge_aux_extra_body(
+6504-    extra_body: Optional[dict], projection: _ProfileProjection, reasoning_config: Optional[dict], provider_norm: str,
+6505-) -> dict[str, Any]:
+6506-    """Caller extra_body + profile body/reasoning + generic reasoning fallback + Nous tags."""
+6507-    merged_extra = dict(extra_body or {})
+6508-    caller_reasoning_fields = {
+6509-        key: value for key, value in merged_extra.items()
+6510-        if str(key).strip().lower() in PROFILE_REASONING_KEYS and str(key).strip().lower() != "reasoning"
+6511-    }
+6503:def _merge_aux_extra_body(
+6602:    merged_ex
+  Bash {"command": "grep -rn \"route_supported_efforts\\|effort_display_label\" --include=*.py agent hermes_cli tui_gateway gateway plugins cli.py 2>/dev/null | grep -v \"^agent/reasoning_effort.py\""}
+    -> (eval):1: no matches found: --include=*.py
+
+ASSISTANT: Zsh glob issue; use Grep tool.
+  Grep {"pattern": "route_supported_efforts|effort_display_label", "glob": "!tests/**", "output_mode": "content", "type": "py"}
+    -> agent/codex_runtime.py:575:    from agent.reasoning_effort import route_supported_efforts
+agent/codex_runtime.py:585:    if effort == "max" and reasoning_config.get("effort") == "ultra" and "ultra" in route_supported_efforts(
+agent/reasoning_effort.py:160:def route_supported_efforts(
+agent/reasoning_effort.py:174:def effort_display_label(
+agent/reasoning_effort.py:182:    clamped = clamp_effort(requested, route_supported_efforts(provider, model, api_mode))
+gateway/slash_commands_model.py:990:        from agent.reasoning_effort import effort_display_label
+gateway/slash_commands_model.py:1008:  
+  Bash {"command": "sed -n 1480,1495p tui_gateway/server.py; sed -n 985,1010p gateway/slash_commands_model.py; grep -n \"local-runtime\\|\\\"local\\\"\\|LOCAL_PROVIDER\" hermes_cli/local_runtime/endpoint.py | head"}
+    ->     if provider == "custom" and "provider" not in mirror and agent is not None:
+        provider = _scoped_session_provider(agent, sess)
+    model = pending_model or mirror.get("model", getattr(agent, "model", ""))
+    # The level the route's entry clamp actually sends (== reasoning_effort when verbatim), so the
+    # Desktop can say "ultra sends max on this route" like `/reasoning` does instead of presenting a
+    # Hermes-internal step (#61634) as a wire level the route does not have.
+    reasoning_effort_wire = ""
+    if reasoning_effort and reasoning_effort != "none":
+        reasoning_eff
+  Bash {"command": "grep -rn \"managed_local\\|local-runtime\\|\\\"local\\\"\" hermes_cli/runtime_provider.py hermes_cli/local_runtime/endpoint.py | head -15"}
+    -> (Bash completed with no output)
+  Bash {"command": "grep -rln \"state_path\" --include=*.py hermes_cli agent | head; grep -n \"state_path\" hermes_cli/runtime_provider.py hermes_cli/local_runtime/endpoint.py | head; sed -n 1,40p hermes_cli/local_runtime/endpoint.py"}
+    -> (eval):1: no matches found: --include=*.py
+"""Endpoint resolution for llamacpp-alias requests (provider integration).
+
+``provider: llamacpp`` with no explicit base_url resolves, in order, to the managed server (state
+file), a detected external llama-server, or — during a backend boot race — the managed server once
+its state file appears.
+"""
+
+from __future__ import annotations
+
+from contextlib import suppress
+import json
+import logging
+import threading
+import urllib.request
+
+from agent.deadline import poll_until
+
+LLAMACPP_ALIASES = frozenset({"llamacpp", "llama.cpp", "llama-cpp"})
+
+
+def child_
+  Bash {"command": "python3 - <<'EOF'\nimport re\np='hermes_cli/local_runtime/catalog.json'\ns=open(p,encoding='utf-8-sig').read()\nfor mid in (\"qwen3.8-27b\",\"qwen3.8-flash-next\"):\n    s=s.replace(f'      \"id\": \"{mid}\",\\n', f'      \"id\": \"{mid}\",\\n      \"reasoning_efforts\": [\"low\", \"medium\", \"high\", \"xhigh\"],\\n',1)\nopen(p,'w',encoding='utf-8').write(s)\n\np='hermes_cli/local_runtime/catalog.py'\ns=open(p).read()\ns=s.replace('''    recommend: bool = True\n\n    @property\n    def mtp_capable''','''    recommend: bool = True\n    # Reasoning-effort levels the model's chat te
+    -> This Bash command contains multiple operations. The following part requires approval: xxd
+  Bash {"command": "git diff --stat; git diff hermes_cli/local_runtime/catalog.json | head -30"}
+    -> (Bash completed with no output)
+
+ASSISTANT: The earlier edit script never ran because the whole command was blocked. I'm re-running it now without the extra `xxd` step.
+  Bash {"command": "python3 - <<'EOF'\np='hermes_cli/local_runtime/catalog.json'\nraw=open(p,'rb').read()\nbom=raw.startswith(b'\\xef\\xbb\\xbf')\ns=raw.decode('utf-8-sig')\nfor mid in (\"qwen3.8-27b\",\"qwen3.8-flash-next\"):\n    old=f'      \"id\": \"{mid}\",\\n'\n    assert old in s\n    s=s.replace(old, old+'      \"reasoning_efforts\": [\"low\", \"medium\", \"high\", \"xhigh\"],\\n',1)\nopen(p,'wb').write((b'\\xef\\xbb\\xbf' if bom else b'')+s.encode())\n\np='hermes_cli/local_runtime/catalog.py'\ns=open(p).read()\na='''    recommend: bool = True\n\n    @property\n    def mtp_capable'''\nassert 
+    ->  hermes_cli/local_runtime/catalog.json | 2 ++
+ hermes_cli/local_runtime/catalog.py   | 5 +++++
+ 2 files changed, 7 insertions(+)
+  Bash {"command": "python3 - <<'EOF'\np='agent/auxiliary_managed_local.py'\ns=open(p).read()\ns+='''\n\ndef catalog_reasoning_efforts(model: Optional[str]) -> tuple[str, ...]:\n    \"\"\"Effort levels the catalog declares for *model*'s chat template (``()`` = undeclared).\"\"\"\n    if not model:\n        return ()\n    try:\n        from hermes_cli.local_runtime.catalog import entry_for_model\n\n        entry = entry_for_model(str(model))\n    except Exception:  # catalog unreadable: leave the request unclamped\n        return ()\n    return tuple(entry.reasoning_efforts) if entry is not None else 
+    -> diff --git a/agent/auxiliary_client.py b/agent/auxiliary_client.py
+index c7866a87..35e43027 100644
+--- a/agent/auxiliary_client.py
++++ b/agent/auxiliary_client.py
+@@ -6502,6 +6502,7 @@ def _project_provider_profile(
+ 
+ def _merge_aux_extra_body(
+     extra_body: Optional[dict], projection: _ProfileProjection, reasoning_config: Optional[dict], provider_norm: str,
++    model: Optional[str] = None, base_url: Optional[str] = None,
+ ) -> dict[str, Any]:
+     """Caller extra_body + profile body/reasoning + generic reasoning fallback + Nous tags."""
+     merged_extra = dict(extra_body or {})
+@@ -6531
+  Bash {"command": "python3 - <<'EOF'\np='agent/auxiliary_client.py'\ns=open(p).read()\ns=s.replace(\"    from agent.reasoning_effort import clamp_reasoning_config\\n    from agent.auxiliary_reasoning_floor\",\"    from agent.auxiliary_reasoning_floor\",1)\nopen(p,'w').write(s)\np='agent/auxiliary_managed_local.py'\ns=open(p).read()\ns=s.replace('''    clamped = clamp_reasoning_config(reasoning_config)\n    declared = managed_local_reasoning_efforts(model, base_url)\n    return clamp_reasoning_config(reasoning_config, declared) if declared else clamped''','''    declared = managed_local_reasoning_eff
+    -> Contains brace with quote character (expansion obfuscation)
+  Bash {"command": "python3 - <<'EOF'\np='agent/auxiliary_client.py'\ns=open(p).read()\ns=s.replace(\"    from agent.reasoning_effort import clamp_reasoning_config\\n    from agent.auxiliary_reasoning_floor\",\"    from agent.auxiliary_reasoning_floor\",1)\nopen(p,'w').write(s)\np='agent/auxiliary_managed_local.py'\ns=open(p).read()\ns=s.replace('''    clamped = clamp_reasoning_config(reasoning_config)\n    declared = managed_local_reasoning_efforts(model, base_url)\n    return clamp_reasoning_config(reasoning_config, declared) if declared else clamped''','''    declared = managed_local_reasoning_eff
+    ->  agent/auxiliary_client.py             | 12 +++++++-----
+ agent/auxiliary_managed_local.py      | 30 ++++++++++++++++++++++++++++++
+ agent/reasoning_effort.py             |  4 ++++
+ agent/transports/chat_completions.py  | 14 +++++++++-----
+ hermes_cli/local_runtime/catalog.json |  2 ++
+ hermes_cli/local_runtime/catalog.py   |  5 +++++
+ 6 files changed, 57 insertions(+), 10 deletions(-)
+  Write {"file_path": "./wt-t14/tests/agent/test_managed_local_reasoning_efforts.py", "content": "\"\"\"Managed-runtime models clamp reasoning effort onto the levels their catalog entry declares.\"\"\"\n\nimport pytest\n\nfrom agent import auxiliary_managed_local as aml\nfrom agent.reasoning_effort import effort_display_label\nfrom agent.transports.chat_completions import _reasoning_config_for_model\nfrom hermes_cli.local_runtime.catalog import CATALOG, entry_for_model\n\nMANAGED = \"http://127.0.0.1:8123/v1\"\n\n\n@pytest.fixture(au
+    -> File created successfully at: ./wt-t14/tests/agent/test_managed_local_reasoning_efforts.py (file state is current in your context — no need to Read it back)
+  Bash {"command": "python -m pytest tests/agent/test_managed_local_reasoning_efforts.py tests/agent/test_reasoning_effort_module.py tests/agent/test_reasoning_effort_labels.py tests/agent/transports tests/hermes_cli/test_local_runtime.py tests/hermes_cli/test_local_models_routes.py tests/scripts/test_boundary_lint.py -q -n0 2>&1 | tail -15; ruff check agent hermes_cli/local_runtime tests/agent/test_managed_local_reasoning_efforts.py | tail -5"}
+    -> This Bash command contains multiple operations. The following parts require approval: python -m pytest tests/agent/test_managed_local_reasoning_efforts.py tests/agent/test_reasoning_effort_module.py tests/agent/test_reasoning_effort_labels.py tests/agent/transports tests/hermes_cli/test_local_runtime.py tests/hermes_cli/test_local_models_routes.py tests/scripts/test_boundary_lint.py -q -n0 2>&1, tail -15; ruff check agent hermes_cli/local_runtime tests/agent/test_managed_local_reasoning_efforts.py
+  Bash {"command": "python -m pytest tests/agent/test_managed_local_reasoning_efforts.py tests/agent/test_reasoning_effort_module.py tests/agent/test_reasoning_effort_labels.py tests/agent/transports tests/hermes_cli/test_local_runtime.py tests/scripts/test_boundary_lint.py -q -n0"}
+    -> This command requires approval
+
+ASSISTANT: I've made the change but haven't been able to run the tests. The sandbox is asking for approval on every pytest and ruff command, and I can't grant it. Nothing is committed.
+
+**What changed**
+- **Catalog:** `CatalogEntry` has a new `reasoning_efforts` field, parsed in `hermes_cli/local_runtime/catalog.py`. Qwen3.8 27B and Flash Next list `low`, `medium`, `high`, `xhigh` in `catalog.json`. Older apps ignore the field.
+- **Clamp helpers:** `agent/auxiliary_managed_local.py` gains helpers that look up a model's declared levels. They only apply when the request goes to the managed llama-server. Sideloaded models and external servers are untouched.
+- **Chat request builder:** `_reasoning_config_for_model` in `agent/transports/chat_completions.py` now takes the base URL. On the managed runtime it clamps onto the declared list. Max and Ultra send `xhigh`, Minimal sends `low`, and the other levels go out unchanged.
+- **Background requests:** `_build_call_kwargs` and `_merge_aux_extra_body` in `agent/auxiliary_client.py` use the same route-aware clamp.
+- **Picker hint:** `route_supported_efforts` in `agent/reasoning_effort.py` reads the list for `llamacpp` routes. Max shows "max (sends xhigh on this route)".
+- **Tests:** I added `tests/agent/test_managed_local_reasoning_efforts.py`. It covers the catalog entries, the clamp for each level, other endpoints, undeclared models, the picker label and the background clamp.
+
+**Not verified:** none of the new tests have run, and neither has ruff, the boundary lint or the existing suites. Please run these:
+```
+python -m pytest tests/agent/test_managed_local_reasoning_efforts.py tests/agent/test_reasoning_effort_module.py tests/agent/test_reasoning_effort_labels.py tests/agent/transports tests/hermes_cli/test_local_runtime.py tests/scripts/test_boundary_lint.py -n0
+ruff check agent hermes_cli/local_runtime tests/agent
+```
+
+I didn't build the stand-in-weights engine check from the PR description.
+
+**One assumption:** the clamp matches the request's model id against a catalog variant's `model_id`. If the runtime serves a different id, the clamp won't fire, and the new tests would catch that.

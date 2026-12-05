@@ -1,0 +1,148 @@
+  Grep {"pattern": "tuned_front|tuned_seam|early_bias|def run_ffn|def build_mono_k2|def build_mono_ffn", "path": "./wt-t7/vllm/models/deepseek_v41/amd", "output_mode": "content"}
+    -> vllm/models/deepseek_v41/amd/mono/layer.py:121:    def tuned_front(self) -> bool:
+vllm/models/deepseek_v41/amd/mono/layer.py:152:        key.tokens, key.tp, key.ratio, key.timeline, key.swa_width, key.tuned_front
+vllm/models/deepseek_v41/amd/mono/layer.py:290:        s, tp, key.experts, key.topk, key.ug_groups, key.tuned, key.tuned_front
+vllm/models/deepseek_v41/amd/mono/layer.py:297:    if key.tuned_front and n_wqkv + 2 * s <= BLOCKS:
+vllm/models/deepseek_v41/amd/mono/layer.py:305:        red: fx.Array[fx.Float32, seam.red_words(s, key.tuned_front), 16]
+vllm/models/deepseek_v41/amd/mono/layer
+  Read {"file_path": "./wt-t7/vllm/models/deepseek_v41/amd/mono/layer.py", "offset": 100, "limit": 70}
+    -> 100	    swa_width: int = WINDOW
+101	    # the generic code where the tuned paths would apply (the tests' reference)
+102	    generic: bool = False
+103	
+104	    @property
+105	    def tuned(self) -> bool:
+106	        """A target layer of compress ratio 2 at TP2 on gfx950: its tuned paths
+107	        are on (bit-exact against the generic ones). Its scratch layout is its
+108	        own (`scratch_layout`)."""
+109	        return (
+110	            not GFX942
+111	            and not self.generic
+112	            and self.tp == 2
+113	            and self.ratio == 2
+114	            and (self.experts, sel
+  Read {"file_path": "./wt-t7/vllm/models/deepseek_v41/amd/mono/layer.py", "offset": 600, "limit": 200}
+    -> 600	    return SeamLds
+601	
+602	
+603	@traced
+604	def run_ffn(
+605	    key: MonoBuild, lds, a: dict, amb, bases, own, rank, ep, part=None, tl=None
+606	):
+607	    """K2's FFN half on this CTA: the FFN seam (the attention's TP partials --
+608	    `part` pushed to every rank's ATTN region first -- summed and folded into
+609	    the residual), the MoE and its all-reduce into `a["out"]`, then the
+610	    launch pair's epoch moved on. `tl`: K2's timeline record base (a
+611	    timeline build), stamped from point K2_SEAM_POINT on."""
+612	    s, tp = key.tokens, key.tp
+613	    # The scratch is laid out
+  Bash {"command": "cd vllm/models/deepseek_v41/amd; grep -n \"_seam_lds\\|\\.tuned\\b\\|\\\"tuned\\\"\\|early\\|tuned_seam\" mono/layer.py mono/moe.py mono/runner.py mono/*.py | sort -u | head -80; grep -n \"ffn_kernel\" -r . ../../../../tests/models/test_dsv41_mono_numerics.py | head"}
+    -> This Bash command contains multiple operations. The following part requires approval: head -80; grep -n "ffn_kernel" -r . ../../../../tests/models/test_dsv41_mono_numerics.py
+  Grep {"pattern": "_seam_lds|key\\.tuned\\b|\"tuned\"|early|ffn_kernel|\\.tuned\\b", "path": "./wt-t7/vllm/models/deepseek_v41/amd/mono", "output_mode": "content"}
+    -> vllm/models/deepseek_v41/amd/mono/layer.py:124:        return self.tuned or (
+vllm/models/deepseek_v41/amd/mono/layer.py:136:        tuned=key.tuned,
+vllm/models/deepseek_v41/amd/mono/layer.py:171:    return mb_back.BackBuild(key.tokens, key.tp, key.ratio, key.timeline, key.tuned)
+vllm/models/deepseek_v41/amd/mono/layer.py:191:    `tuned`: a tuned build's layout (`MonoBuild.tuned`), in a scratch of its
+vllm/models/deepseek_v41/amd/mono/layer.py:276:    if const_expr(c["tuned"]):
+vllm/models/deepseek_v41/amd/mono/layer.py:290:        s, tp, key.experts, key.topk, key.ug_groups, key.tuned, key.t
+  Read {"file_path": "./wt-t7/vllm/models/deepseek_v41/amd/mono/stages/moe.py", "offset": 435, "limit": 50}
+    -> 435	    )
+436	    return fx.Float32(fmath.sqrt(sp))
+437	
+438	
+439	@traced
+440	def stage_route(c, t):
+441	    """VLLM's topk_hash_softplus_sqrt for token t on wave 0 (f32 logits)."""
+442	    lane, wave = c["lane"], c["wave"]
+443	    experts, topk = c["rs"].experts, c["rs"].topk
+444	    a = c["args"]
+445	    if wave == 0:
+446	        ept = experts // 64
+447	        if const_expr(c["rs"].tuned):
+448	            # the bias in flight before the logits' wait
+449	            bias = [ld_f32(a["bias"], lane + 64 * i) for i in range(ept)]
+450	        # each logit's router part sums, added in part order 
+  Read {"file_path": "./wt-t7/vllm/models/deepseek_v41/amd/mono/layer.py", "offset": 585, "limit": 16}
+    -> 585	                rsrc(normed),
+586	                t * HIDDEN + col + j,
+587	                cache_modifier=CM_DEV,
+588	            )
+589	
+590	
+591	def _seam_lds(s, tuned=False):
+592	    @fx.struct
+593	    class SeamLds:
+594	        # a token tile's mix partials, tuned every tile's (``seam.slice_mix_all``)
+595	        red: fx.Array[fx.Float32, seam.red_words(s, tuned), 16]
+596	        rl: fx.Array[fx.Float32, s * seam.KT, 16]
+597	        fl: fx.Array[fx.Float32, seam.MIX * seam.KT, 16]
+598	        pl: fx.Array[fx.Float32, s * seam.COLS, 16]
+599	
+600	    return SeamLds
+  Read {"file_path": "./wt-t7/vllm/models/deepseek_v41/amd/mono/layer.py", "offset": 1098, "limit": 40}
+    -> 1098	
+1099	
+1100	def build_mono_ffn(key: MonoBuild):
+1101	    """The FFN launch of a layer whose attention vLLM ran (`part`: this rank's
+1102	    unreduced wo_b output, bf16 [S, HIDDEN]): K2's FFN half, the partial pushed
+1103	    to every rank first. It takes a launch pair's epoch, as K2 does."""
+1104	    s, tp = key.tokens, key.tp
+1105	    assert 1 <= s <= MAX_TOKENS
+1106	    rs = route_shape(_moe_key(key))
+1107	    assert rs.experts // 64 in SORT_NETS
+1108	    MoeLds = moe.moe_smem(s, rs, False)
+1109	    half = peer_half_bytes(tp)
+1110	    assert SLICES + 2 * s <= BLOCKS
+1111	    SeamLds = 
+  Read {"file_path": "./wt-t7/vllm/models/deepseek_v41/amd/mono/runner.py", "offset": 320, "limit": 25}
+    -> 320	            # the key-table build.
+321	            k2 = replace(b, index=False) if GFX942 else b
+322	            self._kernels[key] = (build_mono_k1(b), build_mono_k2(k2))
+323	        return self._kernels[key]
+324	
+325	    def ffn_kernel(self, tokens: int, experts: int, topk: int):
+326	        key = (tokens, "ffn", experts, topk)
+327	        if key not in self._kernels:
+328	            self._kernels[key] = build_mono_ffn(
+329	                MonoBuild(
+330	                    tokens,
+331	                    self.tp,
+332	                    0,
+333	                    timeline=self.timeline,
+
+ASSISTANT: Status: I've read the gate, `run_ffn`, the route stage and the FFN build. Now I'm making the edits.
+  Edit {"replace_all": false, "file_path": "./wt-t7/vllm/models/deepseek_v41/amd/mono/layer.py", "old_string": "        )\n\n\ndef _moe_key(", "new_string": "        )\n\n    @property\n    def tuned_seam(self) -> bool:\n        \"\"\"K2's and the FFN launch's tuned seam (and the route's early bias\n        load): the tuned TP2 ratio-2 builds, and gfx950 at TP4 / TP8.\"\"\"\n        return self.tuned_front\n\n\ndef _moe_key("}
+    -> The file ./wt-t7/vllm/models/deepseek_v41/amd/mono/layer.py has been updated successfully.
+  Edit {"replace_all": false, "file_path": "./wt-t7/vllm/models/deepseek_v41/amd/mono/layer.py", "old_string": "        \"tuned\": key.tuned,\n        \"put\": amb.put,", "new_string": "        \"tuned\": key.tuned_seam,\n        \"put\": amb.put,"}
+    -> The file ./wt-t7/vllm/models/deepseek_v41/amd/mono/layer.py has been updated successfully.
+  Edit {"replace_all": false, "file_path": "./wt-t7/vllm/models/deepseek_v41/amd/mono/layer.py", "old_string": "    cb[\"x_cm\"], cb[\"x_ready\"] = CM_DEV, True\n    cb[\"push_bases\"]", "new_string": "    cb[\"x_cm\"], cb[\"x_ready\"] = CM_DEV, True\n    cb[\"early_bias\"] = key.tuned_seam\n    cb[\"push_bases\"]"}
+    -> The file ./wt-t7/vllm/models/deepseek_v41/amd/mono/layer.py has been updated successfully.
+  Edit {"replace_all": false, "file_path": "./wt-t7/vllm/models/deepseek_v41/amd/mono/layer.py", "old_string": "    if const_expr(key.tuned):\n        # reduce and slice fused", "new_string": "    if const_expr(key.tuned_seam):\n        # reduce and slice fused"}
+  Edit {"replace_all": false, "file_path": "./wt-t7/vllm/models/deepseek_v41/amd/mono/layer.py", "old_string": "    SeamLds = _seam_lds(s, key.tuned)", "new_string": "    SeamLds = _seam_lds(s, key.tuned_seam)"}
+    -> The file ./wt-t7/vllm/models/deepseek_v41/amd/mono/layer.py has been updated successfully.
+  Edit {"replace_all": false, "file_path": "./wt-t7/vllm/models/deepseek_v41/amd/mono/layer.py", "old_string": "    SeamLds = _seam_lds(s)\n\n    @fx.union\n    class FfnLds:", "new_string": "    SeamLds = _seam_lds(s, key.tuned_seam)\n\n    @fx.union\n    class FfnLds:"}
+    -> The file ./wt-t7/vllm/models/deepseek_v41/amd/mono/layer.py has been updated successfully.
+  Edit {"replace_all": false, "file_path": "./wt-t7/vllm/models/deepseek_v41/amd/mono/stages/moe.py", "old_string": "        if const_expr(c[\"rs\"].tuned):\n            # the bias in flight before the logits' wait", "new_string": "        early_bias = c[\"rs\"].tuned or c.get(\"early_bias\", False)\n        if const_expr(early_bias):\n            # the bias in flight before the logits' wait"}
+    -> The file ./wt-t7/vllm/models/deepseek_v41/amd/mono/layer.py has been updated successfully.
+  Edit {"replace_all": false, "file_path": "./wt-t7/vllm/models/deepseek_v41/amd/mono/stages/moe.py", "old_string": "            b = bias[i] if c[\"rs\"].tuned else ld_f32(a[\"bias\"], e)", "new_string": "            b = bias[i] if early_bias else ld_f32(a[\"bias\"], e)"}
+    -> The file ./wt-t7/vllm/models/deepseek_v41/amd/mono/stages/moe.py has been updated successfully.
+    -> The file ./wt-t7/vllm/models/deepseek_v41/amd/mono/stages/moe.py has been updated successfully.
+  Edit {"replace_all": false, "file_path": "./wt-t7/vllm/models/deepseek_v41/amd/mono/runner.py", "old_string": "                    experts=experts,\n                    topk=topk,\n                )\n            )\n        return self._kernels[key]\n\n    @staticmethod", "new_string": "                    experts=experts,\n                    topk=topk,\n                    generic=self.generic,\n                )\n            )\n        return self._kernels[key]\n\n    @staticmethod"}
+  Grep {"pattern": "self\\.generic", "path": "./wt-t7/vllm/models/deepseek_v41/amd/mono/runner.py", "output_mode": "content"}
+    -> The file ./wt-t7/vllm/models/deepseek_v41/amd/mono/runner.py has been updated successfully.
+    -> 219:        self.generic = generic  # every build generic (``MonoBuild.generic``)
+298:                generic=self.generic,
+316:                generic=self.generic,
+336:                    generic=self.generic,
+
+ASSISTANT: I've made the change, but nothing was run or tested. It needs gfx950 hardware, and I didn't add the new FFN-launch compare to the numerics test.
+
+- **Gate:** `MonoBuild.tuned_seam` is a new property in `mono/layer.py` that returns `tuned_front`.
+- **Seam selection:** `run_ffn` now takes the tuned seam path when `tuned_seam` is set. That also covers `build_mono_k2` and the FFN launch, since both call `run_ffn`.
+- **LDS size:** `build_mono_k2` and `build_mono_ffn` size the seam's LDS with `_seam_lds(s, key.tuned_seam)`.
+- **Early bias:** `run_ffn` sets `cb["early_bias"] = key.tuned_seam`. `stage_route` in `stages/moe.py` loads the bias before polling the logits when `rs.tuned` or `early_bias` is set.
+- **Reference runner:** `ffn_kernel` in `mono/runner.py` now passes `generic=self.generic`. The generic runner's FFN launch therefore stays generic and can serve as the reference.
+
+I did not touch `BackBuild.tuned`, `MoeBuild.tuned` or the scratch layout.
+
+Nothing is committed.

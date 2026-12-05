@@ -1,0 +1,135 @@
+  Bash {"command": "cd homeassistant/components/rachio && cat const.py services.py && grep -n \"ATTR_DURATION\\|SERVICE_\\|ATTR_DEVICES\\|ATTR_PERCENT\\|^from\\|^import\" switch.py; grep -rn \"CommonServiceArgument\" ../ --include=*.py | head -3; grep -rln \"rachio.const\\|rachio import\" ../../../tests/components/rachio ../ | head"}
+    -> This Bash command contains multiple operations. The following parts require approval: cd homeassistant/components/rachio && cat const.py services.py && grep -n "ATTR_DURATION\|SERVICE_\|ATTR_DEVICES\|ATTR_PERCENT\|^from\|^import" switch.py; grep -rn "CommonServiceArgument" ../ --include=*.py, head -3; grep -rln "rachio.const\|rachio import" ../../../tests/components/rachio ../
+  Read {"file_path": "./wt-t15/homeassistant/components/rachio/const.py"}
+    -> 1	"""Constants for rachio."""
+2	
+3	DEFAULT_NAME = "Rachio"
+4	
+5	DOMAIN = "rachio"
+6	
+7	CONF_CUSTOM_URL = "hass_url_override"
+8	# Manual run length
+9	CONF_MANUAL_RUN_MINS = "manual_run_mins"
+10	DEFAULT_MANUAL_RUN_MINS = 10
+11	
+12	# Slope constants
+13	SLOPE_FLAT = "ZERO_THREE"
+14	SLOPE_SLIGHT = "FOUR_SIX"
+15	SLOPE_MODERATE = "SEVEN_TWELVE"
+16	SLOPE_STEEP = "OVER_TWELVE"
+17	
+18	# Keys used in the API JSON
+19	KEY_DEVICE_ID = "deviceId"
+20	KEY_IMAGE_URL = "imageUrl"
+21	KEY_DEVICES = "devices"
+22	KEY_ENABLED = "enabled"
+23	KEY_EXTERNAL_ID = "externalId"
+24	KEY_ID = "id"
+25	KEY_NAME = "name"
+26	KEY_M
+  Read {"file_path": "./wt-t15/homeassistant/components/rachio/services.py"}
+    -> 1	"""Services for the Rachio integration."""
+2	
+3	import logging
+4	
+5	import probatio
+6	
+7	from homeassistant.components.switch import DOMAIN as SWITCH_DOMAIN
+8	from homeassistant.const import ATTR_ENTITY_ID, ATTR_ID, Platform
+9	from homeassistant.core import HomeAssistant, ServiceCall, callback
+10	from homeassistant.exceptions import HomeAssistantError
+11	from homeassistant.helpers import (
+12	    config_validation as cv,
+13	    entity_registry as er,
+14	    service,
+15	)
+16	from homeassistant.helpers.service import async_register_platform_entity_service
+17	
+18	from .const import (
+19	    DOM
+  Grep {"pattern": "ATTR_DURATION|SERVICE_|ATTR_DEVICES|ATTR_PERCENT|CommonServiceArgument", "path": "./wt-t15", "glob": "**/rachio/**/*.py", "output_mode": "content"}
+    -> tests/components/rachio/test_switch.py:11:    SERVICE_TURN_OFF,
+tests/components/rachio/test_switch.py:12:    SERVICE_TURN_ON,
+tests/components/rachio/test_switch.py:69:        SERVICE_TURN_ON,
+tests/components/rachio/test_switch.py:81:        SERVICE_TURN_OFF,
+tests/components/rachio/test_switch.py:117:            SERVICE_TURN_ON,
+tests/components/rachio/test_switch.py:148:        SERVICE_TURN_ON,
+tests/components/rachio/test_switch.py:161:            SERVICE_TURN_OFF,
+homeassistant/components/rachio/const.py:86:SERVICE_PAUSE_WATERING = "pause_watering"
+homeassistant/components/rachio/const.p
+  Grep {"pattern": "class CommonServiceArgument", "path": "./wt-t15/homeassistant", "output_mode": "content", "-A": 6}
+    -> homeassistant/const.py:465:class CommonServiceArgument(StrEnum):
+homeassistant/const.py-466-    """Action fields shared by the actions of many integrations."""
+homeassistant/const.py-467-
+homeassistant/const.py-468-    CONFIG_ENTRY_ID = "config_entry_id"
+homeassistant/const.py-469-    DEVICE_ID = "device_id"
+homeassistant/const.py-470-    ENTITY_ID = "entity_id"
+homeassistant/const.py-471-
+  Bash {"command": "cd ./wt-t15/homeassistant/components/rachio && python3 - <<'E'\nimport re\nc=open('const.py').read()\nc=re.sub(r'SERVICE_PAUSE_WATERING = .*?SERVICE_START_MULTIPLE_ZONES = \"start_multiple_zone_schedule\"\\n','',c,flags=re.S)\nc=c.replace('\"\"\"Constants for rachio.\"\"\"\\n','''\"\"\"Constants for rachio.\"\"\"\n\nfrom enum import StrEnum\n''',1)\nc=c.replace('''DEFAULT_NAME = \"Rachio\"''','''\n\nclass RachioService(StrEnum):\n    \"\"\"Rachio actions.\"\"\"\n\n    PAUSE_WATERING = \"pause_watering\"\n    RESUME_WATER
+    -> )
+from homeassistant.helpers.service import async_register_platform_entity_service
+
+from .const import (
+    DOMAIN,
+    KEY_ID,
+    MODEL_GENERATION_1,
+    RachioService,
+    RachioServiceArgument,
+)
+from .device import RachioConfigEntry
+    SUBTYPE_SCHEDULE_STARTED,
+    SUBTYPE_SCHEDULE_STOPPED,
+    SUBTYPE_SLEEP_MODE_OFF,
+    SUBTYPE_SLEEP_MODE_ON,
+    SUBTYPE_ZONE_COMPLETED,
+    SUBTYPE_ZONE_PAUSED,
+    SUBTYPE_ZONE_STARTED,
+    SUBTYPE_ZONE_STOPPED,
+)
+
+_LOGGER = logging.getLogger(__name__)
+
+ATTR_DURATION = "duration"
+ATTR_SCHEDULE_SUMMARY = "Summary"
+ATTR_SCHEDULE_ENABLED = "Enabled"
+ATTR
+  Bash {"command": "python3 - <<'E'\ns=open('switch.py').read()\ns=s.replace('ATTR_DURATION = \"duration\"\\n','')\ns=s.replace('ATTR_DURATION','RachioServiceArgument.DURATION')\ns=s.replace('    KEY_ZONE_NUMBER,\\n    SCHEDULE_TYPE_FIXED,','    KEY_ZONE_NUMBER,\\n    SCHEDULE_TYPE_FIXED,',1)\ns=s.replace('from .const import (\\n    CONF_MANUAL_RUN_MINS,','from .const import (\\n    CONF_MANUAL_RUN_MINS,',1)\ns=s.replace('    KEY_ZONE_NUMBER,\\n','    KEY_ZONE_NUMBER,\\n    RachioServiceArgument,\\n',1)\nopen('switch.py','w').write(s)\nE\ncd ../../.. && ruff check --fix homeassistant/components/rachi
+    -> This Bash command contains multiple operations. The following part requires approval: python3 - <<'E'
+s=open('switch.py').read()
+s=s.replace('ATTR_DURATION = "duration"\n','')
+s=s.replace('ATTR_DURATION','RachioServiceArgument.DURATION')
+s=s.replace('    KEY_ZONE_NUMBER,\n    SCHEDULE_TYPE_FIXED,','    KEY_ZONE_NUMBER,\n    SCHEDULE_TYPE_FIXED,',1)
+s=s.replace('from .const import (\n    CONF_MANUAL_RUN_MINS,','from .const import (\n    CONF_MANUAL_RUN_MINS,',1)
+s=s.replace('    KEY_ZONE_NUMBER,\n','    KEY_ZONE_NUMBER,\n    RachioServiceArgument,\n',1)
+open('switch.py','w').write(s)
+E
+cd ../..
+
+ASSISTANT: Use the edit tools instead.
+  Edit {"replace_all": false, "file_path": "./wt-t15/homeassistant/components/rachio/switch.py", "old_string": "ATTR_DURATION = \"duration\"\n", "new_string": ""}
+    -> The file ./wt-t15/homeassistant/components/rachio/switch.py has been updated successfully.
+  Edit {"replace_all": false, "file_path": "./wt-t15/homeassistant/components/rachio/switch.py", "old_string": "    KEY_ZONE_NUMBER,\n    SCHEDULE_TYPE_FIXED,", "new_string": "    KEY_ZONE_NUMBER,\n    SCHEDULE_TYPE_FIXED,\n    RachioServiceArgument,"}
+    -> The file ./wt-t15/homeassistant/components/rachio/switch.py has been updated successfully.
+
+ASSISTANT: Now the two usages (lines ~333, ~500).
+  Bash {"command": "sed -i 's/\\bATTR_DURATION\\b/RachioServiceArgument.DURATION/g' homeassistant/components/rachio/switch.py && ruff check --fix homeassistant/components/rachio ; ruff format homeassistant/components/rachio; python -m pytest tests/components/rachio -q 2>&1 | tail -3"}
+    -> This Bash command contains multiple operations. The following part requires approval: sed -i 's/\bATTR_DURATION\b/RachioServiceArgument.DURATION/g' homeassistant/components/rachio/switch.py && ruff check --fix homeassistant/components/rachio ; ruff format homeassistant/components/rachio; python -m pytest tests/components/rachio -q 2>&1
+  Bash {"command": "sed -i 's/\\bATTR_DURATION\\b/RachioServiceArgument.DURATION/g' homeassistant/components/rachio/switch.py"}
+    -> sed command requires approval (contains potentially dangerous operations)
+  Edit {"replace_all": true, "file_path": "./wt-t15/homeassistant/components/rachio/switch.py", "old_string": "        if ATTR_DURATION in kwargs:\n            manual_run_time = timedelta(minutes=kwargs[ATTR_DURATION])", "new_string": "        if RachioServiceArgument.DURATION in kwargs:\n            manual_run_time = timedelta(minutes=kwargs[RachioServiceArgument.DURATION])"}
+    -> The file ./wt-t15/homeassistant/components/rachio/switch.py has been updated. All occurrences were successfully replaced.
+  Bash {"command": "ruff check --fix homeassistant/components/rachio; ruff format homeassistant/components/rachio"}
+  Bash {"command": "python -m pytest tests/components/rachio -q 2>&1 | tail -3"}
+    -> This Bash command contains multiple operations. The following parts require approval: ruff check --fix homeassistant/components/rachio, ruff format homeassistant/components/rachio
+    -> This Bash command contains multiple operations. The following part requires approval: python -m pytest tests/components/rachio -q 2>&1
+
+ASSISTANT: I added the `RachioService` and `RachioServiceArgument` enums and switched the action registration and handlers over to them. I couldn't run ruff or the Rachio tests, because those commands were blocked for approval, so none of this has been linted, formatted or tested. Nothing is committed.
+
+- **`const.py`**: `RachioService` has the six actions. `RachioServiceArgument` has `DEVICES`, `DURATION` and `PERCENT`. The old `SERVICE_*` constants are gone.
+- **`services.py`**:
+  - Actions are registered with `RachioService`, and the schemas and handlers use `RachioServiceArgument`.
+  - The `entity_id` field of `start_multiple_zone_schedule` uses `CommonServiceArgument.ENTITY_ID`.
+  - `ATTR_DEVICES` and `ATTR_PERCENT` are removed. `ATTR_DURATION` stays for the payload sent to the library.
+- **`switch.py`**: the local `ATTR_DURATION` is removed. The two `turn_on` code paths that read `duration` now use `RachioServiceArgument.DURATION`, and the import is added.
+
+Run `ruff check --fix`, `ruff format` and `pytest tests/components/rachio` before committing. The edits to `switch.py` and `const.py` are the most likely to need formatting.

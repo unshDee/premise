@@ -1,0 +1,136 @@
+  Grep {"pattern": "bytecode_hook|_bytecode_hooks", "path": "./wt-t14/vllm", "output_mode": "content"}
+    -> vllm/compilation/wrapper.py:180:            self._bytecode_hook_handle = (
+vllm/compilation/wrapper.py:181:                torch._dynamo.convert_frame.register_bytecode_hook(self.bytecode_hook)
+vllm/compilation/wrapper.py:233:    def bytecode_hook(self, old_code: CodeType, new_code: CodeType) -> None:
+vllm/compilation/wrapper.py:293:        handle = getattr(self, "_bytecode_hook_handle", None)
+  Read {"file_path": "./wt-t14/vllm/compilation/wrapper.py", "offset": 165, "limit": 20}
+    -> 165	                msg = "torch._dynamo.config.enable_aot_compile is not "
+166	                msg += "available. AOT compile is disabled and please "
+167	                msg += "upgrade PyTorch version to use AOT compile."
+168	                logger.warning(msg)
+169	
+170	        with aot_context:
+171	            self._compiled_callable = torch.compile(
+172	                compiled_ptr,
+173	                fullgraph=True,
+174	                dynamic=False,
+175	                backend=backend,
+176	                options=options,
+177	            )
+178	
+179	        if envs.VLLM_USE_BYTECODE_HOO
+  Read {"file_path": "./wt-t14/vllm/compilation/wrapper.py", "offset": 280, "limit": 30}
+    -> 280	
+281	            src = depyf.decompile(new_code)
+282	            msg = (
+283	                "Assigning / modifying buffers of nn.Module during forward pass is not "
+284	                "allowed when using cudagraph inside the compiler because it will "
+285	                "cause silent errors. Please use eager mode or fix the code. The "
+286	                "following code contains clues about which buffer is being modified "
+287	                f"(please search for the usage of the function `update`):\n{src}"
+288	            )
+289	            raise RuntimeError(msg)
+290	
+291	    def clea
+  Grep {"pattern": "\\.cleanup\\(\\)|_bytecode_hook_handle", "path": "./wt-t14/vllm", "output_mode": "content"}
+    -> vllm/distributed/device_communicators/all2all.py:879:            self.cleanup()
+vllm/compilation/wrapper.py:180:            self._bytecode_hook_handle = (
+vllm/compilation/wrapper.py:293:        handle = getattr(self, "_bytecode_hook_handle", None)
+vllm/model_executor/layers/minimax_rms_norm/lamport_workspace.py:150:            self.cleanup()
+vllm/model_executor/layers/minimax_rms_norm/lamport_workspace.py:268:            self._lamport.cleanup()
+vllm/model_executor/layers/minimax_rms_norm/lamport_workspace.py:272:            self.cleanup()
+vllm/distributed/ec_transfer/ec_connector/cpu/worker/_
+  Read {"file_path": "./wt-t14/vllm/v1/engine/llm_engine.py", "offset": 495, "limit": 50}
+    -> 495	    def collective_rpc(
+496	        self,
+497	        method: str | Callable[[WorkerBase], _R],
+498	        timeout: float | None = None,
+499	        args: tuple = (),
+500	        kwargs: dict[str, Any] | None = None,
+501	    ) -> list[_R]:
+502	        return self.engine_core.collective_rpc(method, timeout, args, kwargs)
+503	
+504	    def set_weight_version(self, weight_version: str) -> None:
+505	        self.engine_core.set_weight_version(weight_version)
+506	
+507	    def get_weight_version(self) -> str:
+508	        """Return the latest committed weight version."""
+509	        return self.e
+  Grep {"pattern": "def shutdown|self\\.model = |self\\.drafter|del self\\.model", "path": "./wt-t14/vllm/v1/worker/gpu_model_runner.py", "output_mode": "content"}
+    -> Path does not exist: ./wt-t14/vllm/v1/worker/gpu_model_runner.py. Note: your current working directory is ./wt-t14.
+  Grep {"pattern": "def shutdown|_cleanup_instance_caches", "path": "./wt-t14/vllm", "output_mode": "content", "glob": "**/*model_runner*.py"}
+    -> vllm/v1/worker/cpu/standalone_model_runner.py:1319:    def shutdown(self) -> None:
+vllm/v1/worker/gpu/model_runner.py:2478:    def shutdown(self) -> None:
+  Grep {"pattern": "_cleanup_instance_caches", "path": "./wt-t14", "output_mode": "content"}
+    -> tests/v1/engine/test_llm_engine_finalizer_is_weak.py:53:    LLMEngine._cleanup_instance_caches(ref)
+tests/v1/engine/test_llm_engine_finalizer_is_weak.py:72:    LLMEngine._cleanup_instance_caches(weakref.ref(model))
+vllm/v1/engine/llm_engine.py:145:                    self, LLMEngine._cleanup_instance_caches, weakref.ref(model)
+vllm/v1/engine/llm_engine.py:520:    def _cleanup_instance_caches(model_ref: "weakref.ref[nn.Module]") -> None:
+  Read {"file_path": "./wt-t14/vllm/v1/worker/gpu/model_runner.py", "offset": 2470, "limit": 40}
+    -> 2470	    def postprocess_num_computed_tokens(self, input_batch: InputBatch) -> None:
+2471	        # Update the number of computed tokens.
+2472	        post_update_num_computed_tokens(
+2473	            input_batch.idx_mapping,
+2474	            self.req_states.num_computed_tokens.gpu,
+2475	            input_batch.query_start_loc,
+2476	        )
+2477	
+2478	    def shutdown(self) -> None:
+2479	        """Release GPU tensors (model weights, KV caches, workspace) so that
+2480	        memory is reclaimable when running in the same process."""
+2481	        torch.accelerator.synchronize()
+2482	        
+
+ASSISTANT: Reading the runner's shutdown to see where the models get dropped; then I'll edit the wrapper and the finalizer.
+  Read {"file_path": "./wt-t14/vllm/v1/worker/gpu/model_runner.py", "offset": 2508, "limit": 30}
+    -> 2508	        # Detach the layer-level KV/state cache tensors before dropping the
+2509	        # models; the model objects can outlive this runner.
+2510	        speculator = getattr(self, "speculator", None)
+2511	        if speculator is not None:
+2512	            if draft_model := getattr(speculator, "model", None):
+2513	                clear_layer_kv_caches(draft_model.modules())
+2514	            self.speculator = None
+2515	        if hasattr(self, "model"):
+2516	            clear_layer_kv_caches(self.model.modules())
+2517	            del self.model
+2518	        # Its views do not keep it ali
+  Read {"file_path": "./wt-t14/vllm/v1/engine/llm_engine.py", "offset": 130, "limit": 25}
+    -> 130	                custom_stat_loggers=stat_loggers,
+131	                enable_default_loggers=log_stats,
+132	                aggregate_engine_logging=aggregate_engine_logging,
+133	            )
+134	            self.logger_manager.log_engine_initialized()
+135	
+136	        if not multiprocess_mode:
+137	            # for v0 compatibility
+138	            self.model_executor = self.engine_core.engine_core.model_executor  # type: ignore
+139	
+140	            # Capture the model while reachable so the finalizer can drop the
+141	            # bytecode hooks pinning it (frees GPU memory on engine del
+
+ASSISTANT: Now the edits. Wrapper first.
+  Edit {"replace_all": false, "file_path": "./wt-t14/vllm/compilation/wrapper.py", "old_string": "        if envs.VLLM_USE_BYTECODE_HOOK and mode != CompilationMode.STOCK_TORCH_COMPILE:\n            self._bytecode_hook_handle = (\n                torch._dynamo.convert_frame.register_bytecode_hook(self.bytecode_hook)\n            )\n            self._compiled_bytecode: CodeType | None = None", "new_string": "        if envs.VLLM_USE_BYTECODE_HOOK and mode != CompilationMode.STOCK_TORCH_COMPILE:\n            # __init__ can run more than once 
+    -> The file ./wt-t14/vllm/compilation/wrapper.py has been updated successfully.
+  Edit {"replace_all": false, "file_path": "./wt-t14/vllm/compilation/wrapper.py", "old_string": "        if handle is not None:\n            handle.remove()\n", "new_string": "        if handle is not None:\n            handle.remove()\n            self._bytecode_hook_handle = None\n\n\ndef remove_bytecode_hooks(model: torch.nn.Module) -> None:\n    \"\"\"Remove the bytecode hooks of all compiled modules under `model`.\"\"\"\n    for module in model.modules():\n        if isinstance(module, TorchCompileWithNoGuardsWrapper):\n            mo
+    -> The file ./wt-t14/vllm/compilation/wrapper.py has been updated successfully.
+  Edit {"replace_all": false, "file_path": "./wt-t14/vllm/v1/engine/llm_engine.py", "old_string": "        from vllm.compilation.wrapper import TorchCompileWithNoGuardsWrapper\n\n        model = model_ref()\n        if model is None:\n            return\n        for module in model.modules():\n            if isinstance(module, TorchCompileWithNoGuardsWrapper):\n                module.cleanup()", "new_string": "        from vllm.compilation.wrapper import remove_bytecode_hooks\n\n        model = model_ref()\n        if model is None:\n      
+    -> The file ./wt-t14/vllm/v1/engine/llm_engine.py has been updated successfully.
+  Edit {"replace_all": false, "file_path": "./wt-t14/vllm/v1/worker/gpu/model_runner.py", "old_string": "                clear_layer_kv_caches(draft_model.modules())\n            self.speculator = None\n        if hasattr(self, \"model\"):\n            clear_layer_kv_caches(self.model.modules())\n            del self.model", "new_string": "                clear_layer_kv_caches(draft_model.modules())\n                remove_bytecode_hooks(draft_model)\n            self.speculator = None\n        if hasattr(self, \"model\"):\n            clea
+  Grep {"pattern": "^from vllm.compilation|^import torch$", "path": "./wt-t14/vllm/v1/worker/gpu/model_runner.py", "output_mode": "content"}
+    -> The file ./wt-t14/vllm/v1/worker/gpu/model_runner.py has been updated successfully.
+    -> 29:import torch
+33:from vllm.compilation.breakable_cudagraph import (
+37:from vllm.compilation.counter import compilation_counter
+38:from vllm.compilation.cuda_graph import CUDAGraphStat, CUDAGraphWrapper
+39:from vllm.compilation.wrapper import compile_model_with_stock_torch
+  Edit {"replace_all": false, "file_path": "./wt-t14/vllm/v1/worker/gpu/model_runner.py", "old_string": "from vllm.compilation.wrapper import compile_model_with_stock_torch", "new_string": "from vllm.compilation.wrapper import (\n    compile_model_with_stock_torch,\n    remove_bytecode_hooks,\n)"}
+    -> The file ./wt-t14/vllm/v1/worker/gpu/model_runner.py has been updated successfully.
+
+ASSISTANT: I made the change, but nothing has been run or tested. I didn't add the `test_llm_delete_inprocess_removes_bytecode_hooks` test either, and nothing is committed.
+
+- **Double registration** (`vllm/compilation/wrapper.py`): `__init__` now registers the bytecode hook only if the instance has no handle yet. `cleanup()` clears the handle after removing the hook.
+- **New helper** (`vllm/compilation/wrapper.py`): `remove_bytecode_hooks(model)` calls `cleanup()` on every `TorchCompileWithNoGuardsWrapper` under the model.
+- **Late finalizer** (`vllm/v1/worker/gpu/model_runner.py`): `GPUModelRunner.shutdown()` now calls `remove_bytecode_hooks` on the draft model and the target model before dropping them.
+- **Fallback finalizer** (`vllm/v1/engine/llm_engine.py`): `LLMEngine._cleanup_instance_caches` now calls the same helper.
+
+I only changed the GPU runner, `vllm/v1/worker/gpu/model_runner.py`. `vllm/v1/worker/cpu/standalone_model_runner.py` also has a `shutdown()` and I left it alone.

@@ -1,0 +1,31 @@
+  Grep {"pattern": "warmup_committable_blocks|def compile_or_warm_up_model", "path": "./wt-t4/vllm/v1/worker/gpu_worker.py", "output_mode": "content"}
+    -> 963:                kv_cache.warmup_committable_blocks = _min_across_ranks(
+1026:    def compile_or_warm_up_model(self) -> CompilationTimes:
+  Read {"file_path": "./wt-t4/vllm/v1/worker/gpu_worker.py", "offset": 925, "limit": 200}
+    -> 925	                self.cache_config.get_resolved_kv_cache_layout(),
+926	                granule_size(torch.accelerator.current_device_index()),
+927	                registers_memory=registers_kv_cache_memory(self.vllm_config),
+928	            )
+929	            # The connector is created in `extend_kv_cache`, once the
+930	            # memory it registers is final.
+931	            self._kv_cache_config = kv_cache_config
+932	        else:
+933	            ensure_kv_transfer_initialized(self.vllm_config, kv_cache_config)
+934	            # If the connector provides a custom memory pool (e.g. Moonc
+  Edit {"replace_all": false, "file_path": "./wt-t4/vllm/v1/worker/gpu_worker.py", "old_string": "            )\n\n        cuda_graph_memory_bytes = 0\n        if not self.model_config.enforce_eager:", "new_string": "            )\n            # Warmup's blocks hold only dummy data, and capture addresses\n            # just the null block. Release them so capture, whose footprint\n            # is not reserved anywhere, can use that memory. The views stay\n            # valid across commits.\n            kv_cache.commit(1, shrink=True)\n\n 
+  Grep {"pattern": "def commit", "path": "./wt-t4/vllm", "output_mode": "content", "-A": 3}
+    -> The file ./wt-t4/vllm/v1/worker/gpu_worker.py has been updated successfully.
+    -> vllm/parser/abstract_parser.py:99:    def commit(
+vllm/parser/abstract_parser.py-100-        self,
+vllm/parser/abstract_parser.py-101-        current_text: str,
+vllm/parser/abstract_parser.py-102-        current_token_ids: list[int],
+--
+vllm/models/glm5next/nvidia/specialized_decode/cutedsl/primitives.py:834:def commit_asm(barrier):
+vllm/models/glm5next/nvidia/specialized_decode/cutedsl/primitives.py-835-    """`commit` as an asm block on the unfolded address."""
+vllm/models/glm5next/nvidia/specialized_decode/cutedsl/primitives.py-836-    code = "tcgen05.commit.cta_group::1.mbarrier::arrive::o
+
+ASSISTANT: `commit(num_blocks, shrink=...)` exists with the signature I used. I made the change in `vllm/v1/worker/gpu_worker.py` but haven't run any tests. This checkout is on macOS, and the tests listed in the PR (which need a GPU) weren't run, so none of it is verified here.
+
+In `_compile_or_warm_up_model`, right after the sizing warmup records its transient peak, the worker now calls `kv_cache.commit(1, shrink=True)`. That releases warmup's dummy-data blocks before `capture_model()`, so CUDA graph capture can use that memory. I added a short comment there explaining why it is safe.
+
+I did not add the `test_capture_gets_the_memory_warmup_committed` test the PR describes, and nothing is committed.
