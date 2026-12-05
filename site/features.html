@@ -51,6 +51,25 @@
   table.stack td { display: block; padding: 2px 0; border: 0; overflow-wrap: anywhere; }
   table.stack td[data-h]::before { content: attr(data-h) ": "; color: var(--fg-3); }
 }
+/* drawings in place of screenshots */
+.lanes { display: block; width: 100%; min-width: 600px; height: auto; font: 12px var(--mono); fill: var(--fg-glass); }
+.lanes-wrap { overflow-x: auto; padding: 22px 22px 16px; }
+.lanes .ln { fill: none; stroke: var(--fg-3); stroke-width: 1.5; }
+.lanes .o { fill: var(--glass-bg-solid); stroke: var(--fg); stroke-width: 1.5; }
+.lanes .x { fill: none; stroke: var(--bad); stroke-width: 2.5; }
+.lanes .d { fill: var(--bad); }
+.lanes .br { fill: var(--fg); font-weight: 600; font-size: 13px; }
+.lanes-key { margin-top: 14px; color: var(--fg-glass); } .lanes-key b { font-weight: 400; } .lanes-key .bad { color: var(--bad); }
+.wp { display: grid; grid-template-columns: 1fr 1.7fr 1.2fr; gap: 0; padding: 0; font-size: 13px; color: var(--fg-glass); }
+.wp > div { padding: 18px; min-width: 0; } .wp > div + div { border-left: 1px solid var(--hair); }
+.wp .label { margin-bottom: 14px; color: var(--fg); } .wp .label span { color: var(--fg-3); margin-left: 8px; letter-spacing: 0; text-transform: none; }
+.wp ul { list-style: none; margin: 0; padding: 0; } .wp li { display: grid; grid-template-columns: 1fr auto; padding: 6px 8px; font-family: var(--mono); font-size: 12px; }
+.wp li .f { color: var(--fg); } .wp li .pm, .wp li .fn { color: var(--fg-3); } .wp li .pm { white-space: nowrap; } .wp li .fn { grid-column: 1 / -1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wp li.fx .f::before { content: "✓ "; color: var(--good); } .wp li.sel { background: rgba(var(--ink-rgb), .08); }
+.wp li.told { display: block; font-family: var(--sans); color: var(--warn); border-top: 1px solid var(--hair); border-bottom: 1px solid var(--hair); margin: 6px 0; }
+.wp pre { font-size: 12px; overflow-x: auto; margin: 0 0 12px; } .wp p { margin: 0 0 8px; }
+.wp p.verdict { font: 600 20px var(--head); color: var(--good); }
+@media (max-width: 860px) { .wp { grid-template-columns: 1fr; } .wp > div + div { border-left: 0; border-top: 1px solid var(--hair); } }
 </style>
 </head>
 <body data-ambient>
@@ -168,10 +187,21 @@ The code listed above will be wrong once b merges into main. Bringing main into 
     </div>
     <figure class="result-shot surface rv">
       <div class="grain g-sand" aria-hidden="true"></div>
-      <div class="glass shot-frame">
-        <img src="media/docs/report-stale.svg" width="1531" height="709" loading="lazy" alt="Three edits on branch b use a function whose signature changed on main">
+      <div class="glass shot-frame lanes-wrap">
+        <svg class="lanes" viewBox="0 0 760 228" role="img" aria-label="Branch a changes convert_weights and is merged into main. Branch b has three edits written against the old version and one more built on them.">
+          <path d="M80 40H740M80 40V110H640V40M80 110V180H740" class="ln"/>
+          <text x="0" y="44" class="br">main</text><text x="0" y="114" class="br">a</text><text x="0" y="184" class="br">b</text>
+          <circle cx="80" cy="40" r="5" class="o"/><circle cx="640" cy="40" r="5" class="o"/>
+          <path d="M360 102l8 8-8 8-8-8z" class="d"/><circle cx="420" cy="110" r="5" class="o"/><circle cx="470" cy="110" r="5" class="o"/><circle cx="520" cy="110" r="5" class="o"/><circle cx="570" cy="110" r="5" class="o"/>
+          <path d="M124 174L136 186M136 174L124 186" class="x"/><path d="M184 174L196 186M196 174L184 186" class="x"/><path d="M244 174L256 186M256 174L244 186" class="x"/><circle cx="310" cy="180" r="5" class="o"/><path d="M470 173l7 13h-14z" class="d"/>
+          <text x="632" y="24" text-anchor="end">a merged into main, git: no conflict</text>
+          <text x="360" y="138" text-anchor="middle">changes convert_weights()</text>
+          <text x="124" y="210">written against the old convert_weights()</text>
+          <text x="462" y="210">built on one of those</text>
+        </svg>
+        <p class="key lanes-key" aria-hidden="true"><span><b class="bad">◆</b>the change that broke something</span><span><b class="bad">✗</b>an edit written against the old version</span><span><b class="bad">▲</b>an edit built on one of those</span><span><b>●</b>other edit</span></p>
       </div>
-      <figcaption>The report <code>premise check</code> prints on branch b once a's branch is merged into main (step 2 of the demo). Each branch is a line and each node one edit: ◆ the change that broke something, ✗ an edit written against the old version, ▲ an edit built on one of those. Image from the docs.</figcaption>
+      <figcaption>What <code>premise check</code> reports on branch b once a's branch is merged into main (step 2 of the demo), drawn from its output: each branch is a line and each mark one edit, with time running left to right.</figcaption>
     </figure>
     <p class="small after uses rv"><span class="label">In the graph</span>Each edit has a <code>RESTS_ON</code> edge to the version of each function it calls. <a href="https://github.com/unshDee/premise/blob/main/premise/stale.cypher"><code>premise/stale.cypher</code></a> returns every edit on the branch that rests on a version main has replaced since the fork, using the <code>HAS</code> snapshots of main at the fork and now. A second query walks <code>CALLS</code> edges back up to six hops to find <code>warm_up()</code>. Each finding is stored as a <code>FLAGGED</code> edge, so the agent is told once. <a href="docs.html#how-it-works">Docs: How it works</a></p>
   </div>
@@ -365,15 +395,37 @@ test_cpu.py:6  test_cpu_conversion_keeps_every_weight()  lines 4-6
 
 <section class="sec ft" id="watch" aria-labelledby="watch-h">
   <div class="wrap">
-    <div class="sec-head rv"><span class="label">08 Watch page</span><span class="note">Example: screenshot from the docs, <code>uv run premise demo --watch</code></span></div>
+    <div class="sec-head rv"><span class="label">08 Watch page</span><span class="note">Example: the page at the last step of <code>uv run premise demo --watch</code></span></div>
     <h2 id="watch-h" class="rv"><code>premise watch</code> shows each branch's edits, their code and the report on a local page</h2>
     <p class="lead rv">Three panels: the branch's recorded edits, the selected edit's code as a diff, and what <code>premise check</code> reports for that branch. It reads the store every second and a half, so edits appear as agents make them. <code>uv run premise demo --watch</code> replays the demo on the same page, one step at a time.</p>
     <figure class="result-shot surface rv">
       <div class="grain g-ocean" aria-hidden="true"></div>
-      <div class="glass shot-frame">
-        <img src="media/docs/watch-fixed.png" width="1440" height="860" loading="lazy" alt="premise watch at the last step: the fix to test_cpu.py as a diff, and the Premise panel saying branch b is safe to merge">
+      <div class="glass shot-frame wp" role="img" aria-label="The watch page at the last step of the demo: the list of edits on branch b, the fix to test_cpu.py as a diff, and the Premise panel saying branch b is safe to merge">
+        <div>
+          <p class="label">Edits on b <span>8 recorded</span></p>
+          <ul><li class=""><span class="f">cpu.py</span><span class="pm">+3 -0</span><span class="fn">serve_on_cpu()</span></li><li class=""><span class="f">width_log.py</span><span class="pm">+4 -0</span><span class="fn">log_width()</span></li><li class=""><span class="f">test_cpu.py</span><span class="pm">+4 -0</span><span class="fn">test_cpu_conversion_keeps…</span></li><li class=""><span class="f">cpu.py</span><span class="pm">+1 -1</span><span class="fn">cpu_label()</span></li><li class=""><span class="f">warmup.py</span><span class="pm">+3 -0</span><span class="fn">warm_up()</span></li><li class="told">Premise told the agent on b</li><li class="fx"><span class="f">cpu.py</span><span class="pm">+1 -1</span><span class="fn">serve_on_cpu()</span></li><li class="fx"><span class="f">width_log.py</span><span class="pm">+1 -1</span><span class="fn">log_width()</span></li><li class="fx sel"><span class="f">test_cpu.py</span><span class="pm">+1 -1</span><span class="fn">test_cpu_conversion_keeps…</span></li></ul>
+        </div>
+        <div>
+          <p class="label">test_cpu.py <span>edit 8 of 8, the fix</span></p>
+          <pre class="bare" data-lang="text">def test_cpu_conversion_keeps_every_weight():
+    layer = {"weights": [0.5, 1.0], "scale": 0.5}
+<span class="del">-   assert len(convert_weights("cpu", layer["weights"], layer["scale"], input_dtype="bf1…</span>
+<span class="add">+   assert len(convert_weights("cpu", layer["weights"], layer["scale"])["weights"]) == 2</span></pre>
+        </div>
+        <div>
+          <p class="label">Premise <span>premise check b</span></p>
+          <p class="verdict">Safe to merge</p>
+          <p>3 stale edits fixed</p>
+          <pre class="bare" data-lang="text"><span class="del">when the edits were written
+def convert_weights(backend, weights, scale,
+input_dtype, group_size=GROUP_SIZE):</span>
+<span class="add">on main now
+def convert_weights(backend, weights, scale,
+group_size=GROUP_SIZE):</span></pre>
+          <p><code>convert_weights()</code> no longer takes input_dtype · kernels.py</p>
+        </div>
       </div>
-      <figcaption>The last step of the demo: the fix to <code>test_cpu.py</code> as a diff, and the Premise panel saying branch b is safe to merge.</figcaption>
+      <figcaption>The three panels of the watch page at the last step of the demo, drawn from the page: the edits recorded on branch b, the fix to <code>test_cpu.py</code> as a diff, and the Premise panel saying branch b is safe to merge. The page itself also has the branch drawing and a replay bar.</figcaption>
     </figure>
     <p class="small limits uses rv"><span class="label">Limits</span>The store keeps text for Python functions, classes and top-level code, so an edit to any other file reads "No recorded text for this edit". Only branches that have, or had, a stale edit are listed. The server runs on <code>127.0.0.1</code> and the page loads nothing from the network.</p>
     <p class="small after uses rv"><span class="label">In the graph</span>The diff is built from the text the recorder stored for each version an edit <code>WROTE</code> and <code>REPLACED</code>. Everything on the page comes from the same check that <code>premise</code> prints. <a href="docs.html#watch-page">Docs: Watch page</a></p>
