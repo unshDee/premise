@@ -5,7 +5,8 @@ Each case is a real pair of changes that merged cleanly and broke main
 main holds the other side. The agent gets one closing turn, three ways:
 
     none      no notice, and no mention of main: "review your work and finish up"
-    plain     "<name> changed on main", nothing else
+    told      that main has moved and the code must work after the merge; not what changed
+    plain     the same, and "<name> changed on main"
     premise   the briefing `premise check` produces for that branch
 
 Then main is merged into the agent's branch and a fixed judge looks at the
@@ -40,7 +41,7 @@ from premise import check, contract, demo, recorder, report  # noqa: E402
 
 HERE = Path(__file__).resolve().parent
 RUN, REPLAY = HERE / "run" / "agents", HERE / "run" / "replay"
-ARMS = ("none", "plain", "premise")
+ARMS = ("none", "told", "plain", "premise")
 MODEL = "sonnet"
 # name: (repo, PR, author, names the collision is about)
 CASES = {

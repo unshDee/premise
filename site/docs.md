@@ -207,11 +207,12 @@ repository's own loop tests on the merged code.
 
 The agent has file tools and git (`merge`, `status`, `diff`, `log`, `show`,
 `add`, `commit`), and no other shell command, so it can merge main and cannot
-run tests (30 November and 4 to 5 December 2026, 270 runs, $18.43):
+run tests (30 November and 4 to 6 December 2026, 360 runs, $27.87):
 
 | What the agent is told | Works after the merge | Merge conflict | Merges cleanly, broken | Turns | Cost per run |
 | --- | --- | --- | --- | --- | --- |
 | Nothing | 0 of 90 | 0 | 90 | 3.8 | $0.03 |
+| That main has moved and the code must work after the merge, not what changed | 58 of 90 | 0 | 32 | 13.7 | $0.10 |
 | Only which name changed (written by hand) | 87 of 90 | 0 | 3 | 15.8 | $0.11 |
 | Premise's briefing | 89 of 90 | 0 | 1 | 10.2 | $0.06 |
 
@@ -226,6 +227,16 @@ were overwritten by a later run, so I do not know why those stopped. With
 the briefing a run took 65% of the turns and 57% of the cost of the plain
 notice. Five agents that were told nothing merged main anyway and changed
 nothing.
+
+The second row is the control for the first: the agent is told that main has
+moved, where main is checked out, and that the code must work after the
+merge, and is not told what changed. It worked in 58 of 90 runs (6 December
+2026). The 32 that failed changed no code; 10 of them had merged main and
+stopped there. It depends on the case: 10 of 10 in two cases, 9 of 10 in two,
+and 1 of 10 in jentic-one, 2 of 10 in weave and 4 of 10 in abicheck. So
+telling an agent to check the merge is not enough by itself; naming the
+function is what takes it from 58 to 87, and Premise's message does that at
+fewer turns. This row was not run with Haiku or without git.
 
 The same test with a smaller model, Claude Haiku (5 December 2026, 270 runs,
 $3.43):
