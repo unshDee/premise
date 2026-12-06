@@ -16,7 +16,7 @@ Things to know before citing it:
 
 ## For judges
 
-- [For judges](judges.html): one short page for hackathon judges: what Premise is, how to try it (in the browser with nothing to install, or three commands, no API key), where Relate is used, what was measured, and the limits, each with a link to the full page
+- [For judges](judges.html): one short page for hackathon judges: what Premise is, how to try it (in the browser with nothing to install, or three commands, no API key), and, for each of the five judging criteria in the official rules (Relate and connected context 30, functionality and completeness 25, usefulness 20, documentation and reproducibility 15, creativity 10), where the evidence is
 - Try it without installing: [Examples](graph.html) runs every query in the browser with Relate compiled to WebAssembly
 - Try it locally (macOS or Linux, Python 3.12, uv, git): `git clone https://github.com/unshDee/premise && cd premise`, `uv sync --python 3.12`, `uv run premise demo --watch`. The demo replays recorded hook payloads and calls no model
 - Where Relate is used: [How Relate is used](docs.html#how-relate-is-used). The store is an embedded directory store in the repository; every check is a Cypher query; Cypher 25 quantified path patterns find code built on a flagged edit and pick the tests to run on the merged code; `premise mcp` uses Relate's MCP server; `premise team` uses `relate push` and `relate serve`
