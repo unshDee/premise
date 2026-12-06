@@ -191,7 +191,7 @@ after the merge.
 | What the agent is told | Works | Merge conflict | Merges cleanly, broken | Cost per run |
 | --- | --- | --- | --- | --- |
 | Nothing | 0 of 90 | 0 | 90 | $0.03 |
-| That main has moved, not what changed | 58 of 90 | 0 | 32 | $0.10 |
+| To check the merge, not what changed | 58 of 90 | 0 | 32 | $0.10 |
 | Only which name changed (written by hand) | 87 of 90 | 0 | 3 | $0.11 |
 | Premise's briefing | 89 of 90 | 0 | 1 | $0.06 |
 

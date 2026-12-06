@@ -212,7 +212,7 @@ run tests (30 November and 4 to 6 December 2026, 360 runs, $27.87):
 | What the agent is told | Works after the merge | Merge conflict | Merges cleanly, broken | Turns | Cost per run |
 | --- | --- | --- | --- | --- | --- |
 | Nothing | 0 of 90 | 0 | 90 | 3.8 | $0.03 |
-| That main has moved and the code must work after the merge, not what changed | 58 of 90 | 0 | 32 | 13.7 | $0.10 |
+| To check the merge: that main has moved and the code must work after the merge, not what changed | 58 of 90 | 0 | 32 | 13.7 | $0.10 |
 | Only which name changed (written by hand) | 87 of 90 | 0 | 3 | 15.8 | $0.11 |
 | Premise's briefing | 89 of 90 | 0 | 1 | 10.2 | $0.06 |
 

@@ -123,7 +123,7 @@ Built on those edits, so broken with them:
   <div class="wrap">
     <div class="sec-head rv"><span class="label">Agent test</span><span class="note">Claude Sonnet, 9 real cases, 10 runs each</span></div>
     <h2 id="evidence-h" class="rv">On nine real cases, all 90 runs without a warning merged broken code. With&nbsp;Premise, 89 of 90 passed the merge&nbsp;checks.</h2>
-    <p class="lead rv">Agents worked on nine real cases from public repositories, each ten times with no notice, ten times told only that main had moved, ten times with Premise's message, and ten times with a shorter notice I wrote by hand. The agents had file tools and git. A run could end three ways: the merged code worked, git reported a merge conflict, or git merged without a conflict and the code was broken. The agent told nothing has no reason to look at main, so its 0 of 90 is the no-warning baseline.<sup class="fn"><a href="#fn1" id="fnref1" aria-label="Footnote 1: what this test does not show">1</a></sup></p>
+    <p class="lead rv">Agents worked on nine real cases from public repositories, each ten times with no notice, ten times told to check the merge, ten times with Premise's message, and ten times with a shorter notice I wrote by hand. The agents had file tools and git. A run could end three ways: the merged code worked, git reported a merge conflict, or git merged without a conflict and the code was broken. The agent told nothing has no reason to look at main, so its 0 of 90 is the no-warning baseline.<sup class="fn"><a href="#fn1" id="fnref1" aria-label="Footnote 1: what this test does not show">1</a></sup></p>
 
     <div class="results three">
       <article class="result surface rv">
@@ -137,11 +137,11 @@ Built on those edits, so broken with them:
       </article>
       <article class="result surface rv">
         <div class="grain g-sand" data-density=".4" data-alpha=".45" data-ink=".3" data-clump=".3" aria-hidden="true"></div>
-        <h3>Told only that main has moved</h3>
+        <h3>Told to check the merge</h3>
         <p class="big"><span class="n">58</span><span class="of">of 90 passed<br>the merge checks</span></p>
         <div class="glass">
           <div class="runs" role="img" aria-label="58 runs worked, 32 broken"><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i><i class="no"></i></div>
-          <p>The agent was told to make the code work after the merge, and not what had changed. In 58 it found the break and fixed it. In 32 it changed nothing.</p>
+          <p>The agent was told that main had moved and to make the code work after the merge, and not what had changed. In 58 it found the break and fixed it. In 32 it changed nothing.</p>
         </div>
       </article>
       <article class="result best surface rv">
@@ -159,7 +159,7 @@ Built on those edits, so broken with them:
       <table>
         <caption>The same runs, case by case. Each square is one run. Cases are in order of the second column.</caption>
         <thead>
-          <tr><th scope="col">Case</th><th scope="col">No warning</th><th scope="col">Told main has moved</th><th scope="col">Told the function's name</th><th scope="col" class="mine">Told by <span class="by-premise"><svg class="pm" aria-hidden="true"><use href="#leaf"/></svg>Premise</span></th></tr>
+          <tr><th scope="col">Case</th><th scope="col">No warning</th><th scope="col">Told to check the merge</th><th scope="col">Told the function's name</th><th scope="col" class="mine">Told by <span class="by-premise"><svg class="pm" aria-hidden="true"><use href="#leaf"/></svg>Premise</span></th></tr>
           <tr class="sum"><th scope="row">All nine cases</th><td style="--c:0"><span class="tot">0</span><small>of 90</small></td><td style="--c:1"><span class="tot">58</span><small>of 90</small></td><td style="--c:2"><span class="tot">87</span><small>of 90</small></td><td style="--c:3" class="mine"><span class="tot">89</span><small>of 90</small></td></tr>
         </thead>
         <tbody>
@@ -175,7 +175,7 @@ Built on those edits, so broken with them:
         </tbody>
       </table>
     </div>
-    <p class="small after rv">Told only that main has moved, the result depends on the case: 10 of 10 in two cases, and 1 of 10 and 2 of 10 in two others. With Premise's message it was 10 of 10 in eight cases and 9 of 10 in one.</p>
+    <p class="small after rv">Told to check the merge, the result depends on the case: 10 of 10 in two cases, and 1 of 10 and 2 of 10 in two others. With Premise's message it was 10 of 10 in eight cases and 9 of 10 in one.</p>
     <h2 class="second rv">Premise names the exact calls, and the agent took a third fewer turns.</h2>
     <p class="lead rv">A notice with only the function's name worked in 87 of 90 runs, which is too close to Premise's 89 to tell apart. Premise's message lists the calls to change, so the agent does not have to search for them.</p>
 
