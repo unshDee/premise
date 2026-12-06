@@ -44,6 +44,21 @@
 .result .tick { width: 44px; height: 44px; margin-left: auto; fill: color-mix(in srgb, var(--good) 22%, transparent); stroke: var(--good); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
 .result .glass { margin-top: 24px; padding: 16px 18px; }
 .result .glass p { font-size: 14.5px; line-height: 1.5; margin-top: 12px; }
+.results.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.results.three .n { font-size: clamp(96px, 9.5vw, 150px); }
+.results.three .result h3 { white-space: normal; }
+/* the same runs, one row for each case: ten squares and the count in every cell */
+.cases { margin-top: 12px; padding: 22px 26px; overflow-x: auto; }
+.cases table { width: 100%; min-width: 640px; border-collapse: collapse; font-size: 14px; }
+.cases caption { text-align: left; font-size: 14.5px; color: var(--fg); padding-bottom: 14px; }
+.cases th { text-align: left; font-weight: 500; padding: 9px 16px 9px 0; white-space: nowrap; }
+.cases thead th { font-size: 13px; color: var(--fg-2); border-bottom: 1px solid var(--hair); }
+.cases tbody th { font-family: var(--mono); font-size: 13px; font-weight: 400; text-transform: none; letter-spacing: 0; color: var(--fg); }
+.cases td { padding: 9px 16px 9px 0; white-space: nowrap; }
+.cases tbody tr + tr > * { border-top: 1px solid var(--hair); }
+.cases td b { font: 500 13px var(--mono); margin-left: 10px; vertical-align: middle; }
+.cases .sum td b { margin-left: 0; }
+.runs.ten { display: inline-grid; grid-template-columns: repeat(10, 9px); gap: 2px; vertical-align: middle; }
 .runs { display: grid; grid-template-columns: repeat(30, minmax(0, 11px)); gap: 3px; }
 .runs i { aspect-ratio: 1; }
 .sq { display: inline-block; width: 11px; height: 11px; flex: none; }
@@ -141,6 +156,7 @@
 
 @media (max-width: 960px) {
   .results { grid-template-columns: minmax(0, 1fr); }
+  .results.three { grid-template-columns: minmax(0, 1fr); }
   .result { min-height: 400px; }
 }
 @media (max-width: 760px) {
