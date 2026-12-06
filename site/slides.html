@@ -10,7 +10,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@200..600&family=Geist+Mono:wght@400;500&family=Manrope:wght@500;600&display=swap">
 <script>try{var t=localStorage.getItem('theme');if(t==='light'||(!t&&matchMedia('(prefers-color-scheme: light)').matches))document.documentElement.classList.add('light')}catch(e){}</script>
 <link rel="stylesheet" href="site.css?v=15">
-<script src="grain.js?v=3" defer></script>
+<script src="grain.js?v=4" defer></script>
 <style>
 /* Slides for the screen-recorded demo video: one scene from start to end, in the landing page's look (site.css:
    moving grain colour fields, frosted glass, square corners). The same few things stay on screen and each key press
@@ -421,7 +421,8 @@ tests/test_cart.py::test_receipt: AssertionError
   function bez(a, b, c, d, t) { var u = 1 - t; return u * u * u * a + 3 * u * u * t * b + 3 * u * t * t * c + t * t * t * d; }
   function redraw(now) {
     var s = stage.getBoundingClientRect();
-    svg.setAttribute('viewBox', '0 0 ' + s.width + ' ' + s.height);
+    var vb = '0 0 ' + s.width + ' ' + s.height;
+    if (vb !== svg.getAttribute('viewBox')) svg.setAttribute('viewBox', vb);
     wires.forEach(function (w) {
       var ra = w.a.el.getBoundingClientRect(), rb = w.b.el.getBoundingClientRect();
       var x0 = ra.left + ra.width * w.a.fx - s.left, y0 = ra.top + ra.height * w.a.fy - s.top;
@@ -429,9 +430,12 @@ tests/test_cart.py::test_receipt: AssertionError
       var gap = 5, cx0 = x0, cy0 = y0, cx1 = x1, cy1 = y1;
       if (w.c === 'v') { var dy = y1 > y0 ? 1 : -1; y0 += dy * 2; y1 -= dy * gap; cy0 = y0 + (y1 - y0) * .5; cy1 = y1 - (y1 - y0) * .5; }
       else { var dx = x1 > x0 ? 1 : -1; x0 += dx * 2; x1 -= dx * gap; cx0 = x0 + (x1 - x0) * .5; cx1 = x1 - (x1 - x0) * .5; }
-      w.path.setAttribute('d', 'M' + x0.toFixed(1) + ' ' + y0.toFixed(1) + 'C' + cx0.toFixed(1) + ' ' + cy0.toFixed(1) + ' ' + cx1.toFixed(1) + ' ' + cy1.toFixed(1) + ' ' + x1.toFixed(1) + ' ' + y1.toFixed(1));
-      if (w.flow) w.flow.setAttribute('d', w.path.getAttribute('d'));
+      var d = 'M' + x0.toFixed(1) + ' ' + y0.toFixed(1) + 'C' + cx0.toFixed(1) + ' ' + cy0.toFixed(1) + ' ' + cx1.toFixed(1) + ' ' + cy1.toFixed(1) + ' ' + x1.toFixed(1) + ' ' + y1.toFixed(1);
+      if (d !== w.d) {                                    // nothing moved: leave the line and its label alone
+      w.d = d; w.path.setAttribute('d', d);
+      if (w.flow) w.flow.setAttribute('d', d);
       if (w.label) { w.label.style.left = bez(x0, cx0, cx1, x1, .5).toFixed(1) + 'px'; w.label.style.top = bez(y0, cy0, cy1, y1, .5).toFixed(1) + 'px'; }
+      }
       if (w.dot) {                                        // a point that runs along the line when it is talked about
         var k = (now - w.t0) / 1100;
         if (w.t0 && k >= 0 && k <= 1) { w.dot.setAttribute('cx', bez(x0, cx0, cx1, x1, k)); w.dot.setAttribute('cy', bez(y0, cy0, cy1, y1, k)); w.dot.style.opacity = Math.sin(k * Math.PI); }

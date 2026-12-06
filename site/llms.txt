@@ -14,6 +14,15 @@ Things to know before citing it:
 - How often two branches end up like this was counted from git history: of 8,146 pull requests merged into five busy Python repositories over two weeks, 530, about 1 in 15, added a call to a function the other side had changed. One of the 530 merged without a conflict and left main broken (vllm #61798, main broken for 5.7 hours).
 - Hooks are provided for Claude Code, Antigravity CLI (agy) and Codex CLI.
 
+## For judges
+
+- [For judges](judges.html): one short page for hackathon judges: what Premise is, how to try it (in the browser with nothing to install, or three commands, no API key), where Relate is used, what was measured, and the limits, each with a link to the full page
+- Try it without installing: [Examples](graph.html) runs every query in the browser with Relate compiled to WebAssembly
+- Try it locally (macOS or Linux, Python 3.12, uv, git): `git clone https://github.com/unshDee/premise && cd premise`, `uv sync --python 3.12`, `uv run premise demo --watch`. The demo replays recorded hook payloads and calls no model
+- Where Relate is used: [How Relate is used](docs.html#how-relate-is-used). The store is an embedded directory store in the repository; every check is a Cypher query; Cypher 25 quantified path patterns find code built on a flagged edit and pick the tests to run on the merged code; `premise mcp` uses Relate's MCP server; `premise team` uses `relate push` and `relate serve`
+- What was measured and what it does not show: [Does it help?](docs.html#does-it-help) and [Known limits](docs.html#known-limits)
+- [Slides](slides.html): the 34 steps the demo video is recorded from
+
 ## Docs
 
 - [Documentation](docs.md): the full documentation as one Markdown file (the same text renders at [docs.html](docs.html)): what it does, the evidence and its limits, how it works, setup, and known limits

@@ -218,6 +218,8 @@
   // ---- loop ----------------------------------------------------------------------------------------------------
   // Quality: if drawing every surface takes too long (a slow or software GPU), draw fewer points.
   var quality = 1, slow = 0;
+  // A surface that is on screen but fully transparent (itself or a parent, as on the slides) is not drawn.
+  function shown(t) { return !t.el.checkVisibility || t.el.checkVisibility({ opacityProperty: true, checkOpacity: true }); }
   var last = 0, running = false, lost = false, frames = 0;
   function frame(ts) {
     running = false;
@@ -228,7 +230,7 @@
       last = ts; frames++;
       var time = now(), tn = performance.now();
       T.forEach(function (t) {
-        if (!t.on) return;
+        if (!t.on || !shown(t)) return;
         var goal = t.inside && tn - t.moved < 700 ? 1 : 0;
         t.ps += (goal - t.ps) * (goal ? .12 : .05);
         if (t.tint) { var cs = getComputedStyle(t.el); t.c = [0, 1, 2, 3, 4].map(function (k) { return rgb(cs.getPropertyValue('--g' + k)); }); }   // colours that ease, such as the feature detail card
@@ -246,5 +248,5 @@
   glc.addEventListener('webglcontextlost', function () { lost = true; T.forEach(function (t) { t.el.classList.remove('gl'); t.cv.remove(); }); });
   // theme.js calls this inside the view transition, so the new snapshot already has the new colours.
   function retheme() { palette(); var time = calm.matches ? 30 : now(); T.forEach(function (t) { if (t.on) draw(t, time); }); }
-  window.premiseGrain = { retheme: retheme, surfaces: T.length, drawing: function () { return T.filter(function (t) { return t.on; }).length; }, frames: function () { return frames; }, quality: function () { return quality; } };
+  window.premiseGrain = { retheme: retheme, surfaces: T.length, drawing: function () { return T.filter(function (t) { return t.on && shown(t); }).length; }, frames: function () { return frames; }, quality: function () { return quality; } };
 })();
