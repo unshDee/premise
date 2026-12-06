@@ -112,7 +112,7 @@ body.idle { cursor: none; }
 .p-merged #B { --x: 28; --y: 18.6; --w: 44; }
 .p-graph #A { --y: 27.5; } .p-graph #B { --x: 55; --y: 27.5; }
 .p-res #A, .p-res #B, .p-test #A, .p-test #B { --x: 5; }
-.p-tell #B { --y: 20; }
+.p-tell #B { --y: 17.5; }
 .p-res #A { --y: 11.5; --w: 44; } .p-res #B { --x: 51; --y: 11.5; --w: 44; }
 .p-test #A { --y: 9; --w: 44; } .p-test #B { --x: 51; --y: 9; --w: 44; }   /* a test that fails only in the merged code */
 .fold .file.pass { color: var(--good); opacity: 1; }
@@ -147,7 +147,7 @@ body.idle { cursor: none; }
 
 /* ---- one terminal line: the command is typed, then its output comes in ---- */
 .pill { padding: calc(var(--u) * 1) calc(var(--u) * 1.6); }
-#st { --x: 50; --y: 33; opacity: 1; display: grid; justify-items: center; z-index: 2; }
+#st { --x: 50; --y: 33; opacity: 1; display: grid; justify-items: center; align-items: start; z-index: 2; }
 .p-tell #st { --y: 36; }
 .p-work #st { --y: 40.6; }
 .p-test #st { --y: 26; }
@@ -173,7 +173,7 @@ body.idle { cursor: none; }
 
 /* ---- the message Premise sends to agent B ---- */
 #M { --x: 4; --y: 3.2; --w: 44; padding: calc(var(--u) * 1.4); transform-origin: 0 0; transform: scale(.08); }   /* it grows out of the logo */
-.p-tell #M { --x: 5; --y: 15; transition-delay: .2s; }
+.p-tell #M { --x: 5; --y: 12.5; transition-delay: .2s; }
 #M .glass { padding: calc(var(--u) * 1.4) calc(var(--u) * 1.6) calc(var(--u) * 1.6); }
 .lab { font: 500 calc(var(--u) * 1)/1 var(--sans); letter-spacing: .14em; text-transform: uppercase; white-space: nowrap; }
 #stage #M pre { white-space: pre-wrap; margin-top: calc(var(--u) * 1.1); color: var(--fg); opacity: 0; transform: translateY(calc(var(--u) * .6)); }
