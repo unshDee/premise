@@ -254,14 +254,14 @@ body.idle .ctl { opacity: 0; pointer-events: none; }
 
   <div id="A" class="act tile surface">
     <div class="grain g-blue" aria-hidden="true"></div><div class="grain g-red" aria-hidden="true"></div>
-    <p class="hd"><span class="alts"><span data-on="ag"><span class="clip">Edit by </span>Agent A</span><span data-on="h1">No warning</span><span data-on="h2">Told the function's name</span><span data-on="tm">main</span></span><small data-on="br">branch a</small></p>
+    <p class="hd"><span class="alts"><span data-on="ag"><span class="clip">Edit by </span>Agent A</span><span data-on="hn">No warning</span><span data-on="hm">Told only that main moved</span><span data-on="h2">Told the function's name</span><span data-on="tm">main</span></span><small data-on="br">branch a</small></p>
     <div class="fold" data-on="defA"><div><p class="sig"><code>def convert_weights(</code><i class="chip dots">…</i><i class="chip" id="Ap">input_dtype</i><i class="chip dots">…</i><code>)</code></p></div></div>
     <div class="fold" data-on="files"><div><p class="file">kernels.py</p></div></div>
     <div class="fold" data-on="tm"><div><p class="sig"><code>total()</code><i class="chip">now returns cents</i></p></div></div>
     <div class="fold" data-on="tp"><div><p class="file pass">✓ its tests pass</p></div></div>
-    <div class="fold" data-on="a1 a2"><div>
-      <div class="alts"><p class="big" data-on="a1"><span>0</span><small>of 90 passed</small></p><p class="big" data-on="a2"><span data-count="15.8">15.8</span><small>turns</small></p></div>
-      <div class="glass sqs"><div data-on="a1" data-n="90" style="--c:var(--bad)"></div><div class="t" data-on="a2" data-n="15.8" style="--c:var(--fg)"></div></div>
+    <div class="fold" data-on="a1 am a2"><div>
+      <div class="alts"><p class="big" data-on="a1"><span>0</span><small>of 90 passed</small></p><p class="big" data-on="am"><span data-count="58">58</span><small>of 90 passed</small></p><p class="big" data-on="a2"><span data-count="15.8">15.8</span><small>turns</small></p></div>
+      <div class="glass sqs"><div data-on="a1" data-n="90" style="--c:var(--bad)"></div><div data-on="am" data-n="90" data-bad="32" style="--c:var(--good)"></div><div class="t" data-on="a2" data-n="15.8" style="--c:var(--fg)"></div></div>
     </div></div>
   </div>
   <div id="B" class="act tile surface">
@@ -351,9 +351,9 @@ tests/test_cart.py::test_receipt: AssertionError
     <p><span data-do="-hot +fixB +fixed +s2">B fixes the three calls. </span><span data-p="merged" data-do="! +ag +br +callB +fixB +files +merged +cutF +noconf +ok +s3">Now the merge works.</span></p>
     <p><span data-p="test" data-do="! +tm">Some breaks keep every call valid: main changes what a function returns, a branch adds code that uses it. </span><span data-do="+tp">Both pass their tests.</span></p>
     <p><span data-do="+s6">Premise asks Relate which tests reach both changes, runs them on the merged code, and names the ones that fail only there.</span></p>
-    <p><span data-p="res" data-do="! +lab1 +h1">Does it help? I replayed 9 real incidents with real agents, 90 runs per condition.</span></p>
-    <p><span data-do="+a1">With no warning, 0 of 90 passed. </span><span data-do="+b1">Told by Premise, 89 of 90.</span></p>
-    <p><span data-do="! +lab2 +h2 +a2">Both warnings work. Told only the function's name, the agent has to search. </span><span data-do="+b2">Premise names the exact calls: a third fewer turns.</span></p>
+    <p><span data-p="res" data-do="! +lab1 +h1 +hn">Does it help? 9 real incidents, replayed with real agents.</span></p>
+    <p><span data-do="+a1">With no warning, 0 of 90 passed. </span><span data-do="-hn -a1 +hm +am">Told only that main moved, 58. </span><span data-do="+b1">Told by Premise, 89 of 90.</span></p>
+    <p><span data-do="! +lab2 +h2 +a2">Told only the function's name, the agent has to search. </span><span data-do="+b2">Premise names the exact calls: a third fewer turns.</span></p>
     <p class="c"><span data-p="end" data-do="!">Every edit rests on a premise. Built on Relate.</span><span data-do="+links" data-note="Say nothing. This is for people who open the page themselves: the buttons, and the homepage opens after 15 seconds."></span></p>
   </div>
 </div>

@@ -21,7 +21,7 @@ Things to know before citing it:
 - Try it locally (macOS or Linux, Python 3.12, uv, git): `git clone https://github.com/unshDee/premise && cd premise`, `uv sync --python 3.12`, `uv run premise demo --watch`. The demo replays recorded hook payloads and calls no model
 - Where Relate is used: [How Relate is used](docs.html#how-relate-is-used). The store is an embedded directory store in the repository; every check is a Cypher query; Cypher 25 quantified path patterns find code built on a flagged edit and pick the tests to run on the merged code; `premise mcp` uses Relate's MCP server; `premise team` uses `relate push` and `relate serve`
 - What was measured and what it does not show: [Does it help?](docs.html#does-it-help) and [Known limits](docs.html#known-limits)
-- [Slides](slides.html): the 34 steps the demo video is recorded from
+- [Slides](slides.html): the 35 steps the demo video is recorded from
 
 ## Judging criteria
 
