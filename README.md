@@ -23,7 +23,7 @@ in half again as many turns and at 1.8 times the cost per run
 
 ## Where to look first
 
-1. Open the [examples page](https://premise.anshdawda.me/graph): six examples, each
+1. Open the [examples page](https://premise.anshdawda.me/graph): nine examples, each
    drawn step by step, with each step's query run again by Relate in your browser.
 2. Open the two example pull requests in this repository. On
    [#1](https://github.com/unshDee/premise/pull/1), git reports no conflict
@@ -61,10 +61,11 @@ graph, and tells whichever agent has not merged yet, at the end of its turn:
   changes, or that git will report a conflict there.
 
 Each call is graded against the function's contract: its parameters, defaults,
-raised errors and returned literals. A change that no call visibly depends on
+raised errors and returned literals, the fields of a dataclass, whether it is
+`async`, and how many values it returns. A change that no call visibly depends on
 does not interrupt the agent. Agents on different machines are told too, before
 either branch is merged: `premise team` merges each machine's graph into one.
-Premise follows single functions in Python code only. Every other file is
+Premise follows functions, methods and classes in Python code only. Every other file is
 tracked as one whole-file hash.
 
 The relationships that matter: an edit `RESTS_ON` the version of each function
@@ -272,7 +273,7 @@ At [premise.anshdawda.me/docs](https://premise.anshdawda.me/docs), and as [`site
 - [Measurements](https://premise.anshdawda.me/docs#measurements): hook latency, lock conflicts, the scripted example
 - [Blame for agents](https://premise.anshdawda.me/docs#blame-for-agents): `premise blame path:line` shows the edit that wrote a line and what it rested on
 - [Graph queries for agents](https://premise.anshdawda.me/docs#graph-queries-for-agents): `premise mcp` serves the graph over MCP, with six saved questions
-- [Examples](https://premise.anshdawda.me/graph): six examples drawn step by step, run by Relate in your browser (WebAssembly)
+- [Examples](https://premise.anshdawda.me/graph): nine examples drawn step by step, run by Relate in your browser (WebAssembly)
 - [Known limits](https://premise.anshdawda.me/docs#known-limits)
 - [Related work](https://premise.anshdawda.me/docs#related-work)
 

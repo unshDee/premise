@@ -140,3 +140,33 @@ findings by verdict: {'unknown': 49, 'touched': 66}
 calls in new code (builtins excluded): 40964, resolved to a function in the repository: 16174 (39%)
 control: format-only changes are never briefed by construction (contracts are read from the syntax tree)
 ```
+
+## 6 December 2026: dataclass fields, async, number of returned values
+
+One more run of `bench/false_alarms.py` on the same lists, with the three
+contract parts added on 6 December 2026: the fields of a `@dataclass` or
+`NamedTuple` class read as its `__init__`, whether a function is `async def`,
+and how many values it returns. 1,950 PRs, 583 usable, 0 notices, and no row
+names one of the three new parts. Compared row by row with the run of 5
+December (same lists, the code before these parts), every PR has the same
+status.
+
+The split of the findings that are not told moved: 96 `touched` and 19
+`unknown`, against 84 and 31 on 5 December and 66 and 49 on 1 December. Not
+separated: which change between those runs moved them.
+
+```
+repositories: 13   PRs looked at: 1950
+status: {'base-unmoved': 499, 'usable': 583, 'no-python': 867, 'no-commits': 1}
+usable PRs (Python added, base moved since last sync): 583
+  base changed a function the PR calls (any verdict): 49 (8.4%)
+  briefed (broken or changed):                        0 (0.0%)
+  briefed, caller is not a test file:                 0 (0.0%)
+  base had any nameable contract change in the window:  315 (54.0%)
+  upper bound, briefed by bare-name match (any name match): 42 (7.2%)
+  upper bound, briefed by bare-name match (unique name): 33 (5.7%)
+  upper bound, briefed by bare-name match (unique name, not a test): 21 (3.6%)
+findings by verdict: {'touched': 96, 'unknown': 19}
+calls in new code (builtins excluded): 40964, resolved to a function in the repository: 16174 (39%)
+control: format-only changes are never briefed by construction (contracts are read from the syntax tree)
+```

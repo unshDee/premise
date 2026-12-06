@@ -234,15 +234,21 @@
       </div>
     </details>
     <details class="fx" id="contract">
-      <summary class="feat"><div class="grain g-sand" aria-hidden="true"></div><span class="num">03</span><h3>Check whether existing calls still fit the changed function</h3><p>Parameters, defaults, raised errors and returned literals</p><span class="go" aria-hidden="true"></span></summary>
+      <summary class="feat"><div class="grain g-sand" aria-hidden="true"></div><span class="num">03</span><h3>Check whether existing calls still fit the changed function</h3><p>Parameters, defaults, raised errors, returned values, dataclass fields and whether it is async</p><span class="go" aria-hidden="true"></span></summary>
       <div class="fx-body">
     <div class="sec-head rv"><span class="label">03 What is checked</span><span class="note">Example: three of the real cases in the docs</span></div>
     <h2 id="contract-h" class="rv">Each call is checked against the function's contract, and three changes in its body are named too</h2>
-    <p class="lead rv">The contract is what a parser can read: a function's parameters, defaults, raised errors and returned literals. Three changes in a function's body are named only when a caller visibly depends on them. Each comes from a real case where git merged two pull requests cleanly and main broke.</p>
+    <p class="lead rv">The contract is what a parser can read: a function's parameters, defaults, raised errors and returned literals, the fields of a dataclass, whether the function is <code>async</code>, and how many values it returns. Three changes in a function's body are named only when a caller visibly depends on them. Each of those three comes from a real case where git merged two pull requests cleanly and main broke.</p>
     <div class="cols dirs rv" style="--cols: 3">
       <div><h3><a href="https://github.com/NVIDIA-NeMo/RL/pull/3391">NeMo RL #3391</a>: arguments it passes</h3><p><code>setup</code> now passes <code>tokenizer</code> to <code>spinup_nemo_gym_actor</code>, and the PR's test asserts the old arguments on a mock of it.</p></div>
       <div><h3><a href="https://github.com/Lightning-AI/LitServe/pull/758">LitServe #758</a>: values it unpacks</h3><p><code>prefill</code> now unpacks 5 values from its queue, and the PR's test puts 4-item tuples in it.</p></div>
       <div><h3><a href="https://github.com/nvidia-cosmos/cosmos-rl/pull/709">cosmos-rl #709</a>: an attribute it reads</h3><p><code>handle_shutdown</code> now calls <code>self._shutdown_payload_data_packers()</code>, and the PR's test calls it through the class on a <code>SimpleNamespace</code> that its helper <code>_worker</code> builds without one.</p></div>
+    </div>
+    <p class="lead rv" style="margin-top: var(--s-5)">Three more kinds of change are checked. These are small examples on the examples page, not real cases.</p>
+    <div class="cols dirs rv" style="--cols: 3">
+      <div><h3><a href="graph.html#field-renamed">A dataclass field is renamed</a></h3><p><code>Order.total</code> becomes <code>amount</code>, and the other branch writes <code>Order(id=order_id, total=-amount)</code>. The agent is told: "no longer takes <code>total</code>; now requires <code>amount</code>".</p></div>
+      <div><h3><a href="graph.html#now-async">A function becomes async</a></h3><p><code>load_config()</code> becomes <code>async def</code>, and the other branch reads <code>cfg["name"]</code> from its result without <code>await</code>. The agent is told: "is now <code>async def</code>: a call must be awaited".</p></div>
+      <div><h3><a href="graph.html#returns-more">A function returns one more value</a></h3><p><code>split_name()</code> returns three values where it returned two, and the other branch writes <code>first, last = split_name(full)</code>. The agent is told: "now returns 3 values, not 2".</p></div>
     </div>
     <div class="cases rv" style="margin-top: var(--s-5)">
       <p class="statement" data-light>Replaying twelve real breaks from public repositories, <b>the check named the call that broke in 11&nbsp;of&nbsp;12.</b></p>
@@ -251,7 +257,7 @@
         <p class="small">Three of the eleven are caught by contract parts I wrote after reading those cases, so this is not a blind test; on 1,950 other merged pull requests the check raised no notice at all. <a href="docs.html#does-it-help">Method, cases and raw rows</a></p>
       </div>
     </div>
-    <p class="small limits uses rv"><span class="label">Limits</span>A change in what a function computes, or in an error raised further down, is not named; <a href="#tests">tests in the merged code</a> cover part of that. Calls are followed through imports, same-file names and methods on objects the code ties to a class by name; values returned from calls, dynamic dispatch and star imports are not followed. Function-level tracking is Python only; other files are tracked as one whole-file hash. <a href="docs.html#known-limits">Known limits</a></p>
+    <p class="small limits uses rv"><span class="label">Limits</span>A change in what a function computes, or in an error raised further down, is not named; <a href="#tests">tests in the merged code</a> cover part of that. Calls are followed through imports, same-file names and methods on objects the code ties to a class by name; values returned from calls, dynamic dispatch and star imports are not followed. A dataclass that inherits from another class is not checked, and the async and return-count changes are named only when the caller uses the result directly. Function-level tracking is Python only; other files are tracked as one whole-file hash. <a href="docs.html#known-limits">Known limits</a></p>
     <p class="small after uses rv"><span class="label">In the graph</span>Each stale edit is stored as a <code>FLAGGED</code> edge, with its severity (<code>broken</code> or <code>changed</code>), to the version it was stale against. Only <code>broken</code> fails the check. <a href="docs.html#how-it-works">Docs: How it works, step 4</a></p>
       </div>
     </details>

@@ -1463,6 +1463,20 @@ Limits:
    change in how the function builds what it returns (`results[job_id] =
    (run(payload), waited)` where it had `results[job_id] = run(payload)`).
    That change alone tells no one.
+   Three more parts were added on 6 December 2026. A `@dataclass` or
+   `NamedTuple` class with no `__init__` of its own is called through the
+   `__init__` its fields make, so a removed, renamed or newly required field
+   is graded like a parameter (`broken` when a call no longer fits). A
+   dataclass with a base class is not read, because the base's fields are not
+   in its text. A function that becomes `async def`, or stops being one, is
+   `changed` when a caller uses the result without `await` (or awaits a call
+   that is no longer a coroutine); a call handed to another function, such as
+   `asyncio.run` or `create_task`, is not told. A function that returns a
+   different number of values is `changed` when a caller unpacks the call
+   into a fixed number of names that no longer matches (`a, b = f()`). These
+   three have small examples on the examples page and no real case yet. With
+   them the false-alarm run on the 1,950 merged PRs was repeated: 583 usable,
+   no notice, and no row names one of the three.
    An open `broken` or `changed` finding is then graded again, with the same
    contract code, in the tree git produces by merging the base into the
    branch (`git merge-tree --write-tree`; the branch's side is its worktree,
@@ -1666,13 +1680,14 @@ relate --read-only -d examples/demo.rl --param 'branch="b"' --param 'now="now:ma
 ### In the browser, nothing to install
 
 The [examples page](https://premise.anshdawda.me/graph)
-has six examples: from one function and one caller, to this demo and its fix,
-and last the first example again with the two agents on different machines.
+has nine examples: from one function and one caller, to this demo and its fix,
+then three where a dataclass field is renamed, a function becomes async and a
+function returns one more value, and last the first example again with the two agents on different machines.
 Each starts with the code the agents changed, then draws the graph step by
 step. Each step highlights part of the drawing and shows the Cypher query that
-finds it, with its rows. The other five stores are next to this one
+finds it, with its rows. The other eight stores are next to this one
 (`examples/*.rl`). They were recorded the same way, by replaying hook payloads
-through the real recorder and hooks ([`examples/build.py`](../examples/build.py)). The sixth, `examples/team.rl`,
+through the real recorder and hooks ([`examples/build.py`](../examples/build.py)). The last, `examples/team.rl`,
 is the shared graph: each agent records into its own store, and the end-of-turn
 hook pushes a copy of each into a store served by `relate serve` (see
 [One graph for a team](#one-graph-for-a-team)). Relate compiled to WebAssembly
@@ -1680,7 +1695,7 @@ hook pushes a copy of each into a store served by `relate serve` (see
 store file, so the page loads a JSON copy of each store, exported by
 [`site/graph_export.py`](graph_export.py), and runs every step's query again on
 it. `bench/checks.py` records each example again and fails if a store or its
-copy drifts. Recording the sixth again needs the Relate CLI; without it the
+copy drifts. Recording the last again needs the Relate CLI; without it the
 check only compares the store with its JSON copy. The
 [saved questions](#graph-queries-for-agents) and the queries above each run
 with one click, and the result highlights the nodes and relationships it

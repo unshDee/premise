@@ -30,6 +30,24 @@
   "title": "B is told, merges main and fixes its three callers."
  },
  {
+  "name": "field-renamed",
+  "tab": "A dataclass field is renamed",
+  "sub": "Agent A renames a field of Order. Agent B's new code still passes the old name.",
+  "title": "A renames Order.total to amount. B's new code still passes total."
+ },
+ {
+  "name": "now-async",
+  "tab": "A function becomes async",
+  "sub": "Agent A makes load_config() async. Agent B's new code calls it without await.",
+  "title": "A makes load_config() async. B's new code does not await it."
+ },
+ {
+  "name": "returns-more",
+  "tab": "A function returns one more value",
+  "sub": "Agent A makes split_name() return a middle name too. Agent B's new code unpacks two values.",
+  "title": "A makes split_name() return three values. B's new code unpacks two."
+ },
+ {
   "name": "team",
   "tab": "Two machines",
   "sub": "A and B are on different machines. Each pushes to one shared graph, and B is told about A's change.",

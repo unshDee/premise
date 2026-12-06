@@ -250,7 +250,7 @@ body.idle .ctl { opacity: 0; pointer-events: none; }
     <p class="sig"><code>convert_weights(</code><i class="chip dots">…</i><i class="chip dots">…</i><code>)</code></p>
   </div>
 
-  <p id="lab" class="act cx alts lab"><span data-on="lab1">9 replayed incidents · 90 runs per condition</span><span data-on="lab2">Turns a run</span></p>
+  <p id="lab" class="act cx alts lab"><span data-on="lab1">9 replayed incidents · 90 runs per condition</span><span data-on="lab2">Turns a run</span><span data-on="lab3">Also checked: dataclass fields · async functions · number of returned values</span></p>
 
   <div id="A" class="act tile surface">
     <div class="grain g-blue" aria-hidden="true"></div><div class="grain g-red" aria-hidden="true"></div>
@@ -347,7 +347,7 @@ tests/test_cart.py::test_receipt: AssertionError
     <p><span data-do="+e1">B's edit rests on the function as it was. </span><span data-do="+e2 +v2 +old">A's edit replaced it.</span></p>
     <p><span data-do="+q">One query in Relate finds this: </span><span data-do="+rows">three calls, in three files.</span></p>
     <p><span data-p="live" data-live="graph" data-note="This is that graph, live, at the step where the check runs. (The slides open step 8 and frame the drawing. No mouse needed.)">This is that graph, live, at the step where the check runs. </span><span data-live="rows" data-note="Relate, compiled to WebAssembly, runs the query here in the page: the same three rows. (The slides scroll to the query and its rows.)">Relate runs the query here in the page: the same three rows.</span></p>
-    <p><span data-p="tell" data-do="! +ag +br +callB +hot +m1">So before the merge, Premise tells agent B </span><span data-do="+m2">what changed </span><span data-do="+m3">and which calls to fix.</span></p>
+    <p><span data-p="tell" data-do="! +ag +br +callB +hot +m1">So before the merge, Premise tells agent B </span><span data-do="+m2">what changed </span><span data-do="+m3 +lab3">and which calls to fix.</span></p>
     <p><span data-do="-hot +fixB +fixed +s2">B fixes the three calls. </span><span data-p="merged" data-do="! +ag +br +callB +fixB +files +merged +cutF +noconf +ok +s3">Now the merge works.</span></p>
     <p><span data-p="test" data-do="! +tm">Some breaks keep every call valid: main changes what a function returns, a branch adds code that uses it. </span><span data-do="+tp">Both pass their tests.</span></p>
     <p><span data-do="+s6">Premise asks Relate which tests reach both changes, runs them on the merged code, and names the ones that fail only there.</span></p>

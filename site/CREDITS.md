@@ -32,5 +32,5 @@ A screenshot of Premise's own watch page (`premise demo --watch`), also used by 
 - Licence: Apache-2.0. The tarball has no licence file, so `relate/LICENSE.txt` is the one in the `relate-db` 1.0.1 Python wheel from the same project.
 - Date fetched: 2026-11-29. Unpacked by hand, no install scripts run.
 - Files kept, unchanged and unrenamed: `relate.js`, `relate_bg.wasm`, `trap.js`, `package.json`, `snippets/relate-wasm-99c3792ca9f5496c/js/opfs.js`. Left out: the TypeScript declarations, the README and a duplicate `opfs.js`.
-- Version: the page loads exported JSON, not the store file, so store-format compatibility does not decide it. The CLI and Python package the docs name are still 1.0.1. Every step's query on the six examples returns the same rows in 1.4.0 as the store gives with `relate-db` 1.0.1, and the page checks this again on every load.
+- Version: the page loads exported JSON, not the store file, so store-format compatibility does not decide it. The CLI and Python package the docs name are still 1.0.1. Every step's query on the nine examples returns the same rows in 1.4.0 as the store gives with `relate-db` 1.0.1, and the page checks this again on every load.
 - Before 1.4.0 the page ran 1.0.1 (tarball sha1 5aa60971245626ccc6340013e7804f320d55091a, `relate_bg.wasm` 6,932,319 bytes, fetched 2026-11-21).

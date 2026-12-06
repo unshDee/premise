@@ -12,6 +12,9 @@ import textwrap
 
 NESTED = (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef, ast.Lambda)
 FALSY = {"None", "False", "True", "0", "''", "[]", "{}", "()"}  # literals a truth test tells apart
+PLAIN = {"staticmethod", "classmethod", "abstractmethod", "override"}  # decorators that leave how it is called alone
+AWAITABLE = ("Awaitable", "Coroutine", "Future", "Task")  # a return annotation naming one: a plain def may return one
+CORO = {"send", "throw", "close", "__await__"}  # what code reads from a coroutine object itself
 
 
 def _tree(text):
@@ -79,17 +82,67 @@ def header(text):
     return " ".join(out).replace("( ", "(").replace(" )", ")").replace(",)", ")")
 
 
+def _fields(cls):
+    """The `__init__` a `@dataclass` or `typing.NamedTuple` class gets from its
+    annotated fields, as a def with an empty body. None when its text does not
+    show all of it: another base class (whose fields come first), a metaclass,
+    `init=False`, an `init` or `kw_only` that is not a literal, or fields in an
+    order Python itself rejects."""
+    deco = [d for d in cls.decorator_list if _leaf(d.func if isinstance(d, ast.Call) else d) == "dataclass"]
+    named = [_leaf(b) for b in cls.bases] == ["NamedTuple"]
+    if len(deco) + named != 1 or cls.keywords or deco and any(_leaf(b) != "object" for b in cls.bases):
+        return None
+
+    def flags(call):  # {keyword: value} of `dataclass(...)` or `field(...)`; None if `init` or `kw_only` is not a literal
+        got = {k.arg: k.value for k in getattr(call, "keywords", [])}
+        return None if any(k in got and not isinstance(got[k], ast.Constant) for k in ("init", "kw_only")) else got
+    lit = lambda got, k, d: got[k].value if k in got else d
+    opts = flags(deco[0] if deco else None)
+    if opts is None or not lit(opts, "init", True):
+        return None
+    args, kw = ast.arguments([], [], None, [], [], None, []), lit(opts, "kw_only", False)
+    for n in cls.body:
+        if not isinstance(n, ast.AnnAssign) or not isinstance(n.target, ast.Name):
+            continue
+        a = n.annotation
+        kind = (str(a.value) if isinstance(a, ast.Constant) else ast.unparse(a)).split("[")[0].strip().rsplit(".", 1)[-1]
+        kw = kw or kind == "KW_ONLY"
+        f = n.value if deco and isinstance(n.value, ast.Call) and _leaf(n.value.func) == "field" else None
+        got = flags(f)
+        if got is None or f and f.args:
+            return None
+        if kind in ("ClassVar", "KW_ONLY") or not lit(got, "init", True):
+            continue
+        default = got.get("default") or ("default_factory" in got and ast.Call(got["default_factory"], [], [])) or (
+            None if f else n.value)
+        if lit(got, "kw_only", kw):
+            args.kwonlyargs.append(ast.arg(n.target.id))
+            args.kw_defaults.append(default)
+        elif default is None and args.defaults:
+            return None  # a required field after one with a default: Python refuses the class
+        else:
+            args.args.append(ast.arg(n.target.id))
+            args.defaults += [default] if default else []
+    return ast.FunctionDef("__init__", args, [], [], None)
+
+
 def of(text):
     """Contract of the function whose source is `text`, or None if it is not
     one parseable function (a module body, a truncated span). A class with an
     `__init__` of its own has that method's contract, since calling the class
-    calls it; `shape` is still the whole class. A class without one: None.
+    calls it; `shape` is still the whole class. A dataclass or NamedTuple
+    without one has the `__init__` its fields make (_fields). Another class
+    without one: None.
+    `async`: whether a call returns a coroutine to await; None (cannot tell)
+    for a generator, a decorator that could wrap it, or a return annotation
+    that names an awaitable. `arity`: the lengths of the tuples it returns,
+    when every explicit return is a tuple literal without a starred element.
     ponytail: explicit returns only; falling off the end is not counted as
     returning None, and a raise caught inside the same function still counts."""
     tree = _tree(text)
     top = fn = tree.body[0] if tree and tree.body else None
     if isinstance(fn, ast.ClassDef):
-        fn = next((n for n in fn.body if isinstance(n, ast.FunctionDef) and n.name == "__init__"), None)
+        fn = next((n for n in fn.body if isinstance(n, ast.FunctionDef) and n.name == "__init__"), None) or _fields(fn)
     if not isinstance(fn, (ast.FunctionDef, ast.AsyncFunctionDef)):
         return None
     returns, raises, gen = set(), set(), False
@@ -136,7 +189,13 @@ def of(text):
     first = pos[0] if pos[:1] in (["self"], ["cls"]) and top is fn else None  # see _for()
     if pos[:1] in (["self"], ["cls"]):
         pos = pos[1:]
-    return {"returns": sorted(returns), "raises": sorted(raises), "defaults": defaults,
+    rets = [n.value for n in own if isinstance(n, ast.Return)]
+    tuples = all(isinstance(v, ast.Tuple) and not any(isinstance(e, ast.Starred) for e in v.elts) for v in rets)
+    wrapped = any(_leaf(d) not in PLAIN for d in fn.decorator_list) or fn.returns and any(
+        w in ast.unparse(fn.returns) for w in AWAITABLE)
+    return {"async": None if gen or wrapped else isinstance(fn, ast.AsyncFunctionDef),
+            "arity": sorted({len(v.elts) for v in rets}) if rets and tuples and not gen else None,
+            "returns": sorted(returns), "raises": sorted(raises), "defaults": defaults,
             "params": pos, "kwonly": [p.arg for p in a.kwonlyargs],
             "vararg": bool(a.vararg), "kwarg": bool(a.kwarg), "generator": gen,
             "passes": passes, "unpacks": unpacks, "self": bound, "first": first,
@@ -191,6 +250,17 @@ def diff(old, new):
             out[-1]["index"] = old["params"].index(p) if p in old["params"] else None
     if old["generator"] != new["generator"]:
         add("generator", "", "changed", "is now a generator" if new["generator"] else "is no longer a generator")
+    plain, coro = (old, new) if new["async"] else (new, old)
+    # `return self._load()` in the plain def, where the async one had `await self._load()`: it hands back the
+    # same coroutine, so a call is awaited either way
+    wraps = {_leaf(r.value.func) for r in plain["own"] if isinstance(r, ast.Return) and isinstance(r.value, ast.Call)} & {
+        _leaf(a.value.func) for a in coro["own"] if isinstance(a, ast.Await) and isinstance(a.value, ast.Call)}
+    if None not in (old["async"], new["async"]) and old["async"] != new["async"] and not wraps:
+        add("async", "", "added" if new["async"] else "removed",
+            "is now `async def`: a call must be awaited" if new["async"] else "is no longer `async def`: a call must not be awaited")
+    if old["arity"] and new["arity"] and old["arity"] != new["arity"]:
+        add("arity", "", "changed", f"now returns {_n(new['arity'])} values, not {_n(old['arity'])}")
+        out[-1].update(old=set(old["arity"]), new=set(new["arity"]))
     return out
 
 
@@ -507,6 +577,29 @@ def uses(tree, leaf, ch, defs=None):
                    and _leaf(n.func) in ASSERTS and _mock_of(tree, n.func.value, ch["name"]))
     if ch["part"] == "unpacks":  # fills that parameter with tuples of a length it no longer unpacks
         return any(k in ch["old"] - ch["new"] for c in calls for k in _filled(tree, c, ch, defs))
+    nodes = list(ast.walk(tree))
+    if ch["part"] == "arity":  # unpacks what a call returns into a number of names it no longer returns
+        return any(len(t.elts) in ch["old"] - ch["new"] for n in nodes if isinstance(n, ast.Assign)
+                   and (n.value in calls or isinstance(n.value, ast.Await) and n.value.value in calls)
+                   for t in n.targets if isinstance(t, (ast.Tuple, ast.List))
+                   and not any(isinstance(e, ast.Starred) for e in t.elts))
+    if ch["part"] == "async" and ch["change"] == "removed":  # awaits a call
+        return any(isinstance(n, ast.Await) and n.value in calls for n in nodes)
+    if ch["part"] == "async":
+        # Uses what a call returns at once, not awaited: a call as a statement of its own, or what it returns
+        # (or a name bound to it once and used only so) read from, iterated or unpacked. A call handed to
+        # another function (asyncio.run, create_task, gather), returned, or bound and used any other way: cannot tell.
+        used = {id(n.value) for n in nodes if isinstance(n, ast.Subscript) or isinstance(n, ast.Attribute) and n.attr not in CORO} \
+            | {id(n.iter) for n in nodes if isinstance(n, (ast.For, ast.comprehension)) and not getattr(n, "is_async", 0)} \
+            | {id(n.value) for n in nodes if isinstance(n, ast.Assign) and any(isinstance(t, (ast.Tuple, ast.List)) for t in n.targets)}
+        if any(id(c) in used or any(isinstance(n, ast.Expr) and n.value is c for n in nodes) for c in calls):
+            return True
+        for x in {t.id for n in nodes if isinstance(n, ast.Assign) and n.value in calls for t in n.targets if isinstance(t, ast.Name)}:
+            named = [n for n in nodes if isinstance(n, ast.Name) and n.id == x]
+            loads = [n for n in named if isinstance(n.ctx, ast.Load)]
+            if len(named) - len(loads) == 1 and loads and all(id(n) in used for n in loads):
+                return True
+        return False
     # returns: the result is compared with that literal, truth-tested, or
     # (for a new None) dereferenced with no None check in sight.
     bound = {t.id for n in ast.walk(tree) if isinstance(n, (ast.Assign, ast.AnnAssign, ast.NamedExpr))
@@ -708,6 +801,58 @@ def demo():
     # a module-level function whose first parameter is named `cls`, called through its module
     o, n, g = "def f(cls, x):\n    return x\n", "def f(cls):\n    return 1\n", ["def g():\n    return m.f(C, 1)\n"]
     assert verdict(o, n, g, "f", plain=True)[0] == "broken" and verdict(o, n, g, "f")[0] != "broken"
+    # A dataclass is called through the __init__ its fields make: a ClassVar, a field(init=False) and
+    # what follows KW_ONLY are left out of the positional parameters
+    dc = ("@dataclass\nclass Order:\n    id: int\n    total: float\n    note: str = ''\n    tags: list = field(default_factory=list)\n"
+          "    n: ClassVar[int] = 0\n    seen: bool = field(init=False)\n    _: KW_ONLY\n    who: str = 'me'\n")
+    c = of(dc)
+    assert (c["params"], c["kwonly"], c["defaults"]) == (["id", "total", "note", "tags"], ["who"], {"note": "''", "tags": "list()", "who": "'me'"})
+    v, ch = verdict(dc, dc.replace("    total: float\n", ""), ["def f():\n    return Order(id=1, total=5)\n"], "Order")
+    assert (v, [c["text"] for c in ch]) == ("broken", ["no longer takes `total`"])
+    v, ch = verdict(dc, dc.replace("    note:", "    currency: str\n    note:"), ["def f():\n    return Order(1, 5)\n"], "Order")
+    assert (v, [c["text"] for c in ch]) == ("broken", ["now requires `currency`"])
+    assert verdict(dc, dc.replace("@dataclass", "@dataclasses.dataclass(kw_only=True)"), ["def f():\n    return Order(1, 5)\n"], "Order")[0] == "broken"
+    assert verdict(dc, dc.replace("    who", "    currency: str = field(default='EUR')\n    who"), ["def f():\n    return Order(1, 5)\n"], "Order")[0] == "touched"
+    assert verdict(dc, dc.replace("    n: ClassVar", "    m: ClassVar[int]\n    late: int = field(init=False)\n    n: ClassVar"),
+                   ["def f():\n    return Order(1, 5)\n"], "Order")[0] == "touched"
+    assert verdict(dc, dc.replace("    who", "    total: float\n    who").replace("    total: float\n    note", "    note"),
+                   ["def f():\n    return Order(id=1, total=5)\n"], "Order")[0] == "touched"  # total now keyword-only: still fits
+    inherits = dc.replace("class Order:", "class Order(Base):")  # Base's fields come first: cannot tell
+    assert verdict(inherits, inherits.replace("    total: float\n", ""), ["def f():\n    return Order(id=1, total=5)\n"], "Order")[0] == "unknown"
+    assert of(dc.replace("@dataclass", "@dataclass(init=False)")) is None and of("@dataclass\nclass A:\n    x: int = 0\n    y: int\n") is None
+    nt = "class Point(NamedTuple):\n    x: int\n    y: int = 0\n"
+    assert verdict(nt, nt.replace("    y: int = 0\n", ""), ["def f():\n    return Point(1, y=2)\n"], "Point")[0] == "broken"
+    # def to async def: a call that is not awaited now gets a coroutine
+    was, now = "def load(p):\n    data = read(p)\n    return parse(data)\n", "async def load(p):\n    data = await aread(p)\n    return parse(data)\n"
+    v, ch = verdict(was, now, ["def f(p):\n    load(p)\n"], "load")
+    assert (v, [c["text"] for c in ch]) == ("changed", ["is now `async def`: a call must be awaited"]), ch
+    assert verdict(was, now, ["def f(p):\n    cfg = load(p)\n    return cfg.x + cfg.y\n"], "load")[0] == "changed"
+    assert verdict(was, now, ["def f(p):\n    for k in load(p)['keys']:\n        print(k)\n"], "load")[0] == "changed"
+    for fine in ("async def f(p):\n    return (await load(p))['x']\n",
+                 "def f(p):\n    return asyncio.run(load(p))\n",
+                 "async def f(p):\n    t = asyncio.create_task(load(p))\n    return await t\n",
+                 "def f(p):\n    x = load(p)\n    print(x.y)\n    return x\n",  # handed back too: cannot tell
+                 "def f(p):\n    c = load(p)\n    c.close()\n"):
+        assert verdict(was, now, [fine], "load")[0] == "changed elsewhere", fine
+    v, ch = verdict(now, was, ["async def f(p):\n    return await load(p)\n"], "load")
+    assert (v, [c["text"] for c in ch]) == ("changed", ["is no longer `async def`: a call must not be awaited"]), ch
+    assert verdict(now, was, ["def f(p):\n    return load(p)\n"], "load")[0] == "changed elsewhere"
+    awaits = ["async def f():\n    return await load()\n"]
+    assert verdict("async def load():\n    return await self._aload()\n", "def load():\n    return self._aload()\n", awaits, "load")[0] == "touched"
+    assert verdict("async def load():\n    return 1\n", "@cache\ndef load():\n    return 1\n", awaits, "load")[0] == "touched"
+    assert verdict("async def load():\n    return 1\n", "def load() -> Awaitable[int]:\n    return 1\n", awaits, "load")[0] == "touched"
+    assert verdict("def load():\n    yield 1\n", "async def load():\n    yield 1\n", ["def f():\n    load()\n"], "load")[0] == "touched"
+    # how many values it returns, against a caller that unpacks them
+    was = "def split(s):\n    if not s:\n        return None, None\n    return s[0], s[1:]\n"
+    now = was.replace("None, None", "None, None, 0").replace("s[1:]\n", "s[1:], len(s)\n")
+    v, ch = verdict(was, now, ["def f(s):\n    head, rest = split(s)\n"], "split")
+    assert (v, [c["text"] for c in ch][:1]) == ("changed", ["now returns 3 values, not 2"]), ch
+    assert verdict(was, now, ["async def f(s):\n    head, rest = await split(s)\n"], "split")[0] == "changed"
+    for fine in ("def f(s):\n    head, *rest = split(s)\n", "def f(s):\n    r = split(s)\n    return r[0]\n",
+                 "def f(s):\n    a, b, n = split(s)\n"):
+        assert verdict(was, now, [fine], "split")[0] == "changed elsewhere", fine
+    assert "arity" not in [c["part"] for c in diff(of(was), of(now.replace("return None, None, 0", "return None")))]  # not all tuples
+    assert of("def f(x):\n    return (*x, 1)\n")["arity"] is None and of("def f(x):\n    yield 1\n    return 1, 2\n")["arity"] is None
     assert header("@cache\nasync def f(\n    a,  # first\n    b=(1, 2),\n) -> int:\n    return a\n") == "async def f(a, b=(1, 2)) -> int:"
     print("contract checks passed")
 

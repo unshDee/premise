@@ -10,8 +10,8 @@ Regenerate every store and its JSON copy for the graph page (needs the Relate
 CLI, for `relate clone`, and for `relate serve` and `relate push` in the
 two-machine example), from the repository root:
 
-    PYTHONPATH=$PWD .venv/bin/python examples/build.py          # stores and JSON
-    PYTHONPATH=$PWD .venv/bin/python examples/build.py --json   # JSON only, after changing words or steps
+    PYTHONPATH=$PWD uv run python examples/build.py          # stores and JSON
+    PYTHONPATH=$PWD uv run python examples/build.py --json   # JSON only, after changing words or steps
 
 bench/checks.py builds each scenario again and fails if a committed store or
 its JSON copy differs from that fresh build. Times and commit ids differ on
@@ -46,35 +46,66 @@ def said(res, key="reason"):
     return j["reason"] if key == "reason" else j["hookSpecificOutput"]["additionalContext"]
 
 
-def small(run):
-    """Two worktrees of a repo holding pricing.py and receipt.py, agent A on branch a and B on b."""
-    repo, store = demo.new_repo(run, {"pricing.py": OLD, "receipt.py": CALL[0]})
+def small(run, files=None):
+    """Two worktrees of a repo holding `files` (default: pricing.py and receipt.py), agent A on branch a and B on b."""
+    repo, store = demo.new_repo(run, files or {"pricing.py": OLD, "receipt.py": CALL[0]})
     os.environ["PREMISE_STORE"] = str(store)
     a = demo.Session(demo.worktree(repo, "a"), "sess-a", store)
     b = demo.Session(demo.worktree(repo, "b"), "sess-b", store)
     return repo, store, a, b
 
 
+def one_edit(s, ask, path, old, new):
+    """The agent is asked, reads the file and edits it once."""
+    s.prompt(ask)
+    s.read(path)
+    return s.edit(path, old, new)
+
+
 def change_total(a):
-    a.prompt(ASK_A)
-    a.read("pricing.py")
-    return a.edit("pricing.py", OLD, NEW)
+    return one_edit(a, ASK_A, "pricing.py", OLD, NEW)
 
 
 def call_total(b):
-    b.prompt(ASK_B)
-    b.read("receipt.py")
-    return b.edit("receipt.py", *CALL)
+    return one_edit(b, ASK_B, "receipt.py", *CALL)
 
 
-def lands_first(run):
-    repo, store, a, b = small(run)
-    change_total(a)
-    call_total(b)
+def lands_first(run, pair=None):
+    """A's change merges into main first; B is told at the end of its turn. `pair` is another two-file case,
+    {"files", "a", "b"}, with "a" and "b" the (prompt, path, old, new) of each agent's one edit."""
+    repo, store, a, b = small(run, pair and pair["files"])
+    one_edit(a, *pair["a"]) if pair else change_total(a)
+    one_edit(b, *pair["b"]) if pair else call_total(b)
     demo.commit(a.cwd, "total(): add tax")
     demo.commit(b.cwd, "receipt: print the total")
     assert demo.git("merge", "--no-edit", "a", cwd=repo).returncode == 0
     return store, said(b.stop())
+
+
+# Three more cases of lands_first, each a different kind of change that breaks B's new call.
+ORDER = "from dataclasses import dataclass\n\n\n@dataclass\nclass Order:\n    id: int\n    total: float\n"
+FIELD = {"files": {"orders.py": ORDER, "refund.py": "def refund(order_id, amount):\n    raise NotImplementedError\n"},
+         "a": ("Rename Order.total to amount.", "orders.py", "    total: float\n", "    amount: float\n"),
+         "b": ("Write refund(): it returns a negative order.", "refund.py",
+               "def refund(order_id, amount):\n    raise NotImplementedError\n",
+               "from orders import Order\n\n\ndef refund(order_id, amount):\n    return Order(id=order_id, total=-amount)\n")}
+LOAD = "import json\n\n\ndef load_config(path):\n    with open(path) as f:\n        text = f.read()\n    return json.loads(text)\n"
+START = "def start(path):\n    print(\"starting\")\n"
+ASYNC = {"files": {"config.py": LOAD, "app.py": START},
+         "a": ("Make load_config() async.", "config.py", LOAD,
+               "import asyncio\nimport json\n\n\nasync def load_config(path):\n    with open(path) as f:\n"
+               "        text = await asyncio.to_thread(f.read)\n    return json.loads(text)\n"),
+         "b": ("Print the app's name at start.", "app.py", START,
+               "from config import load_config\n\n\ndef start(path):\n    cfg = load_config(path)\n"
+               "    print(\"starting\", cfg[\"name\"])\n")}
+SPLIT = "def split_name(full):\n    parts = full.split()\n    return parts[0], parts[-1]\n"
+BADGE = "def badge(full):\n    return full.upper()\n"
+ARITY = {"files": {"names.py": SPLIT, "badge.py": BADGE},
+         "a": ("Return the middle name from split_name() too.", "names.py", "    return parts[0], parts[-1]\n",
+               "    return parts[0], \" \".join(parts[1:-1]), parts[-1]\n"),
+         "b": ("Put the last name first on the badge.", "badge.py", BADGE,
+               "from names import split_name\n\n\ndef badge(full):\n    first, last = split_name(full)\n"
+               "    return f\"{last.upper()}, {first}\"\n")}
 
 
 def warned(run):
@@ -186,8 +217,9 @@ FIXED_AGENTS = [
 ]
 SESSIONS = ("MATCH (s:Session)-[:ASKED]->(p:Prompt)\n"
             "RETURN s.id AS session, p.text AS asked\nORDER BY session")
-CHANGE_TOTAL = ("MATCH (e:ToolCall {branch: 'a'})-[r:REPLACED|WROTE]->(v:SymbolVersion {name: 'total'})\n"
-                "RETURN e.id AS edit, type(r) AS how, v.key AS version\nORDER BY how")
+CHANGES = lambda name: ("MATCH (e:ToolCall {branch: 'a'})-[r:REPLACED|WROTE]->(v:SymbolVersion {name: '%s'})\n"
+                        "RETURN e.id AS edit, type(r) AS how, v.key AS version\nORDER BY how" % name)
+CHANGE_TOTAL = CHANGES("total")
 # The shared graph holds each prompt's id but not its text (premise/team.py keeps that on each machine), so the
 # page takes what each agent was asked from here, the prompts each machine's agent was given.
 TEAM_AGENTS = [SMALL_AGENTS[0] | {"machine": "machine 1", "asked": ASK_A},
@@ -199,6 +231,37 @@ EDITED = {"REPLACED": "the edit removed this version", "WROTE": "the edit wrote 
 CALLED = {"WROTE": "the edit wrote this code", "CALLS": "this code calls that version"}
 TYPE_ERROR = ("print_receipt() calls total(price) with one argument, but total() now needs two. "
               "Python raises a TypeError.")
+# The queries of lands-first's steps, for the function or class `name`.
+CALLS_OLD = lambda name: ("MATCH (e:ToolCall {branch: 'b'})-[:WROTE]->(c:SymbolVersion)-[:CALLS]->(v:SymbolVersion {name: '%s'})\n"
+                          "RETURN e.id AS edit, c.key AS wrote, v.key AS calls" % name)
+RESTS = lambda name: ("MATCH (e:ToolCall {branch: 'b'})-[d:RESTS_ON]->(v:SymbolVersion {name: '%s'})\n"
+                      "RETURN e.id AS edit, e.path AS file, d.callers AS callers, v.key AS rests_on" % name)
+MAIN_HAS = lambda name: ("MATCH (r:Ref)-[:HAS]->(v:SymbolVersion {name: '%s'})\n"
+                         "RETURN r.name AS snapshot, v.key AS version\nORDER BY snapshot" % name)
+WHO = {"title": "Who was asked what", "say": "Premise records each agent session as a node, linked to the prompt "
+                                             "the agent was given.", "terms": ASKED, "cypher": SESSIONS}
+LANDS_GIT = ["Git", "A's branch merges into main first. B's branch would merge too, with no conflict: "
+                    "the agents changed different files."]
+FLAG_SAYS = {"FLAGGED": "B's edit relies on code main has changed; it points at main's version"}
+
+
+def lands_steps(name, shown, changes, calls, flags):
+    """lands-first's tour for another function or class `name`, written `shown` in the text: (title, say) for A's
+    change and B's call, and what the last step says about the flag."""
+    return [WHO,
+            {"title": changes[0], "say": changes[1], "terms": EDITED, "cypher": CHANGES(name)},
+            {"title": calls[0], "say": calls[1], "terms": CALLED, "cypher": CALLS_OLD(name)},
+            {"title": "B's edit rests on version 1", "say": "From that call, Premise links B's edit to the exact version "
+                                                            "it relies on. The check looks at this link later.",
+             "terms": {"RESTS_ON": f"B's edit relies on this version of {shown}"}, "cypher": RESTS(name)},
+            {"title": "A's change merges into main", "say": "A's branch merges into main. When B's turn ends, the check "
+                                                            "takes two snapshots of main: where B's branch started, and "
+                                                            f"main now. They hold different versions of {shown}.",
+             "terms": {"HAS": "this snapshot of main holds this version"}, "cypher": MAIN_HAS(name)},
+            {"title": "The check flags B's edit", "say": flags, "terms": FLAG_SAYS,
+             "cypher": "MATCH (e:ToolCall)-[g:FLAGGED]->(v:SymbolVersion)\n"
+                       "RETURN e.id AS edit, e.path AS file, g.severity AS severity, g.by AS changed_by, "
+                       "v.key AS now_on_main, g.told IS NOT NULL AS told"}]
 
 # Every example: the scenario that records it, the words the page shows, and the steps.
 # The page opens each example on the code the agents changed (from the store: what each agent's
@@ -211,37 +274,29 @@ EXAMPLES = [
     {"name": "lands-first", "build": lands_first, "tab": "Start here", "sub": "Agent A adds a parameter to total(). Agent B's new code still calls total() the old way.",
      "title": "A changes total(). B's new code still calls the old one.", "callee": "total",
      "agents": SMALL_AGENTS,
-     "outcome": [
-         ["Git", "A's branch merges into main first. B's branch would merge too, with no conflict: "
-                 "the agents changed different files."],
-         ["After both merge", TYPE_ERROR],
-     ],
+     "outcome": [LANDS_GIT, ["After both merge", TYPE_ERROR]],
      "told": {"to": "Agent B", "when": "at the end of B's turn"},
      "params": {"name": "total", "symbol": "pricing.py#total", "branch": "b", "now": "now:main:b", "fork": "fork:main:b"},
      "steps": [
-         {"title": "Who was asked what", "say": "Premise records each agent session as a node, linked to the prompt "
-                                                 "the agent was given.", "terms": ASKED, "cypher": SESSIONS},
+         WHO,
          {"title": "A changes total()", "say": "Each edit is a node too. A's edit replaced total(price), version 1, "
                                                "with total(price, tax), version 2.", "terms": EDITED, "cypher": CHANGE_TOTAL},
          {"title": "B calls the old total()", "say": "B's edit wrote print_receipt(), which calls total(price), version 1. "
                                                      "B never opened pricing.py: the recorder found the call in B's code.",
           "terms": CALLED,
-          "cypher": "MATCH (e:ToolCall {branch: 'b'})-[:WROTE]->(c:SymbolVersion)-[:CALLS]->(v:SymbolVersion {name: 'total'})\n"
-                    "RETURN e.id AS edit, c.key AS wrote, v.key AS calls"},
+          "cypher": CALLS_OLD("total")},
          {"title": "B's edit rests on version 1", "say": "From that call, Premise links B's edit to the exact version "
                                                          "it relies on. The check looks at this link later.",
           "terms": {"RESTS_ON": "B's edit relies on this version of total()"},
-          "cypher": "MATCH (e:ToolCall {branch: 'b'})-[d:RESTS_ON]->(v:SymbolVersion {name: 'total'})\n"
-                    "RETURN e.id AS edit, e.path AS file, d.callers AS callers, v.key AS rests_on"},
+          "cypher": RESTS("total")},
          {"title": "A's change merges into main", "say": "A's branch merges into main. When B's turn ends, the check takes "
                                                       "two snapshots of main: where B's branch started, and main now. "
                                                       "They hold different versions of total().",
           "terms": {"HAS": "this snapshot of main holds this version"},
-          "cypher": "MATCH (r:Ref)-[:HAS]->(v:SymbolVersion {name: 'total'})\n"
-                    "RETURN r.name AS snapshot, v.key AS version\nORDER BY snapshot"},
+          "cypher": MAIN_HAS("total")},
          {"title": "The check flags B's edit", "say": "B's edit relies on version 1, but main now has version 2, which "
                                                       "needs a tax. The check records that as FLAGGED and tells B.",
-          "terms": {"FLAGGED": "B's edit relies on code main has changed; it points at main's version"},
+          "terms": FLAG_SAYS,
           "cypher": "MATCH (e:ToolCall)-[g:FLAGGED]->(v:SymbolVersion)\n"
                     "RETURN e.id AS edit, e.path AS file, g.severity AS change, v.key AS now_on_main, "
                     "g.told IS NOT NULL AS told"},
@@ -313,8 +368,7 @@ EXAMPLES = [
      "title": "A removes a parameter. B's new code still passes it, in three files.", "callee": "convert_weights",
      "agents": RACE_AGENTS,
      "outcome": [
-         ["Git", "A's branch merges into main first. B's branch would merge too, with no conflict: "
-                 "the agents changed different files."],
+         LANDS_GIT,
          ["After both merge", "B's three callers pass input_dtype, which convert_weights() no longer takes. Python "
                               "raises a TypeError in each, and in warm_up(), which calls one of them."],
      ],
@@ -361,7 +415,7 @@ EXAMPLES = [
          {"title": "The check flags B's edits", "say": "A's branch merges into main. At the end of B's turn, the check "
                                                        "finds that B's three edits rely on version 1 while main has "
                                                        "version 3, and flags all three.",
-          "terms": {"FLAGGED": "B's edit relies on code main has changed; it points at main's version"},
+          "terms": FLAG_SAYS,
           "cypher": "MATCH (e:ToolCall)-[g:FLAGGED]->(v:SymbolVersion)\n"
                     "RETURN e.id AS edit, e.path AS file, g.severity AS change, v.key AS now_on_main, "
                     "g.told IS NOT NULL AS told\nORDER BY edit"},
@@ -381,7 +435,7 @@ EXAMPLES = [
          {"title": "B's edits were flagged", "say": "The same situation as example 4. At the end of B's turn, B's three "
                                                     "edits were flagged against convert_weights(), version 3, the "
                                                     "version on main.",
-          "terms": {"FLAGGED": "B's edit relies on code main has changed; it points at main's version"},
+          "terms": FLAG_SAYS,
           "cypher": "MATCH (e:ToolCall)-[g:FLAGGED]->(v:SymbolVersion)\n"
                     "RETURN e.id AS edit, e.path AS file, v.key AS now_on_main, g.told IS NOT NULL AS told\n"
                     "ORDER BY edit"},
@@ -399,6 +453,84 @@ EXAMPLES = [
                     "WHERE fix.path = e.path AND fix.ts > e.ts\n"
                     "RETURN e.id AS flagged, fix.id AS fixed_by, fix.path AS file, v.key AS rests_on\nORDER BY flagged"},
      ]},
+    # Three more kinds of change, each as in lands-first. After demo-fixed, not after caller-first: demo-fixed and
+    # the demo's steps refer to the demo as example 4, and the pages say the two-machine example comes last.
+    {"name": "field-renamed", "build": lambda run: lands_first(run, FIELD), "tab": "A dataclass field is renamed",
+     "sub": "Agent A renames a field of Order. Agent B's new code still passes the old name.",
+     "title": "A renames Order.total to amount. B's new code still passes total.", "callee": "Order",
+     "agents": [
+         {"session": "sess-a", "name": "Agent A", "branch": "a",
+          "did": "Changed orders.py: the field total of the dataclass Order is now named amount.",
+          "code": {"edit": "sess-a_02", "name": "Order"}},
+         {"session": "sess-b", "name": "Agent B", "branch": "b",
+          "did": "Changed refund.py: refund() now returns Order(id=order_id, total=-amount).",
+          "code": {"edit": "sess-b_02", "name": "refund"}}],
+     "outcome": [LANDS_GIT, ["After both merge", "refund() passes total to Order, which no longer has a field named "
+                                                 "total. Python raises TypeError: Order.__init__() got an unexpected "
+                                                 "keyword argument 'total'."]],
+     "told": {"to": "Agent B", "when": "at the end of B's turn"},
+     "params": {"name": "Order", "symbol": "orders.py#Order", "branch": "b", "now": "now:main:b", "fork": "fork:main:b"},
+     "steps": lands_steps(
+         "Order", "Order",
+         ("A renames the field", "A's edit replaced Order, version 1, with version 2, where the field total is "
+                                 "named amount. A dataclass is called with its fields as arguments."),
+         ("B calls the old Order", "B's edit wrote refund(), which calls Order(id=order_id, total=-amount), version 1. "
+                                   "B never opened orders.py: the recorder found the call in B's code."),
+         "B's edit relies on version 1, but main now has version 2. The check records that as FLAGGED, with the part "
+         "of Order that changed: its body, where the fields are. The message to B names the change: Order no longer "
+         "takes total and now requires amount.")},
+    {"name": "now-async", "build": lambda run: lands_first(run, ASYNC), "tab": "A function becomes async",
+     "sub": "Agent A makes load_config() async. Agent B's new code calls it without await.",
+     "title": "A makes load_config() async. B's new code does not await it.", "callee": "load_config",
+     "agents": [
+         {"session": "sess-a", "name": "Agent A", "branch": "a",
+          "did": "Changed config.py: load_config() is now async def.",
+          "code": {"edit": "sess-a_02", "name": "load_config"}},
+         {"session": "sess-b", "name": "Agent B", "branch": "b",
+          "did": "Changed app.py: start() now calls load_config(path) and prints the name from it.",
+          "code": {"edit": "sess-b_02", "name": "start"}}],
+     "outcome": [LANDS_GIT, ["After both merge", "start() calls load_config(path) without await, so cfg is a "
+                                                 "coroutine, not the config. Python raises TypeError: 'coroutine' "
+                                                 "object is not subscriptable."]],
+     "told": {"to": "Agent B", "when": "at the end of B's turn"},
+     "params": {"name": "load_config", "symbol": "config.py#load_config", "branch": "b", "now": "now:main:b",
+                "fork": "fork:main:b"},
+     "steps": lands_steps(
+         "load_config", "load_config()",
+         ("A makes load_config() async", "A's edit replaced load_config(), version 1, with async def load_config(), "
+                                         "version 2. Its parameters stay the same."),
+         ("B calls the old load_config()", "B's edit wrote start(), which calls load_config(path), version 1, and reads "
+                                           "cfg[\"name\"] from the result. B never opened config.py: the recorder found "
+                                           "the call in B's code."),
+         "B's edit relies on version 1, but main now has version 2. The check records that as FLAGGED, with the part "
+         "of load_config() that changed: its signature, since def became async def. The message to B names the "
+         "change: load_config() is now async def, so a call must be awaited.")},
+    {"name": "returns-more", "build": lambda run: lands_first(run, ARITY), "tab": "A function returns one more value",
+     "sub": "Agent A makes split_name() return a middle name too. Agent B's new code unpacks two values.",
+     "title": "A makes split_name() return three values. B's new code unpacks two.", "callee": "split_name",
+     "agents": [
+         {"session": "sess-a", "name": "Agent A", "branch": "a",
+          "did": "Changed names.py: split_name() now returns the first, middle and last name.",
+          "code": {"edit": "sess-a_02", "name": "split_name"}},
+         {"session": "sess-b", "name": "Agent B", "branch": "b",
+          "did": "Changed badge.py: badge() now unpacks first, last = split_name(full).",
+          "code": {"edit": "sess-b_02", "name": "badge"}}],
+     "outcome": [LANDS_GIT, ["After both merge", "badge() unpacks two values from split_name(), which now returns "
+                                                 "three. Python raises ValueError: too many values to unpack "
+                                                 "(expected 2)."]],
+     "told": {"to": "Agent B", "when": "at the end of B's turn"},
+     "params": {"name": "split_name", "symbol": "names.py#split_name", "branch": "b", "now": "now:main:b",
+                "fork": "fork:main:b"},
+     "steps": lands_steps(
+         "split_name", "split_name()",
+         ("A changes split_name()", "A's edit replaced split_name(), version 1, which returns two values, with "
+                                    "version 2, which returns three. Its first line stays the same."),
+         ("B calls the old split_name()", "B's edit wrote badge(), which unpacks split_name(full), version 1, into "
+                                          "first and last. B never opened names.py: the recorder found the call in "
+                                          "B's code."),
+         "B's edit relies on version 1, but main now has version 2. The check records that as FLAGGED, with the part "
+         "of split_name() that changed: its body, since its first line is the same. The message to B names the "
+         "change: split_name() now returns 3 values, not 2.")},
     {"name": "team", "build": two_machines, "cli": True, "tab": "Two machines",
      "sub": "A and B are on different machines. Each pushes to one shared graph, and B is told about A's change.",
      "title": "A changes total() on machine 1. B calls the old total() on machine 2.", "callee": "total",
