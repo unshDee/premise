@@ -23,6 +23,16 @@ Things to know before citing it:
 - What was measured and what it does not show: [Does it help?](docs.html#does-it-help) and [Known limits](docs.html#known-limits)
 - [Slides](slides.html): the 34 steps the demo video is recorded from
 
+## Judging criteria
+
+The five criteria in the hackathon's official rules, with where the evidence for each is.
+
+- Relate and connected context (30 points): an edit `RESTS_ON` the version of each function it calls, and the check is one Cypher path pattern, [The check is a path query](docs.html#the-check-is-a-path-query). Cypher 25 quantified path patterns find code built on a flagged edit and pick the tests that reach changes on both branches, [Tests in the merged code](features.html#tests). The store is an embedded directory store opened in-process by each hook call, [Storage mode](docs.html#storage-mode-a-directory-store). `premise mcp` is Relate's own MCP server and `premise team` uses `relate push` and `relate serve`, [One graph for a team](features.html#team). Six saved stores in `examples/` can be opened with the `relate` command or on the examples page, [A store you can inspect](docs.html#a-store-you-can-inspect-without-running-anything)
+- Functionality and completeness (25 points): the warning at the end of a turn, right after an edit, and for either merge order, [End of turn](features.html#end-of-turn). `premise check --from-git` and the GitHub Action, shown on two pull requests, [the pull request example](index.html#pr). Tests that pass on both branches and fail only in the merged code, [Tests in the merged code](features.html#tests). Hooks for Claude Code, agy and Codex CLI, [Agents](features.html#agents). All eleven features, each with a real example, [Features](features.html)
+- Usefulness (20 points): for developers who run several coding agents on branches of one repository. The agent test, the replay of twelve real cases, the count of false alarms and the count of how often the situation occurs are all in [Does it help?](docs.html#does-it-help)
+- Documentation and reproducibility (15 points): the [README](https://github.com/unshDee/premise#readme) covers the use case, how Relate is used, the storage mode, setup and run, and where the data lives. One command with no key, [Start here](docs.html#start-here). How each test was run and what it does not show, [Does it help?](docs.html#does-it-help), with the scripts in `bench/`. [AI use](docs.html#ai-use). [Known limits](docs.html#known-limits)
+- Creativity (10 points): the graph keeps every version of every function an agent touched and which edits were written against which version, [What the graph models](docs.html#what-the-graph-models). The message goes to the agent that can still fix the break, before the merge, [How it works](docs.html#how-it-works). From a line of code back to the agent edit and the prompt, [Blame](features.html#blame)
+
 ## Docs
 
 - [Documentation](docs.md): the full documentation as one Markdown file (the same text renders at [docs.html](docs.html)): what it does, the evidence and its limits, how it works, setup, and known limits
