@@ -4,11 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Premise for judges: every edit rests on a premise</title>
-<meta name="description" content="For hackathon judges: what Premise is, how to try it in two minutes, where Relate is used, what was measured and its limits, each with a link to the full page.">
+<meta name="description" content="For hackathon judges: what Premise is, how to try it in two minutes, where Relate is used, and what was measured, each with a link to the full page.">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Premise">
 <meta property="og:title" content="Premise for judges: every edit rests on a premise">
-<meta property="og:description" content="For hackathon judges: what Premise is, how to try it in two minutes, where Relate is used, what was measured and its limits, each with a link to the full page.">
+<meta property="og:description" content="For hackathon judges: what Premise is, how to try it in two minutes, where Relate is used, and what was measured, each with a link to the full page.">
 <meta name="theme-color" content="#151515">
 <script>try{var t=localStorage.getItem('theme');if(t==='light'||(!t&&matchMedia('(prefers-color-scheme: light)').matches))document.documentElement.classList.add('light')}catch(e){}</script>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23060c0e'/%3E%3Cg transform='translate(5 5) scale(.6875)' fill='%23faf8f5'%3E%3Cg transform='scale(.5)' fill='%23faf8f5'%3E%3Cpath d='M32 44C32 50 29.5 55 24.5 58.5' fill='none' stroke='%23faf8f5' stroke-width='5' stroke-linecap='round'/%3E%3Cellipse transform='rotate(-72 32 45)' cx='32' cy='33' rx='6' ry='13'/%3E%3Cellipse transform='rotate(-29 32 45)' cx='32' cy='28.5' rx='6.8' ry='17.5'/%3E%3Cellipse transform='rotate(13 32 45)' cx='32' cy='30.5' rx='6.5' ry='15.5'/%3E%3Cellipse transform='rotate(55 32 45)' cx='32' cy='35' rx='5.4' ry='11'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E">
@@ -30,11 +30,6 @@
   .jl a { white-space: nowrap; }
   .jt { max-width: 860px; }
   .jt + .jt { margin-top: 14px; }
-  .jc { margin-top: 64px; scroll-margin-top: calc(var(--head-h) + 24px); }
-  .jc:first-of-type { margin-top: 36px; }
-  .jh { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; max-width: 900px; margin-bottom: 10px; }
-  .jh h3 { margin: 0; font-size: clamp(22px, 2.1vw, 28px); letter-spacing: -.03em; }
-  .jc .jl { margin-top: 18px; }
   @media (max-width: 640px) { .jl li { grid-template-columns: 1fr; } }
 </style>
 </head>
@@ -59,6 +54,7 @@
   </div>
 </header>
 
+
 <div class="dock" id="dock">
   <details>
     <summary class="glass" aria-label="Sections menu"><span class="now" id="dock-now">Top</span><span class="burger" aria-hidden="true"></span></summary>
@@ -66,11 +62,8 @@
       <a href="#top">Top</a>
       <a href="#what">What it is</a>
       <a href="#try">Try it</a>
-      <a href="#c-relate">Relate and connected context</a>
-      <a href="#c-works">Functionality</a>
-      <a href="#c-useful">Usefulness</a>
-      <a href="#c-docs">Documentation</a>
-      <a href="#c-new">Creativity</a>
+      <a href="#relate">Relate</a>
+      <a href="#evidence">What was measured</a>
     </nav>
   </details>
 </div>
@@ -81,7 +74,7 @@
   <div class="hero-bg" aria-hidden="true"><div class="grain g-slate" data-field></div></div>
   <div class="wrap hero-in">
     <h1 id="h1">For judges</h1>
-    <p class="hero-sub">What Premise is, how to try it, and where to find the evidence for each of the five judging criteria.</p>
+    <p class="hero-sub">What Premise is, how to try it, where Relate is used, and what was measured. Every line links to the full page.</p>
     <p class="hero-cta"><a class="btn" href="graph.html">Run it in the browser</a><a class="btn ghost" href="https://github.com/unshDee/premise">GitHub</a></p>
   </div>
 </section>
@@ -90,8 +83,8 @@
   <div class="wrap">
     <div class="sec-head rv"><span class="label">01 What it is</span><span class="note">Entry for the Relate by Neo4j Hackathon</span></div>
     <h2 id="what-h" class="rv">Premise tells a coding agent which of its calls will break after a merge that git reports as clean</h2>
-    <p class="lead rv jt">Two agents work on two branches. One removes a parameter from a function. The other writes a new call that still passes it, in a file the first never touched. Git merges both without a conflict, and the merged code is broken.</p>
-    <p class="lead rv jt">Premise records every agent edit in a Relate graph inside the repository. Each edit is linked to the version of every function it calls. A Cypher query finds the calls that rest on a replaced version, and Premise tells the agent that has not merged yet which files and functions to fix.</p>
+    <p class="lead rv jt">Two agents work on two branches. One removes a parameter from a function. The other writes a new call that still passes it, in a file the first never touched. Git merges both without a conflict and the merged code is broken.</p>
+    <p class="lead rv jt">Premise records every agent edit in a Relate graph inside the repository, with a link from each edit to the version of every function it calls. A Cypher query finds the calls that rest on a version that has been replaced, and Premise tells the agent that has not merged yet which files and functions to fix.</p>
     <p class="after rv"><a class="btn small" href="features.html#end-of-turn">See the warning an agent gets</a> <a class="btn small" href="slides.html">Slides</a></p>
   </div>
 </section>
@@ -100,7 +93,7 @@
   <div class="wrap">
     <div class="sec-head rv"><span class="label">02 Try it</span><span class="note">No API key, no account</span></div>
     <h2 id="try-h" class="rv">In the browser with nothing to install, or three commands</h2>
-    <p class="lead rv jt"><strong>In the browser.</strong> The <a href="graph.html">examples page</a> draws six graphs a few nodes at a time, with the Cypher behind each step. Relate, compiled to WebAssembly, runs every query in the tab. You can type your own.</p>
+    <p class="lead rv jt"><strong>In the browser.</strong> The <a href="graph.html">examples page</a> has six examples. Each draws the graph a few nodes at a time and shows the Cypher behind each step. Relate, compiled to WebAssembly, runs every query in the tab, and you can type your own.</p>
     <p class="lead rv jt"><strong>On your machine.</strong> macOS or Linux, Python 3.12, uv and git.</p>
     <div class="rv" style="display: grid; gap: 10px; max-width: 760px; margin-top: 18px">
       <div class="cmd"><code data-lang="bash">git clone https://github.com/unshDee/premise &amp;&amp; cd premise</code><button class="copy" type="button" title="Copy the command">Copy</button></div>
@@ -111,61 +104,33 @@
   </div>
 </section>
 
-<section class="sec ft" id="criteria" aria-labelledby="criteria-h">
+<section class="sec ft has-glow" id="relate" aria-labelledby="relate-h">
   <div class="wrap">
-    <div class="sec-head rv"><span class="label">03 Judging criteria</span><span class="note">The five criteria in the official rules, in order</span></div>
-    <h2 id="criteria-h" class="rv">Where to find the evidence for each criterion</h2>
-    <div class="jc rv" id="c-relate">
-      <div class="jh"><h3>Relate and connected context</h3><span class="num">30 points</span></div>
-      <p class="lead jt">The graph is the product: every check is a Cypher query on which edit rests on which version of which function.</p>
-    <ul class="jl">
-      <li><p><strong>The model.</strong> An edit <code>RESTS_ON</code> the version of each function it calls. The check is one path pattern: the edit rests on a version, and the base branch now has another.</p><a href="docs.html#the-check-is-a-path-query">The check</a></li>
-      <li><p><strong>Cypher 25 quantified path patterns.</strong> One finds code built on a flagged edit, up to six calls away. Another picks the tests that reach changes on both branches.</p><a href="features.html#tests">Tests in the merged code</a></li>
-      <li><p><strong>Embedded.</strong> The store is a directory inside the repository. Each hook call opens it in-process and exits. No server is started.</p><a href="docs.html#storage-mode-a-directory-store">Storage mode</a></li>
-      <li><p><strong>MCP, push and serve.</strong> <code>premise mcp</code> is Relate's own MCP server on the store. <code>premise team</code> joins the stores of several machines with <code>relate push</code> and <code>relate serve</code>.</p><a href="features.html#team">One graph for a team</a></li>
-      <li><p><strong>Stores you can open.</strong> Six saved stores are in <code>examples/</code>. Open them with the <code>relate</code> command, or on the examples page, where Relate runs in WebAssembly.</p><a href="docs.html#a-store-you-can-inspect-without-running-anything">Inspect a store</a></li>
+    <div class="sec-head rv"><span class="label">03 Relate</span><span class="note">Embedded Python library, CLI, server, MCP, WebAssembly</span></div>
+    <h2 id="relate-h" class="rv">Every check Premise makes is a Cypher query on a Relate graph</h2>
+    <ul class="jl rv">
+      <li><p>The store is a directory inside the repository, opened in-process by each hook call. No server is started.</p><a href="docs.html#storage-mode-a-directory-store">Storage mode</a></li>
+      <li><p>An edit <code>RESTS_ON</code> the version of each function it calls. The check is one path pattern: the edit rests on a version, and the base branch now has another.</p><a href="docs.html#the-check-is-a-path-query">The check</a></li>
+      <li><p>Cypher 25 quantified path patterns find code built on a flagged edit, up to six calls away, and pick the tests that reach changes on both branches.</p><a href="features.html#tests">Tests in the merged code</a></li>
+      <li><p><code>premise mcp</code> serves the store read-only through Relate's own MCP server, so an agent can query the graph.</p><a href="features.html#mcp">Graph queries</a></li>
+      <li><p><code>premise team</code> joins the stores of several machines into one graph with <code>relate push</code> and <code>relate serve</code>.</p><a href="features.html#team">One graph for a team</a></li>
+      <li><p>The examples page runs Relate in WebAssembly on a copy of each store.</p><a href="docs.html#in-the-browser-nothing-to-install">In the browser</a></li>
+      <li><p>The same two questions in SQL, for comparison, and the Relate features relied on.</p><a href="docs.html#how-relate-is-used">How Relate is used</a></li>
     </ul>
-    </div>
-    <div class="jc rv" id="c-works">
-      <div class="jh"><h3>Functionality and completeness</h3><span class="num">25 points</span></div>
-      <p class="lead jt">The core use case works end to end, for both merge orders, with or without a recorded session.</p>
-    <ul class="jl">
-      <li><p><strong>Warns the agent.</strong> At the end of its turn, right after an edit, and whichever branch merges first.</p><a href="features.html#end-of-turn">The warning</a></li>
-      <li><p><strong>Works from git alone.</strong> <code>premise check --from-git</code> rebuilds the record from git. A GitHub Action runs it on pull requests; two are in the repository.</p><a href="./#pr">The pull request example</a></li>
-      <li><p><strong>Runs tests on the merged code.</strong> Reports the tests that pass on both branches and fail only after the merge.</p><a href="features.html#tests">Tests in the merged code</a></li>
-      <li><p><strong>Three agent CLIs.</strong> Hooks for Claude Code, agy and Codex CLI.</p><a href="features.html#agents">Agents</a></li>
-      <li><p><strong>Eleven features</strong>, each with a real example copied from the docs or printed by a command.</p><a href="features.html">All features</a></li>
+  </div>
+</section>
+
+<section class="sec ft" id="evidence" aria-labelledby="evidence-h">
+  <div class="wrap">
+    <div class="sec-head rv"><span class="label">04 What was measured</span><span class="note">Numbers from the docs, with their scope</span></div>
+    <h2 id="evidence-h" class="rv">On nine real cases, 0 of 90 agent runs without a warning produced working merged code. With Premise, 89 of 90 did.</h2>
+    <ul class="jl rv">
+      <li><p><strong>Agent test.</strong> Nine real cases, ten runs each, agents with file tools and git. No warning: 0 of 90. Premise's message: 89 of 90. A hand-written plain notice: 87 of 90, at 1.5 times the turns.</p><a href="docs.html#does-it-help">Does it help?</a></li>
+      <li><p><strong>Real cases.</strong> Twelve pairs of merged pull requests from public repositories where main broke. The check names the breaking call in 11 and misses 1. Three contract parts were written after reading three of those cases, so this is not a blind test.</p><a href="docs.html#does-it-help">The replay</a></li>
+      <li><p><strong>False reports.</strong> On 1,950 merged pull requests from 13 other repositories the check raised no notice.</p><a href="docs.html#does-it-help">The count</a></li>
+      <li><p><strong>How often it happens.</strong> Of 8,146 pull requests merged into five busy Python repositories over two weeks, 530 added a call to a function the other side had changed.</p><a href="docs.html#does-it-help">The count</a></li>
+      <li><p><strong>On pull requests.</strong> The GitHub Action, shown on two pull requests in the repository.</p><a href="./#pr">The pull request example</a></li>
     </ul>
-    </div>
-    <div class="jc rv" id="c-useful">
-      <div class="jh"><h3>Usefulness</h3><span class="num">20 points</span></div>
-      <p class="lead jt">For developers who run several coding agents on branches of one repository. The problem is a merge that git calls clean and that breaks the code.</p>
-    <ul class="jl">
-      <li><p><strong>It changes the outcome.</strong> Nine real cases, ten agent runs each. With no warning, 0 of 90 runs ended with working merged code. With Premise's message, 89 of 90.</p><a href="docs.html#does-it-help">Does it help?</a></li>
-      <li><p><strong>It finds real breaks.</strong> On twelve pairs of merged pull requests where main broke, the check names the breaking call in 11. Three parts of the check were written after reading three of those cases.</p><a href="docs.html#does-it-help">The replay</a></li>
-      <li><p><strong>It stays quiet otherwise.</strong> On 1,950 merged pull requests from 13 other repositories it raised no notice.</p><a href="docs.html#does-it-help">False alarms</a></li>
-      <li><p><strong>The situation is common.</strong> Of 8,146 pull requests merged into five busy Python repositories in two weeks, 530 added a call to a function the other side had changed.</p><a href="docs.html#does-it-help">The count</a></li>
-    </ul>
-    </div>
-    <div class="jc rv" id="c-docs">
-      <div class="jh"><h3>Documentation and reproducibility</h3><span class="num">15 points</span></div>
-      <p class="lead jt">The README follows the hackathon template, and every number has a script and a result file in the repository.</p>
-    <ul class="jl">
-      <li><p><strong>README.</strong> Use case, how it uses Relate, storage mode, setup and run, where the data lives.</p><a href="https://github.com/unshDee/premise#readme">README</a></li>
-      <li><p><strong>One command, no key.</strong> <code>uv run premise demo</code>, with the lines to look for in its output.</p><a href="docs.html#start-here">Start here</a></li>
-      <li><p><strong>Measurements.</strong> How each test was run, what it cost, and what it does not show. The scripts are in <code>bench/</code>.</p><a href="docs.html#does-it-help">How it was measured</a></li>
-      <li><p><strong>AI use.</strong> Which AI tools wrote what, as the rules ask.</p><a href="docs.html#ai-use">AI use</a></li>
-    </ul>
-    </div>
-    <div class="jc rv" id="c-new">
-      <div class="jh"><h3>Creativity</h3><span class="num">10 points</span></div>
-      <p class="lead jt">Git compares text. Premise records what each edit relied on, so a stale call becomes a question the graph can answer.</p>
-    <ul class="jl">
-      <li><p><strong>Versions, not files.</strong> The graph keeps every version of every function an agent touched, and which edits were written against which version.</p><a href="docs.html#what-the-graph-models">What the graph models</a></li>
-      <li><p><strong>The agent is told, not the reviewer.</strong> The message goes to the agent that can still fix the break, before the merge.</p><a href="docs.html#how-it-works">How it works</a></li>
-      <li><p><strong>Blame for agents.</strong> From a line of code back to the agent edit and the prompt that wrote it.</p><a href="features.html#blame">Blame</a></li>
-    </ul>
-    </div>
   </div>
 </section>
 
