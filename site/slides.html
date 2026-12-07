@@ -334,27 +334,27 @@ tests/test_cart.py::test_receipt: AssertionError
   <p id="links" class="act cx" data-on="links"><a class="btn" href="graph.html#demo">This example</a><a class="btn ghost" href="graph.html">All examples</a><a class="btn ghost" href="docs.html">Docs</a><a class="btn ghost" href="https://github.com/unshDee/premise"><svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg>GitHub</a></p>
   <p id="home" class="act cx" data-on="links" aria-live="off"></p>
 
-  <!-- The script. Each <span> is one key press and one spoken phrase; each <p> is one sentence on screen.
+  <!-- The script. Each <span> is one key press and one caption phrase; each <p> is one sentence on screen.
        data-p: the layout from here on. data-do: details switched on (+x) or off (-x); "!" clears them all first.
-       data-note: shown in the notes bar (N) in place of the phrase. -->
+       data-say: what to say from this step until the next data-say, shown in the notes bar (N). -->
   <div id="cap">
-    <p class="c"><span data-p="title">Every edit rests on a premise.</span></p>
+    <p class="c"><span data-say="I built Premise for a problem that shows up when two coding agents work on the same repository. Here is what it looks like." data-p="title">Every edit rests on a premise.</span></p>
     <p><span data-p="fn">Take one function. </span><span data-p="work" data-do="+onmain +ag">Two agents work on the code, </span><span data-do="+br +brA +brB">each on its own branch.</span></p>
-    <p><span data-do="+defA +cutA">Agent A removes a parameter. </span><span data-do="+callB">Agent B writes a new call </span><span data-do="+hot +teth">that still passes it.</span></p>
+    <p><span data-say="One agent removes a parameter. The other adds a call that still passes it. They are editing different files, so Git merges both branches without a conflict. Then the test fails. (Pause on the failed test.)" data-do="+defA +cutA">Agent A removes a parameter. </span><span data-do="+callB">Agent B writes a new call </span><span data-do="+hot +teth">that still passes it.</span></p>
     <p><span data-do="+files">They changed different files. </span><span data-do="-brA +mA +gone +s4">Git merges A's branch into main, </span><span data-p="merged" data-do="-onmain -br -brB -s4 +merged +noconf +s5">then B's, with no conflict.</span></p>
     <p><span data-do="-noconf -s5 +broken +s1">And the code is broken.</span></p>
-    <p><span data-p="work" data-do="-broken -s1 -gone -merged -mA +onmain +br +brA +brB">Go back to before the merge. </span><span data-p="graph" data-do="-br -brA -brB -files -onmain +v1">Premise records every edit in a graph, in Relate.</span></p>
+    <p><span data-say="So let's go back to before the merge. Premise records every edit in a graph, in Relate, and links each edit to the version of the function it rests on. When that version is replaced, one query finds the edits that still rest on the old one. Here it gives three calls, in three files. (Pause on the three rows.) This is that graph, live, and Relate runs the same query here in the page." data-p="work" data-do="-broken -s1 -gone -merged -mA +onmain +br +brA +brB">Go back to before the merge. </span><span data-p="graph" data-do="-br -brA -brB -files -onmain +v1">Premise records every edit in a graph, in Relate.</span></p>
     <p><span data-do="+e1">B's edit rests on the function as it was. </span><span data-do="+e2 +v2 +old">A's edit replaced it.</span></p>
     <p><span data-do="+q">One query in Relate finds this: </span><span data-do="+rows">three calls, in three files.</span></p>
-    <p><span data-p="live" data-live="graph" data-note="This is that graph, live, at the step where the check runs. (The slides open step 8 and frame the drawing. No mouse needed.)">This is that graph, live, at the step where the check runs. </span><span data-live="rows" data-note="Relate, compiled to WebAssembly, runs the query here in the page: the same three rows. (The slides scroll to the query and its rows.)">Relate runs the query here in the page: the same three rows.</span></p>
-    <p><span data-p="tell" data-do="! +ag +br +callB +hot +m1">So before the merge, Premise tells agent B </span><span data-do="+m2">what changed </span><span data-do="+m3 +lab3">and which calls to fix.</span></p>
+    <p><span data-p="live" data-live="graph">This is that graph, live, at the step where the check runs. </span><span data-live="rows">Relate runs the query here in the page: the same three rows.</span></p>
+    <p><span data-say="So before the merge, Premise tells the second agent what changed: which parameter was removed, and where it is still passed. It fixes those three calls, and the same test passes. (Pause on the passing test.)" data-p="tell" data-do="! +ag +br +callB +hot +m1">So before the merge, Premise tells agent B </span><span data-do="+m2">what changed </span><span data-do="+m3 +lab3">and which calls to fix.</span></p>
     <p><span data-do="-hot +fixB +fixed +s2">B fixes the three calls. </span><span data-p="merged" data-do="! +ag +br +callB +fixB +files +merged +cutF +noconf +ok +s3">Now the merge works.</span></p>
-    <p><span data-p="test" data-do="! +tm">Some breaks keep every call valid: main changes what a function returns, a branch adds code that uses it. </span><span data-do="+tp">Both pass their tests.</span></p>
+    <p><span data-say="Sometimes every call still looks fine. Here, total() starts returning cents, and the other branch adds a receipt that expects a decimal amount. The tests pass on each branch. Premise asks Relate which tests reach both changes, then runs them on the merged code. That is where the failure shows up." data-p="test" data-do="! +tm">Some breaks keep every call valid: main changes what a function returns, a branch adds code that uses it. </span><span data-do="+tp">Both pass their tests.</span></p>
     <p><span data-do="+s6">Premise asks Relate which tests reach both changes, runs them on the merged code, and names the ones that fail only there.</span></p>
-    <p><span data-p="res" data-do="! +lab1 +h1 +hn">Does it help? 9 real incidents, replayed with real agents.</span></p>
+    <p><span data-say="I replayed nine real incidents with real agents. With no warning, none of 90 runs passed. Told to check the merge, 58 passed. With Premise's warning, 89. Telling the agent only the function's name got close, 87, but it has to search. Naming the exact calls took about a third fewer turns." data-p="res" data-do="! +lab1 +h1 +hn">Does it help? 9 real incidents, replayed with real agents.</span></p>
     <p><span data-do="+a1">With no warning, 0 of 90 passed. </span><span data-do="-hn -a1 +hm +am">Told to check the merge, 58. </span><span data-do="+b1">Told by Premise, 89 of 90.</span></p>
     <p><span data-do="! +lab2 +h2 +a2">Told only the function's name, the agent has to search. </span><span data-do="+b2">Premise names the exact calls: a third fewer turns.</span></p>
-    <p class="c"><span data-p="end" data-do="!">Every edit rests on a premise. Built on Relate.</span><span data-do="+links" data-note="Say nothing. This is for people who open the page themselves: the buttons, and the homepage opens after 15 seconds."></span></p>
+    <p class="c"><span data-say="That's Premise, built on Relate. You can try this same example in your browser. (Then say nothing and let the buttons sit on screen. The homepage opens after 15 seconds.)" data-p="end" data-do="!">Every edit rests on a premise. Built on Relate.</span><span data-do="+links"></span></p>
   </div>
 </div>
 
@@ -477,8 +477,11 @@ tests/test_cart.py::test_receipt: AssertionError
     beats.forEach(function (s, i) { s.classList.toggle('now', i === n); s.classList.toggle('later', i > n); });
     if (Math.abs(beats.findIndex(function (s) { return s.dataset.p === 'live'; }) - n) <= 2 && !live.src) live.src = live.dataset.src;
     if (beats[n].dataset.live) whenLive(beats[n].dataset.live, forward);
-    document.getElementById('ntext').textContent = beats[n].dataset.note || beats[n].textContent;
-    document.getElementById('nwhere').textContent = 'SAY · ' + (n + 1) + ' of ' + beats.length;
+    var from = n, to = n + 1;
+    while (from > 0 && !beats[from].dataset.say) from--;
+    while (to < beats.length && !beats[to].dataset.say) to++;
+    document.getElementById('ntext').textContent = beats[from].dataset.say;
+    document.getElementById('nwhere').textContent = 'SAY ACROSS STEPS ' + (from + 1) + ' TO ' + to + ' · NOW ON ' + (n + 1);
     document.getElementById('count').textContent = (n + 1) + ' / ' + beats.length;
     // at the end, the home page opens by itself after 15 seconds; going back stops the count
     clearInterval(homeT);
