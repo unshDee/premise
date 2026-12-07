@@ -228,6 +228,8 @@ body.idle .ctl { opacity: 0; pointer-events: none; }
 .ctl button { font: inherit; color: var(--fg); background: var(--bg-2); border: 1px solid var(--hair); border-radius: 2px; padding: 7px 10px; cursor: pointer; }
 #notes { position: fixed; left: 0; right: 0; bottom: 0; display: none; padding: 14px 20px 16px; background: var(--bg); border-top: 1px solid var(--hair); font: 400 17px/1.45 var(--sans); color: var(--fg); z-index: 5; }
 #notes.on { display: block; }
+#notes > * { max-width: 520px; margin-left: auto; margin-right: auto; }
+#nbox { display: flex; flex-direction: column; justify-content: flex-end; height: 4.35em; overflow: hidden; font-size: 20px; }
 #ntext .said { color: var(--fg-3); }
 #notes small { display: block; margin-bottom: 4px; font: 500 11px/1 var(--mono); color: var(--fg-3); letter-spacing: .08em; }
 @media (prefers-reduced-motion: reduce) { #stage, #stage * { transition: none !important; } }
@@ -362,7 +364,7 @@ tests/test_cart.py::test_receipt: AssertionError
 </div>
 
 <div class="ctl"><span id="count"></span><button id="prev" aria-label="Back">←</button><button id="next" aria-label="Next">→</button><button id="nbtn">N notes</button></div>
-<div id="notes"><small id="nwhere"></small><span id="ntext"></span></div>
+<div id="notes"><small id="nwhere"></small><div id="nbox"><span id="ntext"></span></div></div>
 
 <script>
 (function () {
