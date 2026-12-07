@@ -29,9 +29,7 @@ its callers:
 
 ![The same branch after the agent fixed its three edits](media/docs/report-fixed.svg)
 
-Built for the [Relate by Neo4j Hackathon](https://relate.devpost.com/). The
-two-day feasibility spike and its measurements are in
-[`docs/SPIKE.md`](../docs/SPIKE.md).
+Built for the [Relate by Neo4j Hackathon](https://relate.devpost.com/).
 
 ## Start here
 

@@ -1,4 +1,4 @@
-/* "How it works": one scene in the explainer video's visual language (see explainer.html).
+/* "How it works": one scene, in the same visual style as the video.
    Flat fills only. Islands are opaque; only the step text (the callout) is glass.
    Default = a plain list of four steps, each with a still. how.js adds .how-live on wide, tall screens
    when motion is welcome; then the list's text becomes the callouts over one pinned, scroll-driven scene. */

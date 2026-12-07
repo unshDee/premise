@@ -19,8 +19,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      # The explainer's source and renders are not served (the video is on YouTube), nor is the credits note.
-      - run: rsync -a --exclude 'media/explainer*.mp4' --exclude media/explainer.vtt --exclude explainer.html --exclude CREDITS.md site/ dist/
+      - run: rsync -a site/ dist/
       - uses: cloudflare/wrangler-action@v3
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
