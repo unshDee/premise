@@ -207,7 +207,7 @@ s.read("m.py")
 assert len(check.read(repo, "SHOW CONSTRAINTS")) == 6
 
 # The committed hook command works from a linked worktree, where .venv does not exist.
-cmd = json.loads((ROOT / ".claude" / "settings.json").read_text())["hooks"]["PostToolUse"][0]["hooks"][0]["command"]
+cmd = json.loads((ROOT / "hooks" / "settings.example.json").read_text())["hooks"]["PostToolUse"][0]["hooks"][0]["command"]
 wt = W / "wt"
 assert demo.git("worktree", "add", "-q", "--detach", str(wt), cwd=ROOT).returncode == 0
 try:
