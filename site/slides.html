@@ -228,6 +228,9 @@ body.idle .ctl { opacity: 0; pointer-events: none; }
 .ctl button { font: inherit; color: var(--fg); background: var(--bg-2); border: 1px solid var(--hair); border-radius: 2px; padding: 7px 10px; cursor: pointer; }
 #notes { position: fixed; left: 0; right: 0; bottom: 0; display: none; padding: 14px 20px 16px; background: var(--bg); border-top: 1px solid var(--hair); font: 400 17px/1.45 var(--sans); color: var(--fg); z-index: 5; }
 #notes.on { display: block; }
+/* With the notes on, the whole slide fits above the bar (134px tall), so a capture cropped to the slide has no notes in it. */
+.noted { --u: min(1vw, calc((100vh - 134px) / 56.2)); }
+.noted #stage { top: 0; transform: translateX(-50%); }
 #notes > * { max-width: 520px; margin-left: auto; margin-right: auto; }
 #nbox { display: flex; flex-direction: column; justify-content: flex-end; height: 4.35em; overflow: hidden; font-size: 20px; }
 #ntext .said { color: var(--fg-3); }
@@ -519,7 +522,7 @@ tests/test_cart.py::test_receipt: AssertionError
   function whenLive(what, smooth) { var n = 0; (function t() { if (!frameLive(what, smooth) && n++ < 60) setTimeout(t, 150); })(); }
   live.addEventListener('load', function () { if (!stage.classList.contains('p-live')) whenLive('graph', false); });   // framed before it is shown
 
-  function notes() { document.getElementById('notes').classList.toggle('on'); }
+  function notes() { document.documentElement.classList.toggle('noted', document.getElementById('notes').classList.toggle('on')); window.dispatchEvent(new Event('resize')); }
 
   function onKey(e) {
     if (e.metaKey || e.ctrlKey || e.altKey) return;
