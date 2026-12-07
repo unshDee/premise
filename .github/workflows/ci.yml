@@ -29,3 +29,20 @@ jobs:
               "RETURN count(*) AS n").single()["n"]
           assert n == 3, n
           PY
+
+  # The commands the README gives a judge, on a fresh clone, on Linux and macOS.
+  readme-demo:
+    strategy:
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - run: uv sync --python 3.12
+      - name: uv run premise demo reports the stale calls, then the fix
+        run: |
+          set -o pipefail
+          uv run premise demo | tee demo.txt
+          grep -F "3 edits on branch b rest on code that has since changed on main" demo.txt
+          grep -F "b is safe to merge into main: 3 stale edits fixed" demo.txt
