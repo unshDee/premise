@@ -30,6 +30,10 @@
   .jl a { white-space: nowrap; }
   .jt { max-width: 860px; }
   .jt + .jt { margin-top: 14px; }
+  .real, .jt + .real { margin-top: 32px; padding: 26px 30px 28px; }
+  .real h3 { margin: 10px 0 12px; font-size: clamp(24px, 2.4vw, 32px); letter-spacing: -.025em; }
+  .real p { margin: 0; font-size: 17px; line-height: 1.55; }
+  .real .real-a { margin-top: 20px; display: flex; flex-wrap: wrap; gap: 10px; }
   @media (max-width: 640px) { .jl li { grid-template-columns: 1fr; } }
 </style>
 </head>
@@ -85,8 +89,13 @@
     <h2 id="what-h" class="rv">Premise tells a coding agent which of its calls will break after a merge that git reports as clean</h2>
     <p class="lead rv jt">Two agents work on two branches. One removes a parameter from a function. The other writes a new call that still passes it, in a file the first never touched. Git merges both without a conflict and the merged code is broken.</p>
     <p class="lead rv jt">Premise records every agent edit in a Relate graph inside the repository, with a link from each edit to the version of every function it calls. A Cypher query finds the calls that rest on a version that has been replaced, and Premise tells the agent that has not merged yet which files and functions to fix.</p>
-    <p class="lead rv jt"><strong>This happened in vllm.</strong> <a href="https://github.com/vllm-project/vllm/pull/65542">#65542</a> removed the <code>input_dtype</code> parameter from <code>convert_to_wna16_moe_kernel_format</code>. <a href="https://github.com/vllm-project/vllm/pull/63711">#63711</a>, whose CI ran before that, added a test that still passed it. Git merged both, and the type check then failed on main until <a href="https://github.com/vllm-project/vllm/pull/65810">#65810</a>, whose description names both pull requests and links the failing run. The demo and the browser example are modelled on this pair.</p>
-    <p class="after rv"><a class="btn small" href="https://github.com/vllm-project/vllm/pull/65810">See the fix in vllm</a> <a class="btn small" href="graph.html#demo">Replay it in the browser</a> <a class="btn small" href="features.html#end-of-turn">See the warning an agent gets</a> <a class="btn small" href="slides.html">Slides</a></p>
+    <div class="glass real rv jt">
+      <span class="label">A real case</span>
+      <h3>This happened in vllm</h3>
+      <p><a href="https://github.com/vllm-project/vllm/pull/65542">#65542</a> removed the <code>input_dtype</code> parameter from <code>convert_to_wna16_moe_kernel_format</code>. <a href="https://github.com/vllm-project/vllm/pull/63711">#63711</a>, whose CI ran before that, added a test that still passed it. Git merged both, and the type check then failed on main until <a href="https://github.com/vllm-project/vllm/pull/65810">#65810</a>, whose description names both pull requests and links the failing run. The demo and the browser example are modelled on this pair.</p>
+      <p class="real-a"><a class="btn small" href="https://github.com/vllm-project/vllm/pull/65810">See the fix in vllm</a> <a class="btn small" href="graph.html#demo">Replay it in the browser</a></p>
+    </div>
+    <p class="after rv"><a class="btn small" href="features.html#end-of-turn">See the warning an agent gets</a> <a class="btn small" href="slides.html">Slides</a></p>
   </div>
 </section>
 
