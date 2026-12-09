@@ -402,7 +402,7 @@ details > :not(summary) { padding-bottom: 22px; color: var(--fg-2); }
 .dock .now { max-width: 12em; overflow: hidden; text-overflow: ellipsis; }
 .dock .burger { width: 16px; height: 10px; border-top: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; transition: transform .25s var(--ease); }
 .dock details[open] .burger { transform: scaleY(.4); }
-.dock details > nav { position: absolute; right: 0; bottom: calc(100% + 8px); width: min(260px, calc(100vw - 32px)); max-height: calc(100vh - 100px); overflow-y: auto; padding: 8px; display: grid; }
+.dock details > nav { position: absolute; right: 0; bottom: calc(100% + 8px); width: min(260px, calc(100vw - 32px)); max-height: calc(100svh - var(--head-h) - 90px); overflow-y: auto; padding: 8px; display: grid; }
 .dock nav a { display: flex; align-items: center; min-height: 44px; padding: 0 12px; text-decoration: none; font: 500 16px/1.3 var(--sans); color: var(--fg); }
 .dock nav a:hover, .dock nav a[aria-current] { background: rgba(var(--ink-rgb), .1); }
 .dock nav .sep { border-top: 1px solid var(--glass-border); margin: 6px 0; }

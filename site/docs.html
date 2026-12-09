@@ -11,7 +11,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&family=Manrope:wght@500;600&display=swap">
-<link rel="stylesheet" href="site.css?v=13">
+<link rel="stylesheet" href="site.css?v=14">
 <script src="site.js?v=8" defer></script>
 <script src="grain.js?v=5" defer></script>
 <script src="theme.js?v=2" defer></script>
@@ -150,6 +150,7 @@
     .doc h2 { margin-top: 80px; }
   }
   @media (prefers-reduced-motion: reduce) { .toc a { transition: none; } }
+  @media (min-width: 1024px) { #dock { display: none; } }   /* the contents sit beside the text there */
   @media (max-width: 760px) {
     .doc-band { padding: calc(var(--head-h) + 48px) 0 40px; }
     .doc { font-size: 16.5px; }
@@ -186,6 +187,14 @@
     <button class="theme-toggle" type="button" role="switch" aria-checked="false" aria-label="Switch to light theme" title="Switch to light theme"><span class="knob"><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5" fill="currentColor"/><path stroke="currentColor" stroke-width="2.4" stroke-linecap="round" d="M12 1.8v2.4M12 19.8v2.4M1.8 12h2.4M19.8 12h2.4M4.8 4.8l1.7 1.7M17.5 17.5l1.7 1.7M4.8 19.2l1.7-1.7M17.5 6.5l1.7-1.7"/></svg></span></button>
   </div>
 </header>
+
+<!-- on narrow screens, the contents as a floating menu at the bottom right (the .dock in site.css); filled by setup() below -->
+<div class="dock" id="dock" hidden>
+  <details>
+    <summary class="glass" aria-label="Contents menu"><span class="now" id="dock-now">Contents</span><span class="burger" aria-hidden="true"></span></summary>
+    <nav class="glass" aria-label="Contents" id="dock-list"></nav>
+  </details>
+</div>
 
 <div class="doc-band surface" id="top">
   <div class="grain g-slate" aria-hidden="true"></div>
@@ -427,6 +436,11 @@
     fit(); wide.addEventListener('change', fit);
     toc.addEventListener('toggle', function () { if (wide.matches && !toc.open) toc.open = true; });   // always open beside the text
     links.forEach(function (a) { a.addEventListener('click', function () { if (!wide.matches) toc.open = false; }); });
+    var dock = $('dock'), menu = dock.querySelector('details'), now = $('dock-now');
+    $('dock-list').innerHTML = [].map.call(links, function (a) { return a.outerHTML; }).join('');
+    var dlinks = $('dock-list').querySelectorAll('a');
+    dlinks.forEach(function (a) { a.addEventListener('click', function () { menu.open = false; }); });
+    dock.hidden = false;
 
     // Mark the section being read: the last h2 whose top has passed a line a third of the way down the screen.
     var ticking = false;
@@ -435,7 +449,8 @@
       var line = innerHeight / 3, cur = -1;
       heads.forEach(function (h, i) { if (h.getBoundingClientRect().top <= line) cur = i; });
       if (innerHeight + scrollY >= document.documentElement.scrollHeight - 2) cur = heads.length - 1;
-      links.forEach(function (a, i) { if (i === cur) a.setAttribute('aria-current', 'location'); else a.removeAttribute('aria-current'); });
+      [links, dlinks].forEach(function (l) { l.forEach(function (a, i) { if (i === cur) a.setAttribute('aria-current', 'location'); else a.removeAttribute('aria-current'); }); });
+      now.textContent = cur < 0 ? 'Contents' : links[cur].textContent;
     }
     addEventListener('scroll', function () { if (!ticking) { ticking = true; requestAnimationFrame(mark); } }, { passive: true });
     addEventListener('resize', mark);

@@ -15,7 +15,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&family=Manrope:wght@500;600&display=swap">
-<link rel="stylesheet" href="site.css?v=13">
+<link rel="stylesheet" href="site.css?v=14">
 <link rel="stylesheet" href="home.css?v=21">
 <script src="site.js?v=8" defer></script>
 <script src="grain.js?v=5" defer></script>
@@ -40,7 +40,7 @@
   .ft h2 code { font-size: .82em; background: none; border: 0; padding: 0; }
   .ft .label code { font-size: 11px; letter-spacing: 0; text-transform: none; }
   /* the feature list: one grain row per feature (.feat in site.css); clicking a row opens its example under it */
-  .fxs { display: grid; gap: 10px; }
+  .fxs { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }   /* minmax: an open row stays screen-wide on phones */
   .fx > summary { min-height: 0; list-style: none; cursor: pointer; display: grid; grid-template-columns: auto 1fr auto; gap: 4px 18px; align-items: center; padding: 22px 24px; transition: border-color .2s; }
   .fx, .fx:last-of-type { border: 0; }
   .fx > summary::after, .fx[open] > summary::after { width: auto; height: auto; border: 0; transform: none; }   /* site.css draws a chevron here; .feat needs it as its scrim */
