@@ -210,7 +210,7 @@ hr { border: 0; border-top: 1px solid var(--hair); margin: 0; }
 .ambient { position: fixed; inset: 0; z-index: -1; pointer-events: none; }
 .ambient > .grain-cv { opacity: 0; transition: opacity 1.2s; }
 .ambient.gl > .grain-cv { opacity: 1; }
-@media (prefers-reduced-motion: reduce) { .grain::before, .grain.live::before { animation: none; will-change: auto; } }
+@media (prefers-reduced-motion: reduce), (hover: none) { .grain::before, .grain.live::before { animation: none; will-change: auto; } }   /* touch: no moving layers, for iOS memory */
 
 /* ---- code block ---------------------------------------------------------------------------------------------- */
 pre, .code { margin: 0; background: var(--bg-2); border: 1px solid var(--hair); border-radius: var(--radius); padding: 18px 20px; font: 400 13.5px/1.7 var(--mono); color: var(--code-fg); white-space: pre-wrap; overflow-wrap: anywhere; tab-size: 2; }

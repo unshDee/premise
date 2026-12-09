@@ -9,6 +9,9 @@
 // is drawn. Without JavaScript or WebGL the CSS gradient and grain from site.css stay.
 (function () {
   var surfaces = [].slice.call(document.querySelectorAll('.grain'));
+  // Touch devices (phones, tablets) draw the hero only: a canvas for every card, under blurred glass, ran iOS Safari
+  // out of memory and it reloaded the page. The cards keep their CSS gradient and grain.
+  if (matchMedia('(hover: none)').matches) surfaces = surfaces.filter(function (el) { return el.hasAttribute('data-field'); });
   var calm = matchMedia('(prefers-reduced-motion: reduce)');
   var ambient = document.body.hasAttribute('data-ambient') && !calm.matches;
   if ((!surfaces.length && !ambient) || !('IntersectionObserver' in window) || !('ResizeObserver' in window)) return;

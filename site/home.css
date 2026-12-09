@@ -186,4 +186,17 @@
   .steps-list .num { justify-self: start; }
   .cmdline code { font-size: 12.5px; }
   .result { padding: 20px; min-height: 360px; }
+  /* the case chart fits the screen: narrow columns, the ten squares in two rows of five, counts under them */
+  .bycase { padding: 20px 14px 14px; }
+  .bycase table { min-width: 0; font-size: 12px; }
+  .bycase th:first-child { width: 30%; }
+  .bycase th, .bycase td { padding: 8px 6px 8px 0; white-space: normal; }
+  .bycase thead th { font-size: 11.5px; vertical-align: bottom; }
+  .bycase thead .by-premise { display: inline; font-size: 14px; }
+  .bycase thead .by-premise .pm { width: 11px; height: 11px; }
+  .bycase .tot { font-size: 28px; }
+  .bycase .sum small { display: block; margin: 2px 0 0; font-size: 11px; }
+  .bycase tbody th { font-size: 11px; overflow-wrap: anywhere; }
+  .bycase .runs.ten { grid-template-columns: repeat(5, 7px); gap: 2px; }
+  .bycase td b { display: block; margin: 4px 0 0; font-size: 11px; }
 }
