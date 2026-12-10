@@ -117,6 +117,9 @@ body.idle { cursor: none; }
 .p-res #A { --y: 11.5; --w: 44; } .p-res #B { --x: 51; --y: 11.5; --w: 44; }
 .p-test #A { --y: 9; --w: 44; } .p-test #B { --x: 51; --y: 9; --w: 44; }   /* a test that fails only in the merged code */
 .fold .file.pass { color: var(--good); opacity: 1; }
+.fold .file.fail, .chip.got { color: var(--bad); opacity: 1; }
+.chip.was, .sig:has(.got.on) .exp { text-decoration: line-through; color: var(--fg-3); }
+.chip.got:not(.on) { display: none; }
 #V2 { --x: 5; --y: 6.5; --w: 41; }
 #V2.on { transition-delay: .7s; }
 .f-q #A, .f-q #B, .f-q #F { border-color: var(--fg); transition-delay: 0s; }
@@ -151,7 +154,7 @@ body.idle { cursor: none; }
 #st { --x: 50; --y: 33; opacity: 1; display: grid; justify-items: center; align-items: start; z-index: 2; }
 .p-tell #st { --y: 36; }
 .p-work #st { --y: 40.6; }
-.p-test #st { --y: 26; }
+.p-test #st { --y: 27.5; }
 #st > pre, #q { opacity: 0; transition: opacity .3s; }
 #st > pre { grid-area: 1 / 1; }
 #stage #st > pre, #stage #q { padding: calc(var(--u) * 1) calc(var(--u) * 1.6); background: var(--glass-bg); border: 1px solid var(--glass-border); }
@@ -264,7 +267,7 @@ body.idle .ctl { opacity: 0; pointer-events: none; }
     <p class="hd"><span class="alts"><span data-on="ag"><span class="clip">Edit by </span>Agent A</span><span data-on="hn">No warning</span><span data-on="hm">Told to check the merge</span><span data-on="h2">Told the function's name</span><span data-on="tm">main</span></span><small data-on="br">branch a</small></p>
     <div class="fold" data-on="defA"><div><p class="sig"><code>def convert_weights(</code><i class="chip dots">…</i><i class="chip" id="Ap">input_dtype</i><i class="chip dots">…</i><code>)</code></p></div></div>
     <div class="fold" data-on="files"><div><p class="file">kernels.py</p></div></div>
-    <div class="fold" data-on="tm"><div><p class="sig"><code>total()</code><i class="chip">now returns cents</i></p></div></div>
+    <div class="fold" data-on="tm"><div><p class="sig"><code>total([1.5, 2])</code><code>→</code><i class="chip was">3.5</i><i class="chip">350</i></p><p class="file">price.py · total() returns cents now</p></div></div>
     <div class="fold" data-on="tp"><div><p class="file pass">✓ its tests pass</p></div></div>
     <div class="fold" data-on="a1 am a2"><div>
       <div class="alts"><p class="big" data-on="a1"><span>0</span><small>of 90 passed</small></p><p class="big" data-on="am"><span data-count="58">58</span><small>of 90 passed</small></p><p class="big" data-on="a2"><span data-count="15.8">15.8</span><small>turns</small></p></div>
@@ -276,8 +279,9 @@ body.idle .ctl { opacity: 0; pointer-events: none; }
     <p class="hd"><span class="alts"><span data-on="ag"><span class="clip">Edit by </span>Agent B</span><span data-on="h1">Told by Premise</span><span data-on="h2">Told the exact calls, by Premise</span><span data-on="tm">branch task</span></span><small data-on="br">branch b</small></p>
     <div class="fold" data-on="callB"><div><p class="sig"><code>convert_weights(</code><i class="chip dots">…</i><i class="chip" id="Ba">input_dtype="bf16"</i><code>)</code></p></div></div>
     <div class="fold" data-on="files"><div><p class="file">cpu.py</p></div></div>
-    <div class="fold" data-on="tm"><div><p class="sig"><code>receipt()</code><i class="chip">new, expects a float</i></p></div></div>
+    <div class="fold" data-on="tm"><div><p class="sig"><code>receipt([1.5, 2])</code><code>→</code><i class="chip exp">'3.50'</i><i class="chip got" data-on="tx">'350.00'</i></p><p class="file">cart.py · new, formats total() as a float</p></div></div>
     <div class="fold" data-on="tp"><div><p class="file pass">✓ its tests pass</p></div></div>
+    <div class="fold" data-on="tx"><div><p class="file fail">✗ after the merge, test_receipt gets '350.00'</p></div></div>
     <div class="fold" data-on="b1 b2 a2"><div>
       <div class="alts"><p class="big" data-on="b1"><span data-count="89">89</span><small>of 90 passed</small></p><p class="big" data-on="b2"><span data-count="10.2">10.2</span><small>turns</small></p></div>
       <div class="glass sqs"><div data-on="b1" data-n="90" data-bad="1" style="--c:var(--good)"></div><div class="t" data-on="b2" data-n="10.2" style="--c:var(--good)"></div></div>
@@ -358,7 +362,7 @@ tests/test_cart.py::test_receipt: AssertionError
     <p><span data-say="So before anything merges, Premise messages the second agent." data-new data-p="tell" data-do="! +ag +br +callB +hot +m1">So before the merge, Premise tells agent B </span><span data-say="It says which argument went away" data-do="+m2">what changed </span><span data-say="and where it&#x27;s still passed." data-do="+m3 +lab3">and which calls to fix.</span></p>
     <p><span data-say="The agent fixes those three calls," data-do="-hot +fixB +fixed +s2">B fixes the three calls. </span><span data-say="and the same test passes." data-p="merged" data-do="! +ag +br +callB +fixB +files +merged +cutF +noconf +ok +s3">Now the merge works.</span></p>
     <p><span data-say="Sometimes the call still looks fine. Here, total() starts returning cents, and another branch adds a receipt expecting a float." data-new data-p="test" data-do="! +tm">Some breaks keep every call valid: main changes what a function returns, a branch adds code that uses it. </span><span data-say="Each branch passes its own tests." data-do="+tp">Both pass their tests.</span></p>
-    <p><span data-say="So Premise uses Relate to pick tests that reach both changes, and runs them on the merged code. That&#x27;s where it fails." data-do="+s6">Premise asks Relate which tests reach both changes, runs them on the merged code, and names the ones that fail only there.</span></p>
+    <p><span data-say="So Premise uses Relate to pick tests that reach both changes, and runs them on the merged code. That&#x27;s where it fails." data-do="+s6 +tx">Premise asks Relate which tests reach both changes, runs them on the merged code, and names the ones that fail only there.</span></p>
     <p><span data-say="I replayed nine real incidents with real agents." data-new data-p="res" data-do="! +lab1 +h1 +hn">Does it help? 9 real incidents, replayed with real agents.</span></p>
     <p><span data-say="With no warning, none of the 90 runs passed." data-do="+a1">With no warning, 0 of 90 passed. </span><span data-say="Asked to check the merge, 58 did." data-do="-hn -a1 +hm +am">Told to check the merge, 58. </span><span data-say="With Premise&#x27;s warning, 89." data-do="+b1">Told by Premise, 89 of 90.</span></p>
     <p><span data-say="Naming just the function got close, at 87," data-do="! +lab2 +h2 +a2">Told only the function's name, the agent has to search. </span><span data-say="but the exact calls cut about a third of the turns." data-do="+b2">Premise names the exact calls: a third fewer turns.</span></p>
