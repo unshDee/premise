@@ -16,7 +16,7 @@
 /* Slides for the screen-recorded demo video: one scene from start to end, in the landing page's look (site.css:
    moving grain colour fields, frosted glass, square corners). The same few things stay on screen and each key press
    changes them while one phrase is said: the function's field, agent A's field, agent B's field, and the lines
-   between them. Right arrow or space: next. Left arrow: back. N: speaker notes. F: full screen.
+   between them. Right arrow or space: next. Left arrow: back. F: full screen.
    Terminal lines and the message are real output of the demo case (premise demo), cut down, never drawn by hand.
 
    How it works: every phrase in #cap is one key press. A phrase can set the layout (data-p) and switch details on
@@ -230,15 +230,6 @@ body.idle { cursor: none; }
 .ctl { position: fixed; right: 16px; bottom: 14px; display: flex; align-items: center; gap: 6px; font: 500 12px/1 var(--mono); color: var(--fg-2); transition: opacity .3s; z-index: 6; }
 body.idle .ctl { opacity: 0; pointer-events: none; }
 .ctl button { font: inherit; color: var(--fg); background: var(--bg-2); border: 1px solid var(--hair); border-radius: 2px; padding: 7px 10px; cursor: pointer; }
-#notes { position: fixed; left: 0; right: 0; bottom: 0; display: none; padding: 14px 20px 16px; background: var(--bg); border-top: 1px solid var(--hair); font: 400 17px/1.45 var(--sans); color: var(--fg); z-index: 5; }
-#notes.on { display: block; }
-/* With the notes on, the whole slide fits above the bar (134px tall), so a capture cropped to the slide has no notes in it. */
-.noted { --u: min(1vw, calc((100vh - 134px) / 56.2)); }
-.noted #stage { top: 0; transform: translateX(-50%); }
-#notes > * { max-width: 520px; margin-left: auto; margin-right: auto; }
-#nbox { display: flex; flex-direction: column; justify-content: flex-end; height: 4.35em; overflow: hidden; font-size: 20px; }
-#ntext .said { color: var(--fg-3); }
-#notes small { display: block; margin-bottom: 4px; font: 500 11px/1 var(--mono); color: var(--fg-3); letter-spacing: .08em; }
 @media (prefers-reduced-motion: reduce) { #stage, #stage * { transition: none !important; } }
 </style>
 </head>
@@ -346,33 +337,30 @@ tests/test_cart.py::test_receipt: AssertionError
   <p id="home" class="act cx" data-on="links" aria-live="off"></p>
 
   <!-- The script. Each <span> is one key press and one caption phrase; each <p> is one sentence on screen.
-       data-p: the layout from here on. data-do: details switched on (+x) or off (-x); "!" clears them all first.
-       data-say: what to say on this step. The notes bar (N) shows it after what was said earlier in the same part;
-       data-new starts a part. -->
+       data-p: the layout from here on. data-do: details switched on (+x) or off (-x); "!" clears them all first. -->
   <div id="cap">
-    <p class="c"><span data-say="I built Premise for a problem that shows up when two coding agents work on the same repo." data-new data-p="title">Every edit rests on a premise.</span></p>
-    <p><span data-say="Here&#x27;s what it looks like." data-p="fn">Take one function. </span><span data-say="Two agents are changing the same code," data-p="work" data-do="+onmain +ag">Two agents work on the code, </span><span data-say="each on its own branch." data-do="+br +brA +brB">each on its own branch.</span></p>
-    <p><span data-say="One removes a parameter from a function." data-new data-do="+defA +cutA">Agent A removes a parameter. </span><span data-say="The other adds a new call to it" data-do="+callB">Agent B writes a new call </span><span data-say="and still passes that parameter." data-do="+hot +teth">that still passes it.</span></p>
-    <p><span data-say="They&#x27;re editing different files," data-do="+files">They changed different files. </span><span data-say="so Git merges the first branch," data-do="-brA +mA +gone +s4">Git merges A's branch into main, </span><span data-say="then the second, no conflict." data-p="merged" data-do="-onmain -br -brB -s4 +merged +noconf +s5">then B's, with no conflict.</span></p>
-    <p><span data-say="And the test fails with a TypeError." data-do="-noconf -s5 +broken +s1">And the code is broken.</span></p>
-    <p><span data-say="So let&#x27;s rewind." data-new data-p="work" data-do="-broken -s1 -gone -merged -mA +onmain +br +brA +brB">Go back to before the merge. </span><span data-say="Premise records every edit in a graph, in Relate." data-p="graph" data-do="-br -brA -brB -files -onmain +v1">Premise records every edit in a graph, in Relate.</span></p>
-    <p><span data-say="Each edit links to the version of the function it calls," data-do="+e1">B's edit rests on the function as it was. </span><span data-say="so a replaced version stays linked in the graph." data-do="+e2 +v2 +old">A's edit replaced it.</span></p>
-    <p><span data-say="Now I can query Relate: which edits still depend on the old version?" data-do="+q">One query in Relate finds this: </span><span data-say="It returns three call sites in three files." data-do="+rows">three calls, in three files.</span></p>
-    <p><span data-say="This is the real graph," data-p="live" data-live="graph">This is that graph, live, at the step where the check runs. </span><span data-say="with Relate running that query in the page." data-live="rows">Relate runs the query here in the page: the same three rows.</span></p>
-    <p><span data-say="So before anything merges, Premise messages the second agent." data-new data-p="tell" data-do="! +ag +br +callB +hot +m1">So before the merge, Premise tells agent B </span><span data-say="It names the parameter that was removed" data-do="+m2">what changed </span><span data-say="and the call sites that still pass it." data-do="+m3 +lab3">and which calls to fix.</span></p>
-    <p><span data-say="The agent updates those three calls," data-do="-hot +fixB +fixed +s2">B fixes the three calls. </span><span data-say="and the same test passes." data-p="merged" data-do="! +ag +br +callB +fixB +files +merged +cutF +noconf +ok +s3">Now the merge works.</span></p>
-    <p><span data-say="A second kind of break keeps every call valid." data-new data-p="test" data-do="! +tm">A second kind of break: every call still fits.</span></p>
-    <p><span data-say="Main changes total() to return integer cents." data-do="+t1">main makes total() return cents. </span><span data-say="A branch adds receipt(), which formats total() as a float." data-do="+t2">A branch adds receipt(), which formats total(). </span><span data-say="Both pass their own tests." data-do="+tp">Both pass their tests.</span></p>
-    <p><span data-say="Premise queries Relate for tests that reach both changes and runs them on the merge result, where test_receipt fails." data-do="+s6 +tx">Premise asks Relate which tests reach both changes, runs them on the merged code, and names the ones that fail only there.</span></p>
-    <p><span data-say="Does the warning help? I replayed nine real incidents with real agents." data-new data-p="res" data-do="! +lab1 +h1 +hn">Does it help? 9 real incidents, replayed with real agents.</span></p>
-    <p><span data-say="With no warning, none of the 90 runs passed." data-do="+a1">With no warning, 0 of 90 passed. </span><span data-say="Asked to check the merge, 58 did." data-do="-hn -a1 +hm +am">Told to check the merge, 58. </span><span data-say="With Premise, 89 of 90 passed." data-do="+b1">Told by Premise, 89 of 90.</span></p>
-    <p><span data-say="Naming just the function got close, at 87," data-do="! +lab2 +h2 +a2">Told only the function's name, the agent has to search. </span><span data-say="but Premise&#x27;s exact call sites cut about a third of the turns." data-do="+b2">Premise names the exact calls: a third fewer turns.</span></p>
-    <p class="c"><span data-say="That&#x27;s Premise, built on Relate." data-new data-p="end" data-do="!">Every edit rests on a premise. Built on Relate.</span><span data-say="Try this example in your browser." data-do="+links"></span></p>
+    <p class="c"><span data-p="title">Every edit rests on a premise.</span></p>
+    <p><span data-p="fn">Take one function. </span><span data-p="work" data-do="+onmain +ag">Two agents work on the code, </span><span data-do="+br +brA +brB">each on its own branch.</span></p>
+    <p><span data-do="+defA +cutA">Agent A removes a parameter. </span><span data-do="+callB">Agent B writes a new call </span><span data-do="+hot +teth">that still passes it.</span></p>
+    <p><span data-do="+files">They changed different files. </span><span data-do="-brA +mA +gone +s4">Git merges A's branch into main, </span><span data-p="merged" data-do="-onmain -br -brB -s4 +merged +noconf +s5">then B's, with no conflict.</span></p>
+    <p><span data-do="-noconf -s5 +broken +s1">And the code is broken.</span></p>
+    <p><span data-p="work" data-do="-broken -s1 -gone -merged -mA +onmain +br +brA +brB">Go back to before the merge. </span><span data-p="graph" data-do="-br -brA -brB -files -onmain +v1">Premise records every edit in a graph, in Relate.</span></p>
+    <p><span data-do="+e1">B's edit rests on the function as it was. </span><span data-do="+e2 +v2 +old">A's edit replaced it.</span></p>
+    <p><span data-do="+q">One query in Relate finds this: </span><span data-do="+rows">three calls, in three files.</span></p>
+    <p><span data-p="live" data-live="graph">This is that graph, live, at the step where the check runs. </span><span data-live="rows">Relate runs the query here in the page: the same three rows.</span></p>
+    <p><span data-p="tell" data-do="! +ag +br +callB +hot +m1">So before the merge, Premise tells agent B </span><span data-do="+m2">what changed </span><span data-do="+m3 +lab3">and which calls to fix.</span></p>
+    <p><span data-do="-hot +fixB +fixed +s2">B fixes the three calls. </span><span data-p="merged" data-do="! +ag +br +callB +fixB +files +merged +cutF +noconf +ok +s3">Now the merge works.</span></p>
+    <p><span data-p="test" data-do="! +tm">A second kind of break: every call still fits.</span></p>
+    <p><span data-do="+t1">main makes total() return cents. </span><span data-do="+t2">A branch adds receipt(), which formats total(). </span><span data-do="+tp">Both pass their tests.</span></p>
+    <p><span data-do="+s6 +tx">Premise asks Relate which tests reach both changes, runs them on the merged code, and names the ones that fail only there.</span></p>
+    <p><span data-p="res" data-do="! +lab1 +h1 +hn">Does it help? 9 real incidents, replayed with real agents.</span></p>
+    <p><span data-do="+a1">With no warning, 0 of 90 passed. </span><span data-do="-hn -a1 +hm +am">Told to check the merge, 58. </span><span data-do="+b1">Told by Premise, 89 of 90.</span></p>
+    <p><span data-do="! +lab2 +h2 +a2">Told only the function's name, the agent has to search. </span><span data-do="+b2">Premise names the exact calls: a third fewer turns.</span></p>
+    <p class="c"><span data-p="end" data-do="!">Every edit rests on a premise. Built on Relate.</span><span data-do="+links"></span></p>
   </div>
 </div>
 
-<div class="ctl"><span id="count"></span><button id="prev" aria-label="Back">←</button><button id="next" aria-label="Next">→</button><button id="nbtn">N notes</button></div>
-<div id="notes"><small id="nwhere"></small><div id="nbox"><span id="ntext"></span></div></div>
+<div class="ctl"><span id="count"></span><button id="prev" aria-label="Back">←</button><button id="next" aria-label="Next">→</button></div>
 
 <script>
 (function () {
@@ -490,11 +478,6 @@ tests/test_cart.py::test_receipt: AssertionError
     beats.forEach(function (s, i) { s.classList.toggle('now', i === n); s.classList.toggle('later', i > n); });
     if (Math.abs(beats.findIndex(function (s) { return s.dataset.p === 'live'; }) - n) <= 2 && !live.src) live.src = live.dataset.src;
     if (beats[n].dataset.live) whenLive(beats[n].dataset.live, forward);
-    var from = n, nt = document.getElementById('ntext');
-    while (from > 0 && !('new' in beats[from].dataset)) from--;
-    nt.textContent = '';
-    for (var k = from; k <= n; k++) { var c = nt.appendChild(document.createElement('span')); c.textContent = beats[k].dataset.say + ' '; if (k < n) c.className = 'said'; }
-    document.getElementById('nwhere').textContent = 'SAY · ' + (n + 1) + ' of ' + beats.length;
     document.getElementById('count').textContent = (n + 1) + ' / ' + beats.length;
     // at the end, the home page opens by itself after 15 seconds; going back stops the count
     clearInterval(homeT);
@@ -527,13 +510,11 @@ tests/test_cart.py::test_receipt: AssertionError
   function whenLive(what, smooth) { var n = 0; (function t() { if (!frameLive(what, smooth) && n++ < 60) setTimeout(t, 150); })(); }
   live.addEventListener('load', function () { if (!stage.classList.contains('p-live')) whenLive('graph', false); });   // framed before it is shown
 
-  function notes() { document.documentElement.classList.toggle('noted', document.getElementById('notes').classList.toggle('on')); window.dispatchEvent(new Event('resize')); }
 
   function onKey(e) {
     if (e.metaKey || e.ctrlKey || e.altKey) return;
     if (e.key === 'ArrowRight' || e.key === ' ' || e.key === 'PageDown') { e.preventDefault(); show(at + 1); }
     else if (e.key === 'ArrowLeft' || e.key === 'PageUp') { e.preventDefault(); show(at - 1); }
-    else if (e.key === 'n' || e.key === 'N') notes();
     else if (e.key === 'f' || e.key === 'F') { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen(); }
     else if (e.key === 'Home') show(0);
   }
@@ -546,7 +527,6 @@ tests/test_cart.py::test_receipt: AssertionError
   window.addEventListener('blur', function () { setTimeout(function () { if (document.activeElement === live) { live.blur(); window.focus(); } }, 0); });
   document.getElementById('next').onclick = function () { show(at + 1); window.focus(); };
   document.getElementById('prev').onclick = function () { show(at - 1); window.focus(); };
-  document.getElementById('nbtn').onclick = notes;
   window.addEventListener('hashchange', function () { var n = parseInt(location.hash.slice(1), 10); if (n && n - 1 !== at) show(n - 1); });
 
   var t; function wake() { document.body.classList.remove('idle'); clearTimeout(t); t = setTimeout(function () { document.body.classList.add('idle'); }, 1800); }

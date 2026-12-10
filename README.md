@@ -9,7 +9,7 @@
 
 <p align="center">
   Premise compares the code on two branches and tells the agent that has not merged yet which calls will break after the merge.<br>
-  <a href="https://premise.anshdawda.me">Website</a> · <a href="https://premise.anshdawda.me/docs">Docs</a> · <a href="https://youtu.be/ViRytzQ2sSs">Video</a> · built for the <a href="https://relate.devpost.com/">Relate by Neo4j Hackathon</a>
+  <a href="https://premise.anshdawda.me">Website</a> · <a href="https://premise.anshdawda.me/docs">Docs</a> · <a href="https://youtu.be/ci16maVVd_Q">Video</a> · built for the <a href="https://relate.devpost.com/">Relate by Neo4j Hackathon</a>
 </p>
 
 I ran real agents on nine real cases from public repositories, ten runs
