@@ -296,6 +296,11 @@
   .qs button[aria-pressed="true"] { background: var(--sel); color: var(--fg); }
   .qs h3 { margin: 8px 8px 4px; font: 500 11px/1.4 var(--sans); letter-spacing: .14em; text-transform: uppercase; color: var(--fg-3); }
   #about { margin: 0 0 6px; color: var(--fg-2); font-size: 12.5px; }
+  .whatif { padding: 0 8px; }
+  .whatif h3 { margin: 12px 0 4px; font: 500 11px/1.4 var(--sans); letter-spacing: .14em; text-transform: uppercase; color: var(--fg-3); }
+  .whatif .hint { margin: 0 0 8px; }
+  .whatif .btn { width: 100%; justify-content: flex-start; text-align: left; padding: 8px 12px; line-height: 1.35; white-space: normal; }
+  #result .q { margin: 6px 0 0; } #result .note { overflow-wrap: anywhere; }
   .app label { display: block; font-size: 12.5px; color: var(--fg-2); margin: 0 0 4px; }
   .app label code { background: none; border: 0; padding: 0; }
   textarea, input.mono { width: 100%; display: block; border-radius: var(--radius); border: 1px solid var(--hair-2); background: var(--inline); color: var(--code-fg); padding: 6px 10px; font-size: 12.5px; line-height: 1.5; }
@@ -497,6 +502,11 @@
             <div>
               <ul class="qs" id="saved" aria-label="Saved questions an agent can ask, from premise/questions.cypher"></ul>
               <ul class="qs" id="start" aria-label="Queries from the docs, for this store"></ul>
+              <div class="whatif" id="whatif" hidden>
+                <h3>Change the graph</h3>
+                <p class="hint">This changes the graph in this tab, not the code, then runs the saved stale query again.</p>
+                <button class="btn quiet" type="button" id="whatif-go"></button>
+              </div>
             </div>
             <div>
               <p id="about"></p>
@@ -573,6 +583,6 @@
   </div>
   <div class="giant" aria-hidden="true"><svg class="pm"><use href="#leaf"/></svg>premise.</div>
 </footer>
-<script type="module" src="graph.js?v=b45b0d58711f"></script>
+<script type="module" src="graph.js?v=dba0d6078519"></script>
 </body>
 </html>

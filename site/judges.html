@@ -103,7 +103,7 @@
   <div class="wrap">
     <div class="sec-head rv"><span class="label">02 Try it</span><span class="note">No API key, no account</span></div>
     <h2 id="try-h" class="rv">In the browser with nothing to install, or three commands</h2>
-    <p class="lead rv jt"><strong>In the browser.</strong> The <a href="graph.html">examples page</a> has nine examples. Each draws the graph a few nodes at a time and shows the Cypher behind each step. Relate, compiled to WebAssembly, runs every query in the tab, and you can type your own.</p>
+    <p class="lead rv jt"><strong>In the browser.</strong> The <a href="graph.html">examples page</a> has nine examples. Each draws the graph a few nodes at a time and shows the Cypher behind each step. Relate, compiled to WebAssembly, runs every query in the tab, and you can type your own. Under &ldquo;Ask your own question&rdquo; you can also change the graph and run the check again.</p>
     <p class="lead rv jt"><strong>On your machine.</strong> macOS or Linux, Python 3.12, uv and git.</p>
     <div class="rv" style="display: grid; gap: 10px; max-width: 760px; margin-top: 18px">
       <div class="cmd"><code data-lang="bash">git clone https://github.com/unshDee/premise &amp;&amp; cd premise</code><button class="copy" type="button" title="Copy the command">Copy</button></div>
@@ -111,6 +111,10 @@
       <div class="cmd"><code data-lang="bash">uv run premise demo</code><button class="copy" type="button" title="Copy the command">Copy</button></div>
     </div>
     <p class="small after rv">The demo replays recorded agent sessions on a small repository and prints what Premise reports. It calls no model. Add <code>--watch</code> to open the same run as a local page with each branch's edits. CI runs these commands on a fresh clone on Linux and macOS. <a href="docs.html#start-here">The lines to look for in its output</a></p>
+    <p class="lead rv jt" style="margin-top: 32px"><strong>On your own repository.</strong> On an unmerged branch of any Python git repository, with no clone of Premise, this names each call on the branch that still uses a function as it was before <code>main</code> changed it:</p>
+    <div class="rv" style="display: grid; gap: 10px; max-width: 760px; margin-top: 18px">
+      <div class="cmd"><code data-lang="bash">uvx --from git+https://github.com/unshDee/premise premise check --from-git --base main</code><button class="copy" type="button" title="Copy the command">Copy</button></div>
+    </div>
   </div>
 </section>
 

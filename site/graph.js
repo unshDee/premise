@@ -8,7 +8,7 @@ const WASM_BYTES = 7166602;   // relate/relate_bg.wasm, unpacked; the progress t
 const REDUCED = matchMedia('(prefers-reduced-motion: reduce)');
 // The page loads graph.js?v=<hash of this script and the data> (site/graph_export.py stamps it). Ask for the data with
 // the same version, so a browser never pairs this script with data it cached for another one.
-const BUILD = 'b45b0d58711f';   // stamped by site/graph_export.py with the same version the page asks for
+const BUILD = 'dba0d6078519';   // stamped by site/graph_export.py with the same version the page asks for
 const V = new URL(import.meta.url).searchParams.get('v');
 // A page from one deploy and this script from another: say so instead of failing halfway.
 const MISMATCH = Boolean(V && BUILD && V !== BUILD);
@@ -738,7 +738,7 @@ function told() {
 // ---- the steps --------------------------------------------------------------------------------------------------
 function tint(q) {   // a little colour for a Cypher statement: keywords, labels, relationship types, strings
   const out = h('pre', { class: 'q', tabindex: 0 });
-  const re = /('(?:[^'\\]|\\.)*')|(\[[a-z]*:[A-Z_|]+)|(\(\s*\w*:\w+)|\b(MATCH|OPTIONAL|WHERE|RETURN|ORDER BY|WITH|AS|IN|IS NOT NULL|IS NULL|NOT|AND|OR|DISTINCT|EXISTS|count|collect|type)\b/g;
+  const re = /('(?:[^'\\]|\\.)*')|(\[[a-z]*:[A-Z_|]+)|(\(\s*\w*:\w+)|\b(MATCH|OPTIONAL|WHERE|RETURN|ORDER BY|WITH|AS|IN|IS NOT NULL|IS NULL|NOT|AND|OR|DISTINCT|EXISTS|DELETE|CREATE|count|collect|type)\b/g;
   let at = 0;
   for (const m of q.matchAll(re)) {
     out.append(q.slice(at, m.index));
@@ -949,6 +949,7 @@ function questions() {
   fill(body(q.statement), stringify(q.parameters), about(q));
   $('saved').querySelector('button').setAttribute('aria-pressed', 'true');
   $('meta').hidden = true; $('lit').hidden = true; $('result').replaceChildren();
+  $('whatif').hidden = true;   // until Relate has loaded this example and run the stale query on it
 }
 
 // ---- engine -----------------------------------------------------------------------------------------------------
@@ -1025,6 +1026,53 @@ function attach() {
   status(`Relate 1.4.0 in WebAssembly: started in ${tStart < 1000 ? Math.round(tStart) + " ms" : (tStart / 1000).toFixed(1) + " s"}, loaded this graph in ${Math.round(tLoad)} ms` + (ok ? ', every step checked' : ', some steps differ'), ok ? 'ok' : 'bad');
   const st = cur();
   stepPanel(st.kind === 'graph' ? st.j : -1);
+  whatIf(g);
+}
+
+// ---- change the graph, not the code: point main's snapshot back at the version the branch forked from ------------
+// The saved stale query returns an edit when main's snapshot (Ref now:...) holds a version of the function other than
+// the one the branch forked from (Ref fork:...) and the one the edit rests on. This write points the snapshot back at
+// the fork's version, so the same query, run again, returns no rows. Loading the example again undoes it.
+const POINT_BACK = `MATCH (now:Ref {name: $now})-[h:HAS]->(cur:SymbolVersion)<-[:HAS_VERSION]-(sym:Symbol {key: $symbol})
+MATCH (:Ref {name: $fork})-[:HAS]->(was:SymbolVersion)<-[:HAS_VERSION]-(sym)
+DELETE h
+CREATE (now)-[:HAS]->(was)`;
+function whatIf(g) {   // offered when the stale query returns rows for exactly one function
+  const q = g.data.questions.find((x) => x.name === 'stale'), env = q && exec(body(q.statement), stringify(q.parameters));
+  const syms = env && !env.error ? [...new Set((env.rows || []).map((r) => r.symbol))] : [];
+  g.what = syms.length === 1 ? { q, symbol: syms[0], n: env.rows.length, changed: false } : null;
+  $('whatif').hidden = !g.what;
+  if (!g.what) return;
+  const i = g.byKey.get('Symbol\0' + syms[0]), vs = g.versions.get(i) || [];
+  g.what.fn = /^(\s*@.*\n)*\s*class\b/.test((vs.length && g.N[vs[0]].p.text) || '') ? 'class ' + g.N[i].p.name : nm(i);
+  whatIfLabel();
+}
+function whatIfLabel() {
+  const w = G.what;
+  $('whatif-go').textContent = w.changed ? 'Load the recorded graph again and run the check again' : `Point main back at the old version of ${w.fn} and run the check again`;
+}
+function whatIfRun() {
+  const w = G.what;
+  if (!w || !db || trapped) return;
+  const p = w.q.parameters;
+  let wrote = null;
+  if (w.changed) attach();   // a fresh copy of the recorded graph; G.what is set again, unchanged
+  else {
+    const env = exec(POINT_BACK, stringify({ now: p.now, fork: p.fork, symbol: w.symbol }));
+    if (env.error) return showError(env.error);
+    wrote = env.stats || {};
+  }
+  G.what.changed = !w.changed;
+  whatIfLabel();
+  fill(body(w.q.statement), stringify(p), 'The saved stale query, run again on the graph in this tab.');
+  document.querySelectorAll('.qs button').forEach((b) => b.setAttribute('aria-pressed', String(b.closest('#saved') && b.querySelector('b').textContent === 'stale')));
+  run();
+  const n = state.rows.length, was = `${w.n} ${w.n === 1 ? 'row' : 'rows'}`;
+  $('result').prepend(...(wrote ? [
+    h('p', { class: 'note', text: `First, this write ran on the graph in this tab. It changes the graph, not the code: the snapshot of main ${p.now} gets the version of ${w.fn} that main held when the branch forked (${p.fork}). The drawing still shows the recorded graph.` }),
+    tint(POINT_BACK),
+    h('p', { class: 'note', text: `Parameters: ${stringify({ now: p.now, fork: p.fork, symbol: w.symbol })}. ${Object.entries(wrote).filter(([, v]) => Number(v) > 0).map(([k, v]) => `${k.replace(/_/g, ' ')} ${v}`).join(', ')}. Then the stale query above: ${n} ${n === 1 ? 'row' : 'rows'}, was ${was}.` }),
+  ] : [h('p', { class: 'note', text: `The graph in this tab was loaded again from the recorded example, so ${p.now} holds main's newer version of ${w.fn} again. Then the stale query above: ${n} ${n === 1 ? 'row' : 'rows'}.` })]));
 }
 
 // ---- the frame: the bottom panel's tabs, the status bar's popover -
@@ -1116,6 +1164,7 @@ async function show(name, focusTab) {
   $('next').addEventListener('click', () => go(state.mode === 'tour' ? state.step + 1 : state.step));
   $('whole').addEventListener('click', () => setWhole(!G.whole));
   $('run').addEventListener('click', run);
+  $('whatif-go').addEventListener('click', whatIfRun);
   for (const id of ['q', 'p']) $(id).addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey || id === 'p')) { e.preventDefault(); run(); } });
   $('insp-close').addEventListener('click', closeNode);
   frame(); zoomable();

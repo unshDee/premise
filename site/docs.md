@@ -792,6 +792,17 @@ More queries are in [How Relate is used](#how-relate-is-used).
 
 ## Using it on your own repo
 
+To check one branch without installing anything, run this on an unmerged branch
+of any Python git repository:
+
+```bash
+uvx --from git+https://github.com/unshDee/premise premise check --from-git --base main
+```
+
+It compares the branch's changed `.py` files with `main`, writes its graph to
+`.premise/` (`rm -rf .premise` deletes it), and needs `--base origin/main` if
+`main` is not in the local history. To record agent sessions as they happen:
+
 1. Install Premise into a `.venv` in the repo's main checkout, from a clone
    of Premise (here at `/path/to/premise`). The hooks run
    `<main checkout>/.venv/bin/python`, so the environment has to be there.
@@ -1697,7 +1708,11 @@ copy drifts. Recording the last again needs the Relate CLI; without it the
 check only compares the store with its JSON copy. The
 [saved questions](#graph-queries-for-agents) and the queries above each run
 with one click, and the result highlights the nodes and relationships it
-returns.
+returns. Under "Change the graph", one button runs a Cypher write in the page's
+Relate store that points main's snapshot (`Ref now:…`) back at the function
+version the branch forked from, then runs the saved `stale` query again: its
+rows go to 0. The other button loads the recorded graph again and the rows come
+back.
 
 ### Serving a store
 
