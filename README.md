@@ -9,12 +9,24 @@
 
 <p align="center">
   Premise compares the code on two branches and tells the agent that has not merged yet which calls will break after the merge.<br>
-  <a href="https://premise.anshdawda.me">Website</a> · <a href="https://premise.anshdawda.me/docs">Docs</a> · <a href="https://youtu.be/ci16maVVd_Q">Video</a> · built for the <a href="https://relate.devpost.com/">Relate by Neo4j Hackathon</a>
+  <a href="https://premise.anshdawda.me">Website</a> · <a href="https://premise.anshdawda.me/graph">Examples in the browser</a> · <a href="https://premise.anshdawda.me/docs">Docs</a> · <a href="https://youtu.be/ci16maVVd_Q">Video</a> · built for the <a href="https://relate.devpost.com/">Relate by Neo4j Hackathon</a>
 </p>
 
 Agent A changes a function. Agent B, on another branch, adds calls to its old version in different files. Git merges without a conflict, in either order, but the code breaks. In eight known cases the main branch stayed broken for between half an hour and a week, and Git reported nothing.
 
-In vllm, [#65542](https://github.com/vllm-project/vllm/pull/65542) removed `input_dtype`. [#63711](https://github.com/vllm-project/vllm/pull/63711) added a call that still passed it. Both passed their checks. Git merged cleanly, and the type check failed on main until [#65810](https://github.com/vllm-project/vllm/pull/65810).
+Two of them are in vllm. [#65542](https://github.com/vllm-project/vllm/pull/65542) removed `input_dtype`; [#63711](https://github.com/vllm-project/vllm/pull/63711) added a call that still passed it. Both passed their checks, git merged cleanly, and the type check failed on main until [#65810](https://github.com/vllm-project/vllm/pull/65810). [#61452](https://github.com/vllm-project/vllm/pull/61452) removed three classes; [#61798](https://github.com/vllm-project/vllm/pull/61798) added a test that builds them, and that test failed on import for 5.7 hours until [#67420](https://github.com/vllm-project/vllm/pull/67420). In a replay of twelve real cases, these two among them, Premise names the breaking call in 11 ([not a blind test](#other-measurements)).
+
+**Result.** On nine of those cases, ten Claude Sonnet runs each, an agent told nothing left working merged code in 0 of 90 runs, and one told only to check the merge in 58 of 90. With Premise's message, which the check writes from the Relate graph with no person involved, 89 of 90. A notice I wrote by hand for each case reached 87 of 90, too close to tell apart, but took 15.8 turns and $0.11 per run against Premise's 10.2 turns and $0.06.
+
+**Try it in the browser:** the [examples page](https://premise.anshdawda.me/graph) runs real Relate queries in the page (Relate compiled to WebAssembly) on nine graphs recorded by Premise's recorder, step by step, and you can type your own Cypher. Nothing to install.
+
+**Try it locally** (Python 3.12, [`uv`](https://docs.astral.sh/uv/), git; no API key, no model is called):
+
+```bash
+git clone https://github.com/unshDee/premise && cd premise
+uv sync --python 3.12
+uv run premise demo
+```
 
 The demo uses `convert_weights` in a small stand-in for vllm. The real second PR also edited the changed function.
 
@@ -33,6 +45,21 @@ Premise records edits and the function versions they call in a [Relate](https://
   changes, or that git will report a conflict there.
 
 The check reads parameters, defaults, errors, returned literals, dataclass fields, `async` status and return length. A change no caller visibly depends on does not interrupt the agent.
+
+### `warm_up()` breaks through `log_width()`
+
+In the demo, branch a removes `input_dtype` from `convert_weights()`. Branch b writes `log_width()`, which passes `input_dtype` to `convert_weights()`, and then `warm_up()`, which calls only `log_width()`. The edit that wrote `warm_up()` rests on `log_width()`, which main never changed, so a join on "edits that rest on a function main changed" does not return it. After the merge, calling `warm_up()` raises a `TypeError` from inside `log_width()`. Premise finds it with a Cypher 25 quantified path pattern that follows `CALLS` edges back from each flagged edit, up to six calls (`DOWNSTREAM` in [`premise/check.py`](premise/check.py)):
+
+```cypher
+MATCH (e1:ToolCall {branch: $branch})-[:FLAGGED]->(:SymbolVersion)<-[:HAS_VERSION]-(sym:Symbol)
+MATCH (e1)-[:WROTE]->(w0:SymbolVersion)-[:CALLS]->(:SymbolVersion)<-[:HAS_VERSION]-(sym)
+MATCH (w:SymbolVersion) (()-[:CALLS]->(m:SymbolVersion)){1,6} (w0)
+MATCH (e:ToolCall {branch: $branch})-[:WROTE]->(w)
+```
+
+`premise demo` reports it as `warmup.py  warm_up() → log_width() → old convert_weights()`.
+
+SQL can answer the chain question too, with a recursive query. [`bench/sql_compare.py`](bench/sql_compare.py) copies the demo graph into SQLite and asks "what reaches `convert_weights` through up to six calls, and through what" both ways; the rows match. The Cypher is 2 lines. The SQL is 15 lines of `WITH RECURSIVE` with a depth counter and a JSON array for the path, after 6 tables and 5 indexes, and on a call graph with cycles it needs one more condition that the path pattern does not. Beyond the query, Relate gives Premise an embedded store that each short-lived hook opens in-process with no server, one directory store shared by every worktree (which is how the check on branch b sees branch a's edits), and `relate push` to merge stores from several machines.
 
 Python is tracked by function, method and class. Other files are tracked by whole-file hash. Agents on different machines are told too, before either branch is merged: `premise team` merges each machine's graph into one.
 
@@ -57,7 +84,7 @@ The “Nothing” row is the starting point, not a result: that agent has no rea
 
 ![Hand-written notice versus Premise's message: 15.8 versus 10.2 turns per run, and $0.11 versus $0.06 per run](site/media/figures/5-turns-and-cost.png)
 
-I wrote the plain notice by hand for each case; nothing sends it today. Its 87 of 90 and Premise's 89 of 90 are too close to tell apart. The measured difference is fewer turns and lower cost: the hand-written notice took half again as many turns and 1.8 times the cost per run. [Method, cases and limits](https://premise.anshdawda.me/docs#does-it-help).
+I wrote the plain notice by hand for each case; nothing sends it today, and to send one something would still have to detect the change. Premise reaches its level without anyone writing it: 89 of 90 against 87 of 90, too close to tell apart. The measured difference is fewer turns and lower cost: the hand-written notice took half again as many turns and 1.8 times the cost per run. [Method, cases and limits](https://premise.anshdawda.me/docs#does-it-help).
 
 ### Other measurements
 
@@ -109,7 +136,7 @@ WITH e, d, old, sym, was, cur
 WHERE cur IS NULL OR (cur.hash <> was.hash AND cur.hash <> old.hash)
 ```
 
-A second traversal uses a Cypher 25 quantified path pattern to find code built on a flagged edit, up to six calls away.
+A second traversal, the quantified path pattern shown [above](#warm_up-breaks-through-log_width), finds code built on a flagged edit, up to six calls away.
 
 `premise team` uses `relate push` to merge copies of machine stores into a shared graph, keyed by uniqueness constraints. Prompt text is omitted, and branch names identify their clone. The destination can be a store served by `relate serve`, Neo4j or Aura; I ran a push against Aura Free. Calls are graded from stored function texts without the other machine's files. I have run that graded query against `relate serve` only.
 
