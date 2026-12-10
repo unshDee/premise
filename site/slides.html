@@ -155,7 +155,7 @@ body.idle { cursor: none; }
 #st { --x: 50; --y: 33; opacity: 1; display: grid; justify-items: center; align-items: start; z-index: 2; }
 .p-tell #st { --y: 36; }
 .p-work #st { --y: 40.6; }
-.p-test #st { --y: 27.5; }
+.p-test #st { --y: 28.5; }
 #st > pre, #q { opacity: 0; transition: opacity .3s; }
 #st > pre { grid-area: 1 / 1; }
 #stage #st > pre, #stage #q { padding: calc(var(--u) * 1) calc(var(--u) * 1.6); background: var(--glass-bg); border: 1px solid var(--glass-border); }
@@ -268,7 +268,7 @@ body.idle .ctl { opacity: 0; pointer-events: none; }
     <p class="hd"><span class="alts"><span data-on="ag"><span class="clip">Edit by </span>Agent A</span><span data-on="hn">No warning</span><span data-on="hm">Told to check the merge</span><span data-on="h2">Told the function's name</span><span data-on="tm">main</span></span><small data-on="br">branch a</small></p>
     <div class="fold" data-on="defA"><div><p class="sig"><code>def convert_weights(</code><i class="chip dots">…</i><i class="chip" id="Ap">input_dtype</i><i class="chip dots">…</i><code>)</code></p></div></div>
     <div class="fold" data-on="files"><div><p class="file">kernels.py</p></div></div>
-    <div class="fold" data-on="tm"><div><p class="sig"><i class="chip">total([1.5, 2])</i><code>→</code><i class="chip was">3.5</i><i class="chip">350</i></p><p class="file">price.py · total() returns cents now</p></div></div>
+    <div class="fold" data-on="t1"><div><p class="file">price.py · total() returns cents now</p><p class="sig"><i class="chip">total([1.5, 2])</i><code>→</code><i class="chip was">3.5</i><i class="chip">350</i></p></div></div>
     <div class="fold" data-on="tp"><div><p class="file pass">✓ its tests pass</p></div></div>
     <div class="fold" data-on="a1 am a2"><div>
       <div class="alts"><p class="big" data-on="a1"><span>0</span><small>of 90 passed</small></p><p class="big" data-on="am"><span data-count="58">58</span><small>of 90 passed</small></p><p class="big" data-on="a2"><span data-count="15.8">15.8</span><small>turns</small></p></div>
@@ -280,9 +280,8 @@ body.idle .ctl { opacity: 0; pointer-events: none; }
     <p class="hd"><span class="alts"><span data-on="ag"><span class="clip">Edit by </span>Agent B</span><span data-on="h1">Told by Premise</span><span data-on="h2">Told the exact calls, by Premise</span><span data-on="tm">branch task</span></span><small data-on="br">branch b</small></p>
     <div class="fold" data-on="callB"><div><p class="sig"><code>convert_weights(</code><i class="chip dots">…</i><i class="chip" id="Ba">input_dtype="bf16"</i><code>)</code></p></div></div>
     <div class="fold" data-on="files"><div><p class="file">cpu.py</p></div></div>
-    <div class="fold" data-on="tm"><div><p class="sig"><code>f'{</code><i class="chip">total([1.5, 2])</i><code>:.2f}'</code><code>→</code><i class="chip exp">'3.50'</i><i class="chip got" data-on="tx">'350.00'</i></p><p class="file">cart.py · new receipt() returns this string</p></div></div>
+    <div class="fold" data-on="t2"><div><p class="file">cart.py · new: def receipt(items)</p><p class="sig"><code>return f'{</code><i class="chip">total(items)</i><code>:.2f}'</code></p><p class="sig"><code>receipt([1.5, 2])</code><code>→</code><i class="chip exp">'3.50'</i><i class="chip got" data-on="tx">'350.00'</i></p></div></div>
     <div class="fold" data-on="tp"><div><p class="file pass">✓ its tests pass</p></div></div>
-    <div class="fold" data-on="tx"><div><p class="file fail">✗ after the merge, test_receipt gets '350.00'</p></div></div>
     <div class="fold" data-on="b1 b2 a2"><div>
       <div class="alts"><p class="big" data-on="b1"><span data-count="89">89</span><small>of 90 passed</small></p><p class="big" data-on="b2"><span data-count="10.2">10.2</span><small>turns</small></p></div>
       <div class="glass sqs"><div data-on="b1" data-n="90" data-bad="1" style="--c:var(--good)"></div><div class="t" data-on="b2" data-n="10.2" style="--c:var(--good)"></div></div>
@@ -362,11 +361,12 @@ tests/test_cart.py::test_receipt: AssertionError
     <p><span data-say="This is the real graph," data-p="live" data-live="graph">This is that graph, live, at the step where the check runs. </span><span data-say="with Relate running that query in the page." data-live="rows">Relate runs the query here in the page: the same three rows.</span></p>
     <p><span data-say="So before anything merges, Premise messages the second agent." data-new data-p="tell" data-do="! +ag +br +callB +hot +m1">So before the merge, Premise tells agent B </span><span data-say="It names the parameter that was removed" data-do="+m2">what changed </span><span data-say="and the call sites that still pass it." data-do="+m3 +lab3">and which calls to fix.</span></p>
     <p><span data-say="The agent updates those three calls," data-do="-hot +fixB +fixed +s2">B fixes the three calls. </span><span data-say="and the same test passes." data-p="merged" data-do="! +ag +br +callB +fixB +files +merged +cutF +noconf +ok +s3">Now the merge works.</span></p>
-    <p><span data-say="Some breaks keep every signature valid. Main makes total() return integer cents; a branch adds receipt(), which formats it as a float." data-new data-p="test" data-do="! +tm">Some breaks keep every call valid: main changes what a function returns, a branch adds code that uses it. </span><span data-say="Each branch passes its own tests." data-do="+tp">Both pass their tests.</span></p>
-    <p><span data-say="So Premise queries Relate for tests that reach both changes and runs them on the merge result, where test_receipt fails." data-do="+s6 +tx">Premise asks Relate which tests reach both changes, runs them on the merged code, and names the ones that fail only there.</span></p>
+    <p><span data-say="A second kind of break keeps every call valid." data-new data-p="test" data-do="! +tm">A second kind of break: every call still fits.</span></p>
+    <p><span data-say="Main changes total() to return integer cents." data-do="+t1">main makes total() return cents. </span><span data-say="A branch adds receipt(), which formats total() as a float." data-do="+t2">A branch adds receipt(), which formats total(). </span><span data-say="Both pass their own tests." data-do="+tp">Both pass their tests.</span></p>
+    <p><span data-say="Premise queries Relate for tests that reach both changes and runs them on the merge result, where test_receipt fails." data-do="+s6 +tx">Premise asks Relate which tests reach both changes, runs them on the merged code, and names the ones that fail only there.</span></p>
     <p><span data-say="Does the warning help? I replayed nine real incidents with real agents." data-new data-p="res" data-do="! +lab1 +h1 +hn">Does it help? 9 real incidents, replayed with real agents.</span></p>
-    <p><span data-say="With no warning, none of the 90 runs passed." data-do="+a1">With no warning, 0 of 90 passed. </span><span data-say="Asked to check the merge, 58 did." data-do="-hn -a1 +hm +am">Told to check the merge, 58. </span><span data-say="With Premise&#x27;s warning, 89." data-do="+b1">Told by Premise, 89 of 90.</span></p>
-    <p><span data-say="Naming just the function got close, at 87," data-do="! +lab2 +h2 +a2">Told only the function's name, the agent has to search. </span><span data-say="but exact call sites cut about a third of the turns." data-do="+b2">Premise names the exact calls: a third fewer turns.</span></p>
+    <p><span data-say="With no warning, none of the 90 runs passed." data-do="+a1">With no warning, 0 of 90 passed. </span><span data-say="Asked to check the merge, 58 did." data-do="-hn -a1 +hm +am">Told to check the merge, 58. </span><span data-say="With Premise, 89 of 90 passed." data-do="+b1">Told by Premise, 89 of 90.</span></p>
+    <p><span data-say="Naming just the function got close, at 87," data-do="! +lab2 +h2 +a2">Told only the function's name, the agent has to search. </span><span data-say="but Premise&#x27;s exact call sites cut about a third of the turns." data-do="+b2">Premise names the exact calls: a third fewer turns.</span></p>
     <p class="c"><span data-say="That&#x27;s Premise, built on Relate." data-new data-p="end" data-do="!">Every edit rests on a premise. Built on Relate.</span><span data-say="Try this example in your browser." data-do="+links"></span></p>
   </div>
 </div>
