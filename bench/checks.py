@@ -14,7 +14,7 @@ from pathlib import Path
 import relate
 from rich.console import Console
 
-from premise import check, demo
+from premise import check, demo, report
 
 ROOT = Path(__file__).resolve().parent.parent
 W = Path(tempfile.mkdtemp(prefix="premise-checks-"))
@@ -309,6 +309,7 @@ assert b.stop()[1].stdout == ""                                   # not repeated
 assert demo.git("merge", "--no-edit", "main", cwd=paths["b"]).returncode == 0
 r = check.check(paths["b"])
 assert len(r["findings"]) == 3 and r["breaking"] == 3, r["findings"]
+assert report.evidence(r)[1].plain.endswith(" of kernels.py#convert_weights <-RESTS_ON-") and report.evidence(r)[2].plain =="    ToolCall sess-b_03 (branch b, cpu.py serve_on_cpu())", report.evidence(r)
 
 # Fixed without merging: told, then B rewrites the caller in place. That edit is the fix, and is not itself flagged.
 b.n = 7  # continue the recorded session's tool-call numbering

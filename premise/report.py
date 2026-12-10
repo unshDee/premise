@@ -223,8 +223,30 @@ def render(result):
         return Text(f"! {result['error']}", style="yellow")
     both, by_test = render_overlaps(result), render_tests(result)
     head = _render({**result, "findings": [f for f in result["findings"] if not f.get("overlap")]})
-    extra = [x for part in (both, by_test) if part for x in (Text(""), *part)]
+    extra = [x for part in (both, by_test, evidence(result)) if part for x in (Text(""), *part)]
     return Group(head, *extra) if extra else head
+
+
+def evidence(result):
+    """Each open finding as the path in the graph it was read from (stale.cypher, check.DOWNSTREAM)."""
+    base, branch = result["base"], result["branch"]
+    groups, lines = {}, []  # findings on one function share the Ref and REPLACED lines; printed once
+    for f in (f for f in result["findings"] if not f.get("overlap")):
+        by = tuple((c["edit"], c["branch"]) for c in f["changed_by"] if c["edit"])
+        groups.setdefault((f["symbol"], f["rested_on_hash"], f["now_hash"], by), []).append(f)
+    for (symbol, old_hash, now_hash, by), fs in groups.items():
+        lines.append(f"  SymbolVersion {old_hash[:8]} of {symbol} <-RESTS_ON-")
+        for f in fs:
+            where = "".join(f" {c}()" for c in innermost(f["callers"] or []) if not c.startswith("<"))
+            lines.append(f"    ToolCall {f['edit']} (branch {branch}, {f['file']}{where})")
+        now = f"-HAS-> SymbolVersion {now_hash[:8]}" if now_hash else "has no version of it"
+        lines.append(f"  Ref now:{base}:{branch} ({base} at {result['base_commit'][:7]}) {now}")
+        lines += [f"  ToolCall {e} (branch {b}) -REPLACED-> SymbolVersion <-HAS- Ref fork:{base}:{branch}"
+                  for e, b in by]
+    lines += [f"  ToolCall {d['edit']} (branch {branch}, {d['file']}) -WROTE-> {short(d['wrote'])}"
+              + "".join(f" -CALLS-> {n.split('.')[-1]}()" for n in d["through"])
+              + f" -CALLS-> {d['symbol']}, which ToolCall {d['root']} RESTS_ON" for d in result["indirect"]]
+    return [Text("Evidence (graph path):", style="bold"), *(Text(x, style="dim") for x in lines)] if lines else []
 
 
 def _render(result):
