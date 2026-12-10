@@ -1,0 +1,135 @@
+<!doctype html>
+<!-- README and Devpost figures, 1200px wide. figures.html?f=N shows figure N only.
+     Render: chrome --headless=new --force-device-scale-factor=2 --window-size=1200,H --screenshot=site/media/figures/NAME.png "file://$PWD/docs/figures.html?f=N"
+     Heights: 1:560  2:540  3:640  4:570  5:400. Numbers are from the README. -->
+<html lang="en" data-theme="dark">
+<meta charset="utf-8">
+<title>Premise: figures</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&family=Manrope:wght@500;600&display=swap">
+<link rel="stylesheet" href="../site/site.css">
+<style>
+  html, body { margin: 0; width: 1200px; background: var(--bg); }
+  .f { position: relative; width: 1200px; box-sizing: border-box; padding: 44px 56px 40px; display: flex; flex-direction: column; overflow: hidden; }
+  h1 { font: 600 38px/1.15 var(--head); letter-spacing: -.02em; margin: 0; color: var(--fg); }
+  .cap { font: 400 21px/1.4 var(--sans); color: var(--fg-2); margin: 10px 0 0; max-width: 1000px; }
+  .box { background: rgb(32, 32, 32); border: 1px solid var(--glass-border); border-radius: var(--radius); padding: 18px 20px; box-sizing: border-box; }
+  .box b { display: block; font: 500 17px/1.2 var(--mono); color: var(--fg-2); margin-bottom: 8px; }
+  .box span { display: block; font: 400 21px/1.35 var(--sans); color: var(--fg); }
+  .box code, .cap code { font-family: var(--mono); font-size: .92em; background: none; border: 0; padding: 0; color: inherit; }
+  .bad span { color: var(--bad); }
+  svg.ln { position: absolute; left: 0; top: 0; pointer-events: none; }
+  svg.ln path { fill: none; stroke: rgba(255,255,255,.45); stroke-width: 1.5; }
+  svg.ln text { font: 500 16px var(--mono); fill: var(--fg-2); }
+
+  #f1 { height: 560px; } #f1 .box { position: absolute; width: 236px; }
+  #f2 { height: 540px; }
+  .steps { margin-top: 36px; flex: 1; display: grid; grid-template-columns: repeat(4, 1fr); gap: 34px; }
+  .steps .box { min-height: 190px; position: relative; }
+  .steps .box + .box::before { content: "→"; position: absolute; left: -27px; top: 50%; transform: translateY(-50%); font: 400 22px var(--sans); color: var(--fg-2); }
+  .steps b { font: 600 23px/1.2 var(--head); color: var(--fg); margin-bottom: 12px; }
+  .steps span { font-size: 19px; color: var(--fg-glass); }
+  .steps i { font: 500 16px var(--mono); font-style: normal; color: var(--fg-2); display: block; margin-bottom: 14px; }
+
+  #f3 { height: 640px; } #f3 .box { position: absolute; width: 290px; height: 116px; }
+  #f3 .q { position: absolute; left: 56px; right: 56px; bottom: 36px; font: 400 20px/1.4 var(--sans); color: var(--fg-2); margin: 0; }
+
+  #f4 { height: 570px; } #f5 { height: 400px; }
+  .bars { margin-top: auto; display: grid; gap: 20px; }
+  .bar { display: grid; grid-template-columns: 330px 1fr; align-items: center; gap: 22px; }
+  .bar > span { font: 400 21px/1.3 var(--sans); color: var(--fg-glass); }
+  .bar > div { display: flex; align-items: center; gap: 16px; }
+  .bar u { display: block; height: 46px; min-width: 2px; background: rgba(255,255,255,.30); border-radius: var(--radius); }
+  .bar.p u { background: var(--fg); } .bar.p > span { color: var(--fg); }
+  .bar em { font: 600 30px/1 var(--head); font-style: normal; color: var(--fg); white-space: nowrap; }
+  .bar em small { font: 400 19px var(--sans); color: var(--fg-2); margin-left: 6px; }
+  .note { font: 400 19px/1.4 var(--sans); color: var(--fg-2); margin: 26px 0 0; }
+  .two { margin-top: auto; display: grid; grid-template-columns: 1fr 1fr; gap: 56px; }
+  .two h2 { font: 600 24px/1.2 var(--head); color: var(--fg); margin: 0 0 18px; }
+  .two .bars { margin: 0; } .two .bar { grid-template-columns: 190px 1fr; gap: 16px; }
+</style>
+
+<!-- 1 the failure -->
+<section class="f" id="f1">
+  <h1 data-t="1"></h1><p class="cap" data-c="1"></p>
+  <svg class="ln" width="1200" height="560">
+    <path d="M292 330 H322 V230 H352"/><path d="M292 330 H322 V430 H352"/>
+    <path d="M588 230 H618 V330 H648"/><path d="M588 430 H618 V330 H648"/>
+    <path d="M884 330 H908"/>
+    <path d="M345 224 l7 6 -7 6 M345 424 l7 6 -7 6 M641 324 l7 6 -7 6 M901 324 l7 6 -7 6"/>
+  </svg>
+  <div class="box" style="left:56px;top:278px"><b>Fork commit</b><span data-l="1a"></span></div>
+  <div class="box" style="left:352px;top:170px"><b>Branch a</b><span data-l="1b"></span></div>
+  <div class="box" style="left:352px;top:370px"><b>Branch b</b><span data-l="1c"></span></div>
+  <div class="box" style="left:648px;top:278px"><b>Git merge</b><span data-l="1d"></span></div>
+  <div class="box bad" style="left:908px;top:278px"><b>Main after merge</b><span data-l="1e"></span></div>
+</section>
+
+<!-- 2 what Premise does -->
+<section class="f" id="f2">
+  <h1 data-t="2"></h1><p class="cap" data-c="2"></p>
+  <div class="steps">
+    <div class="box"><i>1</i><b data-l="2a"></b><span data-l="2a2"></span></div>
+    <div class="box"><i>2</i><b data-l="2b"></b><span data-l="2b2"></span></div>
+    <div class="box"><i>3</i><b data-l="2c"></b><span data-l="2c2"></span></div>
+    <div class="box"><i>4</i><b data-l="2d"></b><span data-l="2d2"></span></div>
+  </div>
+</section>
+
+<!-- 3 the graph -->
+<section class="f" id="f3">
+  <h1 data-t="3"></h1><p class="cap" data-c="3"></p>
+  <svg class="ln" width="1200" height="640">
+    <path d="M346 268 H455"/><path d="M448 262 l7 6 -7 6"/><text x="380" y="256">HAS</text>
+    <path d="M346 468 H455"/><path d="M448 462 l7 6 -7 6"/><text x="380" y="456">HAS</text>
+    <path d="M854 268 H745"/><path d="M752 262 l-7 6 7 6"/><text x="758" y="256">RESTS_ON</text>
+    <path d="M854 468 H745"/><path d="M752 462 l-7 6 7 6"/><text x="772" y="456">WROTE</text>
+    <path d="M900 410 L745 330"/><path d="M755 328.5 l-10 1.5 4.5 9"/><text x="838" y="362">REPLACED</text>
+  </svg>
+  <div class="box" style="left:56px;top:210px"><b>Ref</b><span data-l="3e"></span></div>
+  <div class="box" style="left:455px;top:210px"><b>SymbolVersion</b><span data-l="3b"></span></div>
+  <div class="box" style="left:854px;top:210px"><b>ToolCall</b><span data-l="3a"></span></div>
+  <div class="box" style="left:56px;top:410px"><b>Ref</b><span data-l="3f"></span></div>
+  <div class="box" style="left:455px;top:410px"><b>SymbolVersion</b><span data-l="3c"></span></div>
+  <div class="box" style="left:854px;top:410px"><b>ToolCall</b><span data-l="3d"></span></div>
+  <p class="q" data-l="3q"></p>
+</section>
+
+<!-- 4 agent test -->
+<section class="f" id="f4">
+  <h1 data-t="4"></h1><p class="cap" data-c="4"></p>
+  <div class="bars">
+    <div class="bar"><span data-l="4a"></span><div><u style="width:0"></u><em>0<small>of 90</small></em></div></div>
+    <div class="bar"><span data-l="4b"></span><div><u style="width:calc(58 / 90 * 560px)"></u><em>58<small>of 90</small></em></div></div>
+    <div class="bar"><span data-l="4c"></span><div><u style="width:calc(87 / 90 * 560px)"></u><em>87<small>of 90</small></em></div></div>
+    <div class="bar p"><span data-l="4d"></span><div><u style="width:calc(89 / 90 * 560px)"></u><em>89<small>of 90</small></em></div></div>
+  </div>
+  <p class="note" data-l="4n"></p>
+</section>
+
+<!-- 5 turns and cost -->
+<section class="f" id="f5">
+  <h1 data-t="5"></h1><p class="cap" data-c="5"></p>
+  <div class="two">
+    <div><h2 data-l="5t"></h2><div class="bars">
+      <div class="bar"><span data-l="5a"></span><div><u style="width:210px"></u><em>15.8</em></div></div>
+      <div class="bar p"><span data-l="5b"></span><div><u style="width:calc(10.2 / 15.8 * 210px)"></u><em>10.2</em></div></div>
+    </div></div>
+    <div><h2 data-l="5c"></h2><div class="bars">
+      <div class="bar"><span data-l="5a"></span><div><u style="width:210px"></u><em>$0.11</em></div></div>
+      <div class="bar p"><span data-l="5b"></span><div><u style="width:calc(6 / 11 * 210px)"></u><em>$0.06</em></div></div>
+    </div></div>
+  </div>
+</section>
+
+<script>
+// Wording written with Codex CLI. Backticks become <code>.
+const T = {"1": "Calls still pass a removed parameter", "2": "Record versions and report broken calls", "3": "Edits depend on specific function versions", "4": "Merged code that passed the judge", "5": "Turns and cost per run"};
+const C = {"1": "A parameter is removed on one branch; another adds calls that pass it, and git merges without a conflict.", "2": "The hook records called function versions; a Cypher query finds edits that depend on versions main has replaced.", "3": "The graph links each edit to called function versions and records which versions main held at the fork and now.", "4": "The judge checks binding; only LitServe runs tests. Zero is the starting point; 87 and 89 are too close to distinguish.", "5": "The hand-written notice and Premise's message produce outcomes too close to distinguish; turns and cost differ."};
+const L = {"1a": "`convert_weights` takes `input_dtype`", "1b": "Removes `input_dtype` from `convert_weights`", "1c": "Adds calls passing `input_dtype` in other files", "1d": "No conflict", "1e": "Type check fails", "2a": "Edit a file", "2a2": "An agent edits a file.", "2b": "Record the edit", "2b2": "A hook records the edit and called function versions in the Relate graph.", "2c": "Check before merging", "2c2": "A Cypher query finds edits using function versions main has replaced before the merge.", "2d": "Report broken calls", "2d2": "The unmerged agent is told which calls to fix.", "3a": "Branch b edit: `cpu.py`", "3b": "Old `convert_weights` version", "3c": "New `convert_weights` version", "3d": "Branch a edit", "3e": "Main at fork", "3f": "Main now", "3q": "The query matches branch edits that depend on an old function version main has replaced since the fork.", "4a": "Told nothing", "4b": "Check merge, without change details", "4c": "Changed name only, hand-written notice", "4d": "Premise's message", "4n": "Runs out of 90; nine real cases, ten runs each, Claude Sonnet.", "5t": "Turns per run", "5c": "Cost per run", "5a": "Hand-written notice", "5b": "Premise's message"};
+const code = (s) => (s || '').replace(/`([^`]+)`/g, '<code>$1</code>');
+document.querySelectorAll('[data-t]').forEach((e) => e.innerHTML = code(T[e.dataset.t]));
+document.querySelectorAll('[data-c]').forEach((e) => e.innerHTML = code(C[e.dataset.c]));
+document.querySelectorAll('[data-l]').forEach((e) => e.innerHTML = code(L[e.dataset.l]));
+const f = new URLSearchParams(location.search).get('f');
+if (f) document.querySelectorAll('.f').forEach((s) => { if (s.id !== 'f' + f) s.remove(); });
+</script>

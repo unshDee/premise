@@ -12,45 +12,17 @@
   <a href="https://premise.anshdawda.me">Website</a> · <a href="https://premise.anshdawda.me/docs">Docs</a> · <a href="https://youtu.be/ci16maVVd_Q">Video</a> · built for the <a href="https://relate.devpost.com/">Relate by Neo4j Hackathon</a>
 </p>
 
-I ran real agents on nine real cases from public repositories, ten runs
-each. Told nothing, all 90 runs merged without a conflict and left the code
-broken; that agent has no reason to look at the main branch, so this is the
-starting point and not a result. Told by Premise which calls to fix, the
-agent merged main and the code worked in 89 of 90. Told only which function
-had changed, in a notice I wrote by hand for each case, it worked in 87 of 90,
-in half again as many turns and at 1.8 times the cost per run
-([details](#does-it-help)).
+Agent A changes a function. Agent B, on another branch, adds calls to its old version in different files. Git merges without a conflict, in either order, but the code breaks. In eight known cases the main branch stayed broken for between half an hour and a week, and Git reported nothing.
 
-## Where to look first
+In vllm, [#65542](https://github.com/vllm-project/vllm/pull/65542) removed `input_dtype`. [#63711](https://github.com/vllm-project/vllm/pull/63711) added a call that still passed it. Both passed their checks. Git merged cleanly, and the type check failed on main until [#65810](https://github.com/vllm-project/vllm/pull/65810).
 
-1. Open the [examples page](https://premise.anshdawda.me/graph): nine examples, each
-   drawn step by step, with each step's query run again by Relate in your browser.
-2. Open the two example pull requests in this repository. On
-   [#1](https://github.com/unshDee/premise/pull/1), git reports no conflict
-   and the Premise GitHub Action fails the check, with a comment naming the
-   three calls that break. On [#2](https://github.com/unshDee/premise/pull/2),
-   the next commit fixes the calls and the check passes.
-3. Query the demo's graph yourself. It is one file in this repository,
-   [`examples/demo.rl`](examples/demo.rl), and the two queries are in
-   [step 4 of Setup and run](#setup-and-run). This needs a clone and the
-   Relate CLI.
-4. Run `uv run premise demo` after steps 1 and 2 of
-   [Setup and run](#setup-and-run). It replays one example in both merge
-   orders and prints what each agent is told.
-5. Where Relate does the work, in the docs:
-   [the check is a path query](https://premise.anshdawda.me/docs#the-check-is-a-path-query);
-   [stores from several machines merged with `relate push`](https://premise.anshdawda.me/docs#one-graph-for-a-team) (`premise team`);
-   [read-only readers beside a recording writer](https://premise.anshdawda.me/docs#storage-mode-a-directory-store);
-   [the same questions in SQL](https://premise.anshdawda.me/docs#the-same-questions-in-sql).
+The demo uses `convert_weights` in a small stand-in for vllm. The real second PR also edited the changed function.
 
-## Use case
+![Branches remove a parameter and add callers of the old version; git merges cleanly and the type check fails](site/media/figures/1-the-failure.png)
 
-Agent A changes a function. Agent B, on another branch, writes calls to the old
-version in different files. Git merges both without a conflict, in either
-order, and the code is broken. In eight known cases the main branch stayed
-broken for between half an hour and a week, and Git reported nothing. Premise
-records what each agent reads and edits in a [Relate](https://relatedb.ai/)
-graph, and tells whichever agent has not merged yet, at the end of its turn:
+## What Premise does
+
+Premise records edits and the function versions they call in a [Relate](https://relatedb.ai/) graph. Before a merge, it tells the unmerged agent which calls to fix. It works in either merge order:
 
 - If A's branch is merged first, B is told what changed and which of its files
   still call the old version.
@@ -60,32 +32,56 @@ graph, and tells whichever agent has not merged yet, at the end of its turn:
   is told right after its edit, with the function as git would merge the two
   changes, or that git will report a conflict there.
 
-Each call is graded against the function's contract: its parameters, defaults,
-raised errors and returned literals, the fields of a dataclass, whether it is
-`async`, and how many values it returns. A change that no call visibly depends on
-does not interrupt the agent. Agents on different machines are told too, before
-either branch is merged: `premise team` merges each machine's graph into one.
-Premise follows functions, methods and classes in Python code only. Every other file is
-tracked as one whole-file hash.
+The check reads parameters, defaults, errors, returned literals, dataclass fields, `async` status and return length. A change no caller visibly depends on does not interrupt the agent.
 
-The relationships that matter: an edit `RESTS_ON` the version of each function
-it calls; an edit `REPLACED` one version and `WROTE` the next; code `CALLS`
-code, version to version; the base branch `HAS` a version of each function at
-the fork point and now.
+Python is tracked by function, method and class. Other files are tracked by whole-file hash. Agents on different machines are told too, before either branch is merged: `premise team` merges each machine's graph into one.
+
+![An agent edits a file, a hook records its dependencies, a query finds replaced versions, and the unmerged agent receives the calls to fix](site/media/figures/2-what-premise-does.png)
 
 ![Three edits on branch b use a function whose signature changed on main](site/media/docs/report-stale.svg)
 
+## Does it help?
+
+![Runs where merged code passed the judge, comparing no notice, a merge reminder, a hand-written notice and Premise's message](site/media/figures/4-agent-test.png)
+
+I ran Claude Sonnet on nine real cases from public repositories, ten runs each, with file tools and git. The judge checks that calls bind and removed names are gone. It runs repository tests in one case only, LitServe. The agents cannot run tests.
+
+The “Nothing” row is the starting point, not a result: that agent has no reason to inspect main.
+
+| What the agent is told | Works | Merge conflict | Merges cleanly, broken | Cost per run |
+| --- | --- | --- | --- | --- |
+| Nothing | 0 of 90 | 0 | 90 | $0.03 |
+| To check the merge, not what changed | 58 of 90 | 0 | 32 | $0.10 |
+| Only which name changed (written by hand) | 87 of 90 | 0 | 3 | $0.11 |
+| Premise's briefing | 89 of 90 | 0 | 1 | $0.06 |
+
+![Hand-written notice versus Premise's message: 15.8 versus 10.2 turns per run, and $0.11 versus $0.06 per run](site/media/figures/5-turns-and-cost.png)
+
+I wrote the plain notice by hand for each case; nothing sends it today. Its 87 of 90 and Premise's 89 of 90 are too close to tell apart. The measured difference is fewer turns and lower cost: the hand-written notice took half again as many turns and 1.8 times the cost per run. [Method, cases and limits](https://premise.anshdawda.me/docs#does-it-help).
+
+### Other measurements
+
+| What was measured | Result | Where |
+| --- | --- | --- |
+| Claude Haiku | Premise: 85 of 90 worked; hand-written notice: 77 of 90. Whether the difference could be chance was not tested. | [Agent tests](https://premise.anshdawda.me/docs#does-it-help) |
+| Claude Sonnet without git | Premise: 63 of 90 worked, 22 conflicts, 5 merged broken. Hand-written notice: 50 of 90 worked, 31 conflicts, 9 merged broken. Whether the difference could be chance was not tested. | [Agent tests](https://premise.anshdawda.me/docs#does-it-help) |
+| Replay of twelve real cases | Flagged the broken call in 11 of 12. I wrote three contract parts after reading three of the twelve cases, so this is not a blind test. The agent test used nine of the eleven caught cases. | [Replay and limits](https://premise.anshdawda.me/docs#does-it-help) |
+| Notices on other merged PRs | No notice across 1,950 PRs; 583 added Python and had a base that moved. Of those, 20 conflicted in git's merge and kept the first grading. | [False alarms](https://premise.anshdawda.me/docs#does-it-help) |
+| How often this happened | Across 8,146 PRs in five Python repositories over two weeks, 530, about 1 in 15, added a call to a function the other side changed. One merged cleanly and broke main: vllm #61798 used three classes removed by #61452; main stayed broken for 5.7 hours. The count excludes unresolved calls and behaviour changes. Every case is linked in the docs. | [Count and limits](https://premise.anshdawda.me/docs#does-it-help) |
+| Calls fixed inside PRs | In the same PRs, 58 calls stopped binding across 24 PRs when they took in the default branch. All were fixed before merging. Unavailable force-pushed commits are not counted. | [Count and limits](https://premise.anshdawda.me/docs#does-it-help) |
+| Seeded changes | First seed: 4,525 mechanical changes in 13 repositories; 2,525 of 2,538 breaks found and 109 of 1,987 harmless changes wrongly reported. I fixed four faults. Second seed: 2,519 of 2,519 found, 0 of 1,986 wrongly reported, among calls the recorder can resolve. Python's `Signature.bind()` supplies the answer. | [Results](bench/results/seeded.md) |
+| Sixteen agents on each of five repositories | Across 600 branch pairs with unrelated tasks: no conflicts, no non-binding calls, no broken findings after a grading fault was fixed. This checks call binding, not behaviour. | [Results](bench/results/parallel-total.md) |
+| Test selection with `--tests` | On three real cases, selected tests found the test that broke main each time, including the contract check's missed case. I fixed two selection faults after seeing misses, so this is not blind. Test execution is off by default. | [Tests in merged code](https://premise.anshdawda.me/docs#tests-in-the-merged-code) |
+| Live Claude Code sessions | In both demo merge orders, the unmerged agent fixed its two stale calls. Two body-contract fixture runs (a test that asserts the old arguments on a mock, and a test that puts tuples of the old length on a queue) also produced fixes, and the tests on main pass; a later helper-based run was missed, and I then fixed that rule. These are individual runs with tasks I wrote, not a rate. | [Calls](bench/live.py), [body contracts](bench/live_contract.py), [results](bench/results), [details](https://premise.anshdawda.me/docs#does-it-help) |
+| Same-function live run | One agent added an 8-bit clamp; another added a 4-bit path. Both were told. The second read the merged function and fixed the overflow before either merge. This is one fixture run. | [Script](bench/live_overlap.py) |
+
 ## How it uses Relate
 
-- **Mode:** directory store, at `.premise/store` in the repository's main
-  checkout. The demo's graph also ships as a single file,
-  [`examples/demo.rl`](examples/demo.rl), to inspect without running anything.
-- **Why this mode:** every hook call is a short-lived process, so the graph
-  must be on disk and `:memory:` cannot work. A directory store can be opened
-  read-only beside its writer, so queries never block a recording hook. All
-  worktrees share the one store, which is how a check on branch B sees what a
-  session on branch A did.
-- **What the graph models:**
+![The branch b edit rests on the old function version, while branch a replaces it and main now holds the new version](site/media/figures/3-the-graph.png)
+
+- **Mode:** a directory store at `.premise/store` in the main checkout. The demo also ships as [`examples/demo.rl`](examples/demo.rl).
+- **Why this mode:** hooks are short-lived processes, so `:memory:` cannot retain the graph. Read-only queries can run beside a recording writer. All worktrees share the store, which is how a check on branch B sees what a session on branch A did.
+- **Schema:** edits record what they read, wrote, replaced and depend on; refs record function versions at the fork and now.
 
 ```
 (:Session)-[:ASKED]->(:Prompt)
@@ -101,12 +97,9 @@ the fork point and now.
 (:ToolCall)-[:OVERLAPS {branch, verdict, told}]->(:SymbolVersion)
 ```
 
-This shows the main properties. The full list, with what each holds, is in
-[What the graph models](https://premise.anshdawda.me/docs#what-the-graph-models).
+The full properties are in [What the graph models](https://premise.anshdawda.me/docs#what-the-graph-models).
 
-The check is a graph traversal. This is the core of
-[`premise/stale.cypher`](premise/stale.cypher): every edit on a branch that
-rests on a version the base has changed since the fork.
+The core of [`premise/stale.cypher`](premise/stale.cypher) finds branch edits that depend on a version the base has replaced since the fork:
 
 ```cypher
 MATCH (e:ToolCall {branch: $branch})-[d:RESTS_ON]->(old:SymbolVersion)<-[:HAS_VERSION]-(sym:Symbol)
@@ -116,31 +109,13 @@ WITH e, d, old, sym, was, cur
 WHERE cur IS NULL OR (cur.hash <> was.hash AND cur.hash <> old.hash)
 ```
 
-A second traversal, a Cypher 25 quantified path pattern, finds code built on a
-flagged edit, up to six calls away.
+A second traversal uses a Cypher 25 quantified path pattern to find code built on a flagged edit, up to six calls away.
 
-Stores merge: `premise team` pushes a copy of each machine's store, without
-prompt text and with each branch named after its clone, into one shared graph
-with `relate push`, keyed on the recorder's uniqueness constraints. The shared
-graph can be a store served by `relate serve` or a Neo4j or Aura database; I
-ran it once against Aura Free. One query on the shared graph then returns
-each caller on this machine together with the version it was written against
-and the version another machine wrote in its place, and each call is graded
-from those texts, without that machine's files. The graded query has been run
-against `relate serve` only.
+`premise team` uses `relate push` to merge copies of machine stores into a shared graph, keyed by uniqueness constraints. Prompt text is omitted, and branch names identify their clone. The destination can be a store served by `relate serve`, Neo4j or Aura; I ran a push against Aura Free. Calls are graded from stored function texts without the other machine's files. I have run that graded query against `relate serve` only.
 
-Agents in several worktrees write to one store at once. In
-[`bench/concurrency.py`](bench/concurrency.py), four sessions ran 720 hook
-processes flat out on Relate 1.4.0: 372 of them found the store locked by
-another writer and retried, 892 retries in all, at most 14 in one process
-(slowest process 1,909.51 ms), and every tool call, `READ` and `WROTE` edge was
-stored. With two sessions, 24 of 360 processes retried, 27 retries in all.
+On Relate 1.4.0, [`bench/concurrency.py`](bench/concurrency.py) ran four sessions through 720 hook processes, with 372 processes retrying a locked store, 892 retries total, at most 14 per process and a slowest process of 1,909.51 ms; with two sessions, 24 of 360 processes retried, with 27 retries total, and both runs stored every tool call, `READ` edge and `WROTE` edge.
 
-Premise also relies on `MERGE` and `UNWIND`, the write-ahead log and read-only
-opens beside a writer. Stock Relate 1.4.0 serves any store read-only over HTTP,
-Bolt and MCP ([command](https://premise.anshdawda.me/docs#serving-a-store)).
-Both traversals, every query, the same questions in SQL and two Relate issues
-found: [How Relate is used](https://premise.anshdawda.me/docs#how-relate-is-used).
+Premise also uses `MERGE`, `UNWIND`, the write-ahead log and read-only opens beside a writer. Stock Relate 1.4.0 serves stores read-only over HTTP, Bolt and MCP ([command](https://premise.anshdawda.me/docs#serving-a-store)). Both traversals, every query, the SQL comparison and two Relate issues found are in [How Relate is used](https://premise.anshdawda.me/docs#how-relate-is-used).
 
 ## Setup and run
 
@@ -172,8 +147,15 @@ which the `relate-db` Python package does not include.
    relate --read-only -d examples/demo.rl "MATCH (w:SymbolVersion) (()-[:CALLS]->(m)){1,6} (:SymbolVersion {name: 'convert_weights'}) RETURN w.path, w.name, [x IN m | x.name] AS through"
    ```
 
-The demo's sessions are replayed hook payloads, not live agents. For your own
-repository, see [Using it on your own repo](https://premise.anshdawda.me/docs#using-it-on-your-own-repo).
+The demo replays hook payloads, not live agents. For another repository, see [Using it on your own repo](https://premise.anshdawda.me/docs#using-it-on-your-own-repo).
+
+## Where to look first
+
+1. [Examples page](https://premise.anshdawda.me/graph): nine examples, drawn step by step, with queries run by Relate in the browser.
+2. Example PRs: [#1](https://github.com/unshDee/premise/pull/1) merges cleanly in git but fails the Premise check, naming three broken calls; [#2](https://github.com/unshDee/premise/pull/2) fixes them and passes.
+3. [`examples/demo.rl`](examples/demo.rl): inspect the graph with the two queries in [step 4 of Setup and run](#setup-and-run). This needs a clone and the Relate CLI.
+4. `uv run premise demo`: after setup steps 1 and 2, replay both merge orders and read each agent's message.
+5. Relate details: [path query](https://premise.anshdawda.me/docs#the-check-is-a-path-query), [shared team graph](https://premise.anshdawda.me/docs#one-graph-for-a-team), [readers beside a writer](https://premise.anshdawda.me/docs#storage-mode-a-directory-store), [SQL comparison](https://premise.anshdawda.me/docs#the-same-questions-in-sql).
 
 ## Where the data lives
 
@@ -183,86 +165,9 @@ repository, see [Using it on your own repo](https://premise.anshdawda.me/docs#us
 | `examples/*.rl` | The examples page's other examples, built by [`examples/build.py`](examples/build.py) |
 | `.premise/store` | The live directory store, in the main checkout of a repository you use Premise on. Git-ignored, created on the first hook call. `PREMISE_STORE` overrides the path |
 
-## Does it help?
-
-Nine real cases of this from public repositories, ten runs each (Claude
-Sonnet, with file tools and git). The table shows whether the code worked
-after the merge.
-
-| What the agent is told | Works | Merge conflict | Merges cleanly, broken | Cost per run |
-| --- | --- | --- | --- | --- |
-| Nothing | 0 of 90 | 0 | 90 | $0.03 |
-| To check the merge, not what changed | 58 of 90 | 0 | 32 | $0.10 |
-| Only which name changed (written by hand) | 87 of 90 | 0 | 3 | $0.11 |
-| Premise's briefing | 89 of 90 | 0 | 1 | $0.06 |
-
-Nothing sends the plain notice today; it measures what the detail in
-Premise's message adds, which here is fewer turns and lower cost, not a
-measurably better outcome: 89 against 87 of 90 is too close to tell apart.
-With a smaller model (Claude Haiku) the briefing worked in 85 of 90 runs and
-the plain notice in 77.
-In the same test with agents that could not run git, 63 of 90 briefed runs
-worked (22 merge conflicts, 5 merged broken) against 50 of 90 with the plain
-notice (31 conflicts, 9 merged broken).
-
-Replaying twelve real cases, the check flagged the call that broke in 11 of 12.
-Three of the eleven are caught by contract parts I wrote after reading those
-cases, so this is not a blind test; on 1,950 other merged PRs the check raised no
-notice at all. The agent test above used nine of the eleven. [Method, the nine cases and limits](https://premise.anshdawda.me/docs#does-it-help).
-
-How often two branches end up like this: I counted from git history in five
-busy Python repositories. Of 8,146 pull requests merged in two weeks, 530,
-about 1 in 15, added a call to a function the other side had changed. One of
-the 530 merged without a conflict and left the main branch broken: vllm #61798
-used three classes that #61452 had removed, and main stayed broken for 5.7
-hours. Every case is linked in the docs.
-
-Counted earlier, inside those same pull requests: in 24 of them a call
-stopped binding when the PR took in the default branch, 58 calls in all, and
-every one was fixed before the PR merged. That is the moment Premise tells
-the agent.
-
-A seeded test makes 4,525 mechanical changes to real functions in 13
-repositories and lets Python's own `Signature.bind()` say which ones break a
-call. The first run found 2,525 of 2,538 breaking changes and wrongly
-reported 109 of 1,987 harmless ones, which exposed four faults. After fixing
-them, on a second seed: 2,519 of 2,519 found and 0 of 1,986 wrongly reported,
-among calls the recorder can resolve
-([`bench/results/seeded.md`](bench/results/seeded.md)).
-
-Sixteen agents started from one commit on each of five repositories, each
-with an unrelated task: in 600 pairs of branches, none conflicted, none left
-a call that does not bind, and Premise reported nothing as broken
-([`bench/results/parallel-total.md`](bench/results/parallel-total.md)).
-
-`premise check --tests "uv run pytest"` also runs the tests the graph says
-reach both sides' changes, in the code git's merge produces, for a change in
-what a function does where every call still fits. On three real cases of
-that kind, one of them the case the contract check misses, it reported the
-test that broke main each time, after two fixes to the selection that I made
-on seeing it miss
-([docs](https://premise.anshdawda.me/docs#tests-in-the-merged-code)).
-
-Two real Claude Code sessions, run through the hooks once in each merge order
-([`bench/live.py`](bench/live.py)): both times the agent that had not merged was
-told, and fixed its two stale calls ([`bench/results/`](bench/results)).
-
-Two more live runs ([`bench/live_contract.py`](bench/live_contract.py)) cover
-a change in a function's body that another agent's test depends on: a test
-that asserts the old arguments on a mock, and a test that puts tuples of the
-old length on a queue. Both times both agents were told, the agent that had
-not merged fixed its test, and the tests on main pass.
-
-When two branches change the same function, Git often merges them without a
-conflict into a function neither agent has seen. Premise shows each agent that
-merged function. In one live run ([`bench/live_overlap.py`](bench/live_overlap.py)),
-one agent clamped values to the 8-bit range and another added a 4-bit path to
-the same function. Both were told; the second read the merged function, saw
-its 4-bit values would overflow, and fixed it before any merge.
-
 ## Documentation
 
-At [premise.anshdawda.me/docs](https://premise.anshdawda.me/docs), and as [`site/docs.md`](site/docs.md) here.
+At [premise.anshdawda.me/docs](https://premise.anshdawda.me/docs), also in [`site/docs.md`](site/docs.md).
 
 - [How it works](https://premise.anshdawda.me/docs#how-it-works): record, link, check, grade, follow the chain, tell and track, the other direction
 - [Warned before either branch is merged](https://premise.anshdawda.me/docs#warned-before-either-branch-is-merged): right after an edit changes a function, the agent is told which unmerged branches call the old version, and which have changed the same function, with git's merge of the two
@@ -279,14 +184,9 @@ At [premise.anshdawda.me/docs](https://premise.anshdawda.me/docs), and as [`site
 
 ## AI use
 
-Co-written with Claude Code, directed and reviewed by [me](https://github.com/unshDee).
-The agent test ([`bench/agents.py`](bench/agents.py)) runs Claude Sonnet as the
-agent under test; its judge is fixed code, not a model. Premise itself calls no
-model.
+Co-written with Claude Code, directed and reviewed by [me](https://github.com/unshDee). The agent test ([`bench/agents.py`](bench/agents.py)) runs Claude Sonnet; its judge is fixed code, not a model. Premise itself calls no model.
 
-Libraries: [Relate](https://relatedb.ai/) (`relate-db` 1.4.0),
-[tree-sitter](https://tree-sitter.github.io/) with `tree-sitter-python`, and
-[Rich](https://rich.readthedocs.io/).
+Libraries: [Relate](https://relatedb.ai/) (`relate-db` 1.4.0), [tree-sitter](https://tree-sitter.github.io/) with `tree-sitter-python`, and [Rich](https://rich.readthedocs.io/).
 
 ## License
 
