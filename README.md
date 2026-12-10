@@ -18,7 +18,7 @@ Two of them are in vllm. [#65542](https://github.com/vllm-project/vllm/pull/6554
 
 **Result.** On nine of those cases, ten Claude Sonnet runs each, an agent told nothing left working merged code in 0 of 90 runs, and one told only to check the merge in 58 of 90. With Premise's message, which the check writes from the Relate graph with no person involved, 89 of 90. A notice I wrote by hand for each case reached 87 of 90, too close to tell apart, but took 15.8 turns and $0.11 per run against Premise's 10.2 turns and $0.06.
 
-**Try it in the browser:** the [examples page](https://premise.anshdawda.me/graph) runs real Relate queries in the page (Relate compiled to WebAssembly) on nine graphs recorded by Premise's recorder, step by step, and you can type your own Cypher. Nothing to install.
+**Try it in the browser:** the [examples page](https://premise.anshdawda.me/graph) runs real Relate queries in the page (Relate compiled to WebAssembly) on nine graphs recorded by Premise's recorder, step by step, and you can type your own Cypher. In its "Ask your own question" tab you can also change the graph and run the check again. Nothing to install.
 
 **Try it locally** (Python 3.12, [`uv`](https://docs.astral.sh/uv/), git; no API key, no model is called):
 
@@ -29,6 +29,14 @@ uv run premise demo
 ```
 
 The demo uses `convert_weights` in a small stand-in for vllm. The real second PR also edited the changed function.
+
+**Run it on your own repository:** on an unmerged branch of any Python git repository, with no clone of Premise:
+
+```bash
+uvx --from git+https://github.com/unshDee/premise premise check --from-git --base main
+```
+
+It compares the branch's changed `.py` files with `main` and names each call on the branch that still uses a function as it was before `main` changed it. It writes its graph to `.premise/` at the top of the repository (`rm -rf .premise` deletes it). If `main` is not in the local history, use `--base origin/main`.
 
 ![Branches remove a parameter and add callers of the old version; git merges cleanly and the type check fails](site/media/figures/1-the-failure.png)
 
@@ -57,7 +65,13 @@ MATCH (w:SymbolVersion) (()-[:CALLS]->(m:SymbolVersion)){1,6} (w0)
 MATCH (e:ToolCall {branch: $branch})-[:WROTE]->(w)
 ```
 
-`premise demo` reports it as `warmup.py  warm_up() → log_width() → old convert_weights()`.
+`premise demo` reports it as `warmup.py  warm_up() → log_width() → old convert_weights()`. Under "Evidence (graph path)" it also prints the graph path behind each finding; three of its lines:
+
+```
+  SymbolVersion 0ab0e847 of kernels.py#convert_weights <-RESTS_ON-
+    ToolCall sess-b_04 (branch b, width_log.py log_width())
+  ToolCall sess-b_07 (branch b, warmup.py) -WROTE-> warm_up() -CALLS-> log_width() -CALLS-> kernels.py#convert_weights, which ToolCall sess-b_04 RESTS_ON
+```
 
 SQL can answer the chain question too, with a recursive query. [`bench/sql_compare.py`](bench/sql_compare.py) copies the demo graph into SQLite and asks "what reaches `convert_weights` through up to six calls, and through what" both ways; the rows match. The Cypher is 2 lines. The SQL is 15 lines of `WITH RECURSIVE` with a depth counter and a JSON array for the path, after 6 tables and 5 indexes, and on a call graph with cycles it needs one more condition that the path pattern does not. Beyond the query, Relate gives Premise an embedded store that each short-lived hook opens in-process with no server, one directory store shared by every worktree (which is how the check on branch b sees branch a's edits), and `relate push` to merge stores from several machines.
 
@@ -143,6 +157,18 @@ A second traversal, the quantified path pattern shown [above](#warm_up-breaks-th
 On Relate 1.4.0, [`bench/concurrency.py`](bench/concurrency.py) ran four sessions through 720 hook processes, with 372 processes retrying a locked store, 892 retries total, at most 14 per process and a slowest process of 1,909.51 ms; with two sessions, 24 of 360 processes retried, with 27 retries total, and both runs stored every tool call, `READ` edge and `WROTE` edge.
 
 Premise also uses `MERGE`, `UNWIND`, the write-ahead log and read-only opens beside a writer. Stock Relate 1.4.0 serves stores read-only over HTTP, Bolt and MCP ([command](https://premise.anshdawda.me/docs#serving-a-store)). Both traversals, every query, the SQL comparison and two Relate issues found are in [How Relate is used](https://premise.anshdawda.me/docs#how-relate-is-used).
+
+### Ask the graph yourself
+
+From a clone, with the `relate` CLI from [step 3 of Setup and run](#setup-and-run) (`uv sync` does not install it):
+
+```bash
+relate --read-only -d examples/demo.rl "MATCH (e:ToolCall {branch: 'b'})-[d:RESTS_ON]->(old:SymbolVersion)<-[:HAS_VERSION]-(:Symbol)-[:HAS_VERSION]->(cur:SymbolVersion)<-[:HAS]-(:Ref {name: 'now:main:b'}) WHERE old.hash <> cur.hash RETURN e.id AS edit, e.path AS file, d.callers AS callers, split(old.text, ':')[0] AS rested_on, split(cur.text, ':')[0] AS main_now ORDER BY edit"
+relate --read-only -d examples/demo.rl "MATCH (e:ToolCall)-[:WROTE]->(w:SymbolVersion {name: 'warm_up'}), p = (w)-[:CALLS*1..6]->(c:SymbolVersion {name: 'convert_weights'}), (:Ref {name: 'now:main:b'})-[:HAS]->(cur:SymbolVersion {name: 'convert_weights'}) RETURN e.id AS edit, [x IN nodes(p) | x.name] AS chain, split(c.text, ':')[0] AS calls, split(cur.text, ':')[0] AS main_now"
+relate --read-only -d examples/demo.rl "MATCH (e:ToolCall {branch: 'b'})-[:RESTS_ON]->(v:SymbolVersion)<-[:REPLACED]-(by:ToolCall)<-[:MADE]-(:Session)-[:ASKED]->(q:Prompt) WHERE by.branch <> 'b' WITH v, by, q, e ORDER BY e.id RETURN v.path + '#' + v.name AS function, collect(e.id) AS edits_on_b, by.id AS replaced_by, by.branch AS branch, q.text AS prompt ORDER BY function"
+```
+
+They return the three edits on b that rest on the `convert_weights` version main replaced, with the old and new `def` lines; edit `sess-b_07` with the chain `[warm_up, log_width, convert_weights]`; and the edit, branch and prompt that replaced each function b rests on (`sess-a_02` on a, `sess-c_02` on c).
 
 ## Setup and run
 
