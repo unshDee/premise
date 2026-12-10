@@ -8,7 +8,7 @@ const WASM_BYTES = 7166602;   // relate/relate_bg.wasm, unpacked; the progress t
 const REDUCED = matchMedia('(prefers-reduced-motion: reduce)');
 // The page loads graph.js?v=<hash of this script and the data> (site/graph_export.py stamps it). Ask for the data with
 // the same version, so a browser never pairs this script with data it cached for another one.
-const BUILD = '0e06a6bef0e2';   // stamped by site/graph_export.py with the same version the page asks for
+const BUILD = 'b45b0d58711f';   // stamped by site/graph_export.py with the same version the page asks for
 const V = new URL(import.meta.url).searchParams.get('v');
 // A page from one deploy and this script from another: say so instead of failing halfway.
 const MISMATCH = Boolean(V && BUILD && V !== BUILD);
@@ -208,8 +208,10 @@ const nm = (i) => G.name.get(i) || String(G.N[i].key);
 // ---- layout -----------------------------------------------------------------------------------------------------
 // Fixed and deterministic for a set of nodes, so a step only shows or hides nodes and nothing moves. Left: each agent,
 // its prompt and its tool calls in time order, then the snapshots of main. Middle: the versions of the code, grouped by
-// file, each function's versions one under the other. Right, on the whole graph only: the functions.
+// file, each function's versions one under the other. Right, on the whole graph only: the functions. On a phone the
+// code goes under the agents instead of beside them, so a step's boxes fit the screen's width.
 const NH = 24, PITCH = 30, TOP = 40, GAP = 150;
+const narrow = () => innerWidth < 700;
 let measure = null;
 function tw(s, mono) {
   if (!measure) measure = document.createElement('canvas').getContext('2d');
@@ -219,7 +221,7 @@ function tw(s, mono) {
 const mono = (n) => n.label === 'SymbolVersion' || n.label === 'Symbol';
 const dotted = (n) => n.label === 'ToolCall' || n.label === 'Session';
 function layout(S) {
-  const { N } = G, pos = [], labels = [], has = (i) => S.has(i);
+  const { N } = G, pos = [], labels = [], has = (i) => S.has(i), stack = G.stacked = narrow();
   const col1 = [];
   for (const s of N.filter((n) => n.label === 'Session').sort((a, b) => cmp(a.key, b.key))) {
     const rows = [s.i, ...nbrs(s.i, 'ASKED'), ...nbrs(s.i, 'MADE').sort((a, b) => cmp(N[a].p.ts, N[b].p.ts))].filter(has);
@@ -227,9 +229,9 @@ function layout(S) {
   }
   const refs = N.filter((n) => n.label === 'Ref' && has(n.i)).sort((a, b) => cmp(a.key.split(':').pop(), b.key.split(':').pop()) || cmp(b.key, a.key));
   const width = (i) => tw(nm(i), mono(N[i])) + (dotted(N[i]) ? 14 : 0);
-  // the prompt sits on the agent's row, right of it
-  const lead = (rows) => (N[rows[0]].label === 'Session' ? width(rows[0]) + 10 : 0);
-  const prompts = col1.flatMap((rows) => rows.filter((i) => N[i].label === 'Prompt').map((i) => lead(rows) + Math.min(280, width(i))));
+  // the prompt sits on the agent's row, right of it; stacked, on its own row under the agent, cut to the column's width
+  const lead = (rows) => (!stack && N[rows[0]].label === 'Session' ? width(rows[0]) + 10 : 0);
+  const prompts = stack ? [] : col1.flatMap((rows) => rows.filter((i) => N[i].label === 'Prompt').map((i) => lead(rows) + Math.min(280, width(i))));
   const CW = Math.max(200, ...prompts, ...col1.flat().filter((i) => N[i].label === 'ToolCall').map((i) => width(i) + 16), ...refs.map((r) => width(r.i) + 16));
   let y = TOP;
   for (const rows of col1) {
@@ -239,11 +241,12 @@ function layout(S) {
       const n = N[i];
       let t = nm(i);
       if (n.label === 'Session') pos[i] = { x: 12, y, w: width(i), t };
-      else if (n.label === 'Prompt') {
+      else if (n.label === 'Prompt' && !stack) {
         while (t.length > 8 && tw(t) > CW + 12 - x0) t = clip(t.slice(0, -2) + '”', t.length - 1);
         pos[i] = { x: x0, y, w: CW + 12 - x0, t };
       } else {
         if (used) y += PITCH;
+        if (n.label === 'Prompt') while (t.length > 8 && tw(t) > CW - 16) t = clip(t.slice(0, -2) + '”', t.length - 1);
         pos[i] = { x: 28, y, w: CW - 16, t };
       }
       used = true;
@@ -261,10 +264,10 @@ function layout(S) {
   N.forEach((n) => { if (n.label === 'ToolCall' && n.p.path) fileT.set(n.p.path, after(fileT.get(n.p.path), n.p.ts) < 0 ? fileT.get(n.p.path) : n.p.ts); });
   const files = [...new Set(syms.map((s) => s.p.path))].sort((a, b) => after(fileT.get(a), fileT.get(b)) || cmp(a, b));
   const symT = (s) => G.versions.get(s.i).map(first).reduce((a, t) => (after(a, t) <= 0 ? a : t), null);
-  const VX = 12 + CW + GAP, vs = syms.flatMap((s) => G.versions.get(s.i).filter(has));
+  const VX = stack ? 12 : 12 + CW + GAP, vs = syms.flatMap((s) => G.versions.get(s.i).filter(has));
   const VW = Math.max(120, ...vs.map(width));
-  const SX = VX + VW + 110;
-  y = TOP;
+  const SX = VX + VW + 110, codeTop = stack ? leftEnd + 40 : TOP;
+  y = codeTop;
   for (const f of files) {
     labels.push({ x: VX, y: y + 12, t: f, cls: 'file', vs: vs.filter((v) => N[v].p.path === f) });
     y += 20;
@@ -281,8 +284,8 @@ function layout(S) {
   const right = Math.max(...pos.filter(Boolean).map((p) => p.x + p.w));
   const W = Math.max(right + 100, ox);   // room on the right for the loops between versions and their names
   const H = (ox > 12 ? y + PITCH : Math.max(leftEnd, midEnd)) + 4;
-  labels.push({ x: 12, y: 22, t: 'Agents and what they did', cls: 'colh' }, { x: VX, y: 22, t: 'The code, version by version', cls: 'colh', vs });
-  if (syms.some((s) => has(s.i))) labels.push({ x: SX, y: 22, t: 'Functions', cls: 'colh' });
+  labels.push({ x: 12, y: 22, t: 'Agents and what they did', cls: 'colh' }, { x: VX, y: codeTop - 18, t: 'The code, version by version', cls: 'colh', vs });
+  if (syms.some((s) => has(s.i))) labels.push({ x: SX, y: codeTop - 18, t: 'Functions', cls: 'colh' });
   Object.assign(G, { pos, W, H });
   return labels;
 }
@@ -328,9 +331,10 @@ function draw() {
     r.el = el('path', { d: edgePath(r, k, group.length), pathLength: 1, class: 'e', style: `stroke:${c}`, 'marker-end': REL[r.type] ? `url(#m-${r.type})` : '' }, eg);
     if (TOLD.has(r.type)) r.el.setAttribute('stroke-dasharray', r.type === 'WARNED' ? '2 3' : '6 3');
   });
-  // Nodes go into the DOM in reading order (column, row), which is also the Tab order.
+  // Nodes go into the DOM in reading order (column, row; row, column when the columns are stacked), which is also the Tab order.
   N.forEach((n) => { n.el = null; });
-  N.filter((n) => pos[n.i]).sort((a, b) => pos[a.i].x - pos[b.i].x || pos[a.i].y - pos[b.i].y).forEach((n) => {
+  const [p1, p2] = G.stacked ? ['y', 'x'] : ['x', 'y'];
+  N.filter((n) => pos[n.i]).sort((a, b) => pos[a.i][p1] - pos[b.i][p1] || pos[a.i][p2] - pos[b.i][p2]).forEach((n) => {
     const p = pos[n.i];
     const g = n.el = el('g', { class: `n k-${n.label}`, transform: `translate(${p.x},${p.y})`, tabindex: 0, role: 'button', 'aria-label': plain(n) }, ng);
     el('title', {}, g).textContent = plain(n);
@@ -650,8 +654,13 @@ function zoomable() {
   c.addEventListener('pointermove', (e) => { if (drag) { c.scrollLeft = drag.l - (e.clientX - drag.x); c.scrollTop = drag.t - (e.clientY - drag.y); } });
   const end = () => { drag = null; c.classList.remove('panning'); };
   c.addEventListener('pointerup', end); c.addEventListener('pointercancel', end);
-  if (window.ResizeObserver) new ResizeObserver(() => { if (G && G.zoom === 'fit') applyZoom(); }).observe(c);
-  else window.addEventListener('resize', () => { if (G && G.zoom === 'fit') applyZoom(); });
+  const resized = () => {
+    if (!G || !G.W) return;
+    if (narrow() !== G.stacked) { draw(); paint(false); }   // turned between phone and wider: stack or unstack the columns
+    else if (G.zoom === 'fit') applyZoom();
+  };
+  if (window.ResizeObserver) new ResizeObserver(resized).observe(c);
+  else window.addEventListener('resize', resized);
 }
 function select(i) { state.sel = i; paint(false); inspect(); if (i >= 0) into($('inspector')); }
 // On wide screens the right column scrolls by itself: bring one of its panels into view there, not by scrolling the page.
