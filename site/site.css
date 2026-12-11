@@ -291,6 +291,19 @@ details > :not(summary) { padding-bottom: 22px; color: var(--fg-2); }
 .site-foot .giant { display: flex; align-items: center; justify-content: center; gap: .08em; font: 600 clamp(64px, 20vw, 330px)/.8 var(--head); letter-spacing: -.06em; color: var(--fg); opacity: .07;
                     margin: 70px 0 -.07em; user-select: none; white-space: nowrap; }
 .site-foot .giant .pm { width: .62em; height: .62em; margin-top: .06em; }
+/* "Made by": the author's own mark and name, as on anshdawda.me, without its animations. */
+.site-foot .made-h { margin: 28px 0 12px; }
+.site-foot .made-by { display: inline-flex; align-items: center; gap: 10px; color: var(--fg); text-decoration: none; }
+.site-foot .made-mark { flex: none; width: 2.75rem; height: 2.75rem; background: currentColor;
+                        -webkit-mask: url(media/ansh-mark.svg) center / contain no-repeat; mask: url(media/ansh-mark.svg) center / contain no-repeat; }
+.site-foot .made-name { display: inline-flex; flex-direction: column; font-family: "Jost", var(--sans); font-weight: 300; line-height: 1; }
+.site-foot .made-first { font-size: 2rem; }
+.site-foot .made-first > span { display: inline-block; }
+.site-foot .made-first > :nth-child(1) { rotate: -7deg; }
+.site-foot .made-first > :nth-child(2) { rotate: 6deg; }
+.site-foot .made-first > :nth-child(3) { rotate: 10deg; }
+.site-foot .made-first > :nth-child(4) { rotate: -8deg; }
+.site-foot .made-sur { align-self: flex-end; margin-top: .2rem; font-size: .875rem; }
 @media (max-width: 760px) {
   .site-foot .foot { grid-template-columns: repeat(2, minmax(0, 1fr)); } .site-foot .foot > div:first-child { grid-column: 1 / -1; }
 }
