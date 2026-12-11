@@ -525,15 +525,16 @@ function premise(S) {
     const will = all.filter(e => broken(e.id) && e.verdict === 'broken').length, built = p.built.filter(b => S.role[b.id] === 'built');
     // As report.py: no open edit `broken` or `changed` means every call still fits, so there is nothing to update.
     const fit = !all.some(e => broken(e.id) && ['broken', 'changed'].includes(e.verdict));
+    const unread = all.filter(e => broken(e.id) && e.unread).length;  // Premise could not read whether the calls fit
     const verdict = will ? `${plural(will, 'edit')} will break` : bad ? `${plural(bad, 'edit')} to re-check` : ok ? 'Safe to merge' : 'Nothing stale so far';
-    const sub = bad ? `${fit ? `rest${bad === 1 ? 's' : ''} on code that changed on ${esc(M.base)}; the calls still fit` : `${will ? 'when' : 'before'} ${esc(p.branch)} merges into ${esc(M.base)}`}${will && bad > will ? ` · ${bad - will} more to re-check` : ''}${built.length ? ` · ${built.length} more ${built.length === 1 ? 'edit is' : 'edits are'} built on ${bad > 1 ? 'them' : 'it'}` : ''}`
+    const sub = bad ? `${fit ? `rest${bad === 1 ? 's' : ''} on code that changed on ${esc(M.base)}; ${!unread ? 'the calls still fit' : unread === bad ? 'Premise could not read whether the calls fit' : `the calls of ${bad - unread} still fit, Premise could not read whether the other ${unread} fit`}` : `${will ? 'when' : 'before'} ${esc(p.branch)} merges into ${esc(M.base)}`}${will && bad > will ? ` · ${bad - will} more to re-check` : ''}${built.length ? ` · ${built.length} more ${built.length === 1 ? 'edit is' : 'edits are'} built on ${bad > 1 ? 'them' : 'it'}` : ''}`
               : ok ? `${plural(ok, 'stale edit')} fixed` : `No edit on ${esc(p.branch)} rests on changed code at this step.`;
     const site = (id, mark, kind, file, where) => `<button class="site is-${kind}" data-id="${esc(id)}" data-jump="1"${id === selected ? ' aria-current="true"' : ''} title="Show this edit"><i>${mark}</i><b>${esc(file)}</b><span>${esc(where)}</span></button>`;
     const syms = p.symbols.filter(s => s.edits.some(e => broken(e.id) || fixed(e.id))).map(s => `${sigs(s)}
       <p class="what"><b>${esc(s.name)}</b> ${esc(s.what)} <span class="muted">${s.name === s.file ? '' : '· ' + esc(s.file)}</span></p>
       ${s.changed_by.length ? '' : `<p class="muted">changed on ${esc(M.base)} by an edit that was not recorded</p>`}${s.changed_by.map(c => `<p class="muted">changed on branch ${esc(c.branch)}${c.prompt ? ', where the agent was asked:' : ''}</p>${c.prompt ? `<p class="quote">“${esc(c.prompt.slice(0, 150))}${c.prompt.length > 150 ? '…' : ''}”</p>` : ''}`).join('')}
       <p class="lab">written against the old version on ${esc(p.branch)}</p>
-      <div>${s.edits.filter(e => broken(e.id) || fixed(e.id)).map(e => site(e.id, MARK[S.kind(e.id)], S.kind(e.id), e.file, e.where)).join('')}</div>`).join('');
+      <div>${s.edits.filter(e => broken(e.id) || fixed(e.id)).map(e => site(e.id, MARK[S.kind(e.id)], S.kind(e.id), e.file, e.unread && broken(e.id) ? `${e.where ? e.where + ' · ' : ''}Premise could not read whether these calls fit the new version: ${e.unread}` : e.where)).join('')}</div>`).join('');
     const more = built.length ? `<p class="lab">built on those edits${fit ? '' : ', so broken with them'}</p><div>${built.map(b => site(b.id, '▲', 'built', b.file, b.path)).join('')}</div>` : '';
     // The other direction, worded as `premise check` words it (report.render_breaks).
     const cut = breaksAt(p, S), cs = cut.flatMap(s => s.callers), open = cs.filter(c => !c.fixed), n = open.length;
@@ -556,7 +557,7 @@ function premise(S) {
       <div class="on"><span>Branch ${esc(p.branch)}</span><span>${bad ? (S.told.has(p.branch) ? 'agent told' : 'agent not told yet') : ''}</span></div>
       <div class="verdict">${verdict}</div><p>${sub}</p>
       ${will && p.merges_cleanly ? '<p>Git sees no conflict, so nothing else will catch this.</p>' : ''}${syms}${more}
-      ${bad ? `<p class="fixit muted">${fit ? 'Nothing in the calls needs to change, but what the function does may have changed.'
+      ${bad ? `<p class="fixit muted">${fit ? (unread === bad ? 'Check those calls by hand against the new version.' : unread ? 'Check by hand the calls Premise could not read; nothing else in the calls needs to change, but what the function does may have changed.' : 'Nothing in the calls needs to change, but what the function does may have changed.')
                                          : `To fix: merge ${esc(M.base)} into ${esc(p.branch)}, then update the code listed above.`}</p>` : ''}</div>` + callers;
   }).join(''));
 }

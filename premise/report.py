@@ -255,11 +255,14 @@ def _render(result):
     findings, resolved = result["findings"], result["resolved"]
     n, fixed, breaking = len(findings), len(resolved), result["breaking"]
     fit = not any(f["verdict"] in BRIEFED for f in findings)  # every call still fits: nothing to update
+    unread = sum(bool(f.get("unread")) for f in findings)  # Premise could not read whether the calls fit
     if breaking:
         head = Text(f"✗ {plural(breaking, 'edit')} on {branch} will break when it merges into {base}", "bold red")
     elif n and fit:
-        head = Text(f"! {plural(n, 'edit')} on {branch} rest{'s' * (n == 1)} on code that changed on {base}; "
-                    "the calls still fit", style="bold yellow")
+        head = Text(f"! {plural(n, 'edit')} on {branch} rest{'s' * (n == 1)} on code that changed on {base}; " + (
+            "the calls still fit" if not unread else "Premise could not read whether the calls fit" if unread == n
+            else f"the calls of {n - unread} still fit, Premise could not read whether the other {unread} fit"),
+            style="bold yellow")
     elif n:
         head = Text(f"! {plural(n, 'edit')} on {branch} rest{'s' * (n == 1)} on code whose body changed on "
                     f"{base}", style="bold yellow")
@@ -296,7 +299,9 @@ def _render(result):
             where = ", ".join(c + "()" for c in innermost(g["callers"] or []) if not c.startswith("<"))
             parts.append(Text.assemble("    ", (g["file"], "bold"), (f"  {where}" if where else "", ""),
                                        (f"  (fits the new version in git's merge of {base} into {branch})"
-                                        if g.get("fits_after_merge") else "  (the calls still fit the new version)"
+                                        if g.get("fits_after_merge") else f"  (Premise could not read whether these "
+                                        f"calls fit the new version: {g['unread']})" if g.get("unread")
+                                        else "  (the calls still fit the new version)"
                                         if not fit and g["verdict"] not in BRIEFED else "", "dim")))
     if result["indirect"]:
         briefed = {(f["edit"], f["symbol"]) for f in findings if f["verdict"] in BRIEFED}  # built on a fitting one: not broken
@@ -309,8 +314,12 @@ def _render(result):
     if not fit:
         parts += [Text(""), Text(f"  To fix: merge {base} into {branch}, then update the code listed above.",
                                  style="dim")]
+    elif n and unread == n:
+        parts += [Text(""), Text("  Check those calls by hand against the new version.", style="dim")]
     elif n:
-        parts += [Text(""), Text("  Nothing in the calls needs to change, but what the function does may have changed.",
+        parts += [Text(""), Text("  Check by hand the calls Premise could not read; nothing else in the calls needs "
+                                 "to change, but what the function does may have changed." if unread else
+                                 "  Nothing in the calls needs to change, but what the function does may have changed.",
                                  style="dim")]
     fixed_by_symbol = {}
     for f in resolved:

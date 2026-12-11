@@ -268,6 +268,23 @@ def grade(severity, symbol, old, new, texts, helpers=(), also=()):
     return v, [c["text"] for c in changes]
 
 
+def unread(old, new):
+    """Why grade() could not read whether calls fit going from source `old` to
+    `new` (contract.verdict said `unknown`), in a few words; None if it could."""
+    for t in (new, old):
+        tree = contract._tree(t) if t else None
+        if contract.of(t or ""):
+            continue
+        if not t:
+            return "the version the calls were written against was not recorded"
+        if tree is None:
+            return "it is too long to store whole" if len(t) >= recorder.TEXT_CAP else "its source does not parse"
+        if tree.body and isinstance(tree.body[0], ast.ClassDef):
+            return "the class has no __init__ of its own"
+        return "its source does not parse"
+    return None
+
+
 def innermost(items, key=lambda name: (name,)):
     """`items` without any whose span holds another's: a class and its method
     are both spans that call a function, and the method is the caller to name.
@@ -380,7 +397,7 @@ def regrade(show, old, symbol, caller_file, callers, helpers=(), written=None, e
         to = rebound(read(path), name)
         new = there.get(to) if isinstance(to, str) else None
         if to and new is None:  # bound to something Premise cannot read
-            return "touched", []
+            return "touched", [], "the module binds the name to something Premise cannot read"
     if edit:  # the branch's own edit to it, which calls nothing. Merged without a conflict, a function the base
         # removed was moved with its file, or the branch removed it too: nothing to report then
         return (None, []) if new is None else ("touched", [])
@@ -405,14 +422,14 @@ def confirm(verdict, changes, merged, *args, **kw):
     `show`. A merged verdict other than `broken` replaces the first one, so a
     call that git's merge makes fit is neither told nor fails the check;
     `fits` is True when the merged verdict is not one the agent is told
-    about, and the first `changes` are kept to say what the other side
-    changed. Otherwise, and when the merged code cannot tell, the first
+    about (or, when regrade() could not read the merged code, why), and the
+    first `changes` are kept to say what the other side changed. Otherwise, and when the merged code cannot tell, the first
     grading stands."""
     show = merged() if verdict in BRIEFED else None
     m = show and regrade(show, *args, **kw)
     if not m or m[0] == "broken":
         return verdict, changes, False
-    return (m[0], m[1], False) if m[0] in BRIEFED else (m[0], changes, True)
+    return (m[0], m[1], False) if m[0] in BRIEFED else (m[0], changes, m[2] if len(m) > 2 else True)
 
 
 def breaks(conn, root, show, branch, now, fork, base_commit, fork_commit, ts, merged=lambda: None):
@@ -666,11 +683,15 @@ def check(cwd, branch=None, base="main", tell=False, tests=None):
                                                aliases(src, f["symbol"].rsplit("#", 1)[-1].rsplit(".", 1)[-1]))
             # Still open while the base holds what it was flagged against (or still lacks the symbol).
             live = f["fixes"] or (cur is None if removed else cur == f["target"])
+            # Graded `touched` because Premise could not read whether the calls fit: why, else False.
+            f["unread"] = f["verdict"] == "touched" and unread(f["rested_on"], f["now"]) or False
             f["fits_after_merge"] = False
             if live and not f["fixes"]:  # open: grade the calls again as git's merge has them
                 f["verdict"], f["changes"], f["fits_after_merge"] = confirm(
                     f["verdict"], f["changes"], merged, f["rested_on"], f["symbol"], f["file"], f["callers"],
                     [h["name"] for h in helpers], [r["text"] for r in texts], edit=f["via"] == "edit")
+                if isinstance(f["fits_after_merge"], str):
+                    f["unread"], f["fits_after_merge"] = f["fits_after_merge"], False
             if f["verdict"] is None:  # only formatting or comments changed
                 continue
             if live:

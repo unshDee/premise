@@ -827,6 +827,11 @@ CB = ("class Recording:\n    def __init__(self):\n        self.seen = []\n\n\ncl
 assert from_git("class-bases", {"cb.py": CB},
                 side(("test_cb.py", "from cb import Auto\n\n\ndef test_auto():\n    assert Auto().on() == 1\n")),
                 side(("cb.py", CB.replace("class Auto(Recording):", "class Auto(Mixin, Recording):")))) == (0, [])
+# Premise cannot read whether those calls fit (Auto has no __init__ of its own): the report says so, not that they fit.
+text = subprocess.run([sys.executable, "-m", "premise", "check", "--from-git", "--base", "main"], cwd=W / "open-pr-class-bases" / "wt-b",
+                      env={**os.environ, "PYTHONPATH": str(ROOT), "COLUMNS": "200"}, capture_output=True, text=True).stdout
+assert "Premise could not read whether the calls fit" in text and "the class has no __init__ of its own" in text \
+    and "Check those calls by hand" in text and "still fit" not in text and "Nothing in the calls" not in text, text
 assert from_git("class-init", {"cart.py": "class Cart:\n    def __init__(self, items, owner):\n        self.items = items\n"},
                 side(("use.py", "from cart import Cart\n\n\ndef make():\n    return Cart([], owner=1)\n")),
                 side(("cart.py", "class Cart:\n    def __init__(self, items):\n        self.items = items\n"))) \
