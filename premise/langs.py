@@ -133,7 +133,8 @@ def _passes(text, suffix, leaf):
     while stack:
         n = stack.pop()
         stack.extend(n.children)
-        fn, args = (n.child_by_field_name("function"), n.child_by_field_name("arguments")) if n.type == "call_expression" else (None, None)
+        fn, args = (n.child_by_field_name("function" if n.type == "call_expression" else "name"), n.child_by_field_name("arguments")) \
+            if n.type in ("call_expression", "method_invocation") else (None, None)  # method_invocation: Java
         while fn is not None and fn.type != "call_expression":  # a.b.f, pkg.F, K::f, f::<T>: the last name
             last = next((c for f in ("property", "field", "name", "function") if (c := fn.child_by_field_name(f)) is not None), None)
             if last is None:
@@ -146,17 +147,43 @@ def _passes(text, suffix, leaf):
     return out
 
 
-def grade(suffix, old, new, texts, leaf):
-    """("broken", [why]) when a caller in `texts` passes `leaf` a number of arguments its old source
-    `old` took and its new source `new` does not; ("touched", []) otherwise.
+def grade(suffix, severity, old, new, texts, leaf):
+    """(verdict, [why]) for a function of another language going from source `old` to `new` (None: removed
+    on the base) under callers with source `texts`. "broken" when a caller calls `leaf` and it was removed,
+    or passes it a number of arguments the old version took and the new one does not; "touched" otherwise,
+    which includes a finding with no call to it in `texts` (the branch's own edit to the function).
     ponytail: argument count only, in the languages of GRADED; no types, names or overloads."""
     try:
+        counts = {n for t in texts for n in _passes(t, suffix, leaf)}
+        if not counts or severity == "file":
+            return "touched", []
+        if severity == "removed":
+            return "broken", []
         was, now = (_takes(t, suffix) if suffix in GRADED and t else None for t in (old, new))
-        counts = {n for t in texts for n in _passes(t, suffix, leaf)} if was and now else set()
     except Exception:  # the grammar or its package is missing or changed: do not grade
         return "touched", []
-    bad = sorted(n for n in counts if n is not None and was[0] <= n <= was[1] and not now[0] <= n <= now[1])
+    bad = sorted(n for n in counts if n is not None and was[0] <= n <= was[1] and not now[0] <= n <= now[1]) if was and now else []
     if not bad:
         return "touched", []
     takes = str(now[0]) if now[0] == now[1] else f"{now[0]} or more" if now[1] == float("inf") else f"{now[0]} to {now[1]}"
     return "broken", [f"now takes {takes} argument{'s' * (takes != '1')} where a call passes {n}" for n in bad]
+
+
+def elsewhere(root, commit, path, name, most=20):
+    """Whether commit `commit` of the repository at `root` has a function named like `name` in a file of the
+    same language other than `path`: a function that left `path` may only have moved there, which this mode
+    does not follow. True too when the name occurs in more than `most` files (not read)."""
+    import subprocess
+    from pathlib import Path
+    from . import recorder
+    leaf = name.rsplit(".", 1)[-1]
+    r = subprocess.run(["git", "grep", "-l", "-I", "-w", "-F", "-e", leaf, commit, "--", *[f"*{s}" for s in FAMILY[Path(path).suffix]]],
+                       cwd=root, capture_output=True, text=True, errors="replace")
+    files = [f for line in r.stdout.splitlines() if (f := line.partition(":")[2]) and f != path]
+    if len(files) > most:
+        return True
+    for f in files:
+        src = subprocess.run(["git", "show", f"{commit}:{f}"], cwd=root, capture_output=True).stdout
+        if any(e["leaf"] == leaf and e["name"] != "<module>" for e in recorder.parse(src, Path(f).suffix, f)[0]):
+            return True
+    return False

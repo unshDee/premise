@@ -985,7 +985,8 @@ for name, line in (("long-module", "LAST = 1\n"), ("long-module-call", "LAST = E
 
 # 13. Experimental, PREMISE_LANGS: languages other than Python. b adds a caller in a new file; main changes the
 # function. A removed function is reported in every language; a changed one is graded on argument count in
-# TypeScript, Go and Rust only, and a call that still fits (an optional parameter) is not reported as breaking.
+# TypeScript, Go and Rust only, and a call that still fits (an optional parameter) is not reported as breaking,
+# nor is a call to a function that only moved to another file.
 TS = "export function total(items: number[], rate: number): number {\n  return items.length * rate;\n}\n"
 TS_CALL = 'import { total } from "./pricing";\n\nexport function refund(items: number[]): number {\n  return total(items, 0.2);\n}\n'
 GO = "package pkg\n\nfunc Width(n int) int {\n\treturn n * 2\n}\n\nfunc Old(n int) int {\n\treturn n\n}\n"
@@ -1002,6 +1003,8 @@ OTHER = [  # name, files, b adds, main writes, findings graded broken with the f
      [("pkg/width.go#Old", "broken"), ("pkg/width.go#Width", "broken")]),
     ("rust", {"src/pricing.rs": RS}, ("src/refunds.rs", "pub fn refund(items: &[i32]) -> f64 {\n    pricing::total(items)\n}\n"),
      ("src/pricing.rs", RS.replace("items: &[i32])", "items: &[i32], rate: f64)")), [("src/pricing.rs#total", "broken")]),
+    ("go-moved", {"pkg/width.go": GO}, ("pkg/report.go", GO_CALL),  # Old moves to another file of the package: still there
+     (("pkg/width.go", GO.split("func Old")[0]), ("pkg/old.go", "package pkg\n\nfunc Old(n int) int {\n\treturn n\n}\n")), []),
     ("js-changed", {"pricing.js": JS}, ("refunds.js", JS_CALL), ("pricing.js", JS.replace("(items, rate)", "(items, rate, currency)")), []),
     ("js-removed", {"pricing.js": JS + "\nexport function keep() {\n  return 1;\n}\n"}, ("refunds.js", JS_CALL),
      ("pricing.js", "export function keep() {\n  return 1;\n}\n"), [("pricing.js#total", "broken")]),
@@ -1010,10 +1013,10 @@ OTHER = [  # name, files, b adds, main writes, findings graded broken with the f
      [("Pricing.java#Pricing.total", "broken")]),
 ]
 for name, files, adds, writes, want in OTHER:
-    assert from_git("off-" + name, files, side(adds), side(writes)) == (0, []), name  # flag off: as before, nothing recorded
+    assert from_git("off-" + name, files, side(adds), side(*(writes if isinstance(writes[0], tuple) else (writes,)))) == (0, []), name  # flag off: as before, nothing recorded
 os.environ["PREMISE_LANGS"] = "1"
 for name, files, adds, writes, want in OTHER:
-    got = from_git("on-" + name, files, side(adds), side(writes))
+    got = from_git("on-" + name, files, side(adds), side(*(writes if isinstance(writes[0], tuple) else (writes,))))
     assert got == (1 if want else 0, want), (name, got)
 # The same through the hooks of two live sessions (b writes the caller, a edits the function), not from git.
 got = race("langs-live", {"src/pricing.ts": TS}, lambda b: b.write("src/refunds.ts", TS_CALL),

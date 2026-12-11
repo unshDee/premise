@@ -1836,16 +1836,21 @@ files, resolves to nothing, so it is never reported.
 
 What is reported.
 
-| Language | A function the base removed | A function whose parameters changed |
+| Language | A function the base removed, which the branch calls | A function whose parameters changed |
 |---|---|---|
 | TypeScript, Go, Rust | will break | will break when a call passes a number of arguments the old version took and the new one does not; otherwise listed as changed |
 | JavaScript, Java | will break | listed as changed, not graded |
+
+A removed function is reported as breaking only when a function the branch
+wrote calls it by name and the base has no function of that name in another
+file of the same language. If it has one, the function may only have moved,
+and the finding is listed as changed instead.
 
 A finding graded "will break" fails the check and is told to the agent at the
 end of its turn, as for Python. One listed as changed fails it only with
 `--strict`.
 
-Checked by 15 cases in
+Checked by 17 cases in
 [`bench/checks.py`](https://github.com/unshDee/premise/blob/main/bench/checks.py)
 (case 13): for each language a branch adds a caller in a new file and main
 changes or removes the function, once from git and once through the hooks of
@@ -1863,6 +1868,8 @@ Limits of this mode:
 - A file the grammar reads only in part still gives the functions it does
   read. A finding is not graded again in git's merged code, as Python findings
   are.
+- A function that moved to another file is not followed, so a call to it is
+  listed as changed, never as breaking.
 - These stay Python only: the other merge order (the base's new callers of a
   function the branch changed), `premise pairs`, `--tests`,
   `PREMISE_BIND=cypher` and the body contracts.

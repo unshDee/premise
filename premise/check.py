@@ -281,13 +281,11 @@ def grade(severity, symbol, old, new, texts, helpers=(), also=(), keys=None):
     graph answers whether a call no longer binds (bound())."""
     suffix = Path(symbol.rsplit("#", 1)[0]).suffix
     other = suffix != ".py" and langs.on(suffix)  # experimental: another language, graded on argument count only
-    if severity == "file" and other:  # recorded whole because its grammar was missing: cannot tell
-        return "touched", []
-    if severity in ("removed", "file"):
-        return "broken", []
     leaf = (symbol.rsplit("#", 1)[-1].rsplit(".", 1)[-1], *also)
     if other:
-        return langs.grade(suffix, old, new, texts, leaf[0])
+        return langs.grade(suffix, severity, old, new, texts, leaf[0])
+    if severity in ("removed", "file"):
+        return "broken", []
     plain = "." not in symbol.rsplit("#", 1)[-1]
     bind = bound(keys[0], keys[1:], old, new, texts, leaf, plain) if keys and new is not None and recorder.bind() else None
     v, changes = contract.verdict(old or "", new, texts, leaf, helpers, plain=plain, bind=bind)
@@ -832,11 +830,14 @@ def check(cwd, branch=None, base="main", tell=False, tests=None):
                                                aliases(src, f["symbol"].rsplit("#", 1)[-1].rsplit(".", 1)[-1]),
                                                (conn, [r["key"] for r in texts], f"{f['symbol']}@{f['rested_on_hash']}",
                                                 f["target"]))
+            if removed and f["verdict"] == "broken" and langs.on(Path(f["symbol"].rsplit("#", 1)[0]).suffix) \
+                    and langs.elsewhere(root, base_commit, *f["symbol"].rsplit("#", 1)):
+                f["verdict"] = "touched"  # the base has a function of that name in another file: it may only have moved
             # Still open while the base holds what it was flagged against (or still lacks the symbol).
             live = f["fixes"] or (cur is None if removed else cur == f["target"])
             # Graded `touched` because Premise could not read whether the calls fit: why, else False.
             f["unread"] = f["verdict"] == "touched" and (
-                "outside Python it reads at most the number of arguments"
+                "outside Python it reads only the number of arguments, and does not follow a function that moved"
                 if langs.on(Path(f["symbol"].rsplit("#", 1)[0]).suffix)
                 else unread(f["rested_on"], f["now"], [r["text"] for r in texts])) or False
             f["fits_after_merge"] = False
