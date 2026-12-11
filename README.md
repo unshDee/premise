@@ -176,6 +176,11 @@ Prerequisites: macOS or Linux, Python 3.12, [`uv`](https://docs.astral.sh/uv/),
 git. To query the graph from a shell you also need the `relate` CLI (step 3),
 which the `relate-db` Python package does not include.
 
+Premise reads Python with the interpreter it runs under. To check code that uses
+Python 3.14 syntax (`except A, B:` without parentheses), install with
+`uv sync --python 3.14`; CI runs the checks under 3.12 and 3.14, and the GitHub
+Action runs under 3.14.
+
 1. Clone and install:
    ```bash
    git clone https://github.com/unshDee/premise && cd premise

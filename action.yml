@@ -25,7 +25,8 @@ runs:
     - name: Install Premise
       shell: bash
       run: |
-        uv venv --python 3.12 "$RUNNER_TEMP/premise-venv"
+        # 3.14, so code that uses the newest syntax (`except A, B:`) can be read; older code reads the same.
+        uv venv --python 3.14 "$RUNNER_TEMP/premise-venv"
         uv pip install --python "$RUNNER_TEMP/premise-venv/bin/python" "$GITHUB_ACTION_PATH"
     - name: Check the pull request's branch against the base branch
       shell: bash
