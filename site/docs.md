@@ -404,27 +404,30 @@ the PR had changed? It uses the same rule and the same detector.
 
 | Repository | Merged PRs | PRs that merged the default branch in | Calls that stopped binding | Fixed inside the PR | Still there at the merge |
 | --- | --- | --- | --- | --- | --- |
-| vllm-project/vllm | 1,120 | 1,046 | 32 in 11 PRs | 32 | 0 |
-| home-assistant/core | 1,728 | 470 | 14 in 7 PRs | 14 | 0 |
-| BerriAI/litellm | 1,450 | 486 | 10 in 4 PRs | 10 | 0 |
-| unslothai/unsloth | 1,751 | 334 | 2 in 2 PRs | 2 | 0 |
+| vllm-project/vllm | 1,120 | 1,046 | 10 in 7 PRs | 10 | 0 |
+| home-assistant/core | 1,728 | 470 | 8 in 6 PRs | 8 | 0 |
+| BerriAI/litellm | 1,450 | 486 | 5 in 1 PR | 5 | 0 |
+| unslothai/unsloth | 1,751 | 334 | 1 in 1 PR | 1 | 0 |
 | NousResearch/hermes-agent | 2,097 | 24 | 0 | 0 | 0 |
-| Total | 8,146 | 2,360 | 58 in 24 PRs | 58 | 0 |
+| Total | 8,146 | 2,360 | 24 in 15 PRs | 24 | 0 |
 
 The merged PRs for home-assistant/core and NousResearch/hermes-agent differ
 by 2 from the table above because `bench/inside.py` fetched the list of
 merged PRs from GitHub again on 4 December 2026; the total is the same.
 
-So in these two weeks the situation arose in 24 PRs and reached the default
-branch in one. In all 58 the author fixed the call before the PR merged, at
-the median in the next commit and within 0.5 hours; the slowest took 146.6
-hours. 45 of the 58 calls are in test files. This is the point where Premise
+So in these two weeks the situation arose in 15 PRs and reached the default
+branch in one. In all 24 the author fixed the call before the PR merged, at
+the median in the next commit and within 0.15 hours; the slowest took 146.6
+hours. 23 of the 24 calls are in test files. This is the point where Premise
 tells the agent: after the base moved and before the merge.
 
-What this count does not include: force-pushed commits GitHub no longer
+What this count does not include: calls at a point where git's merge has a
+conflict (37 calls in 12 PRs; an earlier version of this count included 34 of
+them and gave 58 calls in 24 PRs); force-pushed commits GitHub no longer
 serves (809 push events on litellm, 381 on hermes-agent, 128 on vllm), so
 those are undercounted; PRs that were never merged; and everything listed
-under the count above. I read 11 of the 58 by hand and all 11 were real.
+under the count above. Before that correction I read 11 of the 58 by hand and
+all 11 were real.
 Every case is in [`bench/results/inside.md`](../bench/results/inside.md).
 
 **4. Eight agents from one base commit.** The count above is of PRs that people
@@ -512,7 +515,7 @@ line, one of the faults the seeded test found. With that fixed it reports
 none, and both answers are kept in the result files. The 80 runs cost $12.19.
 
 This says that agents given unrelated tasks across a large package rarely
-collide in this way: 0 in 600 pairs here. The cases above, and the 24 PRs in
+collide in this way: 0 in 600 pairs here. The cases above, and the 15 PRs in
 two weeks, are where it does happen: work in the same area, over a base that
 keeps moving. The limits of the pilot apply here too. Tables per repository
 are in [`bench/results/parallel-total.md`](../bench/results/parallel-total.md)

@@ -235,7 +235,9 @@ def examine(R, p, mainline, pushes):
         found = [("PR added the call", x) for x in fwd] + [("default branch added the call", x) for x in back]
         if not found:
             continue
-        clean = subprocess.run(["git", "merge-tree", "--write-tree", "--quiet", mine, theirs], cwd=R.root,
+        # Not --quiet: git 2.54 exits 0 with --quiet on some merges that conflict (a conflict in one directory and
+        # a later directory both sides changed); without it, the exit code is 1 for those.
+        clean = subprocess.run(["git", "merge-tree", "--write-tree", mine, theirs], cwd=R.root,
                                capture_output=True).returncode == 0
         for direction, f in found:
             key = (f["path"], f["text"], f["callee"])
@@ -483,11 +485,15 @@ def table():
                "[`frequency.md`](frequency.md) (2099 and 1726; the total, 8146, is the same) because this script fetched the list of PRs "
                "merged in the window from GitHub again on 4 December 2026, while `frequency.md` was counted from the list "
                "fetched before its commit on 26 November 2026; that earlier list was not kept, so which PRs differ is not known.")
+    out.append("\nCorrected on 11 December 2026. The version of 5 December 2026 counted 58 cases in 24 PRs: it decided "
+               "whether git merges a point cleanly with `git merge-tree --write-tree --quiet`, which exits 0 on some merges "
+               "that conflict, so cases at those merges were counted as clean. The decision now uses the exit code without "
+               "`--quiet`.")
     fixed = [c["fix"] for r in saved.get("window", {}).values() for c in r["cases"] if c["fix"]]
     if fixed:
         out.append(f"\nCommits to the fix: median {median(f['commits'] for f in fixed)}, "
                    f"{min(f['commits'] for f in fixed)} to {max(f['commits'] for f in fixed)}. "
-                   f"Hours: median {median(f['hours'] for f in fixed)}, {min(f['hours'] for f in fixed)} to {max(f['hours'] for f in fixed)}.")
+                   f"Hours: median {round(median(f['hours'] for f in fixed), 2)}, {min(f['hours'] for f in fixed)} to {max(f['hours'] for f in fixed)}.")
     for which in ("window", "known"):
         rs = saved.get(which, {})
         if rs:

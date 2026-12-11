@@ -379,7 +379,8 @@ def examine(R, repo, p, tip):
     back, rev = side(R, fork, base, head, m, leaves) if leaves else ({}, [])
     row.update({f"reverse_{k}": v for k, v in back.items() if k in ("callee_changed", "callee_unreadable", "breaks")})
     found = [("caller merged last", x) for x in fwd] + [("changer merged last", x) for x in rev]
-    if found and subprocess.run(["git", "merge-tree", "--write-tree", "--quiet", base, head], cwd=R.root,
+    # Not --quiet: git 2.54 exits 0 with --quiet on some merges that conflict (see inside.py).
+    if found and subprocess.run(["git", "merge-tree", "--write-tree", base, head], cwd=R.root,
                                 capture_output=True).returncode:
         return {**row, "conflicted": len(found)}  # git did not merge them cleanly: not the event
     on_base = R.git("rev-list", "--first-parent", "--reverse", f"{fork}..{base}").split()
