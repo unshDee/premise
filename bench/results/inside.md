@@ -12,6 +12,8 @@ every PR merged into the default branch from 2026-11-12 to 2026-11-25 (UTC).
 | unslothai/unsloth | 1751 | 334 | 499 | 17 | 22 | 118 | 2 in 2 PRs | 2 | 0 | 0 |
 | vllm-project/vllm | 1120 | 1046 | 3451 | 317 | 773 | 1233 | 32 in 11 PRs | 32 | 0 | 3 |
 
+The merged PR counts for NousResearch/hermes-agent (2097) and home-assistant/core (1728) differ by 2 from [`frequency.md`](frequency.md) (2099 and 1726; the total, 8146, is the same) because this script fetched the list of PRs merged in the window from GitHub again on 4 December 2026, while `frequency.md` was counted from the list fetched before its commit on 26 November 2026; that earlier list was not kept, so which PRs differ is not known.
+
 Commits to the fix: median 1.0, 1 to 8. Hours: median 0.5, 0.0 to 146.6.
 
 ## Cases (in the window)

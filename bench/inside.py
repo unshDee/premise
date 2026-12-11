@@ -479,6 +479,10 @@ def table():
         out.append(f"| {repo} | {r['prs']} | {r['prs_merged_default_branch']} | {r['merges_examined']} | "
                    f"{r['prs_force_pushed_onto_newer_base']} | {r['force_pushes_examined']} | {r['weaker_points']} | "
                    f"{len(r['cases'])} in {r['case_prs']} PRs | {r['fixed_inside_pr']} | {r['not_fixed_in_pr_still_at_merge']} | {r['conflicted_not_counted']} |")
+    out.append("\nThe merged PR counts for NousResearch/hermes-agent (2097) and home-assistant/core (1728) differ by 2 from "
+               "[`frequency.md`](frequency.md) (2099 and 1726; the total, 8146, is the same) because this script fetched the list of PRs "
+               "merged in the window from GitHub again on 4 December 2026, while `frequency.md` was counted from the list "
+               "fetched before its commit on 26 November 2026; that earlier list was not kept, so which PRs differ is not known.")
     fixed = [c["fix"] for r in saved.get("window", {}).values() for c in r["cases"] if c["fix"]]
     if fixed:
         out.append(f"\nCommits to the fix: median {median(f['commits'] for f in fixed)}, "

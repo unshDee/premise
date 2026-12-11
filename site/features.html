@@ -298,7 +298,7 @@
         </tbody>
       </table>
     </div>
-    <p class="small limits rv">Run with <code>premise check --from-git --tests "python -m pytest"</code> on each PR's branch and the main it merged into, 5 December 2026. This is not a blind result: the first runs on inference-perf and NeMo RL selected tests that all passed, and the selection was fixed after reading why. The eight signature cases' tests have not been run.</p>
+    <p class="small limits rv">Run with <code>premise check --from-git --tests "python -m pytest"</code> on each PR's branch and the main it merged into, 5 December 2026. This is not a blind result: the first runs on inference-perf and NeMo RL selected tests that all passed, and the selection was fixed after reading why. The eight signature cases' tests have not been run. <a href="https://github.com/unshDee/premise/blob/main/bench/results/tests-selection.md">Output of the three runs</a></p>
     <p class="small limits uses rv"><span class="label">Limits</span>Only pytest is supported. At most 200 tests and 300 files are taken, and a run is stopped after 30 minutes. A test that reaches the function only through a fixture or a callback is not picked. Without a test command, no test is run.</p>
     <p class="small after uses rv"><span class="label">In the graph</span>One Cypher 25 quantified path pattern over <code>CALLS</code>, <code>(t) (()-[:CALLS]-&gt;(m)){1,4} (c)</code>, picks the tests that reach a changed function through at most four calls. Each test that fails only in the merged code gets a <code>FAILS</code> edge to the versions it reaches. <a href="docs.html#tests-in-the-merged-code">Docs: Tests in the merged code</a></p>
       </div>

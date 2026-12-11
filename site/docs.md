@@ -408,6 +408,10 @@ the PR had changed? It uses the same rule and the same detector.
 | NousResearch/hermes-agent | 2,097 | 24 | 0 | 0 | 0 |
 | Total | 8,146 | 2,360 | 58 in 24 PRs | 58 | 0 |
 
+The merged PRs for home-assistant/core and NousResearch/hermes-agent differ
+by 2 from the table above because `bench/inside.py` fetched the list of
+merged PRs from GitHub again on 4 December 2026; the total is the same.
+
 So in these two weeks the situation arose in 24 PRs and reached the default
 branch in one. In all 58 the author fixed the call before the PR merged, at
 the median in the next commit and within 0.5 hours; the slowest took 146.6
@@ -956,7 +960,9 @@ dependencies:
 | [cosmos-rl #709](https://github.com/nvidia-cosmos/cosmos-rl/pull/709) | not run | its package needs NVIDIA's NCCL library to import, which a Mac does not have | |
 
 In each of the three, the check exits 1, names the test and lists the
-changed functions it reaches on each side. On the other PR of the NeMo RL
+changed functions it reaches on each side. The commands, the output lines and
+the selected tests are in
+[`bench/results/tests-selection.md`](../bench/results/tests-selection.md). On the other PR of the NeMo RL
 pair (#3668, merged first) 29 selected tests pass, and on LitServe #758 no
 test reaches both sides.
 
@@ -1633,8 +1639,8 @@ gained since the fork that `CALLS` a version this branch `REPLACED`.
 - Cypher `MERGE` / `UNWIND` with parameters for idempotent writes, and
   uniqueness constraints on every key.
 - The fsync'd write-ahead log: the recorder commits and exits without closing,
-  which skips the checkpoint and halves hook latency. The `Stop` hook and
-  `premise check` checkpoint instead.
+  which skips the checkpoint. The `Stop` hook and `premise check` checkpoint
+  instead.
 - The single-writer lock, handled with jittered retry.
 - Read-only opens beside a writer.
 - Cypher 25 quantified path patterns: one finds edits on the branch built on

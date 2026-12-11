@@ -269,7 +269,7 @@ RETURN w.path AS file, w.name AS function, [x IN m | x.name] AS through</code></
           <span class="num">01</span>
           <h4><button class="feat-tab" type="button" id="feat-tab-01" aria-expanded="true" aria-controls="feat-01"><span class="t-full">Write-ahead log and single-writer lock</span></button></h4>
           <div class="feat-body glass" id="feat-01">
-            <p>The recorder commits to Relate's fsync'd write-ahead log and exits without closing, which skips the checkpoint and halves hook latency. Sessions in several worktrees write at once, and the single-writer lock is retried with jitter.</p>
+            <p>The recorder commits to Relate's fsync'd write-ahead log and exits without closing, which skips the checkpoint. Sessions in several worktrees write at once, and the single-writer lock is retried with jitter.</p>
             <p class="stat"><b>372 of 720</b> <span>hook processes from four sessions found the store locked and retried (892 retries in all); 0 writes lost</span></p>
             <p class="src"><a href="docs.html#measurements">Measurements</a></p>
           </div>
