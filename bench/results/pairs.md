@@ -129,121 +129,121 @@ here. For a rename (pairs 2 to 5 and 12), Premise says the old name "was removed
 
 1. **pydantic/pydantic-ai**: A [#16267](https://github.com/pydantic/pydantic-ai/pull/16267) "Send mid-conversation system prompts to Gemini 4 as `system_input` steps on `GoogleInteractionsModel`"; B [#14712](https://github.com/pydantic/pydantic-ai/pull/14712) "Add `ClaudeAgentModel` to run agents on the user's logged-in Claude account, on any Claude subscription that includes Claude Code"
    - A adds the required keyword-only parameter `system_prompts_before_user_turn` to `_lookalike_note` in pydantic_ai_slim/pydantic_ai/_framing.py.
-   - B adds the call at `pydantic_ai_slim/pydantic_ai/_framing.py:652` (line in the merged tree). Running it: TypeError: _lookalike_note() missing 1 required keyword-only argument: 'system_prompts_before_user_turn'.
+   - B adds the call at `pydantic_ai_slim/pydantic_ai/_framing.py:652` (line in the merged tree). When the line runs it raises TypeError: _lookalike_note() missing 1 required keyword-only argument: 'system_prompts_before_user_turn'.
    - Caveats: A and B are by the same author, and neither mentions the other. The line is a recursive call that runs only in B's new `ClaudeAgentModel`, when one message part holds a Claude Code tag and a system or data tag. B's own test `test_a_copied_system_reminder_next_to_a_system_tag_gets_one_note` (tests/models/test_claude_agent.py:1507) does that.
    - Tip `7ef8b2286a96`, A head `25531449b3ee`, B head `4fc51c3b59e2`, merged tree `53b9cf69266d` (both orders), checked 2026-12-11T12:41:48+0100.
    - Premise as scanned: A→B exit 0, B→A exit 0; after the fixes: A→B exit 1, B→A exit 0.
 2. **vllm-project/vllm**: A [#69488](https://github.com/vllm-project/vllm/pull/69488) "(Feature) Batch invariance for the Qwen GatedDeltaNet (GDN_ATTN) layers"; B [#66738](https://github.com/vllm-project/vllm/pull/66738) "(Core)(Scheduler) Add opt-in prefill chunk backoff for steps that would idle"
    - A renames `Scheduler._reserve_prefill_lookahead` to `_clip_prefill_chunk_end` in vllm/v1/core/sched/scheduler.py.
-   - B adds the call at `vllm/v1/core/sched/scheduler.py:4160` (line in the merged tree). Running it: AttributeError: 'Scheduler' object has no attribute '_reserve_prefill_lookahead'.
+   - B adds the call at `vllm/v1/core/sched/scheduler.py:4160` (line in the merged tree). When the line runs it raises AttributeError: 'Scheduler' object has no attribute '_reserve_prefill_lookahead'.
    - Caveat: the line is in `_allocate_with_chunk_backoff`, which runs only with B's opt-in `SchedulerConfig.prefill_chunk_backoff` on, on a step that would schedule nothing, and without async KV loading.
    - Tip `9facbe4a4f29`, A head `786bbf044e91`, B head `94f74930a2d1`, merged tree `167fbf56f8e4` (both orders), checked 2026-12-11T12:41:58+0100.
    - Premise as scanned: A→B exit 1, B→A exit 1; after the fixes: A→B exit 1, B→A exit 1.
 3. **vllm-project/vllm**: A [#69488](https://github.com/vllm-project/vllm/pull/69488) "(Feature) Batch invariance for the Qwen GatedDeltaNet (GDN_ATTN) layers"; B [#70112](https://github.com/vllm-project/vllm/pull/70112) "(Core/Scheduler) Fix infinite stall when unchunked MM placeholder span exceeds batch budget (#70029)"
    - A renames `Scheduler._reserve_prefill_lookahead` to `_clip_prefill_chunk_end` in vllm/v1/core/sched/scheduler.py.
-   - B adds the call at `vllm/v1/core/sched/scheduler.py:2638`, `vllm/v1/core/sched/scheduler.py:2736`, `vllm/v1/core/sched/scheduler.py:2879`, `vllm/v1/core/sched/scheduler.py:2896` (line in the merged tree). Running it: AttributeError: 'Scheduler' object has no attribute '_reserve_prefill_lookahead'.
+   - B adds the call at `vllm/v1/core/sched/scheduler.py:2638`, `vllm/v1/core/sched/scheduler.py:2736`, `vllm/v1/core/sched/scheduler.py:2879`, `vllm/v1/core/sched/scheduler.py:2896` (line in the merged tree). When the line runs it raises AttributeError: 'Scheduler' object has no attribute '_reserve_prefill_lookahead'.
    - The line at 2638 is in `_try_schedule_encoder_inputs`, which runs for every request with encoder inputs.
    - Tip `9facbe4a4f29`, A head `786bbf044e91`, B head `07404026749c`, merged tree `e37be09c7491` (both orders), checked 2026-12-11T12:42:03+0100.
    - Premise as scanned: A→B exit 1, B→A exit 1.
 4. **vllm-project/vllm**: A [#70785](https://github.com/vllm-project/vllm/pull/70785) "(Bugfix)(Core) Refresh PP prefill estimates after prefix-cache invalidation"; B [#70491](https://github.com/vllm-project/vllm/pull/70491) "(KV Offload) Reserve pool blocks for KV that arrives ahead of its request"
    - A renames `BlockPool._emit_block_removed_events` to `_on_block_hashes_removed` in vllm/v1/core/block_pool.py and updates its three callers.
-   - B adds the call at `vllm/v1/core/block_pool.py:879` (line in the merged tree). Running it: AttributeError: 'BlockPool' object has no attribute '_emit_block_removed_events'.
+   - B adds the call at `vllm/v1/core/block_pool.py:879` (line in the merged tree). When the line runs it raises AttributeError: 'BlockPool' object has no attribute '_emit_block_removed_events'.
    - The line is in `BlockPool.publish_pinned_hashes`, which B adds; it runs when a reserved block still holds a cached hash.
    - Tip `9facbe4a4f29`, A head `841eec8b6e4a`, B head `44defbe92118`, merged tree `f49c0808e9c9` (both orders), checked 2026-12-11T12:42:07+0100.
    - Premise as scanned: A→B exit 1, B→A exit 1.
 5. **vllm-project/vllm**: A [#70785](https://github.com/vllm-project/vllm/pull/70785) "(Bugfix)(Core) Refresh PP prefill estimates after prefix-cache invalidation"; B [#70499](https://github.com/vllm-project/vllm/pull/70499) "(KV Offload) Act on prefetch hints instead of waiting for the request"
    - A renames `BlockPool._emit_block_removed_events` to `_on_block_hashes_removed` in vllm/v1/core/block_pool.py and updates its three callers.
-   - B adds the call at `vllm/v1/core/block_pool.py:867` (line in the merged tree). Running it: AttributeError: 'BlockPool' object has no attribute '_emit_block_removed_events'.
+   - B adds the call at `vllm/v1/core/block_pool.py:867` (line in the merged tree). When the line runs it raises AttributeError: 'BlockPool' object has no attribute '_emit_block_removed_events'.
    - Caveat: #70499 is stacked on #70491, by the same author. Its description says so, and it carries a rebased copy of #70491's first commit, which is why `git merge-base --is-ancestor` is false. The added line is the one from pair 4, so pairs 4 and 5 are one break.
    - Tip `9facbe4a4f29`, A head `841eec8b6e4a`, B head `67cbe78e29a3`, merged tree `f7978a307f08` (both orders), checked 2026-12-11T12:42:11+0100.
    - Premise as scanned: A→B exit 1, B→A exit 1.
 6. **vllm-project/vllm**: A [#71722](https://github.com/vllm-project/vllm/pull/71722) "(Refactor)(KV Connector)(Mooncake) Unify RankLocalStoreLayout and LayerRangeStoreLayout"; B [#72139](https://github.com/vllm-project/vllm/pull/72139) "(Bugfix)(KV Connector)(Mooncake) Announce residency for boundary Store writes"
    - A replaces `hash_block_size` with the required `store_layout` in `ChunkedTokenDatabase(metadata, chunk_size, store_layout)` (mooncake_store/data.py).
-   - B adds the call at `tests/v1/kv_connector/unit/test_mooncake_store_worker.py:1692` (line in the merged tree). Running it: TypeError: ChunkedTokenDatabase.__init__() got an unexpected keyword argument 'hash_block_size'.
+   - B adds the call at `tests/v1/kv_connector/unit/test_mooncake_store_worker.py:1692` (line in the merged tree). When the line runs it raises TypeError: ChunkedTokenDatabase.__init__() got an unexpected keyword argument 'hash_block_size'.
    - Caveat: B's line is in a test. A also removes `set_kv_caches_base_addr` and `set_block_len`, which the same test calls next.
    - Tip `9facbe4a4f29`, A head `e27d17f959ff`, B head `a16ec0614b43`, merged tree `6953e3d25fe2` (both orders), checked 2026-12-11T12:42:15+0100.
    - Premise as scanned: A→B exit 1, B→A exit 1; after the fixes: A→B exit 1, B→A exit 1.
 7. **vllm-project/vllm**: A [#71722](https://github.com/vllm-project/vllm/pull/71722) "(Refactor)(KV Connector)(Mooncake) Unify RankLocalStoreLayout and LayerRangeStoreLayout"; B [#72111](https://github.com/vllm-project/vllm/pull/72111) "(Bugfix)(KV Connector)(Mooncake) Handle 0-layer PP stages in layer range resolution"
    - A deletes the class `LayerRangeStoreLayout` from vllm/distributed/kv_transfer/kv_connector/v1/mooncake_store/layout.py.
-   - B adds the call at `tests/v1/kv_connector/unit/test_mooncake_store_worker.py:3768`, `tests/v1/kv_connector/unit/test_mooncake_store_worker.py:3769` (line in the merged tree). Running it: NameError: name 'LayerRangeStoreLayout' is not defined (B uses it as a value in a parametrize list, not a call).
+   - B adds the call at `tests/v1/kv_connector/unit/test_mooncake_store_worker.py:3768`, `tests/v1/kv_connector/unit/test_mooncake_store_worker.py:3769` (line in the merged tree). When the line runs it raises NameError: name 'LayerRangeStoreLayout' is not defined (B uses it as a value in a parametrize list, not a call).
    - Caveat: B's line is in a test. The list is evaluated when the module is imported, so pytest cannot collect any test in that file.
    - Tip `9facbe4a4f29`, A head `e27d17f959ff`, B head `d7ef1b4bb644`, merged tree `0f471259e840` (both orders), checked 2026-12-11T12:42:20+0100.
    - Premise as scanned: A→B exit 0, B→A exit 0.
 8. **BerriAI/litellm**: A [#54176](https://github.com/BerriAI/litellm/pull/54176) "fix(bedrock): drop safeguards under drop_params where Bedrock rejects them"; B [#57243](https://github.com/BerriAI/litellm/pull/57243) "fix(github_copilot): return False from supports_safeguards so proxy classifies"
    - A adds the required parameter `kwargs` to `_proxy_classifies` in litellm/llms/anthropic/messages/native/handler.py.
-   - B adds the call at `tests/unit/llms/github_copilot/messages/test_github_copilot_messages_transformation.py:843` (line in the merged tree). Running it: TypeError: _proxy_classifies() missing 1 required positional argument: 'kwargs'.
+   - B adds the call at `tests/unit/llms/github_copilot/messages/test_github_copilot_messages_transformation.py:843` (line in the merged tree). When the line runs it raises TypeError: _proxy_classifies() missing 1 required positional argument: 'kwargs'.
    - Caveat: B's line is in a test.
    - Tip `9dd5f0470259`, A head `16a7ed9c62ed`, B head `390dd574cc10`, merged tree `3aab05e872f7` (both orders), checked 2026-12-11T12:42:24+0100.
    - Premise as scanned: A→B exit 1, B→A exit 1.
 9. **BerriAI/litellm**: A [#57157](https://github.com/BerriAI/litellm/pull/57157) "fix(proxy): answer a mid-stream refusal of a Bedrock /v1/messages stream at once and keep a retried fallback's partial in budgets"; B [#57252](https://github.com/BerriAI/litellm/pull/57252) "fix(guardrails): trigger failure callbacks and spend logging when Model Armor blocks a streamed response"
    - A makes `ProxyLogging._bill_refused_stream` take (request_data, served_chunks, unlogged_billing) and not async (litellm/proxy/utils.py).
-   - B adds the call at `litellm/proxy/utils.py:6416` (line in the merged tree). Running it: TypeError: ProxyLogging._bill_refused_stream() takes 3 positional arguments but 4 were given.
+   - B adds the call at `litellm/proxy/utils.py:6416` (line in the merged tree). When the line runs it raises TypeError: ProxyLogging._bill_refused_stream() takes 3 positional arguments but 4 were given.
    - The line is in B's new `ProxyLogging._handle_in_band_stream_refusal`, which runs when a post-call guardrail refuses a stream in band.
    - Tip `9dd5f0470259`, A head `356ce1aea2ee`, B head `f11604031e40`, merged tree `c9c1489deb28` (both orders), checked 2026-12-11T12:42:30+0100.
    - Premise as scanned: A→B exit 1, B→A exit 1.
 10. **BerriAI/litellm**: A [#56127](https://github.com/BerriAI/litellm/pull/56127) "fix(proxy): bill the provider usage on a stream a post_call guardrail blocks mid-stream"; B [#57252](https://github.com/BerriAI/litellm/pull/57252) "fix(guardrails): trigger failure callbacks and spend logging when Model Armor blocks a streamed response"
    - A makes `ProxyLogging._bill_refused_stream` take (request_data, bill, fail_request) (litellm/proxy/utils.py).
-   - B adds the call at `litellm/proxy/utils.py:6370` (line in the merged tree). Running it: TypeError: ProxyLogging._bill_refused_stream() takes 3 positional arguments but 4 were given.
+   - B adds the call at `litellm/proxy/utils.py:6370` (line in the merged tree). When the line runs it raises TypeError: ProxyLogging._bill_refused_stream() takes 3 positional arguments but 4 were given.
    - The line is in B's new `ProxyLogging._handle_in_band_stream_refusal`, as in pair 9.
    - Tip `9dd5f0470259`, A head `159a12e6c1f0`, B head `f11604031e40`, merged tree `768fbfc84ff7` (both orders), checked 2026-12-11T12:42:35+0100.
    - Premise as scanned: A→B exit 1, B→A exit 1.
 11. **BerriAI/litellm**: A [#57912](https://github.com/BerriAI/litellm/pull/57912) "fix(bedrock): call the model path region for a plain model_id on chat and embeddings"; B [#55812](https://github.com/BerriAI/litellm/pull/55812) "fix(bedrock): scope converse tool name mapping to each request"
    - A deletes the test helper `_converse_event_frame` from tests/unit/llms/bedrock/chat/test_invoke_handler.py.
-   - B adds the call at `tests/unit/llms/bedrock/chat/test_invoke_handler.py:2878` (line in the merged tree). Running it: NameError: name '_converse_event_frame' is not defined.
+   - B adds the call at `tests/unit/llms/bedrock/chat/test_invoke_handler.py:2878` (line in the merged tree). When the line runs it raises NameError: name '_converse_event_frame' is not defined.
    - Caveats: A and B are by the same author, and neither mentions the other. B's line is in a test helper; the NameError is raised inside an httpx mock transport for the `converse` route, so the test fails with whatever error litellm wraps it in.
    - Tip `9dd5f0470259`, A head `57f4bcbfd96d`, B head `3b67753d6133`, merged tree `705899008b7e` (both orders), checked 2026-12-11T12:42:43+0100.
    - Premise as scanned: A→B exit 1, B→A exit 1; after the fixes: A→B exit 1, B→A exit 1.
 12. **BerriAI/litellm**: A [#54374](https://github.com/BerriAI/litellm/pull/54374) "fix(proxy)!: list videos with the caller's deployment key for its provider"; B [#56102](https://github.com/BerriAI/litellm/pull/56102) "fix(watsonx)!: route pass-through to the deployment matching the request and enforce key models and tags"
    - A renames `_caller_routing_kwargs` to `caller_routing_kwargs` in litellm/proxy/proxy_server.py.
-   - B adds the call at `litellm/proxy/proxy_server.py:17000` (line in the merged tree). Running it: NameError: name '_caller_routing_kwargs' is not defined.
+   - B adds the call at `litellm/proxy/proxy_server.py:17000` (line in the merged tree). When the line runs it raises NameError: name '_caller_routing_kwargs' is not defined.
    - The line is in B's new `caller_tags_allow_deployment`, which runs for every watsonx pass-through request that matches a deployment.
    - Tip `9dd5f0470259`, A head `1921bb091a9a`, B head `2ef3c216b786`, merged tree `a8d9b55d20ca` (both orders), checked 2026-12-11T12:42:48+0100.
    - Premise as scanned: A→B exit 1, B→A exit 1.
 13. **NousResearch/hermes-agent**: A [#167723](https://github.com/NousResearch/hermes-agent/pull/167723) "fix(agent): fix 5 live dead-probe bugs and add blindfold-wiring AST ratchets (BW-0)"; B [#168036](https://github.com/NousResearch/hermes-agent/pull/168036) "fix(agent): sanitize non-conforming tool-call ids in replayed history"
    - A removes the keyword parameters `moa_config` and `original_user_message` from `assemble_api_request` (agent/turn_request_assembly.py), and `moa_config` from `build_api_messages` (agent/turn_context.py).
-   - B adds the call at `tests/agent/test_tool_call_id_sanitization.py:302` (line in the merged tree). Running it: TypeError: got an unexpected keyword argument 'moa_config'.
+   - B adds the call at `tests/agent/test_tool_call_id_sanitization.py:302` (line in the merged tree). When the line runs it raises TypeError: got an unexpected keyword argument 'moa_config'.
    - Caveat: B's line is in a test.
    - Tip `32db22ffe37c`, A head `ed0a7b190564`, B head `1c8bb2d94b50`, merged tree `df13ca641946` (both orders), checked 2026-12-11T12:42:55+0100.
    - Premise as scanned: A→B exit 1, B→A exit 1; after the fixes: A→B exit 1, B→A exit 1.
 14. **NousResearch/hermes-agent**: A [#167723](https://github.com/NousResearch/hermes-agent/pull/167723) "fix(agent): fix 5 live dead-probe bugs and add blindfold-wiring AST ratchets (BW-0)"; B [#139966](https://github.com/NousResearch/hermes-agent/pull/139966) "fix(fallback): skip fallbacks too small for the assembled request"
    - A removes the keyword parameters `moa_config` and `original_user_message` from `assemble_api_request` (agent/turn_request_assembly.py), and `moa_config` from `build_api_messages` (agent/turn_context.py).
-   - B adds the call at `tests/agent/test_fallback_context_capacity.py:90` (line in the merged tree). Running it: TypeError: got an unexpected keyword argument 'moa_config'.
+   - B adds the call at `tests/agent/test_fallback_context_capacity.py:90` (line in the merged tree). When the line runs it raises TypeError: got an unexpected keyword argument 'moa_config'.
    - Caveat: B's line is in a test.
    - Tip `32db22ffe37c`, A head `ed0a7b190564`, B head `a9a64b939582`, merged tree `8f4644148da2` (both orders), checked 2026-12-11T12:43:00+0100.
    - Premise as scanned: A→B exit 1, B→A exit 0.
 15. **NousResearch/hermes-agent**: A [#167723](https://github.com/NousResearch/hermes-agent/pull/167723) "fix(agent): fix 5 live dead-probe bugs and add blindfold-wiring AST ratchets (BW-0)"; B [#167999](https://github.com/NousResearch/hermes-agent/pull/167999) "feat(gateway): per-message client_origin so the agent knows which surface sent each message"
    - A removes the keyword parameters `moa_config` and `original_user_message` from `assemble_api_request` (agent/turn_request_assembly.py), and `moa_config` from `build_api_messages` (agent/turn_context.py).
-   - B adds the call at `tests/agent/test_client_origin.py:294`, `tests/agent/test_client_origin.py:334` (line in the merged tree). Running it: TypeError: got an unexpected keyword argument 'moa_config'.
+   - B adds the call at `tests/agent/test_client_origin.py:294`, `tests/agent/test_client_origin.py:334` (line in the merged tree). When the line runs it raises TypeError: got an unexpected keyword argument 'moa_config'.
    - Caveat: B's line is in a test.
    - Tip `32db22ffe37c`, A head `ed0a7b190564`, B head `1e68da0c6930`, merged tree `56125651152b` (both orders), checked 2026-12-11T12:43:04+0100.
    - Premise as scanned: A→B exit 1, B→A exit 0.
 16. **NousResearch/hermes-agent**: A [#167723](https://github.com/NousResearch/hermes-agent/pull/167723) "fix(agent): fix 5 live dead-probe bugs and add blindfold-wiring AST ratchets (BW-0)"; B [#167475](https://github.com/NousResearch/hermes-agent/pull/167475) "fix(agent): opt-in current-turn scope for reasoning replay (#166205)"
    - A removes the keyword parameters `moa_config` and `original_user_message` from `assemble_api_request` (agent/turn_request_assembly.py), and `moa_config` from `build_api_messages` (agent/turn_context.py).
-   - B adds the call at `tests/agent/test_reasoning_replay_scope.py:70`, `tests/agent/test_reasoning_replay_scope.py:113`, `tests/agent/test_reasoning_replay_scope.py:145` (line in the merged tree). Running it: TypeError: got an unexpected keyword argument 'moa_config'.
+   - B adds the call at `tests/agent/test_reasoning_replay_scope.py:70`, `tests/agent/test_reasoning_replay_scope.py:113`, `tests/agent/test_reasoning_replay_scope.py:145` (line in the merged tree). When the line runs it raises TypeError: got an unexpected keyword argument 'moa_config'.
    - Caveat: B's line is in a test.
    - Tip `32db22ffe37c`, A head `ed0a7b190564`, B head `1e147db36684`, merged tree `ecdd0f1b8cbc` (both orders), checked 2026-12-11T12:43:09+0100.
    - Premise as scanned: A→B exit 1, B→A exit 0.
 17. **NousResearch/hermes-agent**: A [#167723](https://github.com/NousResearch/hermes-agent/pull/167723) "fix(agent): fix 5 live dead-probe bugs and add blindfold-wiring AST ratchets (BW-0)"; B [#62508](https://github.com/NousResearch/hermes-agent/pull/62508) "feat(agent): add cross-surface message timestamps"
    - A removes the keyword parameters `moa_config` and `original_user_message` from `assemble_api_request` (agent/turn_request_assembly.py), and `moa_config` from `build_api_messages` (agent/turn_context.py).
-   - B adds the call at `tests/gateway/test_timestamp_sidecar_replay.py:222` (line in the merged tree). Running it: TypeError: got an unexpected keyword argument 'moa_config'.
+   - B adds the call at `tests/gateway/test_timestamp_sidecar_replay.py:222` (line in the merged tree). When the line runs it raises TypeError: got an unexpected keyword argument 'moa_config'.
    - Caveat: B's line is in a test.
    - Tip `32db22ffe37c`, A head `ed0a7b190564`, B head `0c998bbf295d`, merged tree `d69dc090ab82` (both orders), checked 2026-12-11T12:43:15+0100.
    - Premise as scanned: A→B exit 1, B→A exit 0.
 18. **NousResearch/hermes-agent**: A [#88388](https://github.com/NousResearch/hermes-agent/pull/88388) "fix(compaction): prune-before-noop, re-arm preflight on growth, summarizer sees pruned bodies"; B [#145827](https://github.com/NousResearch/hermes-agent/pull/145827) "feat(hooks): observe HTTP attempts and auxiliary stream terminals"
    - A adds the required keyword-only parameter `_preflight_blocked_at_tokens` to `check_api_response` in agent/turn_response_check.py.
-   - B adds the call at `tests/agent/test_request_terminal_events.py:166`, `tests/agent/test_response_terminal_preservation.py:14` (line in the merged tree). Running it: TypeError: check_api_response() missing 1 required keyword-only argument: '_preflight_blocked_at_tokens'.
+   - B adds the call at `tests/agent/test_request_terminal_events.py:166`, `tests/agent/test_response_terminal_preservation.py:14` (line in the merged tree). When the line runs it raises TypeError: check_api_response() missing 1 required keyword-only argument: '_preflight_blocked_at_tokens'.
    - Caveat: B's lines are in two test files that B adds.
    - Tip `32db22ffe37c`, A head `c815649a80df`, B head `3a400d7dfa71`, merged tree `bc3324dffa94` (both orders), checked 2026-12-11T12:43:20+0100.
    - Premise as scanned: A→B exit 1, B→A exit 0.
 19. **BerriAI/litellm**: A [#50719](https://github.com/BerriAI/litellm/pull/50719) "fix(responses): store each WebSocket turn's own request on its spend row"; B [#45907](https://github.com/BerriAI/litellm/pull/45907) "fix(proxy): reconcile budget reservations when no database logger"
    - A adds the required parameter `request_body` to `ResponsesWebSocketStreaming._start_turn` (litellm/responses/streaming_iterator.py).
-   - B adds the call at `tests/unit/proxy/hooks/test_budget_reservation_reconcile_logger.py:499` (line in the merged tree). Running it: TypeError: ResponsesWebSocketStreaming._start_turn() missing 1 required positional argument: 'request_body'.
+   - B adds the call at `tests/unit/proxy/hooks/test_budget_reservation_reconcile_logger.py:499` (line in the merged tree). When the line runs it raises TypeError: ResponsesWebSocketStreaming._start_turn() missing 1 required positional argument: 'request_body'.
    - Caveat: B's line is in a test.
    - Tip `4210b86e44f2`, A head `8d2e63c68317`, B head `8e2452cd334a`, merged tree `4256879b2604` (both orders), checked 2026-12-11T13:13:47+0100.
    - Premise as scanned: A→B exit 0, B→A exit 0.
 20. **BerriAI/litellm**: A [#50719](https://github.com/BerriAI/litellm/pull/50719) "fix(responses): store each WebSocket turn's own request on its spend row"; B [#50223](https://github.com/BerriAI/litellm/pull/50223) "fix(guardrails): run one deployment per request for load-balanced guardrails"
    - A adds the required parameter `request_body` to `Logging.copy_for_new_call` (litellm/litellm_core_utils/litellm_logging.py).
-   - B adds the call at `tests/unit/litellm_core_utils/test_litellm_logging.py:4934` (line in the merged tree). Running it: TypeError: Logging.copy_for_new_call() missing 1 required positional argument: 'request_body'.
+   - B adds the call at `tests/unit/litellm_core_utils/test_litellm_logging.py:4934` (line in the merged tree). When the line runs it raises TypeError: Logging.copy_for_new_call() missing 1 required positional argument: 'request_body'.
    - Caveat: B's line is in a test.
    - Tip `4210b86e44f2`, A head `8d2e63c68317`, B head `e47b2ee7a169`, merged tree `4484d7f40d49` (both orders), checked 2026-12-11T13:13:53+0100.
    - Premise as scanned: A→B exit 0, B→A exit 0.

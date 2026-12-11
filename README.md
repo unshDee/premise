@@ -12,15 +12,36 @@
   <a href="https://premise.anshdawda.me">Website</a> · <a href="https://premise.anshdawda.me/graph">Examples in the browser</a> · <a href="https://premise.anshdawda.me/docs">Docs</a> · <a href="https://youtu.be/ci16maVVd_Q">Video</a> · built for the <a href="https://relate.devpost.com/">Relate by Neo4j Hackathon</a>
 </p>
 
-Agent A changes a function. Agent B, on another branch, adds calls to its old version in different files. Git merges without a conflict, in either order, but the code breaks. In eight known cases the main branch stayed broken for between half an hour and a week, and Git reported nothing.
+Agent A changes a function. Agent B, on another branch, adds a call to the old version in a different file. Git merges the two without a conflict, in either order, and the merged code fails. In vllm, [#65542](https://github.com/vllm-project/vllm/pull/65542) removed `input_dtype` and [#63711](https://github.com/vllm-project/vllm/pull/63711) added a call that still passed it; both passed their checks, and the type check failed on main until [#65810](https://github.com/vllm-project/vllm/pull/65810). Premise records which function versions each edit calls, in a [Relate](https://relatedb.ai/) graph, and tells the agent that has not merged yet which calls to fix.
 
-Two of them are in vllm. [#65542](https://github.com/vllm-project/vllm/pull/65542) removed `input_dtype`; [#63711](https://github.com/vllm-project/vllm/pull/63711) added a call that still passed it. Both passed their checks, git merged cleanly, and the type check failed on main until [#65810](https://github.com/vllm-project/vllm/pull/65810). [#61452](https://github.com/vllm-project/vllm/pull/61452) removed three classes; [#61798](https://github.com/vllm-project/vllm/pull/61798) added a test that builds them, and that test failed on import for 5.7 hours until [#67420](https://github.com/vllm-project/vllm/pull/67420). In a replay of twelve real cases, these two among them, Premise names the breaking call in 11 ([not a blind test](#other-measurements)).
+- `premise check --from-git --base main`: on one unmerged branch, which calls no longer fit the function as `main` has it now.
+- `premise pairs`: of all unmerged local branches, or with `owner/repo` a GitHub repository's open pull requests, which pairs git merges without a conflict in either order and leave a call that does not work.
+- Hooks for Claude Code, agy and Codex CLI record each edit. When a turn ends, the agent is told which of its edits rest on code `main` has changed. In Claude Code it is also told, right after an edit changes a function, which unmerged branches call the old version.
+- GitHub Action (`uses: unshDee/premise@main`): fails a pull request that git would merge cleanly and comments with the calls that break.
 
-**Result.** On nine of those cases, ten Claude Sonnet runs each, an agent told nothing left working merged code in 0 of 90 runs, and one told only to check the merge in 58 of 90. With Premise's message, which the check writes from the Relate graph with no person involved, 89 of 90. A notice I wrote by hand for each case reached 87 of 90, too close to tell apart, but took 15.8 turns and $0.11 per run against Premise's 10.2 turns and $0.06.
+`premise check` on branch b of the demo, after branch a removed `input_dtype` and was merged into main (cut down from `uv run premise demo`):
 
-**Try it in the browser:** the [examples page](https://premise.anshdawda.me/graph) runs real Relate queries in the page (Relate compiled to WebAssembly) on nine graphs recorded by Premise's recorder, step by step, and you can type your own Cypher. In its "Ask your own question" tab you can also change the graph and run the check again. Nothing to install.
+```text
+✗ 3 edits on b will break when it merges into main, and 1 more edit is built on them
+  Git sees no conflict, so nothing else will catch this.
 
-**Try it locally** (Python 3.12, [`uv`](https://docs.astral.sh/uv/), git; no API key, no model is called):
+convert_weights() in kernels.py changed: it no longer takes `input_dtype` on main
+  written against the old version on b:
+    cpu.py  serve_on_cpu()
+    width_log.py  log_width()
+    test_cpu.py  test_cpu_conversion_keeps_every_weight()
+
+Built on those edits, so broken with them:
+    warmup.py  warm_up() → log_width() → old convert_weights()
+```
+
+**What was measured** ([method and limits](https://premise.anshdawda.me/docs#does-it-help)):
+
+- Twelve real cases from merged pull requests, two PRs each that git merged cleanly and that broke main. Replaying them, the check names the breaking call in 11 ([not a blind test](#other-measurements)). In the eight that a changed parameter list or a removed name explains, main stayed broken for between half an hour and a week.
+- Nine of those eleven, Claude Sonnet, ten runs each: the merged code worked in 0 of 90 runs with no notice, 58 of 90 when told only to check the merge, 87 of 90 with a notice I wrote by hand and 89 of 90 with Premise's message. 87 and 89 are too close to tell apart; Premise's runs took 10.2 turns and $0.06 against 15.8 turns and $0.11.
+- Open pull requests of eight Python repositories, 11 Dec 2026: 20 pairs merge without a conflict in either order and leave a call that does not work, each read twice in the merged code by two separate Claude sessions, not run. `premise check` reported 16; it missed a recursive call, a removed class used as a value and two methods called on a local variable, and raised one false flag.
+
+**Try it locally** (Python 3.12, [`uv`](https://docs.astral.sh/uv/), git; no API key, no model is called). The demo is a small stand-in for vllm #63711:
 
 ```bash
 git clone https://github.com/unshDee/premise && cd premise
@@ -28,23 +49,16 @@ uv sync --python 3.12
 uv run premise demo
 ```
 
-The demo uses `convert_weights` in a small stand-in for vllm. The real second PR also edited the changed function.
+With nothing to install, the [examples page](https://premise.anshdawda.me/graph) runs real Relate queries in the browser (Relate compiled to WebAssembly) on nine graphs recorded by Premise's recorder; you can type your own Cypher, or change the graph and run the check again. Next: the [page for judges](https://premise.anshdawda.me/judges), the [docs](https://premise.anshdawda.me/docs), the [video](https://youtu.be/ci16maVVd_Q).
 
-**Run it on your own repository:** on an unmerged branch of any Python git repository, with no clone of Premise:
+**On your own repository**, with no clone of Premise, on an unmerged branch of any Python git repository:
 
 ```bash
 uvx --from git+https://github.com/unshDee/premise premise check --from-git --base main
-```
-
-It compares the branch's changed `.py` files with `main` and names each call on the branch that still uses a function as it was before `main` changed it. It writes its graph to `.premise/` at the top of the repository (`rm -rf .premise` deletes it). If `main` is not in the local history, use `--base origin/main`.
-
-**Several unmerged branches at once:** when several agents each work on their own branch or worktree, this lists the pairs of branches that git merges without a conflict, in either order, and that leave a call that does not work:
-
-```bash
 uvx --from git+https://github.com/unshDee/premise premise pairs
 ```
 
-It reads every local branch with commits `main` lacks (`--base`, `--branch NAME`), committed work only. It writes only git objects and a temporary worktree that it removes, and does not change branches, the index or the working tree. It exits 1 when a pair breaks. [Details and limits](https://premise.anshdawda.me/docs#pairs-of-unmerged-branches)
+`check` compares the branch's changed `.py` files with `main` and exits 1 when a call breaks. It writes its graph to `.premise/` at the top of the repository (`rm -rf .premise` deletes it). If `main` is not in the local history, use `--base origin/main`. `pairs` reads every local branch with commits `main` lacks (`--base`, `--branch NAME`), committed work only. It writes only git objects and a temporary worktree that it removes, does not change branches, the index or the working tree, and exits 1 when a pair breaks. [Details and limits](https://premise.anshdawda.me/docs#pairs-of-unmerged-branches)
 
 ![Branches remove a parameter and add callers of the old version; git merges cleanly and the type check fails](site/media/figures/1-the-failure.png)
 
@@ -93,7 +107,7 @@ Python is tracked by function, method and class. Other files are tracked by whol
 
 ![Runs where merged code passed the judge, comparing no notice, a merge reminder, a hand-written notice and Premise's message](site/media/figures/4-agent-test.png)
 
-I ran Claude Sonnet on nine real cases from public repositories, ten runs each, with file tools and git. The judge checks that calls bind and removed names are gone. It runs repository tests in one case only, LitServe. To decide whether each call fits the merged code, the judge uses the same contract code as `premise check`, and the same judge grades every run, whatever the agent was told. The agents cannot run tests.
+I ran Claude Sonnet on nine of the eleven replayed cases the check flags, ten runs each, with file tools and git. The judge checks that calls bind and removed names are gone. It runs repository tests in one case only, LitServe. To decide whether each call fits the merged code, the judge uses the same contract code as `premise check`, and the same judge grades every run, whatever the agent was told. The agents cannot run tests.
 
 The “Nothing” row is the starting point, not a result: that agent has no reason to inspect main.
 
@@ -106,7 +120,7 @@ The “Nothing” row is the starting point, not a result: that agent has no rea
 
 ![Hand-written notice versus Premise's message: 15.8 versus 10.2 turns per run, and $0.11 versus $0.06 per run](site/media/figures/5-turns-and-cost.png)
 
-I wrote the plain notice by hand for each case; nothing sends it today, and to send one something would still have to detect the change. Premise reaches its level without anyone writing it: 89 of 90 against 87 of 90, too close to tell apart. The measured difference is fewer turns and lower cost: the hand-written notice took half again as many turns and 1.8 times the cost per run. [Method, cases and limits](https://premise.anshdawda.me/docs#does-it-help).
+I wrote the plain notice by hand for each case; nothing sends it today, and to send one something would still have to detect the change. The measured difference is turns and cost: the hand-written notice took half again as many turns and 1.8 times the cost per run. [Method, cases and limits](https://premise.anshdawda.me/docs#does-it-help).
 
 ### Other measurements
 
