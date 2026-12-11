@@ -1,0 +1,122 @@
+# Runs one command in three trees of another repository: base+A, base+B and base+A+B, where A and B are two
+# open pull requests. Used for bench/results/pairs-run.md. Dispatch only; it does not check out this repository.
+# The job is green whatever the command returns: a red job means the harness failed (a fetch or a merge),
+# not the pair. Each tree ends with a line `RESULT tree=<name> setup=<n> exit=<n>`.
+name: pairs-run
+run-name: "pairs-run ${{ inputs.label }}"
+
+on:
+  workflow_dispatch:
+    inputs:
+      repo: {description: "owner/name of the repository to run", required: true}
+      base: {description: "base commit (the default branch tip that was scanned)", required: true}
+      a: {description: "head commit of pull request A", required: true}
+      b: {description: "head commit of pull request B", required: true}
+      a_pr: {description: "number of pull request A", required: true}
+      b_pr: {description: "number of pull request B", required: true}
+      python: {description: "Python version for the virtual environment", default: "3.12"}
+      setup: {description: "shell, runs once per tree in a fresh virtual environment", default: "uv pip install -e ."}
+      run: {description: "shell, the command that reaches B's line", required: true}
+      label: {description: "name shown for the run", default: ""}
+
+permissions:
+  contents: read
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      REPO: ${{ inputs.repo }}
+      BASE: ${{ inputs.base }}
+      A: ${{ inputs.a }}
+      B: ${{ inputs.b }}
+      A_PR: ${{ inputs.a_pr }}
+      B_PR: ${{ inputs.b_pr }}
+      PY: ${{ inputs.python }}
+      SETUP: ${{ inputs.setup }}
+      RUN: ${{ inputs.run }}
+    steps:
+      - uses: astral-sh/setup-uv@v6
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/uv
+          key: pairs-uv-${{ inputs.repo }}-${{ inputs.base }}-${{ inputs.python }}
+          restore-keys: pairs-uv-${{ inputs.repo }}-
+
+      - name: Fetch the three commits and build base+A, base+B, base+A+B
+        run: |
+          set -euo pipefail
+          [[ $REPO =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]] || { echo "::error::bad repo"; exit 1; }
+          for c in "$BASE" "$A" "$B"; do [[ $c =~ ^[0-9a-f]{40}$ ]] || { echo "::error::not a full commit id: $c"; exit 1; }; done
+          [[ $A_PR =~ ^[0-9]+$ && $B_PR =~ ^[0-9]+$ ]] || { echo "::error::bad pull request number"; exit 1; }
+          git config --global user.name pairs-run
+          git config --global user.email pairs-run@invalid
+          git config --global advice.detachedHead false
+          git init -q src && cd src
+          git remote add origin "https://github.com/$REPO.git"
+          git fetch -q --no-tags --filter=blob:none origin "$BASE" \
+            "+refs/pull/$A_PR/head:refs/pr/a" "+refs/pull/$B_PR/head:refs/pr/b"
+          for c in "$A" "$B"; do
+            git cat-file -e "$c^{commit}" 2>/dev/null || git fetch -q --no-tags --filter=blob:none origin "$c" \
+              || { echo "::error::commit $c cannot be fetched"; exit 1; }
+          done
+          {
+            echo "## $REPO: #$A_PR (A) and #$B_PR (B)"
+            echo "base \`$BASE\`, A \`$A\` (pull/$A_PR/head now \`$(git rev-parse refs/pr/a)\`), B \`$B\` (pull/$B_PR/head now \`$(git rev-parse refs/pr/b)\`)"
+            echo
+          } >> "$GITHUB_STEP_SUMMARY"
+          mk() {
+            local name=$1; shift
+            git worktree add -q --detach "$GITHUB_WORKSPACE/$name" "$BASE"
+            for c in "$@"; do
+              git -C "$GITHUB_WORKSPACE/$name" merge -q --no-edit "$c" \
+                || { echo "::error::merging $c into $name conflicts"; exit 1; }
+            done
+            echo "tree $name: \`$(git -C "$GITHUB_WORKSPACE/$name" rev-parse 'HEAD^{tree}')\`" | tee -a "$GITHUB_STEP_SUMMARY"
+            echo >> "$GITHUB_STEP_SUMMARY"
+          }
+          mk base_A "$A"
+          mk base_B "$B"
+          mk base_A_B "$A" "$B"
+
+      - name: Run setup and the command in each tree
+        run: |
+          set -uo pipefail
+          mkdir -p "$GITHUB_WORKSPACE/logs"
+          results=()
+          for t in base_A base_B base_A_B; do
+            cd "$GITHUB_WORKSPACE/$t"
+            export VIRTUAL_ENV="$RUNNER_TEMP/venv-$t" UV_PROJECT_ENVIRONMENT="$RUNNER_TEMP/venv-$t"
+            export PATH="$VIRTUAL_ENV/bin:$PATH"
+            uv venv -q --seed --python "$PY" "$VIRTUAL_ENV"
+            echo "::group::$t setup"
+            timeout 900 bash -c "$SETUP" > "../logs/$t.setup.log" 2>&1; s=$?
+            tail -n 30 "../logs/$t.setup.log"
+            echo "::endgroup::"
+            r=skipped
+            if [ "$s" = 0 ]; then
+              echo "::group::$t run"
+              timeout 900 bash -c "$RUN" > "../logs/$t.run.log" 2>&1; r=$?
+              cat "../logs/$t.run.log"
+              echo "::endgroup::"
+              log="../logs/$t.run.log"
+            else
+              log="../logs/$t.setup.log"
+            fi
+            {
+              echo "### $t: setup exit $s, run exit $r"
+              echo '```text'
+              tail -n 60 "$log"
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+            results+=("RESULT tree=$t setup=$s exit=$r")
+            export PATH="${PATH#"$VIRTUAL_ENV/bin:"}"
+          done
+          printf '%s\n' "${results[@]}" | tee "$GITHUB_WORKSPACE/logs/results.txt"
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pairs-run-logs
+          path: logs/
