@@ -1879,6 +1879,13 @@ changes or removes the function, once from git and once through the hooks of
 two sessions, and with the flag off each of the same repositories records
 nothing, as before.
 
+On 12 December 2026 the check ran with this flag on 157 open pull requests of
+six repositories, each against its own base branch: echo (64), gin (40), hono
+(21), trpc (16), ollama (11) and excalidraw (5). No run ended in an error. It
+reported one pull request as breaking, echo #2834, whose new tests call three
+functions that the base branch has removed; git reports a conflict for that
+pull request. The other 156 were reported as not breaking.
+
 ### A pair in ollama's open pull requests (Go)
 
 On 12 December 2026 this mode found a pair among the open pull requests of
