@@ -110,6 +110,7 @@ I wrote the plain notice by hand for each case; nothing sends it today, and to s
 | Notices on other merged PRs | No notice across 1,950 PRs; 583 added Python and had a base that moved. Of those, 20 conflicted in git's merge and kept the first grading. | [False alarms](https://premise.anshdawda.me/docs#does-it-help) |
 | How often this happened | Across 8,146 PRs in five Python repositories over two weeks, 530, about 1 in 15, added a call to a function the other side changed. One merged cleanly and broke main: vllm #61798 used three classes removed by #61452; main stayed broken for 5.7 hours. The count excludes unresolved calls and behaviour changes. Every case is linked in the docs. | [Count and limits](https://premise.anshdawda.me/docs#does-it-help) |
 | Calls fixed inside PRs | In the same PRs, 24 calls stopped binding across 15 PRs when they took in the default branch and git merged it without a conflict. All were fixed before merging. Unavailable force-pushed commits are not counted. | [Count and limits](https://premise.anshdawda.me/docs#does-it-help) |
+| Open pull requests, 11 Dec 2026 | Among the open PRs of eight Python repositories, 20 pairs (19 distinct breaks, in four repositories) merge into the default branch without a conflict in either order and leave a call that does not work: in the merged code, a line one PR adds raises TypeError, AttributeError or NameError against a function the other PR changed, as read by two readers. 8 of the lines are in library code and 12 in tests. `premise check`, as scanned, reported 16 of the 20; it missed a recursive call, a removed class used as a value, and two methods called on a local variable, and raised one false flag. | [Pairs and limits](https://premise.anshdawda.me/docs#pairs-of-open-pull-requests), [every pair](bench/results/pairs.md) |
 | Seeded changes | First seed: 4,525 mechanical changes in 13 repositories; 2,525 of 2,538 breaks found and 109 of 1,987 harmless changes wrongly reported. I fixed four faults. Second seed: 2,519 of 2,519 found, 0 of 1,986 wrongly reported, among calls the recorder can resolve. Python's `Signature.bind()` supplies the answer. | [First run](bench/results/seeded-first-run.md), [after the fixes](bench/results/seeded.md), [second seed](bench/results/seeded-seed77.md) |
 | Sixteen agents on each of five repositories | Across 600 branch pairs with unrelated tasks: no conflicts, no non-binding calls, no broken findings after a grading fault was fixed. This checks call binding, not behaviour. | [Results](bench/results/parallel-total.md) |
 | Test selection with `--tests` | On three real cases, selected tests found the test that broke main each time, including the contract check's missed case. I fixed two selection faults after seeing misses, so this is not blind. Test execution is off by default. | [Tests in merged code](https://premise.anshdawda.me/docs#tests-in-the-merged-code) |
@@ -206,6 +207,12 @@ Action runs under 3.14.
    ```
 
 The demo replays hook payloads, not live agents. For another repository, see [Using it on your own repo](https://premise.anshdawda.me/docs#using-it-on-your-own-repo).
+
+To list the pairs of open pull requests in a GitHub repository that merge without a conflict and leave a call that does not work (needs git 2.38 or newer and the `gh` CLI signed in; it writes only under `bench/run/`; [method](https://premise.anshdawda.me/docs#pairs-of-open-pull-requests)):
+
+```bash
+uv run python bench/pairs.py owner/repo
+```
 
 ## Where to look first
 

@@ -83,7 +83,8 @@ query.
 Four measurements on real code, then five runs of real Claude Code sessions
 with the hooks on. The first also has a seeded test of 4,525 mechanical
 changes on 13 repositories. The third and fourth measurements count how
-often this happens.
+often this happens: in merged pull requests, in pairs of open pull requests,
+and among agents started from one commit.
 
 **1. Real cases.** I searched merged pull requests for fixes that
 describe a semantic merge conflict, and kept the twelve Python cases where the
@@ -373,6 +374,8 @@ What this count does not include:
 - Breaks that never reached the default branch. A PR whose CI caught the break,
   or whose author merged the base in first, is not counted. So this is the
   rate of breaks that got past review and CI, not the rate of the situation.
+  [Pairs of open pull requests](#pairs-of-open-pull-requests) looks before
+  either side merges.
 - Calls the recorder cannot resolve. Of 530,135 new calls, 177,528 resolved to
   a function in the repository. Method calls on an object whose class the code
   does not name and values returned from calls are not followed. Inherited
@@ -435,6 +438,76 @@ those are undercounted; PRs that were never merged; and everything listed
 under the count above. Before that correction I read 11 of the 58 by hand and
 all 11 were real.
 Every case is in [`bench/results/inside.md`](../bench/results/inside.md).
+
+### Pairs of open pull requests
+
+The counts above look at merged pull requests. Premise is about branches that
+have not merged, so on 11 December 2026 [`bench/pairs.py`](../bench/pairs.py)
+read the open, non-draft pull requests of eight repositories (the five above,
+plus pydantic-ai, scikit-learn and prefect), updated in the last 30 days. A
+pair is a candidate when A changes a function so that a call may stop binding,
+and B adds a call, in A's file or a file that imports from A's module, that
+binds to the old version and not the new one. Git merges both into the default
+branch in both orders. A pair counts as real when both orders are clean and
+B's line, in the merged code, raises TypeError, AttributeError or NameError.
+Two readers read each real pair in the merged code independently; none was
+found wrong.
+
+| Repository | Open PRs read | Candidate pairs | Clean in both orders | Real |
+| --- | --- | --- | --- | --- |
+| vllm-project/vllm | 1,000 of 4,655 | 96 | 12 | 6 |
+| BerriAI/litellm | 1,000 of 2,092 | 152 | 57 | 7 |
+| NousResearch/hermes-agent | 1,000 of 6,925 | 24 | 8 | 6 |
+| pydantic/pydantic-ai | 448 | 24 | 1 | 1 |
+| scikit-learn/scikit-learn | 128 | 2 | 0 | 0 |
+| unslothai/unsloth | 337 | 1 | 0 | 0 |
+| PrefectHQ/prefect | 60 | 0 | 0 | 0 |
+| home-assistant/core | 410 of 525 | 0 | 0 | 0 |
+| Total | 4,383 | 299 | 78 | 20 |
+
+The 20 pairs are 19 distinct breaks (two vllm pull requests are one stacked
+series). In 8 the broken line is in library code, in 12 in a test. Each pull
+request merges cleanly on its own and with the other, and the merged code has
+the broken line. For example:
+
+- vllm [#69488](https://github.com/vllm-project/vllm/pull/69488) renames
+  `Scheduler._reserve_prefill_lookahead`;
+  [#70112](https://github.com/vllm-project/vllm/pull/70112) adds four calls to
+  the old name, one in a method that runs for every request with encoder
+  inputs: AttributeError.
+- litellm [#54374](https://github.com/BerriAI/litellm/pull/54374) renames
+  `_caller_routing_kwargs`;
+  [#56102](https://github.com/BerriAI/litellm/pull/56102) calls the old name
+  in a new function that runs for every watsonx pass-through request that
+  matches a deployment: NameError.
+- hermes-agent
+  [#167723](https://github.com/NousResearch/hermes-agent/pull/167723) removes
+  the parameter `moa_config` from `assemble_api_request`;
+  [#168036](https://github.com/NousResearch/hermes-agent/pull/168036) adds a
+  test that passes it: TypeError. Four more open pull requests do the same.
+
+`premise check --from-git` at commit `aad6b8b`, with A merged into the base
+and B checked, exits 1 on 16 of the 20. It misses a recursive call
+(pydantic-ai [#16267](https://github.com/pydantic/pydantic-ai/pull/16267) with
+[#14712](https://github.com/pydantic/pydantic-ai/pull/14712)), a removed class
+used as a value, and two methods called on a local variable. With B merged
+first and A checked it exits 1 on 11: it also misses five pairs where both
+sides changed the function. It raised one false flag, where the base had moved
+a test directory. Fixes for the recursive call and the moved directory are
+written but not yet in the repository.
+
+Limits: in vllm, litellm and hermes-agent only the 1,000 most recently updated
+open pull requests were read, and 410 of 525 in home-assistant/core. Breaks
+were established by reading the merged code twice, not by running it or its
+tests. Heads move; each row is true for its recorded commits. Most candidate
+pairs (221 of 299) conflict in git, so git already reports them. Whichever pull
+request merges second is caught by CI only if CI runs again on the new base.
+Every pair is in [`bench/results/pairs.md`](../bench/results/pairs.md). To run
+it on another repository (git 2.38 or newer, the `gh` CLI signed in):
+
+```bash
+uv run python bench/pairs.py owner/repo
+```
 
 **4. Eight agents from one base commit.** The count above is of PRs that people
 wrote over days, each from its own base. Premise is for several agents that
@@ -521,8 +594,9 @@ line, one of the faults the seeded test found. With that fixed it reports
 none, and both answers are kept in the result files. The 80 runs cost $12.19.
 
 This says that agents given unrelated tasks across a large package rarely
-collide in this way: 0 in 600 pairs here. The cases above, and the 15 PRs in
-two weeks, are where it does happen: work in the same area, over a base that
+leave a call that does not bind: 0 in 600 pairs here. The cases above, the 15
+PRs in two weeks and the 20 pairs of open pull requests are where it does
+happen: work in the same area, over a base that
 keeps moving. The limits of the pilot apply here too. Tables per repository
 are in [`bench/results/parallel-total.md`](../bench/results/parallel-total.md)
 and the files beside it.

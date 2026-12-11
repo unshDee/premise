@@ -115,6 +115,10 @@
     <div class="rv" style="display: grid; gap: 10px; max-width: 760px; margin-top: 18px">
       <div class="cmd"><code data-lang="bash">uvx --from git+https://github.com/unshDee/premise premise check --from-git --base main</code><button class="copy" type="button" title="Copy the command">Copy</button></div>
     </div>
+    <p class="lead rv jt" style="margin-top: 32px"><strong>On a repository you know (optional).</strong> From the clone above, with git 2.38 or newer and the <code>gh</code> CLI signed in, this lists the pairs of open pull requests on GitHub that merge without a conflict and leave a call that does not work. It reads the code without running it and writes only under <code>bench/run/</code>. <a href="docs.html#pairs-of-open-pull-requests">How pairs are chosen</a></p>
+    <div class="rv" style="display: grid; gap: 10px; max-width: 760px; margin-top: 18px">
+      <div class="cmd"><code data-lang="bash">uv run python bench/pairs.py owner/repo</code><button class="copy" type="button" title="Copy the command">Copy</button></div>
+    </div>
   </div>
 </section>
 
@@ -144,6 +148,7 @@
       <li><p><strong>Real cases.</strong> Twelve pairs of merged pull requests from public repositories where main broke. The check names the breaking call in 11 and misses 1. Three contract parts were written after reading three of those cases, so this is not a blind test.</p><a href="docs.html#does-it-help">The replay</a></li>
       <li><p><strong>False reports.</strong> On 1,950 merged pull requests from 13 other repositories the check raised no notice.</p><a href="docs.html#does-it-help">The count</a></li>
       <li><p><strong>How often it happens.</strong> In five busy Python repositories over two weeks, 15 pull requests had calls that stopped fitting when the branch took in the default branch without a conflict, 24 calls in all. Each was fixed before the merge, which is the moment Premise tells the agent. Of the 8,146 pull requests merged, 530 added a call to a function the other side had changed.</p><a href="docs.html#does-it-help">The count</a></li>
+      <li><p><strong>Open pull requests.</strong> Among the open pull requests of eight Python repositories on 11 December 2026, 20 pairs merge into the default branch without a conflict in either order and leave a line that raises TypeError, AttributeError or NameError in the merged code, each pair read by two readers. <code>premise check</code> reported 16 of the 20: it missed a recursive call, a removed class used as a value and two methods called on a local variable, and it raised one false flag.</p><a href="docs.html#pairs-of-open-pull-requests">The pairs</a></li>
       <li><p><strong>On pull requests.</strong> The GitHub Action, shown on two pull requests in the repository.</p><a href="./#pr">The pull request example</a></li>
     </ul>
   </div>
