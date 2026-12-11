@@ -57,17 +57,17 @@ jobs:
           git config --global advice.detachedHead false
           git init -q src && cd src
           git remote add origin "https://github.com/$REPO.git"
-          # Shallow, without blobs; deepen until both merge bases are present (full history is too slow here).
+          # Shallow; deepen until both merge bases are present (full history is too slow here).
           refs=("$BASE" "+refs/pull/$A_PR/head:refs/pr/a" "+refs/pull/$B_PR/head:refs/pr/b")
-          git fetch -q --no-tags --filter=blob:none --depth=300 origin "${refs[@]}"
+          git fetch -q --no-tags --depth=300 origin "${refs[@]}"
           for c in "$A" "$B"; do
-            git cat-file -e "$c^{commit}" 2>/dev/null || git fetch -q --no-tags --filter=blob:none --depth=300 origin "$c" \
+            git cat-file -e "$c^{commit}" 2>/dev/null || git fetch -q --no-tags --depth=300 origin "$c" \
               || { echo "::error::commit $c cannot be fetched"; exit 1; }
             refs+=("$c")
           done
           for n in 1000 3000 10000 30000; do
             git merge-base "$BASE" "$A" >/dev/null && git merge-base "$BASE" "$B" >/dev/null && break
-            git fetch -q --no-tags --filter=blob:none --deepen="$n" origin "${refs[@]}"
+            git fetch -q --no-tags --deepen="$n" origin "${refs[@]}"
           done
           git merge-base "$BASE" "$A" >/dev/null && git merge-base "$BASE" "$B" >/dev/null \
             || { echo "::error::no merge base found"; exit 1; }
@@ -81,7 +81,7 @@ jobs:
             git worktree add -q --detach "$GITHUB_WORKSPACE/$name" "$BASE"
             for c in "$@"; do
               git -C "$GITHUB_WORKSPACE/$name" merge -q --no-edit "$c" \
-                || { echo "::error::merging $c into $name conflicts"; exit 1; }
+                || { echo "::error::merging $c into $name failed (a conflict or a missing object)"; exit 1; }
             done
             echo "tree $name: \`$(git -C "$GITHUB_WORKSPACE/$name" rev-parse 'HEAD^{tree}')\`" | tee -a "$GITHUB_STEP_SUMMARY"
             echo >> "$GITHUB_STEP_SUMMARY"
