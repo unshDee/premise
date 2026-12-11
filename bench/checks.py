@@ -758,5 +758,87 @@ found = json.loads(res.stdout)
 assert res.returncode == 1 and sorted(f["file"] for f in found["findings"]) == ["cpu.py", "test_cpu.py", "width_log.py"], res
 assert demo.git("merge", "--no-commit", "origin/main", cwd=runner).returncode == 0   # and git sees no conflict
 
+
+# `premise check --from-git` where only git's merge shows whether a call still fits (false reports found by a
+# scan of open pull requests, 2026-12-11), and the same shapes where it really does not, which must stay flagged.
+def from_git(name, files, on_b, on_main):
+    """Branch b and main each change `files` with plain git, no session; git merges the two without a conflict.
+    `premise check --from-git` on b: (exit code, sorted (symbol, verdict) of its findings and breaks graded broken)."""
+    repo, _ = scenario("open-pr-" + name, files)
+    b = demo.worktree(repo, "b")
+    for change, at in ((on_b, b), (on_main, repo)):
+        change(at)
+        demo.commit(at, "change")
+    res = subprocess.run([sys.executable, "-m", "premise", "check", "--from-git", "--base", "main", "--json"], cwd=b,
+                         env={**os.environ, "PYTHONPATH": str(ROOT)}, capture_output=True, text=True)
+    out = json.loads(res.stdout)
+    assert out["merges_cleanly"], name
+    return res.returncode, sorted({(f["symbol"], f["verdict"]) for f in out["findings"] + out["breaks"] if f["verdict"] == "broken"})
+
+
+def side(*ops):
+    """A change to one checkout: ("mv", old, new) renames a file with git; (path, text) writes one."""
+    def run(at):
+        for op in ops:
+            dest = at / (op[2] if op[0] == "mv" else op[0])
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            if op[0] == "mv":
+                assert demo.git("mv", op[1], op[2], cwd=at).returncode == 0
+            else:
+                dest.write_text(op[1])
+    return run
+
+
+TESTS = ("def helper(x):\n    return x\n\n\ndef test_helper():\n    assert helper(1) == 1\n\n\n"
+         + "".join(f"def test_n{i}():\n    assert {i} + 1 == {i + 1}\n\n\n" for i in range(8)))
+TWICE = "def test_helper_twice():\n    assert helper(helper(2)) == 2\n"
+# 1. Main moves the test file; b edits a test, adds an import and adds a test that calls helper(). Git's merge puts
+# b's edits in the moved file, next to helper(): nothing was removed (vllm #73292, #57336, #72699, #72273).
+assert from_git("renamed-file", {"tests/t.py": TESTS},
+                side(("tests/t.py", "import os\n\n" + TESTS.replace("helper(1) == 1", "helper(3) == 3") + TWICE)),
+                side(("mv", "tests/t.py", "tests/unit/t.py"))) == (0, [])
+# Still flagged: main moves the file and removes helper() (b's new test calls it in the moved file), and main moves a
+# module that b's new file imports by its old name.
+assert from_git("renamed-file-removed", {"tests/t.py": TESTS}, side(("tests/t.py", TESTS + TWICE)),
+                side(("mv", "tests/t.py", "tests/unit/t.py"),
+                     ("tests/unit/t.py", TESTS.split("\n\n\n", 2)[2]))) == (1, [("tests/t.py#helper", "broken")])
+LIB = "def f(x):\n    return x\n\n\n" + "".join(f"def g{i}():\n    return {i}\n\n\n" for i in range(8))
+assert from_git("renamed-module", {"pkg/__init__.py": "", "pkg/lib.py": LIB},
+                side(("pkg/use.py", "from pkg.lib import f\n\n\ndef use():\n    return f(1)\n")),
+                side(("mv", "pkg/lib.py", "pkg/core.py"))) == (1, [("pkg/lib.py#f", "broken")])
+# 2. Two @overload stubs of one name in a Protocol, the file the same at the fork and on main: no finding
+# (litellm #51413, #55816). Still flagged: an overloaded method whose parameters main really changed.
+PROTO = ("from typing import Protocol, overload\n\n\nclass SupportsGet(Protocol):\n    @overload\n"
+         "    def get(self, key: str) -> object: ...\n\n    @overload\n    def get(self, key: str, default: object) -> object: ...\n")
+assert from_git("overloads", {"proto.py": PROTO, "other.py": "def other():\n    return 1\n"},
+                side(("use.py", "from proto import SupportsGet\n\n\ndef read(m: SupportsGet):\n    return m.get('k', None)\n")),
+                side(("other.py", "def other():\n    return 2\n"))) == (0, [])
+STORE = ("from typing import overload\n\n\nclass Store:\n    @overload\n    def get(self, key: str) -> object: ...\n\n"
+         "    @overload\n    def get(self, key: str, default: object) -> object: ...\n\n"
+         "    def get(self, key, default=None):\n        return default\n")
+assert from_git("overloads-changed", {"store.py": STORE},
+                side(("use.py", "from store import Store\n\n\ndef read(s: Store):\n    return s.get('k', 1)\n")),
+                side(("store.py", STORE.replace("key: str, default: object", "key: bytes").replace("key, default=None", "key")
+                      .replace("return default", "return None")))) == (1, [("store.py#Store.get", "broken")])
+# 3. A class without an __init__ of its own whose bases main changed: Premise cannot read how it is called, so it
+# does not fail (scikit-learn #35466). Still flagged: a class whose own __init__ lost a parameter b passes.
+CB = ("class Recording:\n    def __init__(self):\n        self.seen = []\n\n\nclass Mixin:\n    pass\n\n\n"
+      "class Auto(Recording):\n    def on(self):\n        return 1\n")
+assert from_git("class-bases", {"cb.py": CB},
+                side(("test_cb.py", "from cb import Auto\n\n\ndef test_auto():\n    assert Auto().on() == 1\n")),
+                side(("cb.py", CB.replace("class Auto(Recording):", "class Auto(Mixin, Recording):")))) == (0, [])
+assert from_git("class-init", {"cart.py": "class Cart:\n    def __init__(self, items, owner):\n        self.items = items\n"},
+                side(("use.py", "from cart import Cart\n\n\ndef make():\n    return Cart([], owner=1)\n")),
+                side(("cart.py", "class Cart:\n    def __init__(self, items):\n        self.items = items\n"))) \
+    == (1, [("cart.py#Cart", "broken")])
+# 4. Main renames a function and keeps the old name bound to it (scikit-learn #35475): graded against the function the
+# name holds. Still flagged: the same rename without the old name, and with it when the function lost a parameter.
+IDX = "def _safe_indexing(x, i):\n    return x[i]\n"
+USE = side(("use.py", "from idx import _safe_indexing\n\n\ndef first(x):\n    return _safe_indexing(x, 0)\n"))
+for main, want in (("def safe_indexing(x, i):\n    return x[i]\n\n\n_safe_indexing = safe_indexing\n", (0, [])),
+                   ("def safe_indexing(x, i):\n    return x[i]\n", (1, [("idx.py#_safe_indexing", "broken")])),
+                   ("def safe_indexing(x):\n    return x[0]\n\n\n_safe_indexing = safe_indexing\n", (1, [("idx.py#_safe_indexing", "broken")]))):
+    assert from_git(f"alias-{len(main)}", {"idx.py": IDX}, USE, side(("idx.py", main))) == want, main
+
 shutil.rmtree(W)
 print("all checks passed")

@@ -6,6 +6,7 @@ then runs one Cypher traversal (stale.cypher). `breaks()` is the other
 direction: functions the branch changed that new code on the base still calls
 the old way.
 """
+import ast
 import subprocess
 import time
 from pathlib import Path
@@ -230,12 +231,15 @@ def cat_file(root):
 
 
 def snapshot(conn, name, commit, show, paths):
-    """Record which symbol versions `commit` holds for `paths` under Ref `name`."""
-    syms = []
+    """Record which symbol versions `commit` holds for `paths` under Ref `name`.
+    One version per symbol: a name defined twice in one scope (@overload stubs, a property's setter) holds the
+    last definition, as resolve_calls() reads it, so an unchanged file never compares one overload with another.
+    ponytail: a change to an earlier overload alone is not seen."""
+    syms = {}
     for path in paths:
-        syms += recorder.parse(show(commit, path), Path(path).suffix, path)[0]
+        syms.update((s["skey"], s) for s in recorder.parse(show(commit, path), Path(path).suffix, path)[0])
     conn.execute(SNAPSHOT_RESET, {"name": name, "commit": commit, "ts": time.time_ns()})
-    conn.execute(SNAPSHOT, {"name": name, "syms": syms})
+    conn.execute(SNAPSHOT, {"name": name, "syms": list(syms.values())})
 
 
 def aliases(src, leaf):
@@ -258,9 +262,9 @@ def grade(severity, symbol, old, new, texts, helpers=(), also=()):
         stub = [contract.header(t) + "\n    pass\n" for t in (old or "", new)]  # (a class's stub has no __init__: still unknown)
         if contract.verdict(*stub, texts, leaf, plain=plain)[0] == "broken":
             v, changes = contract.verdict(*stub, texts, leaf, plain=plain)
-    if v == "unknown":  # a class without __init__, a cut span, a header that does not parse: go by the header,
-        # but only for a caller: an edit that only replaced the old version itself (no `texts`) calls nothing
-        v = "broken" if severity == "signature" and texts else "touched"
+    if v == "unknown":  # a class without its own __init__, a span cut too short to parse, a header that does not
+        # parse: Premise cannot tell whether the calls fit, so it neither fails the check nor tells the agent
+        v = "touched"
     return v, [c["text"] for c in changes]
 
 
@@ -280,7 +284,7 @@ def could_brief(was, sig, new):
     if new is None:
         return True
     old, now = contract.of(was or ""), contract.of(new["text"] or "")
-    if not old or not now:  # a class or a cut span: grade() goes by the signature
+    if not old or not now:  # a class or a cut span: grade() may still read a call that stops fitting from the header
         return new["sig"] != sig
     bind = lambda c: (c["params"], c["kwonly"], sorted(c["defaults"]), c["vararg"], c["kwarg"])
     return bind(old) != bind(now) or bool(contract.diff(old, now) or contract.deps(old, now))
@@ -305,7 +309,33 @@ def merged_tree(root, ours, theirs, merge_base):
     return (r.stdout.split()[0].decode() if clean and r.stdout else None), clean
 
 
-def regrade(show, old, symbol, caller_file, callers, helpers=(), written=None):
+def renames(root, old, new):
+    """{path at `old`: path at `new`} for each file git's own rename detection says moved between the two."""
+    out = (git(root, "diff", "--name-status", "-z", "--find-renames", "--diff-filter=R", old, new) or b"").decode().split("\0")
+    return {out[i + 1]: out[i + 2] for i in range(0, len(out) - 2, 3)}
+
+
+def rebound(src, name):
+    """What the module with source `src` binds `name` to other than with a def or class, at its top level or
+    under an if/try there: the other name for `name = other`, True for an import or any other value, None if
+    nothing binds it."""
+    try:
+        stack = list(ast.parse(src or b"").body)
+    except (SyntaxError, ValueError, RecursionError):
+        return None
+    while stack:
+        n = stack.pop()
+        if isinstance(n, (ast.Import, ast.ImportFrom)) and any((a.asname or a.name.split(".")[0]) == name for a in n.names):
+            return True
+        if isinstance(n, (ast.Assign, ast.AnnAssign)) and n.value and any(
+                isinstance(t, ast.Name) and t.id == name for t in (n.targets if isinstance(n, ast.Assign) else [n.target])):
+            return n.value.id if isinstance(n.value, ast.Name) else True
+        stack += [c for c in ast.iter_child_nodes(n) if isinstance(c, (ast.stmt, ast.excepthandler))
+                  and not isinstance(c, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef))]
+    return None
+
+
+def regrade(show, old, symbol, caller_file, callers, helpers=(), written=None, edit=False):
     """(verdict, [what changed]) for the calls to `symbol` ("path#name") made by
     the spans named `callers` in `caller_file`, as a merged tree has them:
     show(path) reads a file of that tree (bytes, None if absent). `old` is the
@@ -314,27 +344,48 @@ def regrade(show, old, symbol, caller_file, callers, helpers=(), written=None):
     call. Graded with contract.verdict, as grade() does. None when it cannot
     tell: the merged file has none of the callers, or the function is not one
     parseable function (a class).
+    A file the base renamed since the fork (`show.moved`, {old path: new
+    path}, from renames()) is read at its new path, where git's merge put the
+    branch's edits to it: a function there that a caller in the same file
+    calls is not removed. A function there called from another file is: that
+    file's import still names the old path. `edit`: the finding is the
+    branch's own edit to the function (RESTS_ON via 'edit'), not a call.
+    A function the merged file no longer defines, but whose name its module
+    code still binds (`old_name = new_name`, an import), is not removed
+    either: the calls are graded against `new_name` when it is a function of
+    that file, else `touched`.
     ponytail: the callee is looked up at the same path and name; a call that
     the merge re-points elsewhere (a moved function, a changed import) is not
     resolved again, so it keeps the first grading."""
     path, _, name = symbol.partition("#")
-    if name.startswith("<"):  # a whole file or module code: no call to grade
-        return None
-    leaf = (name.rsplit(".", 1)[-1], *aliases(show(caller_file), name.rsplit(".", 1)[-1]))
+    moved = getattr(show, "moved", {})
+    read = lambda p: show(moved.get(p, p))
+    if name.startswith("<"):  # a whole file or module code: no call to grade; in a file the base renamed, not removed
+        return ("touched", []) if path in moved and read(path) is not None else None
+    leaf = (name.rsplit(".", 1)[-1], *aliases(read(caller_file), name.rsplit(".", 1)[-1]))
 
     def spans(p):
         """{name: source} with each span's whole lines: a method's first line keeps its indent, which the
         recorder's text drops, so a decorated method parses after dedent."""
-        src = show(p)
+        src = read(p)
         lines = (src or b"").replace(b"\r\n", b"\n").split(b"\n")
         return {e["name"]: e["text"] if e["name"] == "<module>" else
                 b"\n".join(lines[e["start"] - 1:e["end"]]).decode(errors="replace")
                 for e in recorder.parse(src, Path(p).suffix, p)[0] if e["kind"] == "symbol"}
     here = spans(caller_file)
     texts = [here[c] for c in callers or [] if c in here]
+    there = here if path == caller_file else {} if path in moved else spans(path)
+    new = there.get(name)
+    if new is None and "." not in name and there:
+        to = rebound(read(path), name)
+        new = there.get(to) if isinstance(to, str) else None
+        if to and new is None:  # bound to something Premise cannot read
+            return "touched", []
+    if edit:  # the branch's own edit to it, which calls nothing. Merged without a conflict, a function the base
+        # removed was moved with its file, or the branch removed it too: nothing to report then
+        return (None, []) if new is None else ("touched", [])
     if not texts:
         return None
-    new = (here if path == caller_file else spans(path)).get(name)
     if new is None and not any(contract.calls(t, leaf) for t in texts):
         return None, []  # gone, and the merged callers no longer call it
     plain = "." not in name
@@ -345,7 +396,7 @@ def regrade(show, old, symbol, caller_file, callers, helpers=(), written=None):
     return None if v == "unknown" else (v, [c["text"] for c in changes])
 
 
-def confirm(verdict, changes, merged, *args):
+def confirm(verdict, changes, merged, *args, **kw):
     """(verdict, changes, fits) for a finding graded `verdict` with `changes`
     (texts) against the version on the other side, graded again in the code
     git's merge produces. `merged()` returns show(path) for the merged tree,
@@ -358,7 +409,7 @@ def confirm(verdict, changes, merged, *args):
     changed. Otherwise, and when the merged code cannot tell, the first
     grading stands."""
     show = merged() if verdict in BRIEFED else None
-    m = show and regrade(show, *args)
+    m = show and regrade(show, *args, **kw)
     if not m or m[0] == "broken":
         return verdict, changes, False
     return (m[0], m[1], False) if m[0] in BRIEFED else (m[0], changes, True)
@@ -563,14 +614,22 @@ def check(cwd, branch=None, base="main", tell=False, tests=None):
     now, fork = f"now:{base}:{branch}", f"fork:{base}:{branch}"  # one snapshot pair per (base, branch)
     ts = time.time_ns()
     show, cat = cat_file(root)
-    built = []  # [(tree, clean)] once merged() has run
+    built = []  # [(tree, clean), renames] once merged() has run
 
     def merged():
-        """show(path) for git's merge of the base into the branch, or None; built on first use only."""
+        """show(path) for git's merge of the base into the branch, or None; built on first use only.
+        Its `moved` holds the files the base renamed since the fork (see regrade())."""
         if not built:
             built.append(merged_tree(root, root if branch == current else branch, base_commit, fork_commit))
+            built.append(renames(root, fork_commit, base_commit))
         tree = built[0][0]
-        return tree and (lambda p: show(tree, p))
+        if not tree:
+            return None
+
+        def at(p):
+            return show(tree, p)
+        at.moved = built[1]
+        return at
     conn, _ = recorder.connect(recorder.store_path(main_root))
     try:
         conn.autocommit = False
@@ -611,7 +670,7 @@ def check(cwd, branch=None, base="main", tell=False, tests=None):
             if live and not f["fixes"]:  # open: grade the calls again as git's merge has them
                 f["verdict"], f["changes"], f["fits_after_merge"] = confirm(
                     f["verdict"], f["changes"], merged, f["rested_on"], f["symbol"], f["file"], f["callers"],
-                    [h["name"] for h in helpers], [r["text"] for r in texts])
+                    [h["name"] for h in helpers], [r["text"] for r in texts], edit=f["via"] == "edit")
             if f["verdict"] is None:  # only formatting or comments changed
                 continue
             if live:
