@@ -390,6 +390,12 @@ What this count does not include:
   parameters. Four of the twelve cases above are of this kind, and the count
   finds none of them.
 - Anything but Python. Five repositories and two weeks is a small sample.
+- Calls in files Python 3.12 cannot parse. The rows were counted under
+  Python 3.12, and about 2% of home-assistant/core's Python files use syntax
+  added after 3.12. Counted again under Python 3.14 on 11 December 2026, 2 more PRs
+  reached a changed function, neither a break, and the count inside the PRs
+  below did not change. The other four repositories have no such file. See
+  [`bench/results/frequency-py314.md`](../bench/results/frequency-py314.md).
 
 The five repositories are blobless clones. The Python files each PR needs are
 fetched in one request per 100 PRs, which came to 1.8 GB on disk against about
@@ -733,6 +739,11 @@ Prerequisites: macOS or Linux, Python 3.12, [`uv`](https://docs.astral.sh/uv/),
 git. To query the graph from a shell you also need the `relate` CLI, which the
 `relate-db` Python package does not include.
 
+Premise reads Python with the interpreter it runs under. To check code that
+uses Python 3.14 syntax (`except A, B:` without parentheses), install with
+`uv sync --python 3.14`. CI runs the checks under 3.12 and 3.14. The
+measurements on this page were made under 3.12 unless stated.
+
 ```bash
 git clone https://github.com/unshDee/premise && cd premise
 ```
@@ -870,7 +881,8 @@ produces.
 [`action.yml`](../action.yml) wraps this as a GitHub Action. It fails the
 pull request, posts the report as a comment on it, writes the report to the
 run's summary, and uploads the Relate store it built as the `premise-graph`
-artifact, which `relate -d` can query:
+artifact, which `relate -d` can query. The Action installs Premise under
+Python 3.14, so it can read code that uses 3.14 syntax:
 
 ```yaml
 name: premise
