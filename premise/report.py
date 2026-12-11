@@ -13,7 +13,7 @@ from rich.syntax import Syntax
 from rich.text import Text
 
 from . import contract, overlap
-from .check import BREAKING, innermost
+from .check import BREAKING, BRIEFED, innermost
 
 LANES = ["bright_white", "cyan", "magenta", "blue", "yellow"]
 
@@ -254,8 +254,12 @@ def _render(result):
     mine = render_breaks(result)
     findings, resolved = result["findings"], result["resolved"]
     n, fixed, breaking = len(findings), len(resolved), result["breaking"]
+    fit = not any(f["verdict"] in BRIEFED for f in findings)  # every call still fits: nothing to update
     if breaking:
         head = Text(f"✗ {plural(breaking, 'edit')} on {branch} will break when it merges into {base}", "bold red")
+    elif n and fit:
+        head = Text(f"! {plural(n, 'edit')} on {branch} rest{'s' * (n == 1)} on code that changed on {base}; "
+                    "the calls still fit", style="bold yellow")
     elif n:
         head = Text(f"! {plural(n, 'edit')} on {branch} rest{'s' * (n == 1)} on code whose body changed on "
                     f"{base}", style="bold yellow")
@@ -292,15 +296,19 @@ def _render(result):
             where = ", ".join(c + "()" for c in innermost(g["callers"] or []) if not c.startswith("<"))
             parts.append(Text.assemble("    ", (g["file"], "bold"), (f"  {where}" if where else "", ""),
                                        (f"  (fits the new version in git's merge of {base} into {branch})"
-                                        if g.get("fits_after_merge") else "", "dim")))
+                                        if g.get("fits_after_merge") else "  (the calls still fit the new version)"
+                                        if not fit and g["verdict"] not in BRIEFED else "", "dim")))
     if result["indirect"]:
         parts += [Text(""), Text("Built on those edits, so broken with them:", style="bold")]
         for d in result["indirect"]:
             parts.append(Text.assemble("    ", (d["file"], "bold"), f"  {short(d['wrote'])}", (
                 " → " + " → ".join(n.split(".")[-1] + "()" for n in d["through"])
                 + f" → old {short(d['symbol'])}", "dim")))
-    if any(not f.get("fits_after_merge") for f in findings):
+    if not fit:
         parts += [Text(""), Text(f"  To fix: merge {base} into {branch}, then update the code listed above.",
+                                 style="dim")]
+    elif n:
+        parts += [Text(""), Text("  Nothing in the calls needs to change, but what the function does may have changed.",
                                  style="dim")]
     fixed_by_symbol = {}
     for f in resolved:

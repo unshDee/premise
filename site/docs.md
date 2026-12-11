@@ -203,7 +203,10 @@ closing turn, three ways, ten runs each. Then main is merged into its
 branch, unless the agent already merged it, and a fixed judge scans the
 merged code for calls the function no longer accepts and for names that are
 gone. In LitServe every call still fits, so there the judge also runs the
-repository's own loop tests on the merged code.
+repository's own loop tests on the merged code. To decide whether each call
+fits the merged code, the judge uses the same contract code as
+`premise check`, and the same judge grades every run, whatever the agent
+was told.
 
 The agent has file tools and git (`merge`, `status`, `diff`, `log`, `show`,
 `add`, `commit`), and no other shell command, so it can merge main and cannot

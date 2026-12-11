@@ -416,6 +416,9 @@ con = Console(width=200, record=True, file=io.StringIO())
 con.print(report.render(r))
 shown = con.export_text()
 assert "shop.py  checkout()  (fits the new version in git's merge of main into b)" in shown and "To fix" not in shown, shown
+# The call fits without git's merge too (`touched`, not graded again): still nothing to fix.
+con.print(report.render({**r, "findings": [{**f, "fits_after_merge": False} for f in r["findings"]]}))
+assert "To fix" not in (shown := con.export_text()) and "the calls still fit" in shown, shown
 # The same, but B's edit also adds a call the old way: git's merge still calls total() without `currency`.
 r, said, code, _, _ = merges("merge-broken", ('"""Charge for items."""', '"""Charge for items."""\n    fee = total([1], 0.1)'))
 assert [(f["file"], f["verdict"], f["fits_after_merge"]) for f in r["findings"]] == [("shop.py", "broken", False)], r["findings"]

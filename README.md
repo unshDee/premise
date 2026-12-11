@@ -85,7 +85,7 @@ Python is tracked by function, method and class. Other files are tracked by whol
 
 ![Runs where merged code passed the judge, comparing no notice, a merge reminder, a hand-written notice and Premise's message](site/media/figures/4-agent-test.png)
 
-I ran Claude Sonnet on nine real cases from public repositories, ten runs each, with file tools and git. The judge checks that calls bind and removed names are gone. It runs repository tests in one case only, LitServe. The agents cannot run tests.
+I ran Claude Sonnet on nine real cases from public repositories, ten runs each, with file tools and git. The judge checks that calls bind and removed names are gone. It runs repository tests in one case only, LitServe. To decide whether each call fits the merged code, the judge uses the same contract code as `premise check`, and the same judge grades every run, whatever the agent was told. The agents cannot run tests.
 
 The “Nothing” row is the starting point, not a result: that agent has no reason to inspect main.
 
