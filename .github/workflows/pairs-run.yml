@@ -38,6 +38,8 @@ jobs:
       RUN: ${{ inputs.run }}
     steps:
       - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: false
       - uses: actions/cache@v4
         with:
           path: ~/.cache/uv
@@ -90,7 +92,8 @@ jobs:
 
       - name: Run setup and the command in each tree
         run: |
-          set -uo pipefail
+          set +e -uo pipefail
+          export UV_CACHE_DIR="$HOME/.cache/uv"
           mkdir -p "$GITHUB_WORKSPACE/logs"
           results=()
           for t in base_A base_B base_A_B; do
