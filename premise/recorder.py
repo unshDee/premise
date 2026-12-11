@@ -151,7 +151,15 @@ def parse(src, suffix, rel):
 
     whole_file = [entry("<file>", 1, lines, sha(src), sha(src), "file")]
     if suffix != ".py":
-        return whole_file, imports
+        if not os.environ.get("PREMISE_LANGS"):
+            return whole_file, imports
+        from . import langs  # experimental: functions of other languages, from tree-sitter tags queries
+        found = langs.functions(src, suffix) if langs.on(suffix) else None
+        if found is None:
+            return whole_file, imports
+        return [entry(name, n.start_point[0] + 1, n.end_point[0] + 1, sha(n.text), sha(header), "symbol", calls, n.text, FUNCTION_CAP)
+                if n is not None else entry(name, 1, lines, sha(header), "", "symbol", calls, header)
+                for name, n, header, calls in found], imports
 
     import tree_sitter
     import tree_sitter_python
@@ -292,6 +300,8 @@ def resolve_calls(written, here, imports, path, root, read=Path.read_bytes, is_f
     instead of the files on disk; `cache` ({file: parsed}) lets it share the
     parsed files across calls that all read the same tree.
     """
+    if path.suffix != ".py":
+        return resolve_names(written, here, path, root, read is Path.read_bytes) if os.environ.get("PREMISE_LANGS") else ([], [], [])
     cache = {} if cache is None else cache
     cache[path] = ({e["name"]: e for e in here}, imports)
 
@@ -366,6 +376,50 @@ def resolve_calls(written, here, imports, path, root, read=Path.read_bytes, is_f
                 t["callers"].append(w["name"])
                 pairs.append({"caller": w["vkey"], "callee": found["vkey"]})
     return list(targets.values()), sorted(leafs), pairs
+
+
+def resolve_names(written, here, path, root, on_disk=True, most=20):
+    """resolve_calls for a language other than Python (experimental, PREMISE_LANGS): by name only.
+
+    A called name means the caller's own class's method of that name, else the only function
+    of that name in the same file, else the only function of that name in the repository's
+    other files of the same language (found with `git grep`, working tree, when `on_disk`).
+    ponytail: no imports, no types, no scopes. A name with two definitions, or one that
+    occurs in more than `most` files, resolves to nothing."""
+    from . import langs
+    funcs = [e for e in here if e["kind"] == "symbol" and e["name"] != "<module>"]
+    wanted = {c for w in written for c in w["calls"]}
+    far = {}
+    if on_disk and wanted and path.suffix in langs.FAMILY:
+        r = subprocess.run(["git", "grep", "-I", "-o", "-w", "-F", "--untracked", *[a for c in sorted(wanted) for a in ("-e", c)],
+                            "--", *[f"*{s}" for s in langs.FAMILY[path.suffix]]], cwd=root, capture_output=True, text=True, errors="replace")
+        files = {}
+        for line in r.stdout.splitlines():
+            f, _, name = line.rpartition(":")
+            if name in wanted and root / f != path:
+                files.setdefault(name, set()).add(f)
+        parsed = {}
+        for name, fs in files.items():
+            if len(fs) > most:
+                continue
+            for f in sorted(fs):
+                if f not in parsed:
+                    g = root / f
+                    parsed[f] = [e for e in parse(g.read_bytes() if g.is_file() else None, g.suffix, f)[0]
+                                 if e["kind"] == "symbol" and e["name"] != "<module>"]
+                far.setdefault(name, []).extend(e for e in parsed[f] if e["leaf"] == name)
+    targets, pairs = {}, []
+    for w in written:
+        cls = w["name"].rsplit(".", 1)[0] if "." in w["name"] else None
+        for c in w["calls"]:
+            own = [e for e in funcs if e["name"] == f"{cls}.{c}"] if cls else []
+            near = own or [e for e in funcs if e["leaf"] == c]
+            found = near if near else far.get(c, [])
+            if len(found) == 1 and found[0]["vkey"] != w["vkey"]:
+                t = targets.setdefault(found[0]["vkey"], {**found[0], "via": "import" if found[0]["path"] != w["path"] else "same-file", "callers": []})
+                t["callers"].append(w["name"])
+                pairs.append({"caller": w["vkey"], "callee": found[0]["vkey"]})
+    return list(targets.values()), [], pairs
 
 
 def init_store(store):

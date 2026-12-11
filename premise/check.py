@@ -8,6 +8,7 @@ the old way.
 """
 import ast
 import builtins
+import os
 import re
 import subprocess
 import sys
@@ -16,7 +17,7 @@ from pathlib import Path
 
 import relate
 
-from . import contract, recorder
+from . import contract, langs, recorder
 
 STALE = Path(__file__).with_name("stale.cypher").read_text()
 BINDS = Path(__file__).with_name("binds.cypher").read_text()
@@ -278,9 +279,15 @@ def grade(severity, symbol, old, new, texts, helpers=(), also=(), keys=None):
     imports the function under (aliases()). `keys`: (conn, caller version
     keys, old version key, new version key); with PREMISE_BIND=cypher the
     graph answers whether a call no longer binds (bound())."""
+    suffix = Path(symbol.rsplit("#", 1)[0]).suffix
+    other = suffix != ".py" and langs.on(suffix)  # experimental: another language, graded on argument count only
+    if severity == "file" and other:  # recorded whole because its grammar was missing: cannot tell
+        return "touched", []
     if severity in ("removed", "file"):
         return "broken", []
     leaf = (symbol.rsplit("#", 1)[-1].rsplit(".", 1)[-1], *also)
+    if other:
+        return langs.grade(suffix, old, new, texts, leaf[0])
     plain = "." not in symbol.rsplit("#", 1)[-1]
     bind = bound(keys[0], keys[1:], old, new, texts, leaf, plain) if keys and new is not None and recorder.bind() else None
     v, changes = contract.verdict(old or "", new, texts, leaf, helpers, plain=plain, bind=bind)
@@ -828,7 +835,10 @@ def check(cwd, branch=None, base="main", tell=False, tests=None):
             # Still open while the base holds what it was flagged against (or still lacks the symbol).
             live = f["fixes"] or (cur is None if removed else cur == f["target"])
             # Graded `touched` because Premise could not read whether the calls fit: why, else False.
-            f["unread"] = f["verdict"] == "touched" and unread(f["rested_on"], f["now"], [r["text"] for r in texts]) or False
+            f["unread"] = f["verdict"] == "touched" and (
+                "outside Python it reads at most the number of arguments"
+                if langs.on(Path(f["symbol"].rsplit("#", 1)[0]).suffix)
+                else unread(f["rested_on"], f["now"], [r["text"] for r in texts])) or False
             f["fits_after_merge"] = False
             if live and not f["fixes"]:  # open: grade the calls again as git's merge has them
                 f["verdict"], f["changes"], f["fits_after_merge"] = confirm(

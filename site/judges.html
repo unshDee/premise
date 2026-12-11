@@ -139,6 +139,7 @@
       <li><p><code>premise team</code> joins the stores of several machines into one graph with <code>relate push</code> and <code>relate serve</code>.</p><a href="features.html#team">One graph for a team</a></li>
       <li><p>The examples page runs Relate in WebAssembly on a copy of each store.</p><a href="docs.html#in-the-browser-nothing-to-install">In the browser</a></li>
       <li><p>Optional, off by default: with <code>PREMISE_BIND=cypher</code>, the recorder also writes parameter and argument nodes, and one Cypher query decides whether each recorded call still binds, in place of the Python check. On every finding compared (seeded, replay, in-PR, unit, and 271 open pull requests) the two gave the same verdict, 0 disagreements. Grading again in git's merged code stays in Python.</p><a href="docs.html#whether-a-call-still-binds-decided-in-cypher">Binding in Cypher</a></li>
+      <li><p>Experimental, off by default: with <code>PREMISE_LANGS=1</code> the same graph and the same Cypher check also cover JavaScript, TypeScript, Go, Rust and Java. Only the code that reads a source file is new; it uses each tree-sitter grammar's tags query.</p><a href="docs.html#other-languages-experimental">Other languages</a></li>
       <li><p>The same three questions in SQL, for comparison, and the Relate features relied on.</p><a href="docs.html#how-relate-is-used">How Relate is used</a></li>
     </ul>
   </div>

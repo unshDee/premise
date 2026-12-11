@@ -31,8 +31,12 @@ def record(cwd, base="main"):
     fork = git("merge-base", base, "HEAD").stdout.decode().strip()
     if not fork:
         raise RuntimeError(f"no common history between '{base}' and HEAD; fetch the base branch with its history")
+    other = []
+    if os.environ.get("PREMISE_LANGS"):  # experimental: other languages too
+        from . import langs
+        other = [f"*{s}" for s in langs.LANGS]
     sid, n = f"git:{branch[:40]}", 0
-    for rel in git("diff", "--name-only", "--diff-filter=AM", fork, "HEAD", "--", "*.py").stdout.decode().split("\n"):
+    for rel in git("diff", "--name-only", "--diff-filter=AM", fork, "HEAD", "--", "*.py", *other).stdout.decode().split("\n"):
         if not rel:
             continue
         before = git("show", f"{fork}:{rel}")

@@ -1799,6 +1799,74 @@ Limits:
 - A branch on the shared graph is its name plus the clone it was recorded
   in. Two clones that really work on one branch are treated as two branches.
 
+## Other languages (experimental)
+
+Python is the language Premise grades in full. With `PREMISE_LANGS=1` in the
+environment, which is off by default, the same record and the same check also
+cover JavaScript, TypeScript, Go, Rust and Java:
+
+```bash
+PREMISE_LANGS=1 uvx --from git+https://github.com/unshDee/premise premise check --from-git --base main
+```
+
+Set the variable for the agent's hooks too, and edits in those languages are
+recorded as the agent works.
+
+What is the same as for Python. The recorder writes the same `SymbolVersion`
+nodes and the same `WROTE`, `REPLACED`, `RESTS_ON` and `CALLS` relationships,
+and `premise check` asks the same Cypher query
+([`premise/stale.cypher`](https://github.com/unshDee/premise/blob/main/premise/stale.cypher)).
+No query and no part of the graph model was changed for this: only the code
+that reads a source file is new
+([`premise/langs.py`](https://github.com/unshDee/premise/blob/main/premise/langs.py)).
+
+How a file is read. Each language's tree-sitter grammar package ships a tags
+query, the one code navigation uses, that marks function and method
+definitions and call sites. Premise runs it and keeps, for each function, its
+name (`Class.method` for a method), its text, a hash of its header and the
+names it calls. One piece of code serves all five languages. For Rust one
+pattern is added for calls through a path (`pricing::total(...)`).
+
+Which function a call means. There are no imports and no types here, so a
+call is resolved by name: the caller's own class's method of that name, else
+the only function of that name in the same file, else the only function of
+that name in the repository's other files of the same language (found with
+`git grep`). A name with two definitions, or one that occurs in more than 20
+files, resolves to nothing, so it is never reported.
+
+What is reported.
+
+| Language | A function the base removed | A function whose parameters changed |
+|---|---|---|
+| TypeScript, Go, Rust | will break | will break when a call passes a number of arguments the old version took and the new one does not; otherwise listed as changed |
+| JavaScript, Java | will break | listed as changed, not graded |
+
+A finding graded "will break" fails the check and is told to the agent at the
+end of its turn, as for Python. One listed as changed fails it only with
+`--strict`.
+
+Checked by 15 cases in
+[`bench/checks.py`](https://github.com/unshDee/premise/blob/main/bench/checks.py)
+(case 13): for each language a branch adds a caller in a new file and main
+changes or removes the function, once from git and once through the hooks of
+two sessions, and with the flag off each of the same repositories records
+nothing, as before.
+
+Limits of this mode:
+
+- Argument count only. Types, argument names, default values and return
+  values are not compared, and overloads are not told apart.
+- Resolution is by name, so a method called on an object is matched to a
+  method of that name only when the repository has exactly one.
+- A function defined inside another function is part of the outer one. Of two
+  functions with the same name in one file, only the first is kept.
+- A file the grammar reads only in part still gives the functions it does
+  read. A finding is not graded again in git's merged code, as Python findings
+  are.
+- These stay Python only: the other merge order (the base's new callers of a
+  function the branch changed), `premise pairs`, `--tests`,
+  `PREMISE_BIND=cypher` and the body contracts.
+
 ## How it works
 
 1. **Record.** A Claude Code hook runs `python -m premise.recorder` after every
@@ -2345,8 +2413,9 @@ not be the session that made the edits.
   - The first snapshot in a worktree starts from a copy of git's index, so it
     hashes only files that differ from it. Snapshots leave unreachable objects
     behind until `git gc` removes them.
-- Python only at symbol level. Other files are tracked as one whole-file hash,
-  labelled `file` in the results.
+- Python only at symbol level by default. Other files are tracked as one whole-file hash,
+  labelled `file` in the results. With `PREMISE_LANGS=1`, JavaScript, TypeScript, Go, Rust and
+  Java are read at function level too: [Other languages](#other-languages-experimental).
 - Calls are resolved through imports and same-file names. A method call is
   resolved when the code binds the object to a class by name: `x = Cls(...)`,
   `x: Final = Cls(...)`, `self.x = Cls(...)`, a parameter annotated `x: Cls`, or a module-level

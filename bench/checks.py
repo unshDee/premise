@@ -983,5 +983,43 @@ for name, line in (("long-module", "LAST = 1\n"), ("long-module-call", "LAST = E
     assert from_git(name, {"engine.py": "class Engine:\n    pass\n\n\nclass Other:\n    pass\n", "app.py": APP},
                     side(("app.py", APP + line)), NO_ENGINE)[0] == (name == "long-module-call"), name
 
+# 13. Experimental, PREMISE_LANGS: languages other than Python. b adds a caller in a new file; main changes the
+# function. A removed function is reported in every language; a changed one is graded on argument count in
+# TypeScript, Go and Rust only, and a call that still fits (an optional parameter) is not reported as breaking.
+TS = "export function total(items: number[], rate: number): number {\n  return items.length * rate;\n}\n"
+TS_CALL = 'import { total } from "./pricing";\n\nexport function refund(items: number[]): number {\n  return total(items, 0.2);\n}\n'
+GO = "package pkg\n\nfunc Width(n int) int {\n\treturn n * 2\n}\n\nfunc Old(n int) int {\n\treturn n\n}\n"
+GO_CALL = "package pkg\n\nfunc Report(n int) int {\n\treturn Width(n) + Old(n)\n}\n"
+RS = "pub fn total(items: &[i32]) -> f64 {\n    items.len() as f64\n}\n"
+JS = "export function total(items, rate) {\n  return items.length * rate;\n}\n"
+JS_CALL = 'import { total } from "./pricing.js";\n\nexport function refund(items) {\n  return total(items, 0.2);\n}\n'
+JAVA = "class Pricing {\n  static int total(int a) {\n    return a;\n  }\n\n  static int keep(int a) {\n    return a;\n  }\n}\n"
+OTHER = [  # name, files, b adds, main writes, findings graded broken with the flag on
+    ("ts", {"src/pricing.ts": TS}, ("src/refunds.ts", TS_CALL), ("src/pricing.ts", TS.replace("rate: number)", "rate: number, currency: string)")),
+     [("src/pricing.ts#total", "broken")]),
+    ("ts-optional", {"src/pricing.ts": TS}, ("src/refunds.ts", TS_CALL), ("src/pricing.ts", TS.replace("rate: number)", "rate: number, currency?: string)")), []),
+    ("go", {"pkg/width.go": GO}, ("pkg/report.go", GO_CALL), ("pkg/width.go", GO.split("func Old")[0].replace("(n int)", "(n, m int)")),
+     [("pkg/width.go#Old", "broken"), ("pkg/width.go#Width", "broken")]),
+    ("rust", {"src/pricing.rs": RS}, ("src/refunds.rs", "pub fn refund(items: &[i32]) -> f64 {\n    pricing::total(items)\n}\n"),
+     ("src/pricing.rs", RS.replace("items: &[i32])", "items: &[i32], rate: f64)")), [("src/pricing.rs#total", "broken")]),
+    ("js-changed", {"pricing.js": JS}, ("refunds.js", JS_CALL), ("pricing.js", JS.replace("(items, rate)", "(items, rate, currency)")), []),
+    ("js-removed", {"pricing.js": JS + "\nexport function keep() {\n  return 1;\n}\n"}, ("refunds.js", JS_CALL),
+     ("pricing.js", "export function keep() {\n  return 1;\n}\n"), [("pricing.js#total", "broken")]),
+    ("java-removed", {"Pricing.java": JAVA}, ("Refunds.java", "class Refunds {\n  int refund(int a) {\n    return Pricing.total(a);\n  }\n}\n"),
+     ("Pricing.java", JAVA.split("  static int total")[0] + "  static int keep" + JAVA.split("  static int keep")[1]),
+     [("Pricing.java#Pricing.total", "broken")]),
+]
+for name, files, adds, writes, want in OTHER:
+    assert from_git("off-" + name, files, side(adds), side(writes)) == (0, []), name  # flag off: as before, nothing recorded
+os.environ["PREMISE_LANGS"] = "1"
+for name, files, adds, writes, want in OTHER:
+    got = from_git("on-" + name, files, side(adds), side(writes))
+    assert got == (1 if want else 0, want), (name, got)
+# The same through the hooks of two live sessions (b writes the caller, a edits the function), not from git.
+got = race("langs-live", {"src/pricing.ts": TS}, lambda b: b.write("src/refunds.ts", TS_CALL),
+           lambda a: a.edit("src/pricing.ts", "rate: number)", "rate: number, currency: string)"), full=True)
+assert got == [("src/pricing.ts#total", "broken", ["now takes 3 arguments where a call passes 2"])], got
+del os.environ["PREMISE_LANGS"]
+
 shutil.rmtree(W)
 print("all checks passed")

@@ -201,6 +201,16 @@ relate --read-only -d examples/demo.rl "MATCH (e:ToolCall {branch: 'b'})-[:RESTS
 
 They return the three edits on b that rest on the `convert_weights` version main replaced, with the old and new `def` lines; edit `sess-b_07` with the chain `[warm_up, log_width, convert_weights]`; and the edit, branch and prompt that replaced each function b rests on (`sess-a_02` on a, `sess-c_02` on c).
 
+### Other languages (experimental)
+
+Python is the language Premise grades in full. With `PREMISE_LANGS=1`, which is off by default, the same record and the same Cypher check also cover JavaScript, TypeScript, Go, Rust and Java. Each language's tree-sitter grammar ships a tags query that marks function definitions and call sites; Premise reads those, so the graph gets the same `SymbolVersion` nodes and `RESTS_ON` relationships and no query changes. A function the base branch removed is reported in all five languages. A function whose parameters changed is graded on argument count in TypeScript, Go and Rust.
+
+```bash
+PREMISE_LANGS=1 uvx --from git+https://github.com/unshDee/premise premise check --from-git --base main
+```
+
+[How names are resolved, what is reported per language, and the checks](https://premise.anshdawda.me/docs#other-languages-experimental). The code is [`premise/langs.py`](premise/langs.py).
+
 ## Setup and run
 
 Prerequisites: macOS or Linux, Python 3.12, [`uv`](https://docs.astral.sh/uv/),
