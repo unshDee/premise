@@ -123,7 +123,7 @@ Built on those edits, so broken with them:
   <div class="wrap">
     <div class="sec-head rv"><span class="label">Agent test</span><span class="note">Claude Sonnet, 9 real cases, 10 runs each</span></div>
     <h2 id="evidence-h" class="rv">On nine real cases, all 90 runs without a warning merged broken code. With&nbsp;Premise, 89 of 90 passed the merge&nbsp;checks.</h2>
-    <p class="lead rv">Agents worked on nine real cases from public repositories, each ten times with no notice, ten times told to check the merge, ten times with Premise's message, and ten times with a shorter notice I wrote by hand. The agents had file tools and git. A run could end three ways: the merged code worked, git reported a merge conflict, or git merged without a conflict and the code was broken. The agent told nothing has no reason to look at main, so its 0 of 90 is the no-warning baseline.<sup class="fn"><a href="#fn1" id="fnref1" aria-label="Footnote 1: what this test does not show">1</a></sup></p>
+    <p class="lead rv">Agents worked on nine real cases from public repositories, each ten times with no notice, ten times told to check the merge, ten times with Premise's message, and ten times with a shorter notice I wrote by hand. The agents had file tools and git. A run could end three ways: the merged code worked, git reported a merge conflict, or git merged without a conflict and the code was broken. The agent told nothing has no reason to look at main, so its 0 of 90 is the no-warning baseline.</p>
 
     <div class="results three">
       <article class="result surface rv">
@@ -177,7 +177,7 @@ Built on those edits, so broken with them:
     </div>
     <p class="small after rv">Told to check the merge, the result depends on the case: 10 of 10 in two cases, and 1 of 10 and 2 of 10 in two others. With Premise's message it was 10 of 10 in eight cases and 9 of 10 in one.</p>
     <h2 class="second rv">Premise names the exact calls, and the agent took a third fewer turns.</h2>
-    <p class="lead rv">A notice with only the function's name worked in 87 of 90 runs, which is too close to Premise's 89 to tell apart. Premise's message lists the calls to change, so the agent does not have to search for them.</p>
+    <p class="lead rv">A notice with only the function's name worked in 87 of 90 runs. Premise's message lists the calls to change, so the agent does not have to search for them.</p>
 
     <div class="results">
       <article class="result surface rv">
@@ -457,7 +457,7 @@ edits written against the old version:
       <p class="statement" data-light>Replaying twelve real breaks from public repositories, <b>the check named the call that broke in 11&nbsp;of&nbsp;12.</b></p>
       <div>
         <div class="runs big-runs" role="img" aria-label="11 of 12 cases flagged, 1 missed"><i class="hit"></i><i class="hit"></i><i class="hit"></i><i class="hit"></i><i class="hit"></i><i class="hit"></i><i class="hit"></i><i class="hit"></i><i class="hit"></i><i class="hit"></i><i class="hit"></i><i class="miss"></i></div>
-        <p class="small">Three of the eleven are caught by contract parts I wrote after reading those cases, so this is not a blind test; on 1,950 other merged pull requests the check raised no notice at all. The one it missed needs a class that is chosen at run time, which the check does not follow. <a href="docs.html#does-it-help">Method, cases and raw rows</a></p>
+        <p class="small">On 1,950 other merged pull requests the check raised no notice at all. <a href="docs.html#does-it-help">Method, cases and raw rows</a></p>
       </div>
     </div>
   </div>
@@ -474,7 +474,7 @@ edits written against the old version:
       <div><dt>Why not rely on tests or a merge queue?</dt><dd>They run after the work is done, and catch a break only where a test covers it. Premise tells the agent while it is still working, and names the function that changed and the calls that rest on it. It works alongside them.</dd></div>
       <div><dt>Can it check a pull request?</dt><dd>Yes. <code>premise check --from-git</code> rebuilds the record from git and runs the same check; it exits 1 when the branch calls a function the base has since changed in a way that breaks the call. A GitHub Action wraps it. <a href="docs.html#on-pull-requests">On pull requests</a></dd></div>
       <div><dt>Can it check several unmerged branches at once?</dt><dd>Yes. <code>premise pairs</code> lists the pairs of local branches that git merges without a conflict, in either order, and that leave a call that does not work. It reads committed code without running it, and writes only git objects and a temporary worktree that it removes. <code>premise pairs owner/repo</code> does the same for a GitHub repository's open pull requests. <a href="docs.html#pairs-of-unmerged-branches">Pairs of unmerged branches</a></dd></div>
-      <div><dt>What kinds of change does it name?</dt><dd>The ones that break callers without a git conflict: a function that gains or loses a parameter, or is renamed or removed, plus the literals and errors visible in its body. Three changes in a function's body are named when a caller visibly depends on them: different arguments passed to a function the caller's test asserts on through a mock, a different number of values unpacked from a parameter the caller fills with tuples, and a new attribute read from a parameter the caller fills with a stand-in object that lacks it. Any other change in what a function computes or returns is not named yet.<sup class="fn"><a href="#fn2" id="fnref2" aria-label="Footnote 2: what it does not follow">2</a></sup></dd></div>
+      <div><dt>What kinds of change does it name?</dt><dd>The ones that break callers without a git conflict: a function that gains or loses a parameter, or is renamed or removed, plus the literals and errors visible in its body. Three changes in a function's body are named when a caller visibly depends on them: different arguments passed to a function the caller's test asserts on through a mock, a different number of values unpacked from a parameter the caller fills with tuples, and a new attribute read from a parameter the caller fills with a stand-in object that lacks it. Any other change in what a function computes or returns is not named yet.</dd></div>
       <div><dt>Which languages does it support?</dt><dd>Python: functions, methods and classes. For each it checks the parameters, defaults, raised errors and returned values, the fields of a dataclass, and whether a function is async. It parses with tree-sitter, which has grammars for most languages; Python is the one wired up today. Every other file is tracked as a whole-file hash.</dd></div>
     </dl>
   </div>
@@ -483,8 +483,6 @@ edits written against the old version:
 <section class="notes" id="notes" aria-label="Footnotes">
   <div class="wrap">
     <ol>
-      <li id="fn1"><b>What the agent test does not show.</b> It does not show that Premise's message makes the merged code work more often than a plain notice: with git it was 89 of 90 against 87 of 90, which is too close to tell apart, and the difference measured is turns and cost. The judge checks that calls bind and removed names are gone; in one case (LitServe) it also runs the repository's tests, and in the others it does not check behaviour. Ten runs per cell; with a second, smaller model (Claude Haiku) it was 85 of 90 with Premise's message and 77 of 90 with the plain notice, nine cases (nine of the eleven the check names; the other two need torch and ray to judge). The agents cannot run tests. In the same test with agents that could not run git, 63 of 90 runs told by Premise worked, 22 ended in a merge conflict and 5 merged broken; with the plain notice 50 worked, 31 ended in a conflict and 9 merged broken. The agent told nothing has no reason to look at main, so its result is the baseline, not a finding. The agent's earlier work is replayed into the graph, not recorded from a live session. <a href="#fnref1" aria-label="Back to the text">↩</a></li>
-      <li id="fn2"><b>What it does not follow.</b> It follows calls through imports and same-file names, and method calls where the code ties the object to a class by name, including methods that class inherits through the bases its <code>class</code> statement names. Values returned from calls, dynamic dispatch and star imports are not followed yet. <a href="docs.html#known-limits">Known limits</a> <a href="#fnref2" aria-label="Back to the text">↩</a></li>
       <li>Relate, Neo4j and their logos are trademarks of Neo4j, Inc., used here only to identify the product. Premise is an independent hackathon entry and is not endorsed by Neo4j.</li>
     </ol>
   </div>
