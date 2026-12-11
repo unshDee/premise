@@ -1809,6 +1809,25 @@ cover JavaScript, TypeScript, Go, Rust and Java:
 PREMISE_LANGS=1 uvx --from git+https://github.com/unshDee/premise premise check --from-git --base main
 ```
 
+On a test repository where main adds a parameter to a TypeScript function and
+removes a Go function, and the branch calls both in new files, it prints
+(shortened):
+
+```text
+✗ 2 edits on feature will break when it merges into main
+  Git sees no conflict, so nothing else will catch this.
+
+Old() in pkg/width.go was removed on main
+  written against the old version on feature:
+    pkg/report.go  Report()
+
+total() in src/pricing.ts changed: it now takes 3 arguments where a call passes 2 on main
+  -function total(items: number[], rate: number): number {
+  +function total(items: number[], rate: number, currency: string): number {
+  written against the old version on feature:
+    src/refunds.ts  refund()
+```
+
 Set the variable for the agent's hooks too, and edits in those languages are
 recorded as the agent works. In the GitHub Action it is the input
 `other-languages: "true"`.

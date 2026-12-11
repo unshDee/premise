@@ -521,6 +521,19 @@ NEO4J_USERNAME=team NEO4J_PASSWORD=secret uv run premise team http://127.0.0.1:7
       <div class="msg glass">
         <p class="label">Command, on an unmerged branch (docs)</p>
         <pre class="bare" data-lang="bash">PREMISE_LANGS=1 uvx --from git+https://github.com/unshDee/premise premise check --from-git --base main</pre>
+        <p class="label" style="margin-top:22px">What it prints on a test repository where main adds a parameter to a TypeScript function and removes a Go function, and the branch calls both</p>
+        <pre class="bare">✗ 2 edits on feature will break when it merges into main
+  Git sees no conflict, so nothing else will catch this.
+
+Old() in pkg/width.go was removed on main
+  written against the old version on feature:
+    pkg/report.go  Report()
+
+total() in src/pricing.ts changed: it now takes 3 arguments where a call passes 2 on main
+  -function total(items: number[], rate: number): number {
+  +function total(items: number[], rate: number, currency: string): number {
+  written against the old version on feature:
+    src/refunds.ts  refund()</pre>
       </div>
     </div>
     <p class="small after uses rv"><span class="label">In the graph</span>The same <code>SymbolVersion</code> nodes, the same <code>WROTE</code>, <code>REPLACED</code>, <code>RESTS_ON</code> and <code>CALLS</code> relationships, and the same Cypher check. No query and no part of the graph model changed; only the code that reads a source file is new, <a href="https://github.com/unshDee/premise/blob/main/premise/langs.py"><code>premise/langs.py</code></a>. <a href="docs.html#other-languages-experimental">Docs: Other languages (experimental)</a></p>
