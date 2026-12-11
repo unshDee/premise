@@ -229,7 +229,6 @@
         </div>
       </div>
     </div>
-    <p class="small limits uses rv"><span class="label">Limits</span>It reports only while the base still holds the function as it was at the fork. Callers are told to the author only; whoever merged them into the base is not told.</p>
     <p class="small after uses rv"><span class="label">In the graph</span>Callers the base gained since the fork are read from git and stored as <code>CALLS</code> edges. One query returns each one that calls a version this branch <code>REPLACED</code>, and a caller that breaks is recorded as a <code>BREAKS</code> edge from the branch's edit to the caller's version. <a href="docs.html#how-it-works">Docs: How it works, step 7</a></p>
       </div>
     </details>
@@ -257,7 +256,6 @@
         <p class="small">On 1,950 other merged pull requests the check raised no notice at all. <a href="docs.html#does-it-help">Method, cases and raw rows</a></p>
       </div>
     </div>
-    <p class="small limits uses rv"><span class="label">Limits</span>A change in what a function computes, or in an error raised further down, is not named; <a href="#tests">tests in the merged code</a> cover part of that. Calls are followed through imports, same-file names and methods on objects the code ties to a class by name; values returned from calls, dynamic dispatch and star imports are not followed. A dataclass that inherits from another class is not checked, and the async and return-count changes are named only when the caller uses the result directly. Function-level tracking is Python only; other files are tracked as one whole-file hash. <a href="docs.html#known-limits">Known limits</a></p>
     <p class="small after uses rv"><span class="label">In the graph</span>Each stale edit is stored as a <code>FLAGGED</code> edge, with its severity (<code>broken</code> or <code>changed</code>), to the version it was stale against. Only <code>broken</code> fails the check. <a href="docs.html#how-it-works">Docs: How it works, step 4</a></p>
       </div>
     </details>
@@ -299,7 +297,6 @@
       </table>
     </div>
     <p class="small limits rv">Run with <code>premise check --from-git --tests "python -m pytest"</code> on each PR's branch and the main it merged into. <a href="https://github.com/unshDee/premise/blob/main/bench/results/tests-selection.md">Output of the three runs</a></p>
-    <p class="small limits uses rv"><span class="label">Limits</span>Only pytest is supported. At most 200 tests and 300 files are taken, and a run is stopped after 30 minutes. A test that reaches the function only through a fixture or a callback is not picked. Without a test command, no test is run.</p>
     <p class="small after uses rv"><span class="label">In the graph</span>One Cypher 25 quantified path pattern over <code>CALLS</code>, <code>(t) (()-[:CALLS]-&gt;(m)){1,4} (c)</code>, picks the tests that reach a changed function through at most four calls. Each test that fails only in the merged code gets a <code>FAILS</code> edge to the versions it reaches. <a href="docs.html#tests-in-the-merged-code">Docs: Tests in the merged code</a></p>
       </div>
     </details>
@@ -341,7 +338,6 @@
         </div>
       </div>
     </div>
-    <p class="small limits uses rv"><span class="label">Limits</span>In agy, the <code>PostToolUse</code> hook cannot return context, so agy agents are not warned. The agent on the other branch is not told at that moment. Callers recorded after the edit are reported by the end-of-turn check once one branch is merged. The same-function notice is a text merge of one function, the way git merges it, not a check that the combined code works.</p>
     <p class="small after uses rv"><span class="label">In the graph</span>The query <code>OTHERS</code> in <a href="https://github.com/unshDee/premise/blob/main/premise/check.py"><code>premise/check.py</code></a> finds edits on other branches with a <code>RESTS_ON</code> edge to a version this branch <code>REPLACED</code>. A <code>WARNED</code> edge records each caller the agent was told about, so it is told once. For the same-function notice, the graph holds the text of the version both started from and of each branch's latest, and an <code>OVERLAPS</code> edge records the notice. <a href="docs.html#warned-before-either-branch-is-merged">Docs: Warned before either branch is merged</a></p>
       </div>
     </details>
@@ -372,7 +368,6 @@ jobs:
       </div>
     </div>
     <p class="small limits rv">The comment it posted on <a href="https://github.com/unshDee/premise/pull/1">pull request #1</a> is shown on the <a href="index.html#pr">landing page</a>.</p>
-    <p class="small limits uses rv"><span class="label">Limits</span>It sees less than the hooks do: one edit per file, no prompts, and no warning while the agent is still working. On a pull request from a fork the token is read-only, so the comment is skipped with a warning; that case was not run.</p>
     <p class="small after uses rv"><span class="label">In the graph</span>The Relate store built on the runner is uploaded as the <code>premise-graph</code> artifact, which <code>relate -d</code> can query. The artifact from pull request #1, queried that way, returned the three edits that rest on <code>convert_weights</code>. <a href="docs.html#on-pull-requests">Docs: On pull requests</a></p>
       </div>
     </details>
@@ -400,7 +395,6 @@ jobs:
         </div>
       </div>
     </div>
-    <p class="small limits uses rv"><span class="label">Limits</span>The match is exact. If the code was changed by hand, by an unrecorded tool, or before recording started, blame says "no recorded edit wrote this version". The unit is the whole function, class, top-level code or file, not a single line inside it.</p>
     <p class="small after uses rv"><span class="label">In the graph</span>One read-only Cypher query (<code>BLAME</code> in <a href="https://github.com/unshDee/premise/blob/main/premise/check.py"><code>premise/check.py</code></a>) goes from the version on disk along <code>WROTE</code> to the edit, <code>MADE</code> and <code>ASKED</code> to its session and prompt, and <code>RESTS_ON</code> and <code>FLAGGED</code> to what it called. It opens the store read-only, so it never blocks a recording hook. <a href="docs.html#blame-for-agents">Docs: Blame for agents</a></p>
       </div>
     </details>
@@ -439,7 +433,6 @@ group_size=GROUP_SIZE):</span></pre>
       </div>
       <figcaption>The three panels of the watch page at the last step of the demo, drawn from the page: the edits recorded on branch b, the fix to <code>test_cpu.py</code> as a diff, and the Premise panel saying branch b is safe to merge. The page itself also has the branch drawing and a replay bar.</figcaption>
     </figure>
-    <p class="small limits uses rv"><span class="label">Limits</span>The store keeps text for Python functions, classes and top-level code, so an edit to any other file reads "No recorded text for this edit". Only branches that have, or had, a stale edit are listed. The server runs on <code>127.0.0.1</code> and the page loads nothing from the network.</p>
     <p class="small after uses rv"><span class="label">In the graph</span>The diff is built from the text the recorder stored for each version an edit <code>WROTE</code> and <code>REPLACED</code>. Everything on the page comes from the same check that <code>premise</code> prints. <a href="docs.html#watch-page">Docs: Watch page</a></p>
       </div>
     </details>
@@ -464,7 +457,6 @@ ORDER BY branch, ts</pre>
         <pre class="bare" data-lang="json">{"branch": "b", "edit": "sess-b_03", "file": "cpu.py", "callers": ["serve_on_cpu"], "via": "import", "defined_in": "kernels.py", "version": "0ab0e847497032f9", "prompt": "Serve 8-bit weights on the CPU path and log the width each layer is served at.", "tool": "Edit", "ts": 1795698590024977000}</pre>
       </div>
     </div>
-    <p class="small limits uses rv"><span class="label">Limits</span>It needs the Relate CLI, which the <code>relate-db</code> package does not include. A function is matched by name, so same-named functions in different files all appear (<code>defined_in</code> tells them apart). The example configuration is for Claude Code; there is none yet for Codex CLI or agy.</p>
     <p class="small after uses rv"><span class="label">In the graph</span>The server is Relate's own <code>relate serve</code> with its MCP surface; <code>premise mcp</code> finds the store and starts it, and follows a recorder's writes as they land. The other saved questions are <code>reaches</code>, <code>stale</code>, <code>who_wrote</code>, <code>branch_edits</code> and <code>findings</code>. <a href="docs.html#graph-queries-for-agents">Docs: Graph queries for agents</a></p>
       </div>
     </details>
@@ -495,7 +487,6 @@ NEO4J_USERNAME=team NEO4J_PASSWORD=secret uv run premise team http://127.0.0.1:7
       </div>
     </div>
     <p class="small limits rv">In a run with two real agent sessions on two separate clones (<code>bench/live_team.py</code>), with nothing merged and neither branch fetched, both agents were told at the end of their turn.</p>
-    <p class="small limits uses rv"><span class="label">Limits</span><code>relate serve</code> has no TLS, so the example reaches it through an SSH tunnel. Neo4j Aura was run once; a self-managed Neo4j server has not been tried. Everyone who can read the shared graph can read each function's recorded source text.</p>
     <p class="small after uses rv"><span class="label">In the graph</span><code>relate push</code> merges the copies on the uniqueness constraints the recorder declares. A function version is keyed by a hash of its text, so the same version recorded on two machines becomes one node, which joins the two machines' edits. One query then finds an edit on this branch that <code>RESTS_ON</code> a version an edit on another branch <code>REPLACED</code>. <a href="docs.html#one-graph-for-a-team">Docs: One graph for a team</a></p>
       </div>
     </details>
@@ -515,7 +506,6 @@ NEO4J_USERNAME=team NEO4J_PASSWORD=secret uv run premise team http://127.0.0.1:7
         </tbody>
       </table>
     </div>
-    <p class="small limits uses rv"><span class="label">Limits</span>agy agents are not warned right after an edit. Edits made through Bash are recorded in Claude Code only. The warning goes to whichever agent next ends a turn in that worktree, which may not be the session that made the edits.</p>
     <p class="small after uses rv"><span class="label">In the graph</span>All three hooks run the same recorder into the same store at <code>.premise/store</code>. agy's and Codex's payloads are converted first: agy sends no file content before an edit, so the recorder rebuilds it, and Codex's <code>apply_patch</code> is split into per-file edits. <a href="docs.html#which-agents">Docs: Which agents</a></p>
       </div>
     </details>
