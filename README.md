@@ -38,6 +38,14 @@ uvx --from git+https://github.com/unshDee/premise premise check --from-git --bas
 
 It compares the branch's changed `.py` files with `main` and names each call on the branch that still uses a function as it was before `main` changed it. It writes its graph to `.premise/` at the top of the repository (`rm -rf .premise` deletes it). If `main` is not in the local history, use `--base origin/main`.
 
+**Several unmerged branches at once:** when several agents each work on their own branch or worktree, this lists the pairs of branches that git merges without a conflict, in either order, and that leave a call that does not work:
+
+```bash
+uvx --from git+https://github.com/unshDee/premise premise pairs
+```
+
+It reads every local branch with commits `main` lacks (`--base`, `--branch NAME`), committed work only. It writes only git objects and a temporary worktree that it removes, and does not change branches, the index or the working tree. It exits 1 when a pair breaks. [Details and limits](https://premise.anshdawda.me/docs#pairs-of-unmerged-branches)
+
 ![Branches remove a parameter and add callers of the old version; git merges cleanly and the type check fails](site/media/figures/1-the-failure.png)
 
 ## What Premise does
@@ -208,10 +216,16 @@ Action runs under 3.14.
 
 The demo replays hook payloads, not live agents. For another repository, see [Using it on your own repo](https://premise.anshdawda.me/docs#using-it-on-your-own-repo).
 
-To list the pairs of open pull requests in a GitHub repository that merge without a conflict and leave a call that does not work (needs git 2.38 or newer and the `gh` CLI signed in; it writes only under `bench/run/`; [method](https://premise.anshdawda.me/docs#pairs-of-open-pull-requests)):
+To list the pairs of unmerged branches in a git repository that merge without a conflict in either order and leave a call that does not work, run this in that repository, with `--project` pointing at the Premise clone ([details](https://premise.anshdawda.me/docs#pairs-of-unmerged-branches)):
 
 ```bash
-uv run python bench/pairs.py owner/repo
+uv run --project /path/to/premise premise pairs
+```
+
+The same for a GitHub repository's open pull requests (needs git 2.38 or newer and the `gh` CLI signed in; it keeps a clone in the system temp directory and writes nothing to GitHub; [method](https://premise.anshdawda.me/docs#pairs-of-open-pull-requests)):
+
+```bash
+uv run premise pairs owner/repo
 ```
 
 ## Where to look first
@@ -237,6 +251,7 @@ At [premise.anshdawda.me/docs](https://premise.anshdawda.me/docs), also in [`sit
 - [How it works](https://premise.anshdawda.me/docs#how-it-works): record, link, check, grade, follow the chain, tell and track, the other direction
 - [Warned before either branch is merged](https://premise.anshdawda.me/docs#warned-before-either-branch-is-merged): right after an edit changes a function, the agent is told which unmerged branches call the old version, and which have changed the same function, with git's merge of the two
 - [On pull requests](https://premise.anshdawda.me/docs#on-pull-requests): `premise check --from-git` and a GitHub Action fail a pull request that git would merge without a conflict, and comment on it with the calls that break
+- [Pairs of unmerged branches](https://premise.anshdawda.me/docs#pairs-of-unmerged-branches): `premise pairs` lists the pairs of local branches, or of a GitHub repository's open pull requests, that git merges without a conflict and that leave a call that does not work
 - [One graph for a team](https://premise.anshdawda.me/docs#one-graph-for-a-team): `premise team <url>` pushes a copy of each machine's store (no prompt text unless `PREMISE_TEAM_SEND_PROMPTS=1`) into a shared graph with `relate push`, over the HTTP Query API (`relate serve`, or Neo4j or Aura at its https address), and tells a branch about edits made on other machines
 - [Using it on your own repo](https://premise.anshdawda.me/docs#using-it-on-your-own-repo): hooks, commands, settings
 - [Which agents](https://premise.anshdawda.me/docs#which-agents): Claude Code, agy, Codex CLI

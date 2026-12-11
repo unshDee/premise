@@ -341,11 +341,13 @@ counted in the output):
 
     uv run python bench/pairs.py pydantic/pydantic-ai --days 30 --limit 1000
 
-To scan another repository, run the same command with its name:
+To scan another repository:
 
-    uv run python bench/pairs.py owner/repo [--days 30] [--limit 1000] [--out DIR] [--no-premise]
+    uv run premise pairs owner/repo [--days 30] [--limit 1000] [--out DIR] [--json]
 
-The script writes `pairs.md` and `rows.jsonl` with every candidate pair, both merge results, the independent
+It prints the pairs and keeps its clone in the system temp directory. `bench/pairs.py` wraps the same scan, and
+`uv run python bench/pairs.py owner/repo [--days 30] [--limit 1000] [--out DIR] [--no-premise]` still works and
+writes the same files as before. The script writes `pairs.md` and `rows.jsonl` with every candidate pair, both merge results, the independent
 check and Premise's exit code. Read each "does not fit" and each "cannot tell" by hand before counting it. The
 B→A runs, the second reading and the re-checks above were done by hand with the same commands. Heads move, so a
 later run lists other pairs.

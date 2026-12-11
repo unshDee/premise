@@ -34,6 +34,7 @@ Things to know before citing it:
 - [How Relate is used](docs.html#how-relate-is-used): the graph model, the traversals and example queries
 - [One graph for a team](docs.html#one-graph-for-a-team): `premise team`, a shared Relate graph for agents on different machines, and a run with two real agents
 - [Using it on your own repo](docs.html#using-it-on-your-own-repo): install and hook setup
+- [Pairs of unmerged branches](docs.html#pairs-of-unmerged-branches): `premise pairs` lists the pairs of local branches (or, with `owner/repo`, of a GitHub repository's open pull requests) that git merges without a conflict and that leave a call that does not work; it parses the code and never runs it
 
 ## Try it
 

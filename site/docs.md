@@ -506,8 +506,13 @@ Every pair is in [`bench/results/pairs.md`](../bench/results/pairs.md). To run
 it on another repository (git 2.38 or newer, the `gh` CLI signed in):
 
 ```bash
-uv run python bench/pairs.py owner/repo
+uv run premise pairs owner/repo
 ```
+
+[`bench/pairs.py`](../bench/pairs.py) wraps this command and also writes every
+candidate pair to files under `bench/run/pairs/`. The same command without a
+repository name reads the local branches of the repository it runs in; see
+[Pairs of unmerged branches](#pairs-of-unmerged-branches).
 
 **4. Eight agents from one base commit.** The count above is of PRs that people
 wrote over days, each from its own base. Premise is for several agents that
@@ -930,6 +935,7 @@ The commands below are written without that prefix: run each as
 | `premise --base develop --branch feature-x` | Same, for another base or branch |
 | `premise check --json` | The same result for scripts and CI. `--strict` also fails on any open finding, not only `broken` ones |
 | `premise check --tests "uv run pytest"` | Also runs the tests that reach both sides' changes, in the code git's merge produces. See [Tests in the merged code](#tests-in-the-merged-code) |
+| `premise pairs` | The pairs of unmerged branches that git merges without a conflict and that leave a call that does not work. `owner/repo` for a GitHub repository's open pull requests. See [Pairs of unmerged branches](#pairs-of-unmerged-branches) |
 | `premise watch` | The live page for this repository. `--port`, `--no-open` |
 | `premise demo` | The example described above. `--watch` replays it in the live page |
 | `premise blame path:line` | Which recorded edit wrote this code, the prompt behind it, and what it rested on. `--history`, `--json` |
@@ -1068,6 +1074,82 @@ changed, which no test calls. A function that holds a changed nested
 definition now counts as changed itself. Both faults are in
 `uv run python -m premise.tests`. I have not run the eight signature cases'
 tests.
+
+### Pairs of unmerged branches
+
+When several agents each work on their own branch or worktree in one
+repository, nothing has merged yet and there is no base change to check
+against. `premise pairs` takes every pair of those branches and asks: does git
+merge the two without a conflict, in either order, and does the merged code
+then have a call that does not work?
+
+```bash
+uvx --from git+https://github.com/unshDee/premise premise pairs
+```
+
+Run it anywhere in the repository. It reads every local branch that has
+commits the base lacks (`--base`, default `main`), or the branches named with
+`--branch NAME`, repeated. With a clone of Premise,
+`uv run --project /path/to/premise premise pairs` does the same. For a GitHub
+repository's open
+pull requests, name the repository; this needs git 2.38 or newer and the `gh`
+CLI signed in:
+
+```bash
+uv run premise pairs owner/repo
+```
+
+For each pair it looks for one branch that changes a function so that a call
+may stop binding (a parameter removed or renamed, a new required one, a
+default removed, a parameter moved or made keyword-only, `*args` or `**kwargs`
+removed, or the function removed) and another branch that adds a call that binds
+to the old version and not the new one. It merges such a pair both ways with
+`git merge-tree`. When both merges are clean, two checks read the merged code:
+`premise check --from-git`, and a separate one that finds the definition the
+call reaches and binds the arguments with `inspect.Signature`. When they
+disagree, the pair is reported as "cannot tell".
+
+In a small repository where branch `a` removes `x` from `def f(a, x)`, branch
+`b` adds `report.py` with `f(n, x=2)` and branch `c` adds an unrelated
+function:
+
+```text
+✗ a and b merge without a conflict, in either order, and then a call b adds does not work
+  f() in mod.py changed on a: parameter `x` removed or renamed
+    before: def f(a, x):
+    on a:   def f(a):
+  b adds, in report.py line 5:  f(n, x=2)
+  To fix: whichever of a and b merges second, update the call to fit def f(a):
+
+3 branches ahead of main; 1 pair where one changes a function the other calls the old way:
+  1 merges without a conflict and leaves a call that does not work
+  0 conflict in git, which reports them itself
+  0 cannot tell
+  0 where neither check reads a call that does not fit
+Changed on both branches of a pair: 0 functions.
+Not read: 0 Python files this Python could not parse. Python only; the code is parsed, never run.
+```
+
+What it writes: in a local repository, git objects only (the merged trees and
+one unreferenced merge commit per merge), plus, for each pair that merges
+cleanly, a detached worktree and a store in the system temp directory, removed
+when that pair's check ends. It does not create, move or delete a branch, and
+does not touch the index or the working tree. For `owner/repo` it keeps a
+blobless clone in the system temp directory (`--out` to choose), reused by the
+next run, and writes nothing to GitHub. It never imports or runs the code it
+reads.
+
+It exits 0 when no pair breaks, 1 when at least one does, and 2 on a usage or
+environment error. `--json` prints the same result as one JSON object; its
+fields are listed in `pydoc premise.pairs`.
+
+Limits: Python only. The code is parsed, never run, so a break is a call that
+does not bind, not a failing test. Only committed work is read: uncommitted
+edits in a worktree are not seen. It sees calls by name; it does not see a
+removed class used as a value, or a method called on a local variable. It does
+not find every break: on the 20 real pairs of open pull requests counted on 11 December 2026,
+`premise check` as scanned reported 16
+([Pairs of open pull requests](#pairs-of-open-pull-requests)).
 
 ## Warned before either branch is merged
 

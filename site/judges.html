@@ -115,9 +115,13 @@
     <div class="rv" style="display: grid; gap: 10px; max-width: 760px; margin-top: 18px">
       <div class="cmd"><code data-lang="bash">uvx --from git+https://github.com/unshDee/premise premise check --from-git --base main</code><button class="copy" type="button" title="Copy the command">Copy</button></div>
     </div>
-    <p class="lead rv jt" style="margin-top: 32px"><strong>On a repository you know (optional).</strong> From the clone above, with git 2.38 or newer and the <code>gh</code> CLI signed in, this lists the pairs of open pull requests on GitHub that merge without a conflict and leave a call that does not work. It reads the code without running it and writes only under <code>bench/run/</code>. <a href="docs.html#pairs-of-open-pull-requests">How pairs are chosen</a></p>
+    <p class="lead rv jt" style="margin-top: 32px"><strong>Across your unmerged branches.</strong> In a repository with two or more unmerged branches, for example one per agent, this lists the pairs that git merges without a conflict, in either order, and that leave a call that does not work. It reads committed code without running it, writes only git objects and a temporary worktree that it removes, and does not change any branch. <a href="docs.html#pairs-of-unmerged-branches">What it reads and its limits</a></p>
     <div class="rv" style="display: grid; gap: 10px; max-width: 760px; margin-top: 18px">
-      <div class="cmd"><code data-lang="bash">uv run python bench/pairs.py owner/repo</code><button class="copy" type="button" title="Copy the command">Copy</button></div>
+      <div class="cmd"><code data-lang="bash">uvx --from git+https://github.com/unshDee/premise premise pairs</code><button class="copy" type="button" title="Copy the command">Copy</button></div>
+    </div>
+    <p class="lead rv jt" style="margin-top: 32px"><strong>On a repository you know (optional).</strong> From the clone above, with git 2.38 or newer and the <code>gh</code> CLI signed in, this lists the pairs of open pull requests on GitHub that merge without a conflict and leave a call that does not work. It reads the code without running it, keeps its clone of the repository in the system temp directory and writes nothing to GitHub. <a href="docs.html#pairs-of-open-pull-requests">How pairs are chosen</a></p>
+    <div class="rv" style="display: grid; gap: 10px; max-width: 760px; margin-top: 18px">
+      <div class="cmd"><code data-lang="bash">uv run premise pairs owner/repo</code><button class="copy" type="button" title="Copy the command">Copy</button></div>
     </div>
   </div>
 </section>
