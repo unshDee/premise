@@ -864,6 +864,65 @@ briefing the product produces, and checks that the judge calls the real broken
 main broken. `bench/agents.py` reads the replay's output in `bench/run/`, so
 run the replay first.
 
+### Second scan on other repositories
+
+The fixes above were written after reading the 20 pairs, so 20 of 20 is not a
+test on unseen code. On 11 December 2026 a Claude session ran
+
+```bash
+uv run premise pairs owner/repo --limit 300 --days 30 --json
+```
+
+on 35 repositories that were not used to write the fixes. It read every
+flagged pair in the merged code and ran the flagged pairs on GitHub runners,
+in the same three trees as above.
+
+| | Count |
+| --- | ---: |
+| Open pull requests read | 7,904 |
+| Candidate pairs | 252 |
+| Merge without a conflict in both orders | 43 |
+| Flagged by `premise pairs` | 17 |
+| Real: fails with both merged and with neither alone | 8 |
+| False flags | 9 |
+
+| Repository | Flagged | Real | False flags |
+| --- | ---: | ---: | ---: |
+| huggingface/lerobot | 3 | 3 | 0 |
+| sgl-project/sglang | 1 | 1 | 0 |
+| vllm-project/vllm-ascend | 1 | 1 | 0 |
+| huggingface/peft | 1 | 1 | 0 |
+| NVIDIA/TensorRT-LLM | 2 | 1 | 1 |
+| huggingface/diffusers | 9 | 1 | 8 |
+
+The other 29 repositories had no flagged pair. In most of them every
+candidate pair conflicts in git, which git reports itself.
+
+**Real.** Five of the eight fail in the projects' own tests (three in
+lerobot, one in diffusers, one in peft). The sglang, vllm-ascend and
+TensorRT-LLM pairs need GPU or NPU builds the runner does not have, so each
+was run with a driver the session wrote. In the diffusers pair the error is
+at the import of a renamed class, not at the call Premise named.
+
+**False flags.** Eight are one diffusers pull request, #15228, paired with
+eight others. It renames test classes in the same file and keeps a method of
+the same name on the new class. `premise check` graded the other pull
+request's `self.get_scheduler_config()` against the old class, which is gone.
+In five of those eight pairs the merged code does fail, at `unittest` methods
+the renamed classes no longer inherit, which Premise does not report. The
+ninth is in TensorRT-LLM: methods moved into a new base class in a new file
+were graded as removed.
+
+**Missed.** One real break was not flagged: lerobot #5163 with #5700, a
+method called through an attribute of a local variable
+(`policy.model._encode_qwen(...)`), which neither check resolves.
+
+Limits: at most 300 pull requests per repository; each flagged pair was
+classified by one reading and one run; the 209 candidate pairs that conflict
+in git were not read. Every pair with its commits, the two checks' verdicts
+and the run is in [`bench/results/heldout.md`](../bench/results/heldout.md)
+and [`heldout.jsonl`](../bench/results/heldout.jsonl).
+
 ## Watch page
 
 ```bash
