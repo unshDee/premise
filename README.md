@@ -20,6 +20,7 @@ Premise is for a repository several developers work on at once, each with their 
 - `premise pairs`: of all unmerged local branches, or with `owner/repo` a GitHub repository's open pull requests, which pairs git merges without a conflict in either order and leave a call that does not work.
 - Hooks for Claude Code, agy and Codex CLI record each edit. When a turn ends, the agent is told which of its edits rest on code `main` has changed. In Claude Code it is also told, right after an edit changes a function, which unmerged branches call the old version.
 - GitHub Action (`uses: unshDee/premise@main`): fails a pull request that git would merge cleanly and comments with the calls that break.
+- Experimental, off by default: with `PREMISE_LANGS=1`, `check` and the hooks also read JavaScript, TypeScript, Go, Rust and Java, through the same Relate graph and the same Cypher check ([other languages](#other-languages-experimental)).
 
 `premise check` on branch b of the demo, after branch a removed `input_dtype` and was merged into main (cut down from `uv run premise demo`):
 
@@ -60,7 +61,7 @@ uvx --from git+https://github.com/unshDee/premise premise check --from-git --bas
 uvx --from git+https://github.com/unshDee/premise premise pairs
 ```
 
-`check` compares the branch's changed `.py` files with `main` and exits 1 when a call breaks. It writes its graph to `.premise/` at the top of the repository (`rm -rf .premise` deletes it). If `main` is not in the local history, use `--base origin/main`. `pairs` reads every local branch with commits `main` lacks (`--base`, `--branch NAME`), committed work only. It writes only git objects and a temporary worktree that it removes, does not change branches, the index or the working tree, and exits 1 when a pair breaks. [Details and limits](https://premise.anshdawda.me/docs#pairs-of-unmerged-branches)
+`check` compares the branch's changed `.py` files with `main` and exits 1 when a call breaks. With `PREMISE_LANGS=1` in front of the command it also reads `.js`, `.ts`, `.go`, `.rs` and `.java` files (experimental). It writes its graph to `.premise/` at the top of the repository (`rm -rf .premise` deletes it). If `main` is not in the local history, use `--base origin/main`. `pairs` reads every local branch with commits `main` lacks (`--base`, `--branch NAME`), committed work only. It writes only git objects and a temporary worktree that it removes, does not change branches, the index or the working tree, and exits 1 when a pair breaks. [Details and limits](https://premise.anshdawda.me/docs#pairs-of-unmerged-branches)
 
 ![Branches remove a parameter and add callers of the old version; git merges cleanly and the type check fails](site/media/figures/1-the-failure.png)
 
