@@ -27,7 +27,7 @@ All 20 pairs were run. Every tree id matches the one recorded in `pairs.jsonl` (
   with `NameError: name '_routable_count_deployments' is not defined`. The tip renamed that function to
   `_routable_deployments` after B forked, and B's new `caller_tags_allow_deployment` still calls the old name.
   On the tree with both, the expected `NameError: name '_caller_routing_kwargs' is not defined` is raised at
-  `litellm/proxy/proxy_server.py:17000`, one line earlier in the same expression. Because B alone already fails,
+  `litellm/proxy/proxy_server.py:17000`, the recorded line. Because B alone already fails,
   this is not counted as proof.
 
 **Counts**

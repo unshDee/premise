@@ -450,9 +450,13 @@ and B adds a call, in A's file or a file that imports from A's module, that
 binds to the old version and not the new one. Git merges both into the default
 branch in both orders. A pair counts as real when both orders are clean and
 B's line, in the merged code, raises TypeError, AttributeError or NameError.
-Each real pair was read twice in the merged code, by two separate Claude
-sessions, the second asked to disprove the first; neither ran the code, and
-none was found wrong.
+Claude sessions found the pairs and read each in the merged code; a second
+session, asked to disprove the first, found none wrong. They were then run on
+GitHub runners: in 16 of the 20 the merged code raises the expected error at
+the recorded line with the project's own tests, and with neither pull request
+alone. Of the other four, 2 raise it only with a driver written for them, 1
+raises a TypeError at another line of the same function, and 1 could not be
+isolated ([Run in GitHub Actions](#run-in-github-actions)).
 
 | Repository | Open PRs read | Candidate pairs | Clean in both orders | Real |
 | --- | --- | --- | --- | --- |
@@ -497,10 +501,58 @@ sides changed the function. It raised one false flag, where the base had moved
 a test directory. Fixes for the recursive call and the moved directory are
 written but not yet in the repository.
 
+#### Run in GitHub Actions
+
+On 11 December 2026 a Claude session ran each pair on a GitHub-hosted runner,
+with [`.github/workflows/pairs-run.yml`](../.github/workflows/pairs-run.yml).
+From the recorded commits the job builds three trees with `git merge` (the tip
+merged with A, the tip merged with B, the tip merged with both), installs the
+project in each and runs one command in each: the test file that holds B's
+line or that B adds, or a driver. Nothing of the scanned repositories ran on a
+local machine.
+
+| | Pairs |
+| --- | --- |
+| Run | 20 of 20 |
+| The tree with both raised the expected error at the recorded line, and neither single merge raised it, with the project's own tests | 16 |
+| The same, but only with a driver the session wrote, because B's own tests do not reach the line | 2 (one break) |
+| The tree with both raised a TypeError in B's function, at another line | 1 |
+| Could not isolate (B alone already fails) | 1 |
+
+The four that are not clean:
+
+- vllm [#70785](https://github.com/vllm-project/vllm/pull/70785) with
+  [#70491](https://github.com/vllm-project/vllm/pull/70491) and with
+  [#70499](https://github.com/vllm-project/vllm/pull/70499), one break: B's
+  own tests pass on the merged tree and do not reach the line. A driver the
+  session wrote reaches it and raises the expected AttributeError there. The
+  line runs only when a reserved block already holds a hash, and the function
+  that hands out those blocks clears their hashes, so in normal use it may
+  never run.
+- litellm [#57157](https://github.com/BerriAI/litellm/pull/57157) with
+  [#57252](https://github.com/BerriAI/litellm/pull/57252): the merged code
+  raises a TypeError in B's new function at line 6410, not at the recorded
+  6416. A also turned `_refuse_unparked_stream` into an instance method, and B
+  calls it on the class. Both single merges pass.
+- litellm [#54374](https://github.com/BerriAI/litellm/pull/54374) with
+  [#56102](https://github.com/BerriAI/litellm/pull/56102): could not isolate.
+  The tip merged with B alone already fails 36 tests with another NameError.
+  The tree with both raises the expected NameError at the recorded line.
+
+Every run, with its command, exit codes and link, is in
+[`bench/results/pairs-run.md`](../bench/results/pairs-run.md). To repeat one
+pair (pair 13 here; dispatching a workflow needs write access, so from a fork,
+name the fork after `-R`):
+
+```bash
+gh workflow run pairs-run.yml -R unshDee/premise -f repo=NousResearch/hermes-agent -f base=32db22ffe37c3bdbe88cf571ccbd68579cbb540d -f a=ed0a7b19056496680b2a5d30378d237d68d13bdb -f b=1c8bb2d94b502889b3f4d1e7a9b5b2aeba194f90 -f a_pr=167723 -f b_pr=168036 -f python=3.14 -f 'setup=uv sync --frozen --group dev' -f 'run=python -m pytest -q -p no:cacheprovider --tb=short -rfE tests/agent/test_tool_call_id_sanitization.py' -f 'label=pair 13 hermes-agent #167723 #168036'
+```
+
 Limits: in vllm, litellm and hermes-agent only the 1,000 most recently updated
-open pull requests were read, and 410 of 525 in home-assistant/core. Breaks
-were established by reading the merged code twice, not by running it or its
-tests. Heads move; each row is true for its recorded commits. Most candidate
+open pull requests were read, and 410 of 525 in home-assistant/core. The run
+used one CPU-only runner and one Python version per repository, ran only the
+test files that hold B's line or that B adds, not the full suites, and rests on
+a driver for 2 pairs (one break). Heads move; each row is true for its recorded commits. Most candidate
 pairs (221 of 299) conflict in git, so git already reports them. Whichever pull
 request merges second is caught by CI only if CI runs again on the new base.
 Every pair is in [`bench/results/pairs.md`](../bench/results/pairs.md). To run
@@ -2274,7 +2326,8 @@ Co-written with Claude Code, directed and reviewed by [me](https://github.com/un
 The agent test ([`bench/agents.py`](../bench/agents.py)) runs Claude Sonnet as
 the agent under test; its judge is fixed code, not a model. Premise itself
 calls no model: the recorder and the check are deterministic. The pairs of
-open pull requests were found and read by Claude sessions.
+open pull requests were found, read and run (on GitHub runners) by Claude
+sessions.
 
 Third-party libraries: [Relate](https://relatedb.ai/) (`relate-db` 1.4.0),
 [tree-sitter](https://tree-sitter.github.io/) with `tree-sitter-python`, and
