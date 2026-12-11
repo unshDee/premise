@@ -100,3 +100,11 @@ PREMISE_BIND=cypher uv run python bench/checks.py
 The open pull requests were re-run with a script outside the repository (it reads a local scan of their
 commits); it runs `fromgit.record()` and `check.check()` in one process with the flag on, grading each
 finding both ways as `bench/binds_agree.py seeded` does.
+
+## Note, 11 December 2026, after commit 134660e
+
+The counts in this file were measured with Premise as in 8b83fcf. Commit 134660e added a check for a name the
+merged file no longer defines or imports. With it, one of the 271 open pull requests exits 1: PrefectHQ/prefect
+#24160, on `orjson`, which `main` no longer imports in `tests/logging/test_logs_subscriber.py`
+([pairs-run.md](pairs-run.md#an-open-pull-request-against-the-default-branch)). That re-run was made with the flag
+off. The comparison with the flag on was not repeated after 134660e.

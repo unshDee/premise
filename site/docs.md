@@ -183,6 +183,12 @@ case takes 0.31 s at the median, recording and check together. After the
 fixes the false-alarm run above was repeated and is unchanged: 583 PRs, no
 notice.
 
+The first seed, run again with the fixes of 11 December (`134660e`), gives
+the same rows in 11 of the 13 repositories; in litellm and mypy it draws
+other calls, because more calls now resolve. One new litellm call, `RateLimitError.__init__(self,
+...)` with `self` passed explicitly, is graded wrong in two of its cases,
+and the code before those fixes grades it the same way.
+
 What the seeded test does not show: how often such a break happens, and
 anything about a change in what a function does. Each seeded call sits alone
 in a new file, which is simpler than a call inside a long function. The
@@ -491,15 +497,57 @@ the broken line. For example:
   [#168036](https://github.com/NousResearch/hermes-agent/pull/168036) adds a
   test that passes it: TypeError. Four more open pull requests do the same.
 
-`premise check --from-git` at commit `aad6b8b`, with A merged into the base
-and B checked, exits 1 on 16 of the 20. It misses a recursive call
+`premise check --from-git` as scanned (commit `aad6b8b`), with A merged into
+the base and B checked, exits 1 on 16 of the 20. It misses a recursive call
 (pydantic-ai [#16267](https://github.com/pydantic/pydantic-ai/pull/16267) with
 [#14712](https://github.com/pydantic/pydantic-ai/pull/14712)), a removed class
-used as a value, and two methods called on a local variable. With B merged
-first and A checked it exits 1 on 11: it also misses five pairs where both
-sides changed the function. It raised one false flag, where the base had moved
-a test directory. Fixes for the recursive call and the moved directory are
-written but not yet in the repository.
+used as a value, and two methods called on a variable annotated `Final`. With
+B merged first and A checked it exits 1 on 11: it also misses five pairs where
+both sides changed the function. It raised one false flag, where the base had
+moved a test directory.
+
+With the fixes of 11 December (commits `8b83fcf` and `134660e`) it exits 1 on
+20 of the 20 with A merged first and on 12 with B merged first, and the false
+flag is gone in both orders. These fixes were written after reading these 20
+pairs, so this shows that they work on the cases they were written for; it is
+not a test on unseen cases. With B merged first it still misses 8: the five
+pairs where both sides changed the function (the check skips such a function
+in that order), vllm #71722 with #72111 (the removed class is used on the
+base's side in that order, and the new check reads only the lines the checked
+branch adds), and pydantic-ai #16267 with #14712 and litellm #50719 with
+#50223. What each fix does is in
+[`bench/results/pairs.md`](../bench/results/pairs.md#fixes).
+
+The 58 candidate pairs that are clean in both orders and that the first
+reading classed as not real were run again with the fixes, A merged first: 56
+exit 0 and 2 exit 1. One is a false flag: an import of a deleted function
+inside a `try/except Exception` that catches the ImportError (hermes-agent
+#167723 with #82578). The other is a real break the first reading missed:
+hermes-agent [#62508](https://github.com/NousResearch/hermes-agent/pull/62508)
+moves a module and
+[#167484](https://github.com/NousResearch/hermes-agent/pull/167484) imports it
+from the old path. A run gives the ModuleNotFoundError with both merged and
+passes with each alone
+([run](../bench/results/pairs-run.md#one-more-pair-found-by-the-check)). It is
+not added to the 20. Before these fixes Premise flagged 7 of the 58.
+
+**One open pull request against its default branch.** With the fixes,
+`premise check --from-git` also ran on 271 open pull requests of these
+repositories, each against its default branch at its recorded commits (the
+same 271 as in
+[Whether a call still binds, decided in Cypher](#whether-a-call-still-binds-decided-in-cypher)):
+270 exit 0 and 1 exits 1. That one is a real break. In prefect
+[#24160](https://github.com/PrefectHQ/prefect/pull/24160), `main` removed
+`import orjson` from `tests/logging/test_logs_subscriber.py`, and the pull
+request adds two tests that call `orjson.dumps`. Git merges them without a
+conflict, and the merged file uses `orjson` with no import. On a GitHub
+runner, `main` alone passes the file (35 passed), the pull request alone
+passes (37 passed), and merged, 2 tests fail with `NameError: name 'orjson'
+is not defined`
+([run](../bench/results/pairs-run.md#an-open-pull-request-against-the-default-branch)).
+This is the check for a name the merged file no longer defines or imports,
+added in `134660e`, finding a break in a repository whose pull requests were
+not used to write it.
 
 #### Run in GitHub Actions
 
@@ -1165,8 +1213,9 @@ call reaches and binds the arguments with `inspect.Signature`. When they
 disagree, the pair is reported as "cannot tell".
 
 In a small repository where branch `a` removes `x` from `def f(a, x)`, branch
-`b` adds `report.py` with `f(n, x=2)` and branch `c` adds an unrelated
-function:
+`b` adds `report.py` with `total()`, which calls `f(n, x=2)`, and `summary()`,
+which calls `total()`, and branch `c` adds an unrelated function
+(from [`bench/pairs_check.py`](../bench/pairs_check.py)):
 
 ```text
 ✗ a and b merge without a conflict, in either order, and then a call b adds does not work
@@ -1174,10 +1223,12 @@ function:
     before: def f(a, x):
     on a:   def f(a):
   b adds, in report.py line 5:  f(n, x=2)
+  Reached from:
+    report.py  summary() → total() → old f()
   To fix: whichever of a and b merges second, update the call to fit def f(a):
 
 3 branches ahead of main; 1 pair where one changes a function the other calls the old way:
-  1 merges without a conflict and leaves a call that does not work
+  1 merges without a conflict and leaves a call that does not work; in 1 of them, other code is built on the broken call
   0 conflict in git, which reports them itself
   0 cannot tell
   0 where neither check reads a call that does not fit
@@ -1194,19 +1245,35 @@ blobless clone in the system temp directory (`--out` to choose), reused by the
 next run, and writes nothing to GitHub. It never imports or runs the code it
 reads.
 
+"Reached from" lists, for each broken call, up to five chains of code the
+other branch adds that reaches the broken call through that branch's own
+functions (up to six of them), code before tests, from the same path query
+that `premise check` uses for code built on a stale edit (step 5 of
+[How it works](#how-it-works)). On the litellm pair #54374 with #56102 it
+prints `_watsonx_pass_through_auth() → caller_tags_allow_deployment() → old
+_caller_routing_kwargs()`. On the 20 pairs of open pull requests, with A merged
+first, 6 have such chains: 10 in all, the longest of four functions, 5 in
+library code and 5 in tests.
+
 It exits 0 when no pair breaks, 1 when at least one does, and 2 on a usage or
 environment error. `--json` prints the same result as one JSON object; its
-fields are listed in `pydoc premise.pairs`.
+fields are listed in `pydoc premise.pairs`. Each call has `reached_from`:
+`[{"file", "chain": [path#name, ..., the function a changed]}]`, and `counts`
+has `breaks_reached`, the breaking pairs with such code.
 
 Limits: Python only. The code is parsed, never run, so a break is a call that
 does not bind, not a failing test. Only committed work is read: uncommitted
-edits in a worktree are not seen. It sees calls by name; it does not see a
-removed class used as a value, or a method called on a local variable. It does
-not find every break: on the 20 real pairs of open pull requests counted on 11 December 2026,
-`premise check` as scanned reported 16 with A merged first and B checked, and
-11 with B merged first and A checked: in that order it also missed 5 pairs in
-which both sides had changed the function, because it skips a function both
-sides changed ([Pairs of open pull requests](#pairs-of-open-pull-requests)).
+edits in a worktree are not seen. It sees calls by name. A name used as a
+value, not called, is seen only when the merged file no longer defines or
+imports it and the branch checked adds the line that uses it. A method called
+on a variable is seen only when the variable is assigned from the class or
+annotated with it. It does not find every break: on the 20 real pairs of open
+pull requests counted on 11 December 2026, `premise check` as scanned reported
+16 with A merged first and B checked, and 11 with B merged first and A checked.
+With the fixes of 11 December, written after reading those pairs, it reports
+20 and 12. With B merged first it still misses 5 pairs in which both sides had
+changed the function, because in that order it skips a function both sides
+changed ([Pairs of open pull requests](#pairs-of-open-pull-requests)).
 
 ## Warned before either branch is merged
 
@@ -1734,7 +1801,23 @@ Limits:
    uncommitted edits included, snapshotted through a private index). If its
    calls fit there, it is listed with that verdict, marked as fitting after
    git's merge, and not told. If the merge conflicts, the first grading
-   stands.
+   stands. A function or method that is gone from its file in git's merge is
+   first looked for again: the merged callers' calls are resolved again from
+   their own imports, the way the recorder resolves them (a renamed class, or
+   a file split into several with the import changed). When they reach
+   exactly one function of that name, the calls are graded against it. Only
+   otherwise is the function `removed`, and then only if the merged caller
+   file still calls it.
+   One finding is read from the files, not from the graph: a name that the
+   branch's added lines read, that the branch's version of the file defines
+   or imports at its top level, and that the file in git's merge no longer
+   defines or imports anywhere (the base removed a class, a helper or an
+   import), so the line raises NameError when it runs. It is checked only in
+   files the base changed, is `broken`, and is listed like a removed name
+   with the functions that read it. A file with a star import, a module
+   `__getattr__`, or a call to `globals()` or `exec()` is skipped. `premise
+   check` reports it; the `Stop` hook does not tell it, because nothing in
+   the graph would record that the agent was told.
    Other changes are listed as `changed elsewhere` or `touched` and do not
    interrupt the agent. A contract is what a parser can read, not behaviour.
 5. **Follow the chain.** Every resolved call is also stored as a `CALLS` edge
@@ -2207,7 +2290,7 @@ not be the session that made the edits.
   labelled `file` in the results.
 - Calls are resolved through imports and same-file names. A method call is
   resolved when the code binds the object to a class by name: `x = Cls(...)`,
-  `self.x = Cls(...)`, a parameter annotated `x: Cls`, or a module-level
+  `x: Final = Cls(...)`, `self.x = Cls(...)`, a parameter annotated `x: Cls`, or a module-level
   instance imported from another file. Other method calls fall back to a name
   match against methods the session read. A method a class inherits is found
   through the bases its `class` statement names, depth first, taking the first
@@ -2271,7 +2354,14 @@ not be the session that made the edits.
   and is listed as `unknown`. A longer class keeps its `class` line and its
   own `__init__`, which is what a call to the class binds to; a change
   elsewhere in such a class reads as no change to the class itself, and its
-  methods are tracked on their own.
+  methods are tracked on their own. Top-level code cut at that length can
+  still name a function the merged module no longer uses; such a removed name
+  is graded broken only when the merged caller file still calls it.
+- A name used as a value, not called, is found only when the file in git's
+  merge no longer defines or imports it, and only by the branch that adds the
+  line using it. An import of a removed name inside `try/except` is still
+  flagged, though the `except` catches the ImportError (hermes-agent #167723
+  with #82578 in [Pairs of open pull requests](#pairs-of-open-pull-requests)).
 - A change in what a function does, with every call still fitting, is found
   only by `premise check --tests`, and only when a test reaches both sides'
   changes through calls the recorder resolves. See
