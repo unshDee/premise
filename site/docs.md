@@ -1879,6 +1879,36 @@ changes or removes the function, once from git and once through the hooks of
 two sessions, and with the flag off each of the same repositories records
 nothing, as before.
 
+### A pair in ollama's open pull requests (Go)
+
+On 12 December 2026 this mode found a pair among the open pull requests of
+[ollama](https://github.com/ollama/ollama).
+[#20386](https://github.com/ollama/ollama/pull/20386) adds a parameter to the
+test helper `testRunnerCheckpoints` and updates every call on its branch.
+[#20291](https://github.com/ollama/ollama/pull/20291) adds a test file that
+calls the helper with the old arguments. Git merges both into the default
+branch without a conflict, in either order. `premise check` on #20291, against
+the default branch with #20386 merged, exits 1 and prints:
+
+```text
+testRunnerCheckpoints() in mlxrunner/checkpoint_scheduler_test.go changed: it now takes 2 arguments where a call passes 1
+  -func testRunnerCheckpoints(dir string) *runnerCheckpoints {
+  +func testRunnerCheckpoints(m *manifest.Manifest, dir string) *runnerCheckpoints {
+  written against the old version:
+    mlxrunner/gpu_failure_test.go  TestCommandBufferFailureAbortsCheckpointWrite()
+```
+
+On a GitHub-hosted runner, `go vet ./mlxrunner/` exits 0 on the default
+branch with either pull request merged alone, and exits 1 with both merged:
+`mlxrunner/gpu_failure_test.go:226:34: not enough arguments in call to
+testRunnerCheckpoints`
+([run](https://github.com/unshDee/premise/actions/runs/48899123951)). The
+commits, the command to repeat the run and how the pair was picked are in
+[`bench/results/langs-pairs.md`](../bench/results/langs-pairs.md):
+[`bench/pairs_langs.py`](../bench/pairs_langs.py) listed 15 pairs where one
+pull request changes a function another calls, git merges 6 of them without a
+conflict, and the check reported this one.
+
 Limits of this mode:
 
 - Argument count only. Types, argument names, default values and return
