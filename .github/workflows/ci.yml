@@ -6,14 +6,18 @@ on:
   pull_request:
 
 jobs:
+  # 3.12 is the version the README gives; 3.14 reads code that uses newer syntax (`except A, B:`).
   checks:
+    strategy:
+      matrix:
+        python: ["3.12", "3.14"]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6
       - name: Install
         run: |
-          uv venv --python 3.12 .venv
+          uv venv --python ${{ matrix.python }} .venv
           uv pip install --python .venv/bin/python -e .
       - name: Regression checks (recorder and check edge cases)
         run: .venv/bin/python bench/checks.py
