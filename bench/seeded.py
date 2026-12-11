@@ -1099,7 +1099,9 @@ def report(rows, summaries, seconds=None):
               "at the top level of another file. Attribute proxy: `x.f()` where `f` is defined in another file, nowhere",
               "in the calling file, and is not a method of a builtin type. Both are proxies: which function a call reaches",
               "at run time cannot be read from the text. The sites above are drawn only from calls the recorder resolves.", ""]
-    lines += CLASSIFICATION
+    # The hand-read causes are run 2's; print them only for a run that has a miss or a wrong report.
+    wrong = any(r[d]["reported"] != r["breaking"] for r in ran for d in ("forward", "reverse_run") if r.get(d))
+    lines += CLASSIFICATION if wrong else CLASSIFICATION[CLASSIFICATION.index("## What this test does not show"):]
     return "\n".join(lines) + "\n"
 
 

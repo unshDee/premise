@@ -90,7 +90,9 @@ describe a semantic merge conflict, and kept the twelve Python cases where the
 fix names both colliding PRs ([`bench/cases.txt`](../bench/cases.txt)). In each,
 two PRs passed their checks, git merged them cleanly, and main broke.
 [`bench/replay.py`](../bench/replay.py) replays each PR against the base it merged
-into and asks whether Premise's check names the call that broke.
+into and asks whether Premise's check names the call that broke. The recorded
+output of each case is in
+[`bench/results/replay-cases/`](../bench/results/replay-cases/).
 
 | Outcome | Cases | Which |
 | --- | --- | --- |
@@ -163,9 +165,9 @@ cases in the other direction too.
 
 | Run, on calls the recorder can resolve | Breaking changes found | Changes that break nothing, reported as broken |
 | --- | --- | --- |
-| First run | 2,525 of 2,538 | 109 of 1,987 |
-| Same cases, after four fixes | 2,538 of 2,538 | 0 of 1,987 |
-| A second seed, drawn after the fixes | 2,519 of 2,519 | 0 of 1,986 |
+| [First run](../bench/results/seeded-first-run.md) | 2,525 of 2,538 | 109 of 1,987 |
+| [Same cases, after four fixes](../bench/results/seeded.md) | 2,538 of 2,538 | 0 of 1,987 |
+| [A second seed, drawn after the fixes](../bench/results/seeded-seed77.md) | 2,519 of 2,519 | 0 of 1,986 |
 
 The first run found four faults in Premise, and I fixed each one: a call
 through an import alias was not graded; a class was graded by its `class`

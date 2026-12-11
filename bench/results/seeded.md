@@ -182,51 +182,6 @@ at the top level of another file. Attribute proxy: `x.f()` where `f` is defined 
 in the calling file, and is not a method of a builtin type. Both are proxies: which function a call reaches
 at run time cannot be read from the text. The sites above are drawn only from calls the recorder resolves.
 
-## Why Premise missed a break or reported a control, read by hand
-
-Every miss was read (13 in the first table, 7 in the other direction), and 35 of the 109 controls reported
-broken. All 139 wrong reports, in both directions, are on a class, with verdict `broken`, no named change,
-and the same grading in git's merged code. No miss or wrong report in this run was a fault in the seeded
-case or the truth rule; run 1's were (see the docstring), and the script was fixed and run again.
-
-| Cause | Kind of cause | Misses | Wrong reports |
-| --- | --- | --- | --- |
-| The call goes through an import alias | bug in Premise | 6 (+5 other direction) | 0 |
-| A plain function's first parameter is named `cls` or `self` | bug in Premise | 7 (+2 other direction) | 0 |
-| A class is graded by its header, which includes its `__init__` header | limit of Premise | 0 | 109 (+30 other direction) |
-
-**Import alias.** `from textual._binary_encode import dump as binary_dump`, then `binary_dump(data)`. The
-recorder resolves the alias and records the call as resting on `dump`, but the grading
-(`contract.verdict`, `contract.calls`) looks for calls by the function's own name, `dump`, and finds none.
-A changed parameter list is graded `touched`; a removed or renamed function is dropped as "this caller
-no longer calls it" in git's merged code, so there is no finding at all. Cases: textual `dump` (remove_param,
-add_required_param, remove_function, rename_function); flask `FlaskCliRunner`, imported as
-`from .testing import FlaskCliRunner as cls` and called `cls(self, **kwargs)` (remove_function,
-rename_function).
-
-**First parameter named `cls` or `self` on a plain function.** `contract.of` drops a first parameter with
-either name whatever the def is, so a module-level `def is_stdlib_dataclass(cls, /)` looks as if it takes
-nothing, the call `is_stdlib_dataclass(cls)` does not fit even the old version, and it is not graded.
-Cases: pydantic `is_stdlib_dataclass` (remove_param, add_required_param), pydantic
-`copy_internals._copy_and_set_values(self, values, fields_set, ...)` (remove_param, add_required_param,
-rename_keyword_param), pydantic-ai `_utils.prepend_class_annotations(cls, injected)` (remove_param,
-add_required_param).
-
-**Class graded by its header.** `contract.of` reads only functions, so for a class `check.grade` falls
-back to the signature hash, which for a class includes its `__init__` header: any change to `__init__`'s
-parameters is `broken`, including ones every call still binds to. All 71 add_default_param and 38
-rename_positional_param cases on a class were reported; none of the 528 and 400 on functions and methods
-were. Examples: textual `Button('9', id='number-9', classes='number')` after `label` was renamed to
-`label_seeded`; scikit-learn `NearestNeighbors(n_neighbors=1)` after `seeded_opt=None` was added;
-mypy `RaiseStmt(exc, from_expr)` after `expr` was renamed. The same rule is why every breaking change to
-a class is found.
-
-A third bug in Premise was found while building the test and does not show in the sample: in git's merged
-code a method is re-read from whole lines (`check.regrade`); when any line of it, such as a string that
-continues at column 0, is indented less than the `def`, it does not parse, no call is found, and the
-finding is treated as fitting the merged code and dropped. The trial run hit it only because B's call was
-written at column 0, which the script no longer does.
-
 ## What this test does not show
 
 - How often such a break happens. Every break here was made by the script.

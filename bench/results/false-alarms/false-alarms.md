@@ -1,5 +1,10 @@
 # False alarms on merged pull requests
 
+Latest run (6 December 2026, last section): 1,950 PRs, 583 usable, 0 notices.
+The table below is the first pair of runs, on 29 November, before findings
+were graded again in git's merge; its one notice is gone in every run from
+that change on.
+
 Written by hand on 2026-11-29 from two runs of `bench/false_alarms.py` on the
 same PR lists (`lists/`, 1,950 merged PRs from 13 repositories). "Before" is
 the code at commit 12627ad; "after" is the code at 5093736, which adds the two
