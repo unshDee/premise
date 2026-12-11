@@ -88,6 +88,23 @@ Notes on single pairs:
 - Pair 16: B's line 70 is in a helper `_wire`; the location shown is the first test listed with a frame at one of
   B's lines (70, 113 or 145).
 
+## One more pair, found by the check
+
+NousResearch/hermes-agent #62508 (A) with #167484 (B) is not one of the 20. The first reading of the scan classed
+this candidate as not a break, because it took `gateway/message_timestamps.py` to be still present in the merged tree.
+A moves that file to `agent/message_timestamps.py`, B adds `from gateway.message_timestamps import ...`, and
+`premise check` exits 1 on the pair. The run below, at the commits the scan recorded (both pull requests still open
+with those heads at 17:07 CET), gives the ModuleNotFoundError when collecting B's test file. The base+A and base+A+B
+tree ids match the recorded ones (`71fc62aebe6e`, `d7b0992ec7f2`); no base+B tree was recorded.
+
+| Pair | Repository | A | B | Command | base+A | base+B | base+A+B | Error in base+A+B, and where | Run |
+|---|---|---|---|---|---|---|---|---|---|
+| (extra) | hermes-agent | #62508 | #167484 | `pytest tests/agent/test_compaction_persists_authored_user_text.py` | 4: test file not in this tree | 0: 3 passed | 2: 1 error (at collection) | `ModuleNotFoundError: No module named 'gateway.message_timestamps'` at `tests/agent/test_compaction_persists_authored_user_text.py:14` | [48821383929](https://github.com/unshDee/premise/actions/runs/48821383929) |
+
+Base `8b29319bc5a6`, A head `0c998bbf295d`, B head `e7406d611bdb`, Python 3.14, setup `uv sync --frozen --group dev`.
+B's other import of the module, in `agent/conversation_compression_archive.py:93` inside `durable_compaction_messages`,
+was not reached by this run.
+
 ## The driver for pairs 4 and 5
 
 A driver the session wrote, not a test of the project. It is the same for both pairs and runs as
