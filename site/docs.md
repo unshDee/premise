@@ -921,7 +921,9 @@ It compares the branch's changed `.py` files with `main`, writes its graph to
    session's turn ends and its branch has edits that rest on code `main` has
    since changed, the hook tells the agent once, with the old and new signature
    and the files to update. Set `PREMISE_BASE` if your base is not `main`, or
-   `PREMISE_TELL=0` to only record.
+   `PREMISE_TELL=0` to only record. `PREMISE_BIND=cypher` (optional, off by
+   default) has a Cypher query decide whether each recorded call still binds;
+   see [Whether a call still binds, decided in Cypher](#whether-a-call-still-binds-decided-in-cypher).
 4. Run `premise` in a worktree to see the report yourself: `uv run premise`
    in the main checkout, or
    `uv run --python /path/to/main-checkout/.venv premise` in a linked
@@ -1149,8 +1151,10 @@ does not bind, not a failing test. Only committed work is read: uncommitted
 edits in a worktree are not seen. It sees calls by name; it does not see a
 removed class used as a value, or a method called on a local variable. It does
 not find every break: on the 20 real pairs of open pull requests counted on 11 December 2026,
-`premise check` as scanned reported 16
-([Pairs of open pull requests](#pairs-of-open-pull-requests)).
+`premise check` as scanned reported 16 with A merged first and B checked, and
+11 with B merged first and A checked: in that order it also missed 5 pairs in
+which both sides had changed the function, because it skips a function both
+sides changed ([Pairs of open pull requests](#pairs-of-open-pull-requests)).
 
 ## Warned before either branch is merged
 
@@ -1641,6 +1645,9 @@ Limits:
    compares the function's contract before and after: its parameters, the
    literals it returns, the errors it raises and its defaults. `broken` means
    the function is gone or a recorded call no longer fits its parameters.
+   Whether a call fits is decided in Python by default (`contract.verdict()`);
+   with `PREMISE_BIND=cypher` a Cypher query on the graph decides it
+   ([Whether a call still binds, decided in Cypher](#whether-a-call-still-binds-decided-in-cypher)).
    `changed` means the contract changed in a part the caller visibly uses, such
    as an error it catches. It also covers two changes in the function's body
    that are named only when a caller visibly depends on them: the function now
@@ -1670,7 +1677,7 @@ Limits:
    them the false-alarm run on the 1,950 merged PRs was repeated: 583 usable,
    no notice, and no row names one of the three.
    An open `broken` or `changed` finding is then graded again, with the same
-   contract code, in the tree git produces by merging the base into the
+   contract code (in Python, with or without `PREMISE_BIND=cypher`), in the tree git produces by merging the base into the
    branch (`git merge-tree --write-tree`; the branch's side is its worktree,
    uncommitted edits included, snapshotted through a private index). If its
    calls fit there, it is listed with that verdict, marked as fitting after
@@ -1771,6 +1778,10 @@ What the properties hold:
   `conflicts`. `ts` and `told` are times in nanoseconds: when the finding was
   first recorded, and when the agent was told.
 
+With `PREMISE_BIND=cypher` the recorder also writes `Param` and `Call` nodes
+and the `PARAM`, `TAKES`, `MAKES`, `TO` and `PASSES` relationships; see
+[Whether a call still binds, decided in Cypher](#whether-a-call-still-binds-decided-in-cypher).
+
 The relationships that matter:
 
 - An edit `RESTS_ON` the version of each function it calls, when it is made.
@@ -1808,6 +1819,67 @@ MATCH (e:ToolCall {branch: $branch})-[:WROTE]->(w)
 
 The other direction (`BREAKS` in the same file) matches a caller the base
 gained since the fork that `CALLS` a version this branch `REPLACED`.
+
+### Whether a call still binds, decided in Cypher
+
+This is optional and off by default. Without it, whether a recorded call still
+binds to the current version of the function it calls is decided in Python
+(`contract.verdict()` in [`premise/contract.py`](../premise/contract.py)). With
+`PREMISE_BIND=cypher` in the environment, one Cypher query decides it from the
+graph: [`premise/binds.cypher`](../premise/binds.cypher). The recorder then
+also writes how each version takes its parameters and where each argument of
+each call lands:
+
+```
+(:Symbol)-[:PARAM]->(:Param {key, name})                       one node per parameter name of a function
+(:SymbolVersion)-[:TAKES {pos, required, kind}]->(:Param)      how this version takes the parameter
+(:SymbolVersion)-[:MAKES]->(:Call {key, name, npos, star, kwstar, fills_first, text, line})
+(:Call)-[:TO]->(:SymbolVersion)                                the version the call was written against
+(:Call)-[:PASSES {pos} | {kw}]->(:Param)                       the parameter the argument landed on in that version
+```
+
+`pos` on `TAKES` counts a first `self` or `cls`; `kind` is `positional`
+(positional-only), `keyword` (keyword-only) or `either`. The version also gets
+`takes` (`read` or `unread`), `first` (it starts with `self` or `cls`),
+`vararg` and `varkw`. Python only parses source into these rows; it makes no
+verdict there. The query calls a call broken when, against the current
+version:
+
+- a keyword the call passes is no longer taken, and there is no `**kwargs`;
+- a required parameter is covered by no argument;
+- the call passes more positional arguments than are taken, and there is no
+  `*args`;
+- a positional argument now lands on another parameter, where that parameter
+  or the one it landed on before is positional in the other version (a
+  parameter renamed in place is not a shift).
+
+A call with `*x` is "cannot tell"; for a call with `**x` only the last rule
+applies. These are the rules of the Python check.
+[`bench/binds_agree.py`](../bench/binds_agree.py) grades each finding both
+ways, in one process and on the same sources, and compares the verdict and the
+list of changes
+([`bench/results/binds-agree.md`](../bench/results/binds-agree.md)):
+
+| Source | Findings graded both ways | Disagree |
+| --- | ---: | ---: |
+| Seeded test, first seed | 3,930 | 0 |
+| Replay cases (17 pull requests, both directions) | 560 | 0 |
+| In-PR cases | 29 | 0 |
+| `contract.py`'s own cases and 1,500 random signature pairs | 1,575 | 0 |
+| 271 open pull requests at their recorded commits | 557 | 0 |
+
+With the flag on, these stay in Python: grading again in the code git's merge
+produces (that code is not in the graph), the `changed`, `changed elsewhere`
+and `touched` classes, the text of a finding, and `premise blame`. Hook latency
+with the flag on has not been measured. To turn it on:
+
+```bash
+PREMISE_BIND=cypher uv run premise check --from-git --base main
+```
+
+Set it in the environment the hooks run in too, so the recorder writes these
+nodes as edits happen. `premise check` writes what is missing before it runs
+the query.
 
 ### Relate features relied on
 
@@ -1916,17 +1988,24 @@ writing, `--read-only=live` follows it.
 
 Premise could be built on a relational store.
 [`bench/sql_compare.py`](../bench/sql_compare.py) copies the demo graph into
-SQLite, asks both questions above in SQL, and checks that the rows are the
-same as Relate's:
+SQLite, asks three questions in SQL (the two above, and whether each call
+still binds, as in [Whether a call still binds, decided in Cypher](#whether-a-call-still-binds-decided-in-cypher)),
+and checks that the rows are the same as Relate's. They are, for all three: 3,
+7 and 3 rows. The third question runs on the demo recorded again with
+`PREMISE_BIND=cypher` in a temporary directory, because `examples/demo.rl` was
+recorded without the nodes it reads.
 
 | Question | Cypher on Relate | SQL on SQLite |
 | --- | --- | --- |
 | Which edits on branch b rest on a version main has replaced | 6 lines | 17 lines, 9 joins |
 | What reaches `convert_weights` through up to six calls, and through what | 2 lines | 15 lines, a recursive query |
-| Schema to write first | none | 6 tables, 5 indexes |
+| Which calls branch b wrote no longer bind to the version main has now | 18 lines | 36 lines |
+| Schema to write first | none | 6 tables and 5 indexes for the first two questions; 6 more tables and 3 more indexes for the third (12 tables and 8 indexes, 16 lines) |
 
-Both answer in under a millisecond on a graph this small, so speed is not the
-reason. The chain question shows the difference. In Cypher:
+All three answer in under a millisecond on a graph this small; in the run on
+11 December 2026 SQLite was the faster of the two on each (0.04 to 0.12 ms
+against 0.10 to 0.36 ms). Speed is not the reason. The chain question shows
+the difference. In Cypher:
 
 ```cypher
 MATCH (w:SymbolVersion) (()-[:CALLS]->(m:SymbolVersion)){1,6} (:SymbolVersion {name: $name})
