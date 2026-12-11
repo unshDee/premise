@@ -41,7 +41,8 @@ def main():
     ap.add_argument("--tests", metavar="COMMAND", default=os.environ.get("PREMISE_TESTS"),
                     help='check: a pytest command, e.g. "pytest"; the tests that reach both sides\' changes are run in '
                          "git's merged code (or PREMISE_TESTS)")
-    ap.add_argument("--strict", action="store_true", help="check: body-only changes also fail")
+    ap.add_argument("--strict", action="store_true",
+                    help="check: also fail when code rests on a function the other branch changed, even if the calls still fit")
     ap.add_argument("--watch", action="store_true", help="demo: open the live page and replay the example there")
     ap.add_argument("--port", type=int, default=7373, help="watch: port on 127.0.0.1 (default 7373)")
     ap.add_argument("--no-open", action="store_true", help="watch: do not open a browser")

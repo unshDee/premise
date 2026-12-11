@@ -299,7 +299,9 @@ def _render(result):
                                         if g.get("fits_after_merge") else "  (the calls still fit the new version)"
                                         if not fit and g["verdict"] not in BRIEFED else "", "dim")))
     if result["indirect"]:
-        parts += [Text(""), Text("Built on those edits, so broken with them:", style="bold")]
+        briefed = {(f["edit"], f["symbol"]) for f in findings if f["verdict"] in BRIEFED}  # built on a fitting one: not broken
+        parts += [Text(""), Text("Built on those edits, so broken with them:" if all(
+            (d["root"], d["symbol"]) in briefed for d in result["indirect"]) else "Built on those edits:", style="bold")]
         for d in result["indirect"]:
             parts.append(Text.assemble("    ", (d["file"], "bold"), f"  {short(d['wrote'])}", (
                 " → " + " → ".join(n.split(".")[-1] + "()" for n in d["through"])

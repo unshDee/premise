@@ -5,7 +5,7 @@ description: >-
   uploaded with the run.
 inputs:
   strict:
-    description: Also fail when only a function's body changed
+    description: Also fail when code rests on a function the other branch changed, even if the calls still fit
     default: "false"
   tests:
     description: >-

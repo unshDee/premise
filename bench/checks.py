@@ -419,6 +419,11 @@ assert "shop.py  checkout()  (fits the new version in git's merge of main into b
 # The call fits without git's merge too (`touched`, not graded again): still nothing to fix.
 con.print(report.render({**r, "findings": [{**f, "fits_after_merge": False} for f in r["findings"]]}))
 assert "To fix" not in (shown := con.export_text()) and "the calls still fit" in shown, shown
+# Code built on that call is listed, but not as broken.
+d = {"edit": r["findings"][0]["edit"], "root": r["findings"][0]["edit"], "symbol": "pricing.py#total", "file": "app.py",
+     "wrote": "app.py#run", "through": ["shop.checkout"]}
+con.print(report.render({**r, "findings": [{**f, "fits_after_merge": False} for f in r["findings"]], "indirect": [d]}))
+assert "Built on those edits:\n" in (shown := con.export_text()) and "so broken" not in shown, shown
 # The same, but B's edit also adds a call the old way: git's merge still calls total() without `currency`.
 r, said, code, _, _ = merges("merge-broken", ('"""Charge for items."""', '"""Charge for items."""\n    fee = total([1], 0.1)'))
 assert [(f["file"], f["verdict"], f["fits_after_merge"]) for f in r["findings"]] == [("shop.py", "broken", False)], r["findings"]
