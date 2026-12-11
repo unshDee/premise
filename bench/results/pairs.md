@@ -36,7 +36,8 @@ For each repository:
    - In the merged tree, resolve B's call by name: the enclosing scopes, imports and aliases, `self` and `cls`
      with the class bases, and module attributes.
    - Bind its arguments to the definition it reaches with `inspect.Signature.bind`.
-6. Read by hand everything flagged in step 5, every "cannot tell", and every pair Premise flagged.
+6. Read the merged code for everything flagged in step 5, every "cannot tell", and every pair Premise flagged.
+   A Claude session did this reading; see [Second reading](#second-reading).
 
 No scanned code was imported, installed, built or run. Git ran with hooks off and without submodules. Nothing
 was written to GitHub; `gh` was used only to list pull requests and read their state.
@@ -46,7 +47,7 @@ was written to GitHub; `gh` was used only to list pull requests and read their s
 - both pull requests are open;
 - both merge orders into the current tip are clean;
 - in the merged tree, B's added line calls or names the function A changed, and that function, as merged,
-  makes the line raise when it runs: TypeError, AttributeError or NameError, read from the code by hand.
+  makes the line raise when it runs: TypeError, AttributeError or NameError, established by reading the merged code.
 
 ## Per repository
 
@@ -71,8 +72,11 @@ other 8, B's line is in library code.
 
 ## Second reading
 
-Each of the 20 rows was read by two readers independently. The second reader started from the commits in
-`pairs.jsonl`, not from the first reader's notes, and for each row:
+Each of the 20 rows was read twice, by two separate Claude sessions that I started with different instructions.
+The first session ran the scan, found the pairs and classified each one. The second session was given only the
+recorded commits in `pairs.jsonl` and asked to try to disprove each row; it did not take the first session's
+conclusions as given. Both read the code in the merged tree; neither ran the code or its tests. I directed both
+sessions and did not read all 20 rows myself. For each row the second session:
 
 - redid both merges with `git merge-tree --write-tree` (without `--quiet`): both exit 0 and give the recorded
   tree;
@@ -102,7 +106,7 @@ Each was re-checked at the end:
 - The call still does not fit.
 
 The error given for each row is the message Python raises when the line runs. Commits and the merged tree are
-also in `pairs.jsonl`; its `second_reading` field holds the second reader's verdict (`CONFIRMED`: holds with no
+also in `pairs.jsonl`; its `second_reading` field holds the second session's verdict (`CONFIRMED`: holds with no
 caveat; `WEAKER`: holds, with the caveats listed) and caveats. The Premise lines give the exit code of
 `premise check --from-git`:
 
@@ -321,12 +325,12 @@ On that copy, `uv run python bench/checks.py` passed with both fixes, on Python 
 - Candidates need a call whose shape binds to A's old parameters. A use as a value (vllm #71722 with #72111) is found
   only when A removes the name. A call through `*args` or `**kwargs` is not judged.
 - Resolution is by name and import, not by type. A method called on a local variable or on a returned object
-  is "cannot tell" and was read by hand: two of the 7 litellm pairs (#50719) were found that way. The 50 false
+  is "cannot tell" and was read in the merged code: two of the 7 litellm pairs (#50719) were found that way. The 50 false
   litellm rows were sorted by what the call is (`.get` on a dict, `litellm.completion`). Each call text was read;
   not every receiver was traced.
 - Heads and tips move. Each row is true for the commits it names. The re-check of the earlier pairs ran
   between 12:41 and 12:43 CET; the litellm #50719 pairs and the vllm false flag were re-checked at 13:14. The
-  second reader read the state of all 31 pull requests at 13:43; no head had moved.
+  second session read the state of all 31 pull requests at 13:43; no head had moved.
 - The merged trees were read, not run. The errors are what Python raises for the call as written; no test was
   run to see them.
 - CI status at re-check time is in `pairs.jsonl` (`A_checks`, `B_checks`). It was not used to select pairs.
@@ -348,6 +352,7 @@ To scan another repository:
 It prints the pairs and keeps its clone in the system temp directory. `bench/pairs.py` wraps the same scan, and
 `uv run python bench/pairs.py owner/repo [--days 30] [--limit 1000] [--out DIR] [--no-premise]` still works and
 writes the same files as before. The script writes `pairs.md` and `rows.jsonl` with every candidate pair, both merge results, the independent
-check and Premise's exit code. Read each "does not fit" and each "cannot tell" by hand before counting it. The
-B→A runs, the second reading and the re-checks above were done by hand with the same commands. Heads move, so a
+check and Premise's exit code. Read the merged code for each "does not fit" and each "cannot tell" before counting it.
+The B→A runs, the second reading and the re-checks above were run one command at a time by the two Claude
+sessions, with the same commands. Heads move, so a
 later run lists other pairs.

@@ -450,8 +450,9 @@ and B adds a call, in A's file or a file that imports from A's module, that
 binds to the old version and not the new one. Git merges both into the default
 branch in both orders. A pair counts as real when both orders are clean and
 B's line, in the merged code, raises TypeError, AttributeError or NameError.
-Two readers read each real pair in the merged code independently; none was
-found wrong.
+Each real pair was read twice in the merged code, by two separate Claude
+sessions, the second asked to disprove the first; neither ran the code, and
+none was found wrong.
 
 | Repository | Open PRs read | Candidate pairs | Clean in both orders | Real |
 | --- | --- | --- | --- | --- |
@@ -2193,7 +2194,8 @@ Premise implements an existing idea; it is not a new one.
 Co-written with Claude Code, directed and reviewed by [me](https://github.com/unshDee).
 The agent test ([`bench/agents.py`](../bench/agents.py)) runs Claude Sonnet as
 the agent under test; its judge is fixed code, not a model. Premise itself
-calls no model: the recorder and the check are deterministic.
+calls no model: the recorder and the check are deterministic. The pairs of
+open pull requests were found and read by Claude sessions.
 
 Third-party libraries: [Relate](https://relatedb.ai/) (`relate-db` 1.4.0),
 [tree-sitter](https://tree-sitter.github.io/) with `tree-sitter-python`, and
