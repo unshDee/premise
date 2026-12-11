@@ -1810,7 +1810,8 @@ PREMISE_LANGS=1 uvx --from git+https://github.com/unshDee/premise premise check 
 ```
 
 Set the variable for the agent's hooks too, and edits in those languages are
-recorded as the agent works.
+recorded as the agent works. In the GitHub Action it is the input
+`other-languages: "true"`.
 
 What is the same as for Python. The recorder writes the same `SymbolVersion`
 nodes and the same `WROTE`, `REPLACED`, `RESTS_ON` and `CALLS` relationships,
@@ -1841,9 +1842,11 @@ What is reported.
 | TypeScript, Go, Rust | will break | will break when a call passes a number of arguments the old version took and the new one does not; otherwise listed as changed |
 | JavaScript, Java | will break | listed as changed, not graded |
 
-A removed function is reported as breaking only when a function the branch
-wrote calls it by name and the base has no function of that name in another
-file of the same language. If it has one, the function may only have moved,
+A call counts only when the branch's edit added it: the function the branch
+wrote has more calls to that name than the version it replaced (one more
+Cypher query, over `WROTE` and `REPLACED`). A removed function is reported as
+breaking only then, and only when the base has no function of that name in
+another file of the same language. If it has one, the function may only have moved,
 and the finding is listed as changed instead.
 
 A finding graded "will break" fails the check and is told to the agent at the

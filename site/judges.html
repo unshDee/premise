@@ -116,6 +116,7 @@
     <div class="rv" style="display: grid; gap: 10px; max-width: 760px; margin-top: 18px">
       <div class="cmd"><code data-lang="bash">uvx --from git+https://github.com/unshDee/premise premise check --from-git --base main</code><button class="copy" type="button" title="Copy the command">Copy</button></div>
     </div>
+    <p class="small after rv">Experimental, off by default: put <code>PREMISE_LANGS=1</code> before the command to also check JavaScript, TypeScript, Go, Rust and Java files. <a href="features.html#other-languages">Other languages</a></p>
     <p class="lead rv jt" style="margin-top: 32px"><strong>Across your unmerged branches.</strong> In a repository with two or more unmerged branches, for example one per agent, this lists the pairs that git merges without a conflict, in either order, and that leave a call that does not work. It reads committed code without running it, writes only git objects and a temporary worktree that it removes, and does not change any branch. <a href="docs.html#pairs-of-unmerged-branches">What it reads and its limits</a></p>
     <div class="rv" style="display: grid; gap: 10px; max-width: 760px; margin-top: 18px">
       <div class="cmd"><code data-lang="bash">uvx --from git+https://github.com/unshDee/premise premise pairs</code><button class="copy" type="button" title="Copy the command">Copy</button></div>

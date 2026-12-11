@@ -147,6 +147,14 @@ def _passes(text, suffix, leaf):
     return out
 
 
+def added(text, was, suffix, leaf):
+    """Whether source `text` of a caller has more calls to `leaf` than the version `was` it replaced (None: new)."""
+    try:
+        return len(_passes(text, suffix, leaf)) > len(_passes(was, suffix, leaf) if was else [])
+    except Exception:
+        return False
+
+
 def grade(suffix, severity, old, new, texts, leaf):
     """(verdict, [why]) for a function of another language going from source `old` to `new` (None: removed
     on the base) under callers with source `texts`. "broken" when a caller calls `leaf` and it was removed,

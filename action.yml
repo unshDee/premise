@@ -13,6 +13,11 @@ inputs:
       changes and the pull request's are run in the code git's merge produces, and one that fails
       only there fails the check. Empty: no test is run.
     default: ""
+  other-languages:
+    description: >-
+      Experimental. "true" also checks JavaScript, TypeScript, Go, Rust and Java files
+      (sets PREMISE_LANGS=1); see the docs section "Other languages".
+    default: "false"
   comment:
     description: >-
       Post the report as a comment on the pull request when the check fails.
@@ -33,6 +38,7 @@ runs:
       env:
         STRICT: ${{ inputs.strict }}
         PREMISE_TESTS: ${{ inputs.tests }}
+        PREMISE_LANGS: ${{ inputs.other-languages == 'true' && '1' || '' }}
       run: |
         # The caller checks out the pull request's head with full history (see the docs).
         git fetch --quiet origin "$GITHUB_BASE_REF"

@@ -137,6 +137,7 @@
       <a href="#mcp">Graph queries</a>
       <a href="#team">One graph for a team</a>
       <a href="#agents">Agents</a>
+      <a href="#other-languages">Other languages</a>
       <a href="#graph">The graph</a>
     </nav>
   </details>
@@ -155,7 +156,7 @@
 
 <section class="sec ft" id="list" aria-labelledby="list-h">
   <div class="wrap">
-    <div class="sec-head rv"><span class="label" id="list-h">Features</span><span class="note">Eleven. Click one to open its example</span></div>
+    <div class="sec-head rv"><span class="label" id="list-h">Features</span><span class="note">Twelve. Click one to open its example</span></div>
     <div class="fxs">
     <details class="fx" id="end-of-turn">
       <summary class="feat"><div class="grain g-teal" aria-hidden="true"></div><span class="num">01</span><h3>Warn the agent which of its calls will break</h3><p>At the end of its turn: the calls that rest on code main has since changed</p><span class="go" aria-hidden="true"></span></summary>
@@ -507,6 +508,22 @@ NEO4J_USERNAME=team NEO4J_PASSWORD=secret uv run premise team http://127.0.0.1:7
       </table>
     </div>
     <p class="small after uses rv"><span class="label">In the graph</span>All three hooks run the same recorder into the same store at <code>.premise/store</code>. agy's and Codex's payloads are converted first: agy sends no file content before an edit, so the recorder rebuilds it, and Codex's <code>apply_patch</code> is split into per-file edits. <a href="docs.html#which-agents">Docs: Which agents</a></p>
+      </div>
+    </details>
+    <details class="fx" id="other-languages">
+      <summary class="feat"><div class="grain g-purple" aria-hidden="true"></div><span class="num">12</span><h3>Check JavaScript, TypeScript, Go, Rust and Java (experimental)</h3><p>Off by default: <code>PREMISE_LANGS=1</code> reads them with each tree-sitter grammar's tags query</p><span class="go" aria-hidden="true"></span></summary>
+      <div class="fx-body">
+    <div class="sec-head rv"><span class="label">12 Other languages</span><span class="note">Experimental, off by default</span></div>
+    <h2 id="other-languages-h" class="rv">With <code>PREMISE_LANGS=1</code>, the same recorder and the same check also cover JavaScript, TypeScript, Go, Rust and Java</h2>
+    <p class="lead rv">Python is graded in full. With the environment variable <code>PREMISE_LANGS=1</code>, the recorder also reads JavaScript, TypeScript, Go, Rust and Java files with each language's tree-sitter tags query, which marks function and method definitions and call sites, and resolves calls by name. A function the base branch removed and the branch calls is reported as &ldquo;will break&rdquo; in all five languages; a function whose parameters changed is graded on argument count in TypeScript, Go and Rust, and listed as changed in JavaScript and Java. It works with the agent hooks and with <code>premise check --from-git</code>.</p>
+    <div class="stage told surface rv">
+      <div class="grain g-purple" aria-hidden="true"></div>
+      <div class="msg glass">
+        <p class="label">Command, on an unmerged branch (docs)</p>
+        <pre class="bare" data-lang="bash">PREMISE_LANGS=1 uvx --from git+https://github.com/unshDee/premise premise check --from-git --base main</pre>
+      </div>
+    </div>
+    <p class="small after uses rv"><span class="label">In the graph</span>The same <code>SymbolVersion</code> nodes, the same <code>WROTE</code>, <code>REPLACED</code>, <code>RESTS_ON</code> and <code>CALLS</code> relationships, and the same Cypher check. No query and no part of the graph model changed; only the code that reads a source file is new, <a href="https://github.com/unshDee/premise/blob/main/premise/langs.py"><code>premise/langs.py</code></a>. <a href="docs.html#other-languages-experimental">Docs: Other languages (experimental)</a></p>
       </div>
     </details>
     </div>

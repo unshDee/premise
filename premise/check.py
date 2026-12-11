@@ -26,6 +26,13 @@ BRIEFED = ("broken", "changed")  # verdicts the agent is told about at the end o
 CALLERS = "MATCH (:ToolCall {id: $edit})-[:WROTE]->(v:SymbolVersion) WHERE v.name IN $names RETURN v.text AS text, v.key AS key"
 # Functions in the same file that the caller versions $callers call: a test's helper that builds the
 # stub it passes or fills the queue it passes.
+# The caller versions edit $edit wrote, each with the version of the same symbol the edit replaced (null for a
+# new one): for another language (PREMISE_LANGS), a call counts only when the edit added it.
+ADDED = """
+MATCH (e:ToolCall {id: $edit})-[:WROTE]->(v:SymbolVersion) WHERE v.name IN $names
+OPTIONAL MATCH (e)-[:REPLACED]->(o:SymbolVersion) WHERE o.name = v.name
+RETURN v.text AS text, v.key AS key, o.text AS was
+"""
 HELPERS = """
 UNWIND $callers AS k MATCH (v:SymbolVersion {key: k})-[:CALLS]->(h:SymbolVersion)
 WHERE h.path = v.path RETURN DISTINCT h.text AS text, h.name AS name
@@ -822,6 +829,10 @@ def check(cwd, branch=None, base="main", tell=False, tests=None):
                 own = f["symbol"].rsplit("#", 1)[-1]
                 texts += [dict(r) for r in conn.execute(CALLERS, {"edit": f["edit"], "names": [own]})
                           if contract.calls(r["text"], own.rsplit(".", 1)[-1])]
+            if langs.on(Path(f["symbol"].rsplit("#", 1)[0]).suffix):  # only the callers whose call this edit added
+                leaf, suffix = f["symbol"].rsplit("#", 1)[-1].rsplit(".", 1)[-1], Path(f["file"]).suffix
+                texts = [{"text": r["text"], "key": r["key"]} for r in conn.execute(ADDED, {"edit": f["edit"], "names": f["callers"] or []})
+                         if langs.added(r["text"], r["was"], suffix, leaf)]
             helpers = [dict(r) for r in conn.execute(HELPERS, {"callers": [r["key"] for r in texts]})]
             # The caller's file as the branch holds it, for the names it imports the function under.
             src = (root / f["file"]).read_bytes() if branch == current and (root / f["file"]).is_file() else show(branch, f["file"])
