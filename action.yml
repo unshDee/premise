@@ -59,8 +59,15 @@ runs:
         old=$(gh api "$api/$PR/comments" --paginate \
           --jq '.[] | select(.body | startswith("<!-- premise -->")) | .id' 2>/dev/null | tail -1)
         if [ "$code" = 1 ]; then
+          # A report line that starts with ✗ is what fails the check without --strict; with none, only `strict` failed it.
+          said="git merges this branch into \`$GITHUB_BASE_REF\` without a conflict, and these calls break after the merge."
+          if ! grep -q '^✗' "$RUNNER_TEMP/premise.txt"; then
+            said="code on this branch or on \`$GITHUB_BASE_REF\` rests on functions the other branch changed, and $(
+              grep -q '^  To fix: ' "$RUNNER_TEMP/premise.txt" && echo "no call is broken, but the code listed below may depend on what changed" \
+              || echo "the calls still fit"). The check failed because strict mode is on."
+          fi
           { echo "<!-- premise -->"
-            echo "**Premise:** git merges this branch into \`$GITHUB_BASE_REF\` without a conflict, and these calls break after the merge."
+            echo "**Premise:** $said"
             echo; echo '```'; cat "$RUNNER_TEMP/premise.txt"; echo '```'; } > "$RUNNER_TEMP/premise-comment.md"
         elif [ "$code" = 0 ] && [ -n "$old" ]; then
           { echo "<!-- premise -->"
