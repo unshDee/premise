@@ -888,6 +888,98 @@ NOTE = "def note(source, *, tags, sealed):\n    \"\"\"A note.\"\"\"\n" + "".join
 assert from_git("recursive-call", {"framing.py": NOTE},
                 side(("framing.py", NOTE.replace("    return source\n", "    if tags:\n        return note(source, tags=[], sealed=sealed)\n    return source\n"))),
                 side(("framing.py", NOTE.replace("tags, sealed):", "tags, sealed, voiced):")))) == (1, [("framing.py#note", "broken")])
+# 8. Main deletes a class and its import in a test file; b adds a test whose parametrize list names the class, a value
+# and not a call. Git merges both; the merged test file names something it neither defines nor imports: NameError
+# when pytest imports it (vllm #71722 with #72111).
+LAYOUT = "class RangeLayout:\n    pass\n\n\nclass HeadLayout:\n    pass\n"
+PARAM = ("import pytest\n\nfrom layout import HeadLayout, RangeLayout\n\n\n"
+         "@pytest.mark.parametrize('cls', [RangeLayout, HeadLayout])\ndef test_a(cls):\n    assert cls\n\n\n"
+         + "".join(f"def test_n{i}():\n    assert {i} + 1 == {i + 1}\n\n\n" for i in range(8)))
+NEW_TEST = "@pytest.mark.parametrize('cls', [RangeLayout])\ndef test_b(cls):\n    assert cls\n"
+MAIN = side(("layout.py", LAYOUT.split("\n\n\n")[1]),
+            ("test_l.py", PARAM.replace("HeadLayout, RangeLayout", "HeadLayout").replace("[RangeLayout, HeadLayout]", "[HeadLayout]")))
+assert from_git("removed-class-value", {"layout.py": LAYOUT, "test_l.py": PARAM}, side(("test_l.py", PARAM + NEW_TEST)), MAIN) \
+    == (1, [("test_l.py#RangeLayout", "broken")])
+text = subprocess.run([sys.executable, "-m", "premise", "check", "--from-git", "--base", "main"], cwd=W / "open-pr-removed-class-value" / "wt-b",
+                      env={**os.environ, "PYTHONPATH": str(ROOT), "COLUMNS": "200"}, capture_output=True, text=True).stdout
+assert "RangeLayout() in test_l.py was removed on main" in text and "test_b()" in text, text
+# Not flagged: main keeps the name bound in that file under a try (a conditional import); the file has a star import;
+# b's new line names the class only in annotations, which `from __future__ import annotations` leaves unevaluated.
+TRY = "\n\ntry:\n    from layout import RangeLayout\nexcept ImportError:\n    RangeLayout = None\n"
+assert from_git("removed-class-try", {"layout.py": LAYOUT, "test_l.py": PARAM}, side(("test_l.py", PARAM + NEW_TEST)),
+                side(("test_l.py", PARAM.replace("from layout import HeadLayout, RangeLayout", "from layout import HeadLayout" + TRY)))) \
+    == (0, [])
+STAR = PARAM.replace("import pytest\n", "import pytest\n\nfrom helpers import *\n")
+assert from_git("removed-class-star", {"layout.py": LAYOUT, "test_l.py": STAR, "helpers.py": "X = 1\n"}, side(("test_l.py", STAR + NEW_TEST)),
+                side(("layout.py", LAYOUT.split("\n\n\n")[1]),
+                     ("test_l.py", STAR.replace("HeadLayout, RangeLayout", "HeadLayout").replace("[RangeLayout, HeadLayout]", "[HeadLayout]")))) \
+    == (0, [])
+FUT = "from __future__ import annotations\n\n" + PARAM
+assert from_git("removed-class-annotation", {"layout.py": LAYOUT, "test_l.py": FUT},
+                side(("test_l.py", FUT + "def make(x: RangeLayout) -> RangeLayout:\n    return x\n")),
+                side(("layout.py", LAYOUT.split("\n\n\n")[1]),
+                     ("test_l.py", FUT.replace("HeadLayout, RangeLayout", "HeadLayout").replace("[RangeLayout, HeadLayout]", "[HeadLayout]")))) \
+    == (0, [])
+
+# 9. Main adds a required parameter to a method; b adds a test that calls it on a local variable annotated `Final` (or
+# with the class in a string) and assigned from the class, in the test itself and in a function nested in it (litellm
+# #50719 with #45907 and #50223).
+STREAM = "class Streaming:\n    def start(self, raw):\n        return raw\n\n    def get(self, key):\n        return key\n"
+NEW_START = side(("stream.py", STREAM.replace("start(self, raw)", "start(self, raw, body)")))
+for test in ("    s: Final = Streaming()\n    s.start('x')\n",
+             "    s: Final = Streaming()\n\n    def turn():\n        return s.start('x')\n\n    turn()\n",
+             "    s: 'Streaming' = Streaming()\n    s.start('x')\n"):
+    assert from_git(f"final-local-{len(test)}", {"stream.py": STREAM},
+                    side(("test_s.py", f"from typing import Final\n\nfrom stream import Streaming\n\n\ndef test_s():\n{test}")),
+                    NEW_START) == (1, [("stream.py#Streaming.start", "broken")]), test
+# Not flagged: `.get` on a dict and a method on what a function returns, both annotated `Final`, while main changes
+# Streaming.get; and a call that passes the new parameter.
+assert from_git("final-dict", {"stream.py": STREAM},
+                side(("test_s.py", "from typing import Final\n\nfrom stream import Streaming\n\n\ndef make():\n    return Streaming()\n\n\n"
+                      "def test_s():\n    d: Final = dict()\n    m: Final = make()\n    return d.get('k'), m.get('k')\n")),
+                side(("stream.py", STREAM.replace("get(self, key)", "get(self, key, default)")))) == (0, [])
+assert from_git("final-fits", {"stream.py": STREAM},
+                side(("test_s.py", "from typing import Final\n\nfrom stream import Streaming\n\n\ndef test_s():\n"
+                      "    s: Final = Streaming()\n    s.start('x', body=None)\n")), NEW_START) == (0, [])
+
+# 10. b renames a class (its method keeps its parameters) and updates the line in run() that makes one; main changes
+# run() elsewhere, so main's run() still calls the method on the old class. Git's merge has b's line: the call reaches
+# the renamed class's method and fits (litellm #50719 renames _RefusedTurns; #45907 and #50223 edit the caller).
+# Still flagged: the same rename where the renamed class's method also lost the parameter the call passes.
+TURNS = ("class Turns:\n    def hook(self, exc, data):\n        return data\n\n\n"
+         "def run(x):\n    t = Turns()\n" + "".join(f"    v{i} = {i}\n" for i in range(8)) + "    return t.hook(x, {})\n")
+MAIN_RUN = side(("turns.py", TURNS.replace("    return t.hook", "    v9 = 9\n    return t.hook")))
+assert from_git("renamed-class", {"turns.py": TURNS},
+                side(("turns.py", TURNS.replace("class Turns:", "class Failed:").replace("t = Turns()", "t = Failed()"))),
+                MAIN_RUN) == (0, [])
+assert from_git("renamed-class-changed", {"turns.py": TURNS},
+                side(("turns.py", TURNS.replace("class Turns:", "class Failed:").replace("t = Turns()", "t = Failed()")
+                      .replace("hook(self, exc, data)", "hook(self, data)"))),
+                MAIN_RUN)[0] == 1
+
+# 11. Main splits util.py into three files (no rename git can see) and changes the caller's import; b adds a call to
+# price() with the same arguments. The merged call reaches rates.py#price and fits (litellm #57394 with #57961).
+# Still flagged: the same split where price() also gains a required parameter.
+FNS = {n: f"def {n}(x):\n    \"\"\"{n} of x.\"\"\"\n    y = x * 2\n    return y + {i}\n" for i, n in enumerate(("price", "rate", "fee"))}
+UTIL = "\n\n".join(FNS.values())
+SHOP = "from util import price\n\n\ndef total(x):\n    return price(x)\n"
+NEW_CALL = side(("shop.py", SHOP + "\n\ndef tax(x):\n    return price(x) / 10\n"))
+for name, fn in (("split-file", FNS["price"]), ("split-file-changed", FNS["price"].replace("price(x)", "price(x, cur)"))):
+    split = side(*[(f"{n}s.py", fn if n == "price" else FNS[n]) for n in FNS],
+                 ("shop.py", SHOP.replace("from util import", "from prices import")))
+    def drop(at, split=split):
+        split(at)
+        (at / "util.py").unlink()
+    assert from_git(name, {"util.py": UTIL, "shop.py": SHOP}, NEW_CALL, drop)[0] == (name != "split-file"), name
+
+# 12. Module code longer than the recorder keeps (TEXT_CAP) makes an Engine at its top; main removes the class and that
+# line; b adds a line at the end of the module. The merged module no longer calls Engine (litellm #50495 with #46730).
+# Still flagged: b's added line itself makes an Engine.
+APP = "from engine import Engine\n\nENGINE = Engine()\n" + "".join(f"VALUE_{i} = {i} * 2 + 1\n" for i in range(600))
+NO_ENGINE = side(("engine.py", "class Other:\n    pass\n"), ("app.py", APP.replace("from engine import Engine\n\nENGINE = Engine()\n", "")))
+for name, line in (("long-module", "LAST = 1\n"), ("long-module-call", "LAST = Engine()\n")):
+    assert from_git(name, {"engine.py": "class Engine:\n    pass\n\n\nclass Other:\n    pass\n", "app.py": APP},
+                    side(("app.py", APP + line)), NO_ENGINE)[0] == (name == "long-module-call"), name
 
 shutil.rmtree(W)
 print("all checks passed")

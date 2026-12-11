@@ -48,10 +48,11 @@ def state(repo):
             "temp": sorted(p.name for p in Path(tempfile.gettempdir()).glob("premise-pairs-*"))}
 
 
-# 1. a removes a parameter of f, b adds a call passing it, c adds an unrelated function: one pair, (a, b).
+# 1. a removes a parameter of f, b adds a call passing it and a function that calls that one, c adds an unrelated
+# function: one pair, (a, b), and the code built on b's call is listed.
 repo = repo_with("one", {
     "a": {"mod.py": BASE["mod.py"].replace("def f(a, x):\n    return a + x", "def f(a):\n    return a")},
-    "b": {"report.py": "from mod import f\n\n\ndef total(n):\n    return f(n, x=2)\n"},
+    "b": {"report.py": "from mod import f\n\n\ndef total(n):\n    return f(n, x=2)\n\n\ndef summary(n):\n    return total(n) + 1\n"},
     "c": {"extra.py": "def unrelated(n):\n    return n * 2\n"}})
 (repo / "notes.txt").write_text("uncommitted\n")                     # 5: a dirty working tree and index stay as they are
 (repo / "use.py").write_text(BASE["use.py"] + "# staged\n")
@@ -64,6 +65,8 @@ print(out)
 assert code == 1, out
 assert "✗ a and b merge without a conflict" in out and "f() in mod.py changed on a" in out, out
 assert "report.py line 5" in out and "f(n, x=2)" in out and "update the call to fit def f(a):" in out, out
+assert "Reached from:" in out and "report.py  summary() → total() → old f()" in out, out
+assert "in 1 of them, other code is built on the broken call" in " ".join(out.split()), out
 assert " c " not in out and "and c" not in out and "c and" not in out, out
 code, js = pairs(repo, "--json")
 r = json.loads(js)
@@ -72,6 +75,7 @@ assert {b["name"] for b in r["branches"]} == {"a", "b", "c"}, r["branches"]
 c = r["pairs"][0]["calls"][0]
 assert (c["function"], c["file"], c["line"], c["premise_check"], c["independent"]) == \
     ("mod.py#f", "report.py", 5, "does not fit", "does not fit"), c
+assert c["reached_from"] == [{"file": "report.py", "chain": ["report.py#summary", "report.py#total", "mod.py#f"]}], c
 # 5. untouched: refs, current branch, status, index, worktrees, config, and no temp directory left behind
 assert before == after, {k: (before[k], after[k]) for k in before if before[k] != after[k]}
 assert state(repo) == before
@@ -79,9 +83,9 @@ assert state(repo) == before
 assert set(r) == {"source", "repository", "base", "base_commit", "branches", "pairs", "both_changed", "counts", "not_read"}, r.keys()
 assert set(r["pairs"][0]) == {"a", "b", "verdict", "merges_cleanly", "premise_check_exit", "calls"}
 assert set(c) == {"function", "change", "was", "now", "file", "line", "call", "verdict", "premise_check",
-                  "premise_check_detail", "independent", "detail"}, c.keys()
-assert set(r["counts"]) == {"branches", "pairs_checked", "breaks", "conflicts", "cannot_tell", "fits", "both_changed"}
-assert r["counts"]["breaks"] == 1 and r["counts"]["branches"] == 3 and r["source"] == "local"
+                  "premise_check_detail", "independent", "detail", "reached_from"}, c.keys()
+assert set(r["counts"]) == {"branches", "pairs_checked", "breaks", "breaks_reached", "conflicts", "cannot_tell", "fits", "both_changed"}
+assert r["counts"]["breaks"] == 1 and r["counts"]["breaks_reached"] == 1 and r["counts"]["branches"] == 3 and r["source"] == "local"
 # --branch names the branches; a and c alone: no pair
 code, js = pairs(repo, "--json", "--branch", "a", "--branch", "c")
 assert code == 0 and json.loads(js)["pairs"] == [], js

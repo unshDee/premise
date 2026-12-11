@@ -188,8 +188,10 @@ def parse(src, suffix, rel):
         while stack:
             n = stack.pop()
             if n.type == "assignment":
-                right = n.child_by_field_name("right")
-                bind(binds, n.child_by_field_name("left"), n.child_by_field_name("type")
+                right, kind = n.child_by_field_name("right"), n.child_by_field_name("type")
+                if kind is not None and (kind.text.split(b".")[-1] == b"Final" or kind.text[:1] in (b'"', b"'")):
+                    kind = None  # `x: Final = Cls(...)`, `x: "Cls" = Cls(...)`: the call names the class
+                bind(binds, n.child_by_field_name("left"), kind
                      or (right.child_by_field_name("function") if right is not None and right.type == "call" else None))
             elif n.type in ("typed_parameter", "typed_default_parameter"):
                 bind(binds, n.child_by_field_name("name") or n.named_children[0], n.child_by_field_name("type"))

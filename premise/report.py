@@ -24,6 +24,12 @@ def short(symbol):
     return path if name.startswith("<") else name.split(".")[-1] + "()"
 
 
+def chain(d):
+    """A row of check.DOWNSTREAM (out["indirect"]) as `a() → b() → old f()`: the function the branch wrote, the
+    functions it calls through, and the version of f it was written against."""
+    return " → ".join([short(d["wrote"]), *(n.split(".")[-1] + "()" for n in d["through"]), f"old {short(d['symbol'])}"])
+
+
 def plural(n, word):
     return f"{n} {word}{'s' * (n != 1)}"
 
@@ -231,8 +237,8 @@ def evidence(result):
     """Each open finding as the path in the graph it was read from (stale.cypher, check.DOWNSTREAM)."""
     base, branch = result["base"], result["branch"]
     groups, lines = {}, []  # findings on one function share the Ref and REPLACED lines; printed once
-    for f in (f for f in result["findings"] if not f.get("overlap")):
-        by = tuple((c["edit"], c["branch"]) for c in f["changed_by"] if c["edit"])
+    for f in (f for f in result["findings"] if not f.get("overlap") and not f.get("unbound")):  # unbound: read from the files, no graph path
+        by =tuple((c["edit"], c["branch"]) for c in f["changed_by"] if c["edit"])
         groups.setdefault((f["symbol"], f["rested_on_hash"], f["now_hash"], by), []).append(f)
     for (symbol, old_hash, now_hash, by), fs in groups.items():
         lines.append(f"  SymbolVersion {old_hash[:8]} of {symbol} <-RESTS_ON-")
@@ -308,9 +314,8 @@ def _render(result):
         parts += [Text(""), Text("Built on those edits, so broken with them:" if all(
             (d["root"], d["symbol"]) in briefed for d in result["indirect"]) else "Built on those edits:", style="bold")]
         for d in result["indirect"]:
-            parts.append(Text.assemble("    ", (d["file"], "bold"), f"  {short(d['wrote'])}", (
-                " → " + " → ".join(n.split(".")[-1] + "()" for n in d["through"])
-                + f" → old {short(d['symbol'])}", "dim")))
+            head, _, rest = chain(d).partition(" → ")
+            parts.append(Text.assemble("    ", (d["file"], "bold"), f"  {head}", (" → " + rest, "dim")))
     if not fit:
         parts += [Text(""), Text(f"  To fix: merge {base} into {branch}, then update the code listed above.",
                                  style="dim")]

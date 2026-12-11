@@ -7,6 +7,8 @@ direction: functions the branch changed that new code on the base still calls
 the old way.
 """
 import ast
+import builtins
+import re
 import subprocess
 import sys
 import time
@@ -378,6 +380,85 @@ def rebound(src, name):
     return None
 
 
+PRESET = set(dir(builtins)) | {"__file__", "__path__", "__builtins__", "__annotations__", "__class__", "__qualname__",
+                                "__module__", "__dict__"}  # bound without a statement in the file
+
+
+def names_bound(nodes):
+    """Names the ast `nodes` bind: assigned, deleted, imported, defined, parameters, `global`, `except ... as`."""
+    out = set()
+    for n in nodes:
+        if isinstance(n, ast.Name) and not isinstance(n.ctx, ast.Load):
+            out.add(n.id)
+        elif isinstance(n, ast.alias):
+            out.add(n.asname or n.name.split(".")[0])
+        elif isinstance(n, ast.arg):
+            out.add(n.arg)
+        elif isinstance(n, (ast.Global, ast.Nonlocal)):
+            out.update(n.names)
+        elif isinstance(getattr(n, "name", None), str):  # def, class, except-as, match capture, type parameter
+            out.add(n.name)
+        elif isinstance(getattr(n, "rest", None), str):  # match {**rest}
+            out.add(n.rest)
+    return out
+
+
+def loads(tree, lines=None):
+    """{name: [line, ...]} of the plain names `tree` reads, on `lines` (default: all), not counting annotations,
+    which may never be evaluated."""
+    skip = {id(x) for n in ast.walk(tree) for a in (getattr(n, "annotation", None), getattr(n, "returns", None))
+            if isinstance(a, ast.AST) for x in ast.walk(a)}
+    out = {}
+    for n in ast.walk(tree):
+        if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Load) and id(n) not in skip and (lines is None or n.lineno in lines):
+            out.setdefault(n.id, []).append(n.lineno)
+    return out
+
+
+def unbound(branch_src, merged, added, base_src=None):
+    """{name: [qualname of the def or class that reads it, or '<module>']} for the names lines `added` (numbers in
+    `branch_src`) read that the branch's version of the file binds at its top level (outside any def or class),
+    and that the merged version (source `merged()`, None if absent; called only when needed) still reads and binds
+    nowhere: a NameError when that line runs.
+    `base_src`, if given, is checked first: a name the base's version binds somewhere is not looked for in the
+    merge. A file with a star import, a module __getattr__, or a call to globals() or exec() is skipped: names
+    can come from those. Annotations are not counted (under `from __future__ import annotations` or Python 3.14
+    they are not evaluated on import)."""
+    try:
+        mine = ast.parse(branch_src)
+        top, stack = [], list(mine.body)
+        while stack:  # the module's own statements, not what is inside a def, class, lambda or comprehension
+            n = stack.pop()
+            top.append(n)
+            if not isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef, ast.Lambda, ast.ListComp,
+                                  ast.SetComp, ast.DictComp, ast.GeneratorExp)):
+                stack += ast.iter_child_nodes(n)
+        want = (set(loads(mine, added)) & names_bound(top)) - PRESET
+        if want and base_src is not None:
+            want -= names_bound(ast.walk(ast.parse(base_src)))
+        src = want and merged()
+        if src is None or not want:
+            return {}
+        merged = ast.parse(src)
+    except (SyntaxError, ValueError, RecursionError):
+        return {}
+    if any(isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)) and n.name == "__getattr__" for n in merged.body) \
+            or any(isinstance(n, ast.ImportFrom) and any(a.name == "*" for a in n.names)
+                   or isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id in ("globals", "exec")
+                   for n in ast.walk(merged)):
+        return {}
+    read, spans = loads(merged), []
+
+    def walk(body, prefix):
+        for n in body:
+            if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+                spans.append((min([n.lineno] + [d.lineno for d in n.decorator_list]), n.end_lineno, prefix + n.name))
+                walk(n.body, prefix + n.name + ".")
+    walk(merged.body, "")
+    where = lambda line: min(((e - s, q) for s, e, q in spans if s <= line <= e), default=(0, "<module>"))[1]
+    return {x: sorted({where(line) for line in read[x]}) for x in sorted(want - names_bound(ast.walk(merged))) if x in read}
+
+
 def regrade(show, old, symbol, caller_file, callers, helpers=(), written=None, edit=False):
     """(verdict, [what changed]) for the calls to `symbol` ("path#name") made by
     the spans named `callers` in `caller_file`, as a merged tree has them:
@@ -397,9 +478,10 @@ def regrade(show, old, symbol, caller_file, callers, helpers=(), written=None, e
     code still binds (`old_name = new_name`, an import), is not removed
     either: the calls are graded against `new_name` when it is a function of
     that file, else `touched`.
-    ponytail: the callee is looked up at the same path and name; a call that
-    the merge re-points elsewhere (a moved function, a changed import) is not
-    resolved again, so it keeps the first grading."""
+    A function or method gone from there is looked for again from the merged
+    callers, as the recorder resolves calls (a renamed class, a function moved
+    to another file with the import changed), and graded against what they
+    reach when that is exactly one function."""
     path, _, name = symbol.partition("#")
     moved = getattr(show, "moved", {})
     read = lambda p: show(moved.get(p, p))
@@ -433,6 +515,17 @@ def regrade(show, old, symbol, caller_file, callers, helpers=(), written=None, e
         new = there.get(to) if isinstance(to, str) else None
         if to and new is None:  # bound to something Premise cannot read
             return "touched", [], "the module binds the name to something Premise cannot read"
+    if new is None and not edit and callers:  # gone from the merged file: the merged callers may reach a function or
+        # method of that name elsewhere (one side renamed the class, or split the file and changed the import); resolved
+        # again in the merge the way the recorder resolves calls, and graded against that one when there is exactly one
+        root = Path("/merged")
+        syms, imp = recorder.parse(read(caller_file), Path(caller_file).suffix, caller_file)
+        got = recorder.resolve_calls([e for e in syms if e["name"] in callers], syms, imp, root / caller_file, root,
+                                     read=lambda p: read(str(p.relative_to(root))),
+                                     is_file=lambda p: read(str(p.relative_to(root))) is not None)[0]
+        other = {(t["path"], t["name"]) for t in got if t["leaf"] == leaf[0] and t["skey"] != symbol}
+        if len(other) == 1:
+            new = spans(next(iter(other))[0]).get(next(iter(other))[1])
     if edit:  # the branch's own edit to it. Merged without a conflict, a function the base removed was moved with
         # its file, or the branch removed it too: nothing to report then. The edit calls nothing, unless the function
         # as merged calls itself (a recursive call one side added): that call is graded like any other
@@ -443,8 +536,8 @@ def regrade(show, old, symbol, caller_file, callers, helpers=(), written=None, e
         texts = [new]
     if not texts:
         return None
-    if new is None and not any(contract.calls(t, leaf) for t in texts):
-        return None, []  # gone, and the merged callers no longer call it
+    if new is None and not (contract.calls((read(caller_file) or b"").decode(errors="replace"), leaf) and any(contract.calls(t, leaf) for t in texts)):
+        return None, []  # gone, and the merged callers (or the whole merged file, for module code cut at TEXT_CAP) no longer call it
     plain = "." not in name
     v, changes = contract.verdict(old or "", new, texts, leaf, [here[h] for h in helpers if h in here], written, plain)
     if v == "unknown" and new:  # as grade(): the headers still say how it is called
@@ -768,6 +861,26 @@ def check(cwd, branch=None, base="main", tell=False, tests=None):
                     into[key] = d
         out["indirect"] = list(indirect.values())
         out["built_on"] = list(history.values())  # ever built on a flagged edit, fixed or not
+        # A name the branch's new lines read, which the base stopped defining or importing in that file: no call, so
+        # no RESTS_ON edge; read from the files themselves (unbound()). Not in `tell`: nothing in the graph would
+        # remember that the agent was told, so the Stop hook would repeat it every turn.
+        last = {r["file"]: r for r in conn.execute(EDITS, {"branches": [branch]}) if (r["file"] or "").endswith(".py")}
+        for path, e in ([] if tell else sorted(last.items())):
+            base_src = show(base_commit, path)
+            if base_src == show(fork_commit, path):  # the base did not change the file: the merge keeps the branch's names
+                continue
+            mine = (root / path).read_bytes() if branch == current and (root / path).is_file() else show(branch, path)
+            diff = git(root, "diff", "-U0", "--no-color", fork_commit, *([] if branch == current else [branch]), "--", path)
+            added = {n for m in re.finditer(rb"^@@ -\S+ \+(\d+)(?:,(\d+))?", diff or b"", re.M)
+                     for n in range(int(m[1]), int(m[1]) + int(m[2] or 1))}
+            at = (lambda: (m := merged()) and m(m.moved.get(path, path))) if mine and added else None
+            for name, where in (unbound(mine, at, added, base_src) if at else {}).items():
+                out["findings"].append({
+                    "edit": e["id"], "tool": e["tool"], "file": path, "ts": e["ts"], "via": "name", "callers": where,
+                    "symbol": f"{path}#{name}", "severity": "removed", "flagged": ts, "told": None, "rested_on": None,
+                    "now": None, "rested_on_hash": None, "now_hash": None, "target": None, "prompt": None, "fixes": [],
+                    "changed_by": [], "verdict": "broken", "changes": [], "unread": False, "fits_after_merge": False,
+                    "unbound": f"`{name}` is no longer defined or imported in {path} on {base}"})
         out["breaking"] = sum(f["verdict"] == "broken" for f in out["findings"])
         out["breaks"], out["breaks_resolved"] = breaks(conn, root, show, branch, now, fork, base_commit, fork_commit, ts,
                                                        merged)

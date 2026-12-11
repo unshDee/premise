@@ -44,9 +44,9 @@ Exit status: 0 when no pair breaks, 1 when at least one does, 2 on a usage or en
    "branches": [{"name", "head", "url", "title"}],        url and title: null for local branches
    "pairs": [{"a", "b", "verdict", "merges_cleanly", "premise_check_exit", "calls": [
        {"function", "change", "was", "now", "file", "line", "call", "verdict",
-        "premise_check", "premise_check_detail", "independent", "detail"}]}],
+        "premise_check", "premise_check_detail", "independent", "detail", "reached_from"}]}],
    "both_changed": [{"a", "b", "function", "merges_cleanly"}],
-   "counts": {"branches", "pairs_checked", "breaks", "conflicts", "cannot_tell", "fits", "both_changed"},
+   "counts": {"branches", "pairs_checked", "breaks", "breaks_reached", "conflicts", "cannot_tell", "fits", "both_changed"},
    "not_read": [Python files this interpreter could not parse]}
 A pair's "a" changes the function and "b" adds the call. verdict: breaks | cannot tell | fits (neither check
 says a call does not fit) | conflicts (a merge in one order or the other conflicts; nothing else is checked). "function" is path#qualname, as
@@ -54,7 +54,9 @@ premise check names it; "change" lists how the parameters changed; "was" and "no
 when removed); "file", "line" and "call" are where b adds the call and its text. Per call, "verdict" is as for
 the pair, and "premise_check" and "independent" are the two checks' verdicts (does not fit | fits | cannot tell;
 independent can also be "other definition": the call reaches another function of that name), null when not
-run; "premise_check_detail" and "detail" say what each read.
+run; "premise_check_detail" and "detail" say what each read. "reached_from": code b adds that calls, through up to
+six of b's functions, b's code that makes the call (from premise check's graph): [{"file", "chain": [path#name, ...,
+the function a changed]}], code before tests. "breaks_reached": breaking pairs with such code.
 "premise_check_exit" is premise check's exit status, null when it did not run.
 """
 import argparse
@@ -518,6 +520,18 @@ def premise_says(result, c):
     return "fits", "the calls fit in git's merge" if fs else "no finding on this call"
 
 
+def reached(result, c):
+    """Code B adds that calls, through up to six of B's functions, B's code that calls A's function (premise check's
+    `indirect` rows, from check.DOWNSTREAM): [{"file", "chain": [path#name, ..., A's function]}], code before tests."""
+    rows = [d for d in (result or {}).get("indirect", []) if d["symbol"] == c["function"]]
+    return sorted(({"file": d["file"], "chain": [d["wrote"], *(k.rpartition("@")[0] for k in d["chain"]), d["symbol"]]}
+                   for d in rows), key=lambda x: (is_test(x["file"]), len(x["chain"]), x["file"], x["chain"]))
+
+
+def is_test(path):
+    return bool(re.search(r"(^|/)(tests?/|test_[^/]*$|[^/]*_test\.py$|conftest\.py$)", path))
+
+
 def combine(p, i):
     """One verdict from premise check's (`p`) and the independent check's (`i`); None: not run."""
     says = {p, i} - {None}
@@ -574,6 +588,7 @@ def scan(R, tip, items, run_premise=True, log=None):
             row["premise_exit"], row["premise_result"], row["premise_stderr"] = premise_check(R, row["tip_A"], bh)
             for c in row["calls"]:
                 c["premise"], c["premise_detail"] = premise_says(row["premise_result"], c)
+                c["reached"] = reached(row["premise_result"], c)
         for c in row["calls"]:
             c["verdict"] = combine(c["premise"], c["independent"]) if row["clean_both"] else "conflicts"
         row["verdict"] = next(v for v in ("conflicts", "breaks", "cannot tell", "fits")
@@ -609,7 +624,7 @@ def summary(about, tip, items, s):
                          "file": c["file"], "line": c["line"], "call": c["text"], "verdict": c["verdict"],
                          "premise_check": c["premise"], "premise_check_detail": c["premise_detail"],
                          "independent": None if c["independent"] == "not checked" else c["independent"],
-                         "detail": c["detail"]} for c in r["calls"]]} for r in s["rows"]]
+                         "detail": c["detail"], "reached_from": c.get("reached", [])} for c in r["calls"]]} for r in s["rows"]]
     count = lambda v: sum(p["verdict"] == v for p in pairs)
     return {"source": about["source"], "repository": about["repository"], "base": about["base"], "base_commit": tip,
             "branches": [{k: it[k] for k in ("name", "head", "url", "title")} for it in items],
@@ -617,6 +632,8 @@ def summary(about, tip, items, s):
             "both_changed": [{**b, "a": name[b["a"]], "b": name[b["b"]]} for b in s["both"]],
             "counts": {"branches": len(items), "pairs_checked": len(pairs), "breaks": count("breaks"),
                        "conflicts": count("conflicts"), "cannot_tell": count("cannot tell"), "fits": count("fits"),
+                       "breaks_reached": sum(p["verdict"] == "breaks" and any(c["verdict"] == "breaks" and c["reached_from"]
+                                                                              for c in p["calls"]) for p in pairs),
                        "both_changed": len(s["both"])},
             "not_read": s["unparsed"]}
 
@@ -626,7 +643,7 @@ def render(r, about):
     from rich.console import Group
     from rich.text import Text
 
-    from .report import plural
+    from .report import chain, plural
     short = lambda symbol: symbol.partition("#")[2] + "()"  # path#Class.name -> Class.name()
     url = {b["name"]: b["url"] for b in r["branches"]}
     parts = []
@@ -639,6 +656,13 @@ def render(r, about):
             w = max(len("before:"), len(c["a"]) + 4)
             out += [Text(f"    {'before:':<{w}} {c['was']}", style="dim"), Text(f"    {'on ' + c['a'] + ':':<{w}} {c['now']}", style="dim")]
         out.append(Text.assemble(f"  {b} adds, in ", (f"{c['file']}", "bold"), f" line {c['line']}:  ", c["call"][:150] + "…" * (len(c["call"]) > 150)))
+        if c.get("reached_from"):
+            out.append(Text("  Reached from:", style="dim"))
+            for x in c["reached_from"][:5]:
+                d = {"wrote": x["chain"][0], "through": [n.partition("#")[2] for n in x["chain"][1:-1]], "symbol": x["chain"][-1]}
+                out.append(Text.assemble("    ", x["file"], ("  " + chain(d), "dim")))
+            if len(c["reached_from"]) > 5:
+                out.append(Text(f"    and {len(c['reached_from']) - 5} more", style="dim"))
         return out
 
     for p in r["pairs"]:
@@ -692,7 +716,8 @@ def render(r, about):
     tail = [Text(""), Text(f"{head}; {plural(k['pairs_checked'], 'pair')} where one changes a function the other calls "
                            "the old way:"),
             Text(f"  {k['breaks']} merge{'s' * (k['breaks'] == 1)} without a conflict and leave{'s' * (k['breaks'] == 1)} "
-                 "a call that does not work"),
+                 "a call that does not work" + (f"; in {k['breaks_reached']} of them, other code is built on the broken call"
+                                                if k["breaks"] else "")),
             Text(f"  {k['conflicts']} conflict{'s' * (k['conflicts'] == 1)} in git, which reports {'it' if k['conflicts'] == 1 else 'them'} itself"),
             Text(f"  {k['cannot_tell']} cannot tell"),
             Text(f"  {k['fits']} where neither check reads a call that does not fit"),
@@ -715,8 +740,9 @@ def main(argv=None):
                     "owner/repo: that "
                     "GitHub repository's open pull requests (needs `gh`).",
         epilog="Exit status: 0 no pair breaks, 1 at least one does, 2 usage or environment error.\n"
-               "Limits: Python only, parsed and never run; it sees calls, not a removed class used as a value, and not\n"
-               f"a method called on a local variable. Only committed work is read. More: {DOCS}")
+               "Limits: Python only, parsed and never run; it sees calls, not a removed class used as a value, and a\n"
+               "method called on a variable only when the variable is assigned from the class or annotated with it.\n"
+               f"Only committed work is read. More: {DOCS}")
     ap.add_argument("repo", nargs="?", help="owner/name of a GitHub repository; default: the repository here")
     ap.add_argument("--base", default="main", help="local: the branch the others will merge into (default: main)")
     ap.add_argument("--branch", action="append", metavar="NAME",
