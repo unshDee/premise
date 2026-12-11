@@ -390,8 +390,10 @@ def resolve_names(written, here, path, root, on_disk=True, most=20):
     funcs = [e for e in here if e["kind"] == "symbol" and e["name"] != "<module>"]
     wanted = {c for w in written for c in w["calls"]}
     far = {}
+    wanted -= {e["leaf"] for e in funcs}  # a name this file defines never resolves to another file
     if on_disk and wanted and path.suffix in langs.FAMILY:
-        r = subprocess.run(["git", "grep", "-I", "-o", "-w", "-F", "--untracked", *[a for c in sorted(wanted) for a in ("-e", c)],
+        # one alternation, not one -e per name: git tries every -e pattern on every line
+        r = subprocess.run(["git", "grep", "-I", "-o", "-w", "-E", "--untracked", "-e", "(" + "|".join(re.escape(c) for c in sorted(wanted)) + ")",
                             "--", *[f"*{s}" for s in langs.FAMILY[path.suffix]]], cwd=root, capture_output=True, text=True, errors="replace")
         files = {}
         for line in r.stdout.splitlines():
