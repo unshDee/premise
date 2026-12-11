@@ -4,6 +4,8 @@
 
 Premise records what coding agents read and edit into a graph stored in an embedded Relate (by Neo4j) database inside the repository. Each edit is linked to the version of every function it calls. When that function changes on the base branch, Premise tells the agent at the end of its turn what changed and which of its call sites are affected. When the callers are merged into the base first, it tells the agent that changed the function which callers on the base its change breaks. Before either branch is merged, right after an edit changes a function, it tells the agent which recorded edits on other unmerged branches call the old version, and which other branch has changed the same function, with the function as git would merge the two changes or the fact that git will report a conflict. Only deterministic code writes to the graph; Premise itself calls no model.
 
+Premise is for a repository several developers work on at once, each with their own agents. Without hooks, the GitHub Action checks each pull request against the base branch, and `premise pairs` checks open pull requests against each other.
+
 Agents on different machines can share one graph with `premise team`: each machine pushes a copy of its store, without prompt text unless `PREMISE_TEAM_SEND_PROMPTS=1`, into one shared graph with `relate push` (a store served by `relate serve`, or a Neo4j or Aura database at its https Query API address), where the same function version recorded on two machines becomes one node. An agent is then told at the end of its turn when an edit on another machine replaced a function version its own edits rely on, before either branch is merged or fetched.
 
 Things to know before citing it:

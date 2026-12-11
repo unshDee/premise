@@ -89,6 +89,7 @@
     <h2 id="what-h" class="rv">Premise tells a coding agent which of its calls will break after a merge that git reports as clean</h2>
     <p class="lead rv jt">Two agents work on two branches. One removes a parameter from a function. The other writes a new call that still passes it, in a file the first never touched. Git merges both without a conflict and the merged code is broken.</p>
     <p class="lead rv jt">Premise records every agent edit in a Relate graph inside the repository, with a link from each edit to the version of every function it calls. A Cypher query finds the calls that rest on a version that has been replaced, and Premise tells the agent that has not merged yet which files and functions to fix.</p>
+    <p class="lead rv jt"><strong>Who it is for.</strong> A repository several developers work on at once, each with their own agents. With <code>premise team</code>, one shared graph in Relate tells each agent when another developer's unmerged branch changed a function it relies on, before either branch is pushed or merged (<a href="features.html#team">One graph for a team</a>). Without hooks, the GitHub Action checks each pull request against the base branch, and <code>premise pairs</code> checks open pull requests against each other.</p>
     <div class="glass real rv jt">
       <span class="label">A real case</span>
       <h3>This happened in vllm</h3>
