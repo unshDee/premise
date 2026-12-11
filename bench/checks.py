@@ -1,4 +1,5 @@
 """Regression checks for recorder and check edge cases. Run: .venv/bin/python bench/checks.py"""
+import contextlib
 import io
 import json
 import os
@@ -193,7 +194,8 @@ assert check.read(repo, "MATCH (:ToolCall {id:'s_01'})-[:READ]->(v) RETURN v.cal
 
 # A payload the recorder cannot process exits 1 (never 2) and is kept for replay.
 repo, store = scenario("drop", {"m.py": "def f():\n    return 1\n"})
-res = demo.Session(repo, "s", store)._tool("Edit", {"file_path": str(repo / "m.py")}, {"x": 1})[1]
+with contextlib.redirect_stderr(io.StringIO()):  # demo.hook prints the failure this case expects
+    res = demo.Session(repo, "s", store)._tool("Edit", {"file_path": str(repo / "m.py")}, {"x": 1})[1]
 assert res.returncode == 1, res.returncode
 assert len((store.parent / "dropped.jsonl").read_text().splitlines()) == 1
 
