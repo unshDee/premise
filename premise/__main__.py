@@ -1,7 +1,9 @@
 """premise: report on this branch (`check`, the default); `blame <path>[:<line>]`
 for the recorded edit that wrote some code; `demo` for a worked example; `hook` for Claude Code;
 `mcp` serves the graph read-only to an MCP host over stdio (needs the Relate CLI);
-`team <url>` pushes this machine's graph into a shared one and checks this branch against every machine's edits."""
+`team <url>` pushes this machine's graph into a shared one and checks this branch against every machine's edits;
+`pairs [owner/repo]` lists the pairs of unmerged branches (or of a GitHub repository's open pull requests) that
+merge without a conflict and leave a call that does not work (`premise pairs --help`)."""
 import argparse
 import json
 import os
@@ -30,6 +32,9 @@ def mcp(extra):
 def main():
     if sys.argv[1:2] == ["mcp"]:  # before argparse: everything after `mcp` is for `relate serve`
         return mcp(sys.argv[2:])
+    if sys.argv[1:2] == ["pairs"]:  # its own options (--branch repeats; check's takes one)
+        from . import pairs
+        return pairs.main(sys.argv[2:])
     ap = argparse.ArgumentParser(prog="premise", description=__doc__)
     ap.add_argument("command", nargs="?", default="check", choices=["check", "blame", "watch", "demo", "hook", "mcp", "team"])
     ap.add_argument("target", nargs="?", help="blame: <path>[:<line>]; team: URL of the shared graph (or PREMISE_TEAM)")

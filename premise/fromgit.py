@@ -42,7 +42,7 @@ def record(cwd, base="main"):
                    "tool_input": {"file_path": str(root / rel), "content": (root / rel).read_text(errors="replace")},
                    "tool_response": {"filePath": str(root / rel), "type": "update" if before.returncode == 0 else "create",
                                      "originalFile": before.stdout.decode(errors="replace") if before.returncode == 0 else None}}
-        r = subprocess.run([sys.executable, "-m", "premise.recorder"], input=json.dumps(payload), text=True,
+        r = subprocess.run([sys.executable, "-P", "-m", "premise.recorder"], input=json.dumps(payload), text=True,
                            capture_output=True, cwd=root, env={**os.environ, "PREMISE_TELL": "0"})
         if r.returncode:
             raise RuntimeError(f"recording {rel} failed: {r.stderr.strip()[:300]}")

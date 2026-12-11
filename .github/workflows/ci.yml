@@ -21,6 +21,8 @@ jobs:
           uv pip install --python .venv/bin/python -e .
       - name: Regression checks (recorder and check edge cases)
         run: .venv/bin/python bench/checks.py
+      - name: premise pairs on throwaway repositories (and the repository is left untouched)
+        run: .venv/bin/python bench/pairs_check.py
       - name: Scripted race (3 stale callers flagged, control clean)
         run: .venv/bin/python bench/race.py
       - name: Example store opens and still holds the race
