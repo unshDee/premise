@@ -5,8 +5,7 @@ and the writes in `premise/recorder.py`), on top of commit aad6b8b (seeded test,
 f69b848 (replay, open pull requests); `premise/` is the same at both. Script: `bench/binds_agree.py`.
 
 **Result: on every finding compared, the graph and Python gave the same verdict and the same list of
-changes. 0 disagreements.** The re-run of the 271 open pull requests was still running when this was written
-(201 of 271 done); its row says so. The flag is off by default; nothing here changes what Premise does without it.
+changes. 0 disagreements.** The flag is off by default; nothing here changes what Premise does without it.
 
 ## What was compared
 
@@ -45,7 +44,7 @@ takes `input_dtype`").
 | Seeded test, first seed (20261204): 4,525 cases, 1,117 also in the other direction | 3,930 | 3,930: 1,692 broken, 2,238 fit | 3,930 | 0 |
 | In-PR cases, `bench/results/inside.json` (61 cases, clean and conflicted) | 29 | 29: 29 broken | 29 | 0 |
 | Replay cases, `bench/cases.txt` (17 pull requests, both directions) | 560 | 402: 18 broken, 384 fit | 560 | 0 |
-| Open pull requests at their recorded commits: still running, 201 of 271 done | 364 | 210: 14 broken, 196 fit | 364 | 0 |
+| Open pull requests at their recorded commits (271) | 557 | 281: 18 broken, 262 fit, 1 cannot tell | 557 | 0 |
 | `contract.py`'s own cases and 1,500 random signature pairs with random calls | 1,575 | 901: 357 broken, 303 fit, 241 cannot tell | 1,575 | 0 |
 
 The other cases were not graded both ways because the query has nothing to decide there: 32 of the 61
@@ -58,7 +57,7 @@ Whole runs, compared with the published results made with the flag off:
   where it ran) are identical to `bench/results/seeded.json`.
 - Replay: the findings of all 17 pull requests (both directions; function, caller file, verdict, changes)
   are identical to the rows in `bench/run/replay/cases/`.
-- Open pull requests: still running; of the 201 done, 0 exit 1 (as with the flag off).
+- Open pull requests: all 271 exit 0 with the flag on, as with it off; none exits 1.
 - `PREMISE_BIND=cypher uv run python bench/checks.py`: all checks passed, under Python 3.12 and 3.14. The
   example stores are compared with a fresh build without the nodes and relationships the flag adds
   (`without_binds()` in `bench/checks.py`); everything else in them matches.
