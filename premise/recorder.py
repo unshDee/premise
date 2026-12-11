@@ -70,6 +70,28 @@ UNWIND $pairs AS y
 MATCH (a:SymbolVersion {key: y.caller}), (b:SymbolVersion {key: y.callee})
 MERGE (a)-[:CALLS]->(b)
 """
+# With PREMISE_BIND=cypher (bind()): how each version takes its parameters, and each call a version makes,
+# bound to the version of the function it was written against; binds.cypher grades the calls from these.
+# A version is written once (`takes` marks it); a call once (its key: caller, callee, place in the caller).
+TAKES = """
+UNWIND $versions AS y
+MATCH (sym:Symbol {key: y.skey})-[:HAS_VERSION]->(v:SymbolVersion {key: y.vkey})
+WHERE v.takes IS NULL
+SET v.takes = y.takes, v.first = y.first, v.vararg = y.vararg, v.varkw = y.varkw
+WITH sym, v, y UNWIND y.params AS q
+MERGE (sym)-[:PARAM]->(p:Param {name: q.name}) ON CREATE SET p.key = y.skey + '/' + q.name
+CREATE (v)-[:TAKES {pos: q.pos, required: q.required, kind: q.kind}]->(p)
+"""
+MADE = """
+UNWIND $calls AS y
+MATCH (w:SymbolVersion {key: y.caller}), (old:SymbolVersion {key: y.callee})<-[:HAS_VERSION]-(sym:Symbol)
+WHERE NOT EXISTS { MATCH (w)-[:MAKES]->(:Call {key: y.key}) }
+CREATE (w)-[:MAKES]->(c:Call {key: y.key, name: y.name, npos: y.npos, star: y.star, kwstar: y.kwstar,
+                              fills_first: y.fills_first, text: y.text, line: y.line})-[:TO]->(old)
+WITH sym, c, y UNWIND y.passes AS a
+MERGE (sym)-[:PARAM]->(p:Param {name: a.name}) ON CREATE SET p.key = sym.key + '/' + a.name
+CREATE (c)-[:PASSES {pos: a.pos, kw: a.kw}]->(p)
+"""
 PROMPT = """
 MERGE (s:Session {id: $sid})
 MERGE (q:Prompt {id: $pid}) ON CREATE SET q.text = $text, q.ts = $ts
@@ -414,11 +436,51 @@ def statements(p, root, branch):
     gone = [{**s, "via": "edit"} for s in pre if s["vkey"] not in post_keys]
     written = [s for s in syms if s["vkey"] not in pre_keys]
     targets, leafs, pairs = resolve_calls(written, syms, imports, path, root)
+    graded = []
+    if bind():  # how each version takes its parameters, and each resolved call, for binds.cypher
+        texts = {e["vkey"]: e for e in written + gone + targets}
+        calls = {}
+        for y in pairs:
+            w, t = texts[y["caller"]], texts[y["callee"]]
+            names = (t["leaf"], *sorted(k for k, (_, n, _) in imports["from"].items() if n == t["leaf"] and k != t["leaf"]))
+            calls.setdefault((names, "." not in t["name"]), []).append((w["vkey"], w["text"], t["vkey"], t["text"]))
+        rows = [r for (names, plain), cs in calls.items() for r in made(cs, names, plain)]
+        graded = [(TAKES, {"versions": takes((e["vkey"], e["text"]) for e in written + gone + targets)}),
+                  *([(MADE, {"calls": rows})] if rows else [])]
     return [(LINK % "WROTE", {**args, "syms": written}),
             (LINK % "REPLACED", {**args, "syms": gone}),
             (LINK % "RESTS_ON", {**args, "syms": gone + targets}),  # an edit rests on what it replaces
             (RESTS_ON_METHODS, {"tid": args["tid"], "leafs": leafs}),
-            *([(CALLS, {"pairs": pairs})] if pairs else [])]
+            *([(CALLS, {"pairs": pairs})] if pairs else []), *graded]
+
+
+def bind():
+    """Whether the graph decides if a recorded call still binds (PREMISE_BIND=cypher); off by default."""
+    return os.environ.get("PREMISE_BIND") == "cypher"
+
+
+def takes(versions):
+    """TAKES rows for (version key, source) pairs, functions and classes only; see contract.takes()."""
+    from . import contract
+    out = {}
+    for k, text in versions:
+        if "#<" not in k and k not in out:
+            t = contract.takes(text)
+            out[k] = {"vkey": k, "skey": k.rsplit("@", 1)[0], "takes": "unread" if t is None else "read",
+                      "first": None, "vararg": None, "varkw": None, "params": [], **(t or {})}
+    return list(out.values())
+
+
+def made(calls, leaf, plain):
+    """MADE rows for (caller version key, caller source, callee version key, callee source) tuples, the calls
+    to a function named `leaf` (a tuple of names); see contract.made()."""
+    from . import contract
+    rows = {}
+    for caller, text, callee, old in calls:
+        for c in contract.made(text, leaf, old, plain):
+            key = f"{caller}>{callee}@{c['line']}:{c['col']}"
+            rows[key] = {**c, "key": key, "caller": caller, "callee": callee}
+    return list(rows.values())
 
 
 def tell(root, branch, p, decision="block", since=0):

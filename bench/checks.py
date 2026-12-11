@@ -14,7 +14,7 @@ from pathlib import Path
 import relate
 from rich.console import Console
 
-from premise import check, demo, report
+from premise import check, demo, recorder, report
 
 ROOT = Path(__file__).resolve().parent.parent
 W = Path(tempfile.mkdtemp(prefix="premise-checks-"))
@@ -708,6 +708,22 @@ export = exporter["export"]
 assert exporter["stamped"]() == (exporter["version"](),) * 2, \
     f"graph.html and graph.js carry version {exporter['stamped']()}, the files are {exporter['version']()}: run .venv/bin/python site/graph_export.py"
 regen = "run PYTHONPATH=$PWD .venv/bin/python examples/build.py"
+
+
+def without_binds(lines):
+    """A store's canon() lines without what PREMISE_BIND=cypher adds (recorder.TAKES, recorder.MADE): the example
+    stores are built with the flag off, and with it on the rest of a fresh build must still match them."""
+    if not recorder.bind():
+        return lines
+    out = []
+    for line in lines:
+        x = json.loads(line)
+        if x[0] == "node" and set(x[1]) & {"Param", "Call"} or x[0] == "rel" and x[1] in ("PARAM", "TAKES", "MAKES", "TO", "PASSES"):
+            continue
+        if x[0] == "node" and "SymbolVersion" in x[1]:
+            x[2] = {k: v for k, v in x[2].items() if k not in ("takes", "first", "vararg", "varkw")}
+        out.append(json.dumps(x, sort_keys=True))
+    return sorted(out)
 assert EX["json_path"]("index").read_text() == EX["index"](), f"site/graph-data/index.json is out of date: {regen}"
 assert sorted(p.name for p in (ROOT / "examples").glob("*.rl")) == sorted(EX["store_path"](e["name"]).name for e in EX["EXAMPLES"])
 cli = EX["relate_cli"]()
@@ -719,7 +735,7 @@ for ex in EX["EXAMPLES"]:
         told = EX["committed_told"](ex["name"])
     else:
         fresh, told = EX["record"](ex, W / f"example-{ex['name']}")
-        assert EX["canon"](fresh) == EX["canon"](store), f"{store.relative_to(ROOT)} differs from a fresh build: {regen}"
+        assert without_binds(EX["canon"](fresh)) == EX["canon"](store), f"{store.relative_to(ROOT)} differs from a fresh build: {regen}"
     assert EX["json_path"](ex["name"]).read_text() == export(ex, store, told), \
         f"site/graph-data/{ex['name']}.json differs from {store.relative_to(ROOT)}: {regen}"
 
@@ -844,6 +860,34 @@ for main, want in (("def safe_indexing(x, i):\n    return x[i]\n\n\n_safe_indexi
                    ("def safe_indexing(x, i):\n    return x[i]\n", (1, [("idx.py#_safe_indexing", "broken")])),
                    ("def safe_indexing(x):\n    return x[0]\n\n\n_safe_indexing = safe_indexing\n", (1, [("idx.py#_safe_indexing", "broken")]))):
     assert from_git(f"alias-{len(main)}", {"idx.py": IDX}, USE, side(("idx.py", main))) == want, main
+# 5. A caller whose stored source does not parse (here: cut at the stored-text limit inside a string, so it fails under
+# every Python version): its calls were not read, so the report says Premise could not read them, never that they fit.
+LIB = "def load(path, mode):\n    if not path:\n        raise ValueError(path)\n    return open(path, mode)\n"
+LONG = "from lib import load\n\n\ndef run():\n    note = \"" + "x" * (recorder.FUNCTION_CAP + 100) + "\"\n    return load('x.txt', 'r')\n"
+assert from_git("caller-unread", {"lib.py": LIB}, side(("app.py", LONG)),
+                side(("lib.py", LIB.replace("path, mode", "path").replace(", mode)", ")").replace("raise ValueError(path)", "return None")))) \
+    == (0, [])  # a parameter removed, and what it returns and raises changed (contract.verdict names that part)
+text = subprocess.run([sys.executable, "-m", "premise", "check", "--from-git", "--base", "main"], cwd=W / "open-pr-caller-unread" / "wt-b",
+                      env={**os.environ, "PYTHONPATH": str(ROOT), "COLUMNS": "200"}, capture_output=True, text=True).stdout
+assert "Premise could not read whether the calls fit" in text and "the code that calls it does not parse under Python " \
+    f"{sys.version_info[0]}.{sys.version_info[1]}" in text and "still fit" not in text, text
+# 6. Main moves a test directory and updates the test file's import of its conftest helpers; b adds a test that calls
+# one. Git's merge puts b's test in the moved file, which imports the helper from its new path: nothing was removed
+# (vllm #72465 with #68642). Still flagged above: a new file that imports a moved module by its old name.
+HELP = "def gen(x):\n    return x\n\n\n" + "".join(f"def h{i}():\n    return {i}\n\n\n" for i in range(8))
+USES = "from tests.rl.conftest import gen\n\n\n" + "".join(f"def test_n{i}():\n    assert gen({i}) == {i}\n\n\n" for i in range(8))
+assert from_git("moved-conftest", {"tests/__init__.py": "", "tests/rl/__init__.py": "", "tests/rl/conftest.py": HELP,
+                                   "tests/rl/test_a.py": USES},
+                side(("tests/rl/test_a.py", USES + "def test_more():\n    assert gen(9) == 9\n")),
+                side(("mv", "tests/rl", "tests/e2e/rl"),
+                     ("tests/e2e/rl/test_a.py", USES.replace("tests.rl.conftest", "tests.e2e.rl.conftest")))) == (0, [])
+# 7. b adds a recursive call inside a function it edits; main adds a required keyword-only parameter to that function
+# in its header, far from b's lines. Git merges both; the recursive call lacks the parameter (pydantic-ai #16267 with
+# #14712). Still flagged after the merge, not graded as b's own edit that calls nothing.
+NOTE = "def note(source, *, tags, sealed):\n    \"\"\"A note.\"\"\"\n" + "".join(f"    v{i} = {i}\n" for i in range(6)) + "    return source\n"
+assert from_git("recursive-call", {"framing.py": NOTE},
+                side(("framing.py", NOTE.replace("    return source\n", "    if tags:\n        return note(source, tags=[], sealed=sealed)\n    return source\n"))),
+                side(("framing.py", NOTE.replace("tags, sealed):", "tags, sealed, voiced):")))) == (1, [("framing.py#note", "broken")])
 
 shutil.rmtree(W)
 print("all checks passed")

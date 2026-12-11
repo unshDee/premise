@@ -8,6 +8,7 @@ the old way.
 """
 import ast
 import subprocess
+import sys
 import time
 from pathlib import Path
 
@@ -16,6 +17,7 @@ import relate
 from . import contract, recorder
 
 STALE = Path(__file__).with_name("stale.cypher").read_text()
+BINDS = Path(__file__).with_name("binds.cypher").read_text()
 BREAKING = ("signature", "removed", "file")
 BRIEFED = ("broken", "changed")  # verdicts the agent is told about at the end of its turn
 CALLERS = "MATCH (:ToolCall {id: $edit})-[:WROTE]->(v:SymbolVersion) WHERE v.name IN $names RETURN v.text AS text, v.key AS key"
@@ -118,6 +120,9 @@ LATEST = """
 MATCH (t:ToolCall {branch: $branch})-[r:WROTE|REPLACED]->(v:SymbolVersion)<-[:HAS_VERSION]-(:Symbol {key: $symbol})
 RETURN type(r) AS how, v.text AS text, v.sig AS sig, t.ts AS ts ORDER BY ts DESC, how DESC LIMIT 1
 """
+# With PREMISE_BIND=cypher, the same queries with the version keys grade() hands to binds.cypher.
+LATEST_KEY = LATEST.replace("RETURN type(r) AS how,", "RETURN v.key AS key, type(r) AS how,")
+BROKEN_KEY = BROKEN.replace("RETURN e.id AS edit,", "RETURN g.callee AS callee, e.id AS edit,")
 SUPERSEDED = "MATCH (:ToolCall {branch: $branch})-[:REPLACED]->(v:SymbolVersion) RETURN v.key AS key"
 EDITS = """
 MATCH (t:ToolCall) WHERE t.branch IN $branches AND t.tool <> 'Read'
@@ -153,6 +158,7 @@ RETURN DISTINCT me.id AS edit, was.key AS callee, sym.key AS symbol, was.text AS
        c.name AS name, c.text AS text, q.text AS prompt
 ORDER BY symbol, branch, file, name
 """
+OTHERS_KEY = OTHERS.replace("now.text AS now,", "now.text AS now, now.key AS now_key,")
 # What the recorder remembers: this branch's edit was WARNED that it changes the
 # version `callee` that caller version `c`, on another branch, calls.
 WARN = """
@@ -248,27 +254,45 @@ def aliases(src, leaf):
                         if name == leaf and local != leaf))
 
 
-def grade(severity, symbol, old, new, texts, helpers=(), also=()):
+def bound(conn, keys, old, new, texts, leaf, plain):
+    """Whether a call in the callers no longer binds to the version `new`, answered in the graph by
+    binds.cypher (PREMISE_BIND=cypher). `keys` is (caller version keys in the order of `texts`, key of the
+    version `old` they were written against, key of `new`). What binds.cypher reads is written first where
+    the recorder has not written it (a store recorded with the flag off, a caller on the base, a caller the
+    branch rewrote since): parsed from the same sources, so nothing new is decided here."""
+    callers, old_key, new_key = keys
+    conn.execute(recorder.TAKES, {"versions": recorder.takes([(old_key, old), (new_key, new)])})
+    rows = recorder.made([(k, t, old_key, old) for k, t in zip(callers, texts)], leaf, plain)
+    if rows:
+        conn.execute(recorder.MADE, {"calls": rows})
+    return any(r["verdict"] == "broken" for r in conn.execute(BINDS, {
+        "callers": list(callers), "old": old_key, "new": new_key, "names": list(leaf)}))
+
+
+def grade(severity, symbol, old, new, texts, helpers=(), also=(), keys=None):
     """(verdict, [what changed]) for `symbol` going from source `old` to `new`
     under callers with source `texts`, which call the functions with source
     `helpers`; see contract.verdict. `also`: other names the callers' file
-    imports the function under (aliases())."""
+    imports the function under (aliases()). `keys`: (conn, caller version
+    keys, old version key, new version key); with PREMISE_BIND=cypher the
+    graph answers whether a call no longer binds (bound())."""
     if severity in ("removed", "file"):
         return "broken", []
     leaf = (symbol.rsplit("#", 1)[-1].rsplit(".", 1)[-1], *also)
     plain = "." not in symbol.rsplit("#", 1)[-1]
-    v, changes = contract.verdict(old or "", new, texts, leaf, helpers, plain=plain)
+    bind = bound(keys[0], keys[1:], old, new, texts, leaf, plain) if keys and new is not None and recorder.bind() else None
+    v, changes = contract.verdict(old or "", new, texts, leaf, helpers, plain=plain, bind=bind)
     if v == "unknown" and new:  # a span too long to store whole: the header still says how it is called
         stub = [contract.header(t) + "\n    pass\n" for t in (old or "", new)]  # (a class's stub has no __init__: still unknown)
-        if contract.verdict(*stub, texts, leaf, plain=plain)[0] == "broken":
-            v, changes = contract.verdict(*stub, texts, leaf, plain=plain)
+        if contract.verdict(*stub, texts, leaf, plain=plain, bind=bind)[0] == "broken":
+            v, changes = contract.verdict(*stub, texts, leaf, plain=plain, bind=bind)
     if v == "unknown":  # a class without its own __init__, a span cut too short to parse, a header that does not
         # parse: Premise cannot tell whether the calls fit, so it neither fails the check nor tells the agent
         v = "touched"
     return v, [c["text"] for c in changes]
 
 
-def unread(old, new):
+def unread(old, new, texts=()):
     """Why grade() could not read whether calls fit going from source `old` to
     `new` (contract.verdict said `unknown`), in a few words; None if it could."""
     for t in (new, old):
@@ -282,6 +306,8 @@ def unread(old, new):
         if tree.body and isinstance(tree.body[0], ast.ClassDef):
             return "the class has no __init__ of its own"
         return "its source does not parse"
+    if any(t and contract._tree(t) is None for t in texts):
+        return f"the code that calls it does not parse under Python {sys.version_info[0]}.{sys.version_info[1]}"
     return None
 
 
@@ -389,18 +415,32 @@ def regrade(show, old, symbol, caller_file, callers, helpers=(), written=None, e
         return {e["name"]: e["text"] if e["name"] == "<module>" else
                 b"\n".join(lines[e["start"] - 1:e["end"]]).decode(errors="replace")
                 for e in recorder.parse(src, Path(p).suffix, p)[0] if e["kind"] == "symbol"}
+    def imports_from(p):
+        """Does the merged caller file import a name from the module at path `p` (absolute import)?"""
+        mod = p.removesuffix(".py").removesuffix("/__init__").replace("/", ".")
+        mods = {m for m, _, level in recorder.parse(read(caller_file), Path(caller_file).suffix, caller_file)[1]["from"].values()
+                if not level}
+        return any(m == mod or "." in m and mod.endswith("." + m) for m in mods)
     here = spans(caller_file)
     texts = [here[c] for c in callers or [] if c in here]
-    there = here if path == caller_file else {} if path in moved else spans(path)
+    # A file the base renamed, called from another file, is read at its new path only when the merged caller
+    # imports it from there (the base updated that import when it moved the file); else the import names the old path
+    there = here if path == caller_file else spans(path) if path in moved and imports_from(moved[path]) \
+        else {} if path in moved else spans(path)
     new = there.get(name)
     if new is None and "." not in name and there:
         to = rebound(read(path), name)
         new = there.get(to) if isinstance(to, str) else None
         if to and new is None:  # bound to something Premise cannot read
             return "touched", [], "the module binds the name to something Premise cannot read"
-    if edit:  # the branch's own edit to it, which calls nothing. Merged without a conflict, a function the base
-        # removed was moved with its file, or the branch removed it too: nothing to report then
-        return (None, []) if new is None else ("touched", [])
+    if edit:  # the branch's own edit to it. Merged without a conflict, a function the base removed was moved with
+        # its file, or the branch removed it too: nothing to report then. The edit calls nothing, unless the function
+        # as merged calls itself (a recursive call one side added): that call is graded like any other
+        if new is None:
+            return None, []
+        if contract._tree(new) is None or not contract.calls(new, leaf):
+            return "touched", []
+        texts = [new]
     if not texts:
         return None
     if new is None and not any(contract.calls(t, leaf) for t in texts):
@@ -459,7 +499,7 @@ def breaks(conn, root, show, branch, now, fork, base_commit, fork_commit, ts, me
         return [x for x in (git(root, *args) or b"").decode().split("\0") if x]
 
     def current(symbol):
-        rows = list(conn.execute(LATEST, {"branch": branch, "symbol": symbol}))
+        rows = list(conn.execute(LATEST_KEY if recorder.bind() else LATEST, {"branch": branch, "symbol": symbol}))
         return rows[0] if rows and rows[0]["how"] == "WROTE" else None
 
     # Callers are searched for only where one could be briefed: a body-only change never is.
@@ -487,29 +527,33 @@ def breaks(conn, root, show, branch, now, fork, base_commit, fork_commit, ts, me
         conn.execute(recorder.UPSERT, {"syms": same})
         conn.execute(recorder.CALLS, {"pairs": pairs})
 
-    def judge(symbol, was, sig, text, caller_file, caller, key):
+    def judge(symbol, was, sig, text, caller_file, caller, key, callee=None, mine=None):
         new = current(symbol)
         severity = "removed" if not new else "signature" if new["sig"] != sig else "body"
         helpers = [dict(h) for h in conn.execute(HELPERS, {"callers": [key]})]  # of the caller version on the base
         leaf = symbol.rsplit("#", 1)[-1].rsplit(".", 1)[-1]
         also = aliases(show(base_commit, caller_file), leaf)
-        v, changes = grade(severity, symbol, was, new and new["text"], [text], [h["text"] for h in helpers], also)
+        keys = (conn, [mine["key"] if mine else key], callee, new["key"]) if recorder.bind() and new and callee else None
+        v, changes = grade(severity, symbol, was, new and new["text"], [text], [h["text"] for h in helpers], also, keys)
         if not new and not contract.calls(text, (leaf, *also)):
             v = None  # removed, and this caller no longer calls it
         v, changes, _ = confirm(v, changes, merged, was, symbol, caller_file, [caller], [h["name"] for h in helpers], [text])
         return severity, new and new["text"], v, changes
 
     for r in list(conn.execute(BREAKS, {"branch": branch, "now": now, "fork": fork})):
-        if judge(r["symbol"], r["was"], r["sig"], r["text"], r["caller_file"], r["caller_name"], r["caller"])[2] in BRIEFED:
+        if judge(r["symbol"], r["was"], r["sig"], r["text"], r["caller_file"], r["caller_name"], r["caller"],
+                 r["callee"])[2] in BRIEFED:
             conn.execute(BREAK, {"edit": r["edit"], "caller": r["caller"], "callee": r["callee"], "ts": ts})
     found, seen = ([], []), set()
-    for f in [dict(r) for r in conn.execute(BROKEN, {"branch": branch, "now": now})]:
+    for f in [dict(r) for r in conn.execute(BROKEN_KEY if recorder.bind() else BROKEN, {"branch": branch, "now": now})]:
         text, on_base = f.pop("text"), f.pop("on_base")
+        mine = None
         if f["fixes"]:  # the branch rewrote the caller: judge what it holds now
             mine = current(f"{f['caller_file']}#{f['caller']}")
             text = mine["text"] if mine else ""
+        callee = f.pop("callee", None)
         f["severity"], f["new"], f["verdict"], f["changes"] = judge(f["symbol"], f["was"], f.pop("sig"), text,
-                                                                    f["caller_file"], f["caller"], f["ckey"])
+                                                                    f["caller_file"], f["caller"], f["ckey"], callee, mine)
         if (f["symbol"], f["ckey"]) in seen:  # two edits replaced the same version
             continue
         seen.add((f["symbol"], f["ckey"]))
@@ -549,11 +593,12 @@ def warn(conn, root, edits, base):
     WARNED edge so the class is not told on its own later.
     """
     rows = []
-    for r in map(dict, conn.execute(OTHERS, {"edits": edits})):
+    for r in map(dict, conn.execute(OTHERS_KEY if recorder.bind() else OTHERS, {"edits": edits})):
         severity = "removed" if r["now"] is None else "signature" if r["now_sig"] != r["sig"] else "body"
         r["helpers"] = [dict(h) for h in conn.execute(HELPERS, {"callers": [r["caller"]]})]
+        keys = (conn, [r["caller"]], r["callee"], r.pop("now_key")) if "now_key" in r else None
         r["verdict"], r["changes"] = grade(severity, r["symbol"], r["was"], r["now"], [r["text"]],
-                                           [h["text"] for h in r["helpers"]])
+                                           [h["text"] for h in r["helpers"]], (), keys)
         if r["verdict"] in BRIEFED:
             rows.append(r)
     if not rows:
@@ -675,16 +720,22 @@ def check(cwd, branch=None, base="main", tell=False, tests=None):
             f["now"] = None if removed else f["now"]
             cur = f.pop("cur")
             texts = [dict(r) for r in conn.execute(CALLERS, {"edit": f["edit"], "names": f["callers"] or []})]
+            if f["via"] == "edit":  # the edit's own new version of the function is a caller when it calls itself
+                own = f["symbol"].rsplit("#", 1)[-1]
+                texts += [dict(r) for r in conn.execute(CALLERS, {"edit": f["edit"], "names": [own]})
+                          if contract.calls(r["text"], own.rsplit(".", 1)[-1])]
             helpers = [dict(r) for r in conn.execute(HELPERS, {"callers": [r["key"] for r in texts]})]
             # The caller's file as the branch holds it, for the names it imports the function under.
             src = (root / f["file"]).read_bytes() if branch == current and (root / f["file"]).is_file() else show(branch, f["file"])
             f["verdict"], f["changes"] = grade(f["severity"], f["symbol"], f["rested_on"], f["now"],
                                                [r["text"] for r in texts], [h["text"] for h in helpers],
-                                               aliases(src, f["symbol"].rsplit("#", 1)[-1].rsplit(".", 1)[-1]))
+                                               aliases(src, f["symbol"].rsplit("#", 1)[-1].rsplit(".", 1)[-1]),
+                                               (conn, [r["key"] for r in texts], f"{f['symbol']}@{f['rested_on_hash']}",
+                                                f["target"]))
             # Still open while the base holds what it was flagged against (or still lacks the symbol).
             live = f["fixes"] or (cur is None if removed else cur == f["target"])
             # Graded `touched` because Premise could not read whether the calls fit: why, else False.
-            f["unread"] = f["verdict"] == "touched" and unread(f["rested_on"], f["now"]) or False
+            f["unread"] = f["verdict"] == "touched" and unread(f["rested_on"], f["now"], [r["text"] for r in texts]) or False
             f["fits_after_merge"] = False
             if live and not f["fixes"]:  # open: grade the calls again as git's merge has them
                 f["verdict"], f["changes"], f["fits_after_merge"] = confirm(

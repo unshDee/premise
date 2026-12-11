@@ -196,7 +196,7 @@ def of(text):
     return {"async": None if gen or wrapped else isinstance(fn, ast.AsyncFunctionDef),
             "arity": sorted({len(v.elts) for v in rets}) if rets and tuples and not gen else None,
             "returns": sorted(returns), "raises": sorted(raises), "defaults": defaults,
-            "params": pos, "kwonly": [p.arg for p in a.kwonlyargs],
+            "params": pos, "kwonly": [p.arg for p in a.kwonlyargs], "posonly": [p.arg for p in a.posonlyargs],
             "vararg": bool(a.vararg), "kwarg": bool(a.kwarg), "generator": gen,
             "passes": passes, "unpacks": unpacks, "self": bound, "first": first,
             "reads": _reads(own, params | ({"self"} if bound else set())),
@@ -350,6 +350,46 @@ def _for(call, c):
     """Contract `c` as this call binds to it. A first parameter named `self` or `cls` is left out of
     a contract, as for a method; a call by bare name (`f(x)`) is to a plain function, which takes it."""
     return {**c, "params": [c["first"], *c["params"]]} if c.get("first") and isinstance(call.func, ast.Name) else c
+
+
+def takes(text):
+    """How the function with source `text` takes its parameters, as rows for the graph (binds.cypher): read
+    from the whole source, else from its header alone, as check.grade() falls back to for a span cut at the
+    stored-text limit. Parse only: no verdict here. `first`: the parameter list starts with a `self`/`cls`
+    that a call through an attribute fills itself; `pos` counts it. None when neither parses."""
+    c = of(text or "") or of(header(text) + "\n    pass\n")
+    if not c:
+        return None
+    full = [c["first"]] * bool(c["first"]) + c["params"]
+    kind = lambda p: "keyword" if p in c["kwonly"] else "positional" if p in c["posonly"] else "either"
+    return {"first": bool(c["first"]), "vararg": c["vararg"], "varkw": c["kwarg"],
+            "params": [{"name": p, "pos": full.index(p) if p in full else None, "required": p not in c["defaults"],
+                        "kind": kind(p)} for p in full + c["kwonly"]]}
+
+
+def made(text, leaf, old_text, plain=False):
+    """The calls to `leaf` (a name or a tuple of names) in caller source `text`, as rows for the graph:
+    which parameter of the version with source `old_text` each argument lands on, as fits() and shifted()
+    bind it (_for). Parse only. A call that does not fit that version is left out, as verdict() leaves it
+    out; [] when `text` or `old_text` does not parse. `plain`: the callee is a module-level function."""
+    tree, c = _tree(text or ""), of(old_text or "") or of(header(old_text) + "\n    pass\n")
+    if tree is None or c is None:
+        return []
+    if plain and c["first"]:
+        c = {**c, "params": [c["first"], *c["params"]], "first": None}
+    out = []
+    for call in _calls(tree, leaf):
+        if not fits(call, c):
+            continue
+        star = any(isinstance(a, ast.Starred) for a in call.args)
+        o = _for(call, c)["params"]
+        out.append({"name": _leaf(call.func), "npos": len(call.args), "star": star,
+                    "kwstar": any(k.arg is None for k in call.keywords),
+                    "fills_first": plain or isinstance(call.func, ast.Name),
+                    "line": call.lineno, "col": call.col_offset, "text": ast.unparse(call)[:300],
+                    "passes": [] if star else [{"name": p, "pos": i} for i, p in enumerate(o[:len(call.args)])]
+                    + [{"name": k.arg, "kw": k.arg} for k in call.keywords if k.arg]})
+    return out
 
 
 def calls(text, leaf):
@@ -624,12 +664,14 @@ def uses(tree, leaf, ch, defs=None):
     return deref and ch["name"] == "None" and ch["change"] == "added"
 
 
-def verdict(old_text, new_text, callers, leaf, helpers=(), written=None, plain=False):
+def verdict(old_text, new_text, callers, leaf, helpers=(), written=None, plain=False, bind=None):
     """(verdict, changes) for a callee that went from old_text to new_text
     (None = removed) under code in `callers` (source texts) that calls `leaf`.
     `helpers` are source texts of functions in the callers' files that they
     call (a test's helper that builds a stub object or fills a queue); they are
     read only for that. `plain`: the callee is a module-level function.
+    `bind`: whether a recorded call no longer binds, as the graph answered it
+    (binds.cypher, check.bound); None: decided here, from the callers' source.
     `written`: when `callers` is code git's merge produced, the callers as they
     were written against old_text. A call in `callers` that is not one of
     theirs came in from the side that changed the function, written against
@@ -657,13 +699,15 @@ def verdict(old_text, new_text, callers, leaf, helpers=(), written=None, plain=F
         return None, []
     trees = [t for t in map(_tree, callers) if t]
     mine = None if written is None else {ast.dump(c) for t in map(_tree, written) if t for c in _calls(t, leaf)}
-    if any(not fits(c, new) or shifted(c, old, new) and (mine is None or ast.dump(c) in mine)
-           for t in trees for c in _calls(t, leaf) if fits(c, old)):
+    if bind if bind is not None else any(not fits(c, new) or shifted(c, old, new) and (mine is None or ast.dump(c) in mine)
+                                         for t in trees for c in _calls(t, leaf) if fits(c, old)):
         was, now = set(old["params"] + old["kwonly"]), set(new["params"] + new["kwonly"])
         text = "; ".join([f"no longer takes `{p}`" for p in sorted(was - now)]
                          + [f"now requires `{p}`" for p in sorted(now - was) if p not in new["defaults"]])
         return "broken", [{"part": "params", "name": name, "change": "changed",
                            "text": text or "takes its arguments differently"}]
+    if len(trees) < sum(1 for c in callers if c):  # a caller that does not parse: its calls were not read
+        return "unknown", []
     changes = diff(old, new)
     found = [n for t in trees + [t for t in map(_tree, helpers) if t] for n in ast.walk(t)
              if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))]
