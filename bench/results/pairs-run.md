@@ -105,6 +105,28 @@ Base `8b29319bc5a6`, A head `0c998bbf295d`, B head `e7406d611bdb`, Python 3.14, 
 B's other import of the module, in `agent/conversation_compression_archive.py:93` inside `durable_compaction_messages`,
 was not reached by this run.
 
+## An open pull request against the default branch
+
+PrefectHQ/prefect #24160 is one open pull request, checked against its default branch rather than against another
+pull request. Since the pull request forked, `main` removed `import orjson` from `tests/logging/test_logs_subscriber.py`
+(the file now uses `json.dumps`), and the pull request adds two new tests that call `orjson.dumps`. Git merges the two
+without a conflict, and `premise check --from-git` (commit `134660e`) exits 1 on it. The same workflow ran it with base
+= the merge base `8efb12f69b0c`, A = the `main` tip `ecfab591d70a` and B = the pull request head `08aed2b6554f` (open
+with that head at 18:06 CET), so base+A is the tip alone, base+B is the pull request alone and base+A+B is the tip
+merged with the pull request. The three tree ids match those git gives for the tip, the head and their merge
+(`a25520451d82`, `e20414282329`, `a524e618b0fd`). Python 3.12, setup `uv sync --frozen`.
+
+| Tree | Command | Exit and summary |
+|---|---|---|
+| `main` tip alone | `pytest tests/logging/test_logs_subscriber.py` | 0: 35 passed |
+| pull request head alone (merged onto its merge base) | same | 0: 37 passed |
+| `main` tip merged with the pull request | same | 1: 2 failed, 35 passed |
+
+Error in the merged tree: `NameError: name 'orjson' is not defined` at `tests/logging/test_logs_subscriber.py:697` (in
+`test_subscriber_backs_off_when_reconnects_keep_dropping`) and `:726` (in
+`test_subscriber_backoff_resets_on_new_log_not_on_replayed_log`). Run:
+[48831949643](https://github.com/unshDee/premise/actions/runs/48831949643).
+
 ## The driver for pairs 4 and 5
 
 A driver the session wrote, not a test of the project. It is the same for both pairs and runs as
