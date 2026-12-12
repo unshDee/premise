@@ -1,9 +1,9 @@
 # Pairs of open pull requests in Go, found with PREMISE_LANGS=1
 
-Found and run on 12 December 2026, between 00:35 and 01:30 CET, by a Claude session. Four pairs (two in prometheus,
-one in ollama, one in crush) and two more open pull requests that fail against their default branch (one in crush,
-one in prometheus). The check reported six pairs in all, and all six fail on a GitHub runner: four only with both
-pull requests merged, two already with one of them. The other-languages mode is
+Found and run on 12 December 2026, between 00:35 and 01:45 CET, by a Claude session. Six pairs (two in prometheus,
+two in etcd, one in ollama, one in crush) and two more open pull requests that fail against their default branch
+(one in crush, one in prometheus). The check reported eight pairs in all, and all eight fail on a GitHub runner:
+six only with both pull requests merged, two already with one of them. The other-languages mode is
 experimental and off by default ([docs](../../site/docs.md#other-languages-experimental)).
 
 ## prometheus: #20798 (A) and #20829 (B)
@@ -71,6 +71,34 @@ mutateSampleLabels() in scrape/scrape.go was removed on main-with-20783
 On a GitHub-hosted runner, `go test -count=1 -run '^$' ./scrape/`
 ([run 48905113465](https://github.com/unshDee/premise/actions/runs/48905113465)): exit 0 with A alone, exit 0 with
 B alone, exit 1 with both: `scrape/scrape_test.go:10952:12: undefined: mutateSampleLabels`.
+
+## etcd: #22861 (A) with #22994 (B), and with #22896 (B)
+
+- Repository [etcd-io/etcd](https://github.com/etcd-io/etcd), default branch at
+  `aeea77fa00f5f4294c4415c0dd460ab1cb2f5159`.
+- A, [#22861](https://github.com/etcd-io/etcd/pull/22861) at `beb27b1844863cf9505e590c541abef3349e42ad`, removes
+  `newLessor` from `server/lease/lessor.go` (`NewLessor` now builds the lessor itself and returns an error) and
+  updates every call that exists on its branch.
+- B, [#22994](https://github.com/etcd-io/etcd/pull/22994) at `b8475dcfd8bf9e2176179e3d905fad160e45923a`, adds tests
+  to `server/lease/lessor_test.go` that call `newLessor`.
+- B, [#22896](https://github.com/etcd-io/etcd/pull/22896) at `9003764137ecb253cc9f19391b5430b9c2ffd87a`, adds the
+  test `TestLessorRenewDoesNotRestoreOlderScheduledCheckpoint`, which calls `newLessor` twice.
+- Git merges A with either B into the default branch without a conflict, in either order. GitHub showed all three
+  as open and mergeable.
+
+`premise check` on each B against the default branch with A merged exits 1 and reports `newLessor() in
+server/lease/lessor.go was removed`, with the new tests as the callers.
+
+On a GitHub-hosted runner, `go test -count=1 -run '^$' ./lease/` in the `server` module:
+
+| Pair | default branch + A | default branch + B | default branch + A + B |
+|---|---|---|---|
+| #22861 with #22994 ([run 48907527117](https://github.com/unshDee/premise/actions/runs/48907527117)) | exit 0 | exit 0 | exit 1: `lease/lessor_test.go:315:8: undefined: newLessor` and more lines |
+| #22861 with #22896 ([run 48907536945](https://github.com/unshDee/premise/actions/runs/48907536945)) | exit 0 | exit 0 | exit 1: `lease/lessor_test.go:316:8: undefined: newLessor` and line 410 |
+
+```bash
+gh workflow run pairs-run.yml -R unshDee/premise -f repo=etcd-io/etcd -f base=aeea77fa00f5f4294c4415c0dd460ab1cb2f5159 -f a=beb27b1844863cf9505e590c541abef3349e42ad -f b=b8475dcfd8bf9e2176179e3d905fad160e45923a -f a_pr=22861 -f b_pr=22994 -f setup='cd server && go version && go mod download' -f run="cd server && go test -count=1 -run '^\$' ./lease/"
+```
 
 ## ollama: #20386 (A) and #20291 (B)
 
@@ -183,6 +211,8 @@ merges without a conflict.
 - prometheus: 164 pull requests with such a change or call, 110 pairs listed, of which the script took the 80
   with the fewest shared names; git merges 68 without a conflict. The check reported three: the two pairs above,
   and #20770 with #20809, which the run showed to fail with #20770 alone.
+- etcd: 160 pull requests, 146 pairs listed, of which the script took the 80 with the fewest shared names; git
+  merges 74 without a conflict. The check reported the two pairs above.
 - ollama: 131 pull requests with such a change or call, 15 pairs listed, git merges 6 without a conflict. The
   check reported the pair above as breaking and the other five as not breaking.
 - crush: 183 pull requests, 214 pairs listed, of which the script took the 80 with the fewest shared names; git
@@ -190,12 +220,12 @@ merges without a conflict.
   which the run showed to fail with #3905 alone.
 
 The same script ran on these repositories too, and the check reported no pair in them: gemini-cli (57 pairs
-checked), typescript-sdk (52), ruff (31), excalidraw (18), vercel/ai (10, stopped early), goose (7), gin (4),
-nushell (4) and trpc (2). In hono, codex, cli and uv git merged none of the listed pairs without a conflict, and echo had no pair
+checked), typescript-sdk (52), ruff (31), containerd (19, stopped early), excalidraw (18), traefik (14), vercel/ai
+(10, stopped early), goose (7), gin (4), nushell (4) and trpc (2). In hono, codex, cli and uv git merged none of the listed pairs without a conflict, and echo had no pair
 listed.
 
-In all: 261 pairs checked in twelve repositories (Go, TypeScript and Rust), six reported, and all six fail on a
-runner. Seven more checks did not finish in 150 seconds.
+In all: 368 pairs checked in fifteen repositories (Go, TypeScript and Rust), eight reported, and all eight fail on
+a runner. Seven more checks did not finish in 150 seconds.
 
 Nothing of the scanned repositories was run on a local machine, and nothing was written to them or to their pull
 requests.

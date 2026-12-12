@@ -1886,17 +1886,17 @@ reported one pull request as breaking, echo #2834, whose new tests call three
 functions that the base branch has removed; git reports a conflict for that
 pull request. The other 156 were reported as not breaking.
 
-### Breaks found in open pull requests of three Go projects
+### Breaks found in open pull requests of four Go projects
 
-On 12 December 2026 this mode found four pairs of open pull requests, two in
-prometheus, one in ollama and one in crush, that git merges without a
-conflict and that do not compile once both are merged, and two open pull
+On 12 December 2026 this mode found six pairs of open pull requests, two in
+prometheus, two in etcd, one in ollama and one in crush, that git merges
+without a conflict and that do not compile once both are merged, and two open pull
 requests (one in crush, one in prometheus) that no longer compile against
 their default branch. Each was run on a GitHub-hosted runner.
 
-The check ran on 261 pairs in twelve Go, TypeScript and Rust repositories
-and reported six. All six fail on a runner: four only with both pull requests
-merged, two already with one of them
+The check ran on 368 pairs in fifteen Go, TypeScript and Rust repositories
+and reported eight. All eight fail on a runner: six only with both pull
+requests merged, two already with one of them
 ([every pair, commit and run](../bench/results/langs-pairs.md)).
 
 In [prometheus](https://github.com/prometheus/prometheus),
@@ -1922,6 +1922,17 @@ And [#20770](https://github.com/prometheus/prometheus/pull/20770), merged
 into the default branch alone, leaves the tests of `cmd/promtool` calling a
 `checkConfig` that no longer exists
 ([run](https://github.com/unshDee/premise/actions/runs/48905125522)).
+
+In [etcd](https://github.com/etcd-io/etcd),
+[#22861](https://github.com/etcd-io/etcd/pull/22861) removes `newLessor`,
+and [#22994](https://github.com/etcd-io/etcd/pull/22994) and
+[#22896](https://github.com/etcd-io/etcd/pull/22896) each add tests that
+call it. Git merges #22861 with either one without a conflict. `premise
+check` reports `newLessor() in server/lease/lessor.go was removed` for both.
+The tests of `server/lease` compile with any one of the three merged alone,
+and not with #22861 and either of the other two: `undefined: newLessor`
+([run](https://github.com/unshDee/premise/actions/runs/48907527117),
+[run](https://github.com/unshDee/premise/actions/runs/48907536945)).
 
 In [ollama](https://github.com/ollama/ollama),
 [#20386](https://github.com/ollama/ollama/pull/20386) adds a parameter to the
