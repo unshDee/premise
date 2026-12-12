@@ -59,7 +59,7 @@ def main(repo):
         if names: cands.append((a, b, sorted(names)))
     print(repo, len(info), "prs with facts,", len(cands), "candidate pairs", flush=True)
     done = 0
-    for a, b, names in sorted(cands, key=lambda c: len(c[2]))[:80]:
+    for a, b, names in sorted(cands, key=lambda c: len(c[2]))[int(os.environ.get("PAIRS_FROM", 0)):int(os.environ.get("PAIRS_TO", 80))]:
         t = git(d, "merge-tree", "--write-tree", head, f"pr-{a}")
         if t.returncode: continue
         ca = git(d, "commit-tree", t.stdout.split()[0], "-p", head, "-p", f"pr-{a}", "-m", f"base+{a}").stdout.strip()

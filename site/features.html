@@ -511,7 +511,7 @@ NEO4J_USERNAME=team NEO4J_PASSWORD=secret uv run premise team http://127.0.0.1:7
       </div>
     </details>
     <details class="fx" id="other-languages">
-      <summary class="feat"><div class="grain g-purple" aria-hidden="true"></div><span class="num">12</span><h3>Check JavaScript, TypeScript, Go, Rust and Java (experimental)</h3><p>Off by default. In ollama and crush it found pairs that do not compile once both merge</p><span class="go" aria-hidden="true"></span></summary>
+      <summary class="feat"><div class="grain g-purple" aria-hidden="true"></div><span class="num">12</span><h3>Check JavaScript, TypeScript, Go, Rust and Java (experimental)</h3><p>Off by default. In prometheus, ollama and crush it found pairs that do not compile once both merge</p><span class="go" aria-hidden="true"></span></summary>
       <div class="fx-body">
     <div class="sec-head rv"><span class="label">12 Other languages</span><span class="note">Experimental, off by default</span></div>
     <h2 id="other-languages-h" class="rv">With <code>PREMISE_LANGS=1</code>, the same recorder and the same check also cover JavaScript, TypeScript, Go, Rust and Java</h2>
@@ -534,6 +534,16 @@ total() in src/pricing.ts changed: it now takes 3 arguments where a call passes 
   +function total(items: number[], rate: number, currency: string): number {
   written against the old version on feature:
     src/refunds.ts  refund()</pre>
+        <p class="label" style="margin-top:22px">On two open pull requests of prometheus (Go) that git merges without a conflict</p>
+        <pre class="bare">buildWriteRequest() in storage/remote/queue_manager.go changed: it now takes 5 arguments where a call passes 7
+  written against the old version:
+    storage/remote/write_handler_test.go  TestRemoteWriteHandler_V1Message()
+
+go test -run '^$' ./storage/remote/ on a GitHub runner (compiles the tests, runs none)
+  main + #20798            exit 0
+  main + #20829            exit 0
+  main + #20798 + #20829   exit 1
+  storage/remote/write_handler_test.go:409:22: too many arguments in call to buildWriteRequest</pre>
         <p class="label" style="margin-top:22px">On two open pull requests of ollama (Go) that git merges without a conflict</p>
         <pre class="bare">testRunnerCheckpoints() in mlxrunner/checkpoint_scheduler_test.go changed: it now takes 2 arguments where a call passes 1
   -func testRunnerCheckpoints(dir string) *runnerCheckpoints {
@@ -560,7 +570,7 @@ go build ./... on a GitHub runner
   internal/agent/coordinator.go:2415:78: not enough arguments in call to mergeCallOptions</pre>
       </div>
     </div>
-    <p class="small after rv">ollama <a href="https://github.com/ollama/ollama/pull/20386">#20386</a> adds a parameter to a test helper and <a href="https://github.com/ollama/ollama/pull/20291">#20291</a> adds a test that calls it with the old arguments. Each passes <code>go vet</code> alone; with both merged the test package does not compile (<a href="https://github.com/unshDee/premise/actions/runs/48899123951">run</a>). crush <a href="https://github.com/charmbracelet/crush/pull/4614">#4614</a> adds a parameter to a function and <a href="https://github.com/charmbracelet/crush/pull/4218">#4218</a> adds a second call with the old arguments. Each builds alone; with both merged <code>go build</code> fails (<a href="https://github.com/unshDee/premise/actions/runs/48901435288">run</a>). <a href="https://github.com/unshDee/premise/blob/main/bench/results/langs-pairs.md">Commits and method</a></p>
+    <p class="small after rv">prometheus <a href="https://github.com/prometheus/prometheus/pull/20798">#20798</a> removes two parameters of a function and <a href="https://github.com/prometheus/prometheus/pull/20829">#20829</a> adds tests that pass the old seven arguments. Each compiles alone; with both merged the tests of <code>storage/remote</code> do not compile (<a href="https://github.com/unshDee/premise/actions/runs/48904348890">run</a>). ollama <a href="https://github.com/ollama/ollama/pull/20386">#20386</a> adds a parameter to a test helper and <a href="https://github.com/ollama/ollama/pull/20291">#20291</a> adds a test that calls it with the old arguments. Each passes <code>go vet</code> alone; with both merged the test package does not compile (<a href="https://github.com/unshDee/premise/actions/runs/48899123951">run</a>). crush <a href="https://github.com/charmbracelet/crush/pull/4614">#4614</a> adds a parameter to a function and <a href="https://github.com/charmbracelet/crush/pull/4218">#4218</a> adds a second call with the old arguments. Each builds alone; with both merged <code>go build</code> fails (<a href="https://github.com/unshDee/premise/actions/runs/48901435288">run</a>). <a href="https://github.com/unshDee/premise/blob/main/bench/results/langs-pairs.md">Commits and method</a></p>
     <p class="small after uses rv"><span class="label">In the graph</span>The same <code>SymbolVersion</code> nodes, the same <code>WROTE</code>, <code>REPLACED</code>, <code>RESTS_ON</code> and <code>CALLS</code> relationships, and the same Cypher check. No query and no part of the graph model changed; only the code that reads a source file is new, <a href="https://github.com/unshDee/premise/blob/main/premise/langs.py"><code>premise/langs.py</code></a>. <a href="docs.html#other-languages-experimental">Docs: Other languages (experimental)</a></p>
       </div>
     </details>

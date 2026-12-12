@@ -1,7 +1,50 @@
 # Pairs of open pull requests in Go, found with PREMISE_LANGS=1
 
-Found and run on 12 December 2026, between 00:35 and 01:00 CET, by a Claude session. The other-languages mode is
+Found and run on 12 December 2026, between 00:35 and 01:20 CET, by a Claude session. Three pairs, in prometheus,
+ollama and crush, and one more open pull request in crush. The other-languages mode is
 experimental and off by default ([docs](../../site/docs.md#other-languages-experimental)).
+
+## prometheus: #20798 (A) and #20829 (B)
+
+- Repository [prometheus/prometheus](https://github.com/prometheus/prometheus), default branch at
+  `d1b193ef81573662daefb7d03f52f08eb9f25d11`.
+- A, [#20798](https://github.com/prometheus/prometheus/pull/20798) at `ae3940b792d71154d8974290f8ce28246d6f7484`,
+  removes the parameters `logger` and `filter` from `buildWriteRequest` in `storage/remote/queue_manager.go` (seven
+  parameters become five) and updates every call that exists on its branch.
+- B, [#20829](https://github.com/prometheus/prometheus/pull/20829) at `c022b1ddf94384e1f04c7cc16253c3aacd987af6`,
+  adds two subtests to `TestRemoteWriteHandler_V1Message` in `storage/remote/write_handler_test.go`, each calling
+  `buildWriteRequest` with the old seven arguments.
+- Git merges the two into the default branch without a conflict, in either order, and both orders give the same
+  tree. GitHub showed both as open and mergeable; A was updated on 9 December and B on 11 December.
+
+What `premise check` printed for B against the default branch with A merged (exit 1; the lines for this call):
+
+```text
+buildWriteRequest() in storage/remote/queue_manager.go changed: it now takes 5 arguments where a call passes 7 on main-with-20798
+  -func buildWriteRequest(logger *slog.Logger, timeSeries []prompb.TimeSeries, metadata []prompb.MetricMetadata, pBuf *proto.Buffer, filter func(prompb.TimeSeries) bool, buf compression.EncodeBuffer, compr compression.Type) (_ []byte, highest, lowest int64, _ error) {
+  +func buildWriteRequest(timeSeries []prompb.TimeSeries, metadata []prompb.MetricMetadata, pBuf *proto.Buffer, buf compression.EncodeBuffer, compr compression.Type) (_ []byte, highest, lowest int64, _ error) {
+  written against the old version on pr-20829-check:
+    storage/remote/write_handler_test.go  TestRemoteWriteHandler_V1Message()
+```
+
+On a GitHub-hosted runner, `go test -count=1 -run '^$' ./storage/remote/` in each tree, which compiles the
+package's tests and runs none ([run 48904348890](https://github.com/unshDee/premise/actions/runs/48904348890)):
+
+| Tree | `go test -count=1 -run '^$' ./storage/remote/` |
+|---|---|
+| default branch + A | exit 0 |
+| default branch + B | exit 0 |
+| default branch + A + B | exit 1: `storage/remote/write_handler_test.go:409:22: too many arguments in call to buildWriteRequest` (and line 444) |
+
+A first run used `go vet ./storage/remote/`
+([run 48904086788](https://github.com/unshDee/premise/actions/runs/48904086788)). It exits 1 in all three trees,
+because `go vet` reports two `Seek` methods in `storage/remote/codec.go` that the default branch already has; only
+the tree with both pull requests also has the `too many arguments` error. The second run compiles without vet's
+other checks.
+
+```bash
+gh workflow run pairs-run.yml -R unshDee/premise -f repo=prometheus/prometheus -f base=d1b193ef81573662daefb7d03f52f08eb9f25d11 -f a=ae3940b792d71154d8974290f8ce28246d6f7484 -f b=c022b1ddf94384e1f04c7cc16253c3aacd987af6 -f a_pr=20798 -f b_pr=20829 -f setup='go version && go mod download' -f run="go test -count=1 -run '^\$' ./storage/remote/"
+```
 
 ## ollama: #20386 (A) and #20291 (B)
 
@@ -100,6 +143,8 @@ change fewer than 60 files, and listed the pairs where one pull request changes 
 the other's added lines call that name. `PREMISE_LANGS=1 premise check --from-git` then ran on each pair that git
 merges without a conflict.
 
+- prometheus: 164 pull requests with such a change or call, 110 pairs listed, of which the script took the 80
+  with the fewest shared names. The check reported the pair above.
 - ollama: 131 pull requests with such a change or call, 15 pairs listed, git merges 6 without a conflict. The
   check reported the pair above as breaking and the other five as not breaking.
 - crush: 183 pull requests, 214 pairs listed, of which the script took the 80 with the fewest shared names; git
