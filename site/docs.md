@@ -1888,11 +1888,16 @@ pull request. The other 156 were reported as not breaking.
 
 ### Breaks found in open pull requests of three Go projects
 
-On 12 December 2026 this mode found three pairs of open pull requests, in
-prometheus, ollama and crush, that git merges without a conflict and that do
-not compile once both are merged, and one open pull request in crush that no
-longer compiles against its default branch. Each was run on a GitHub-hosted
-runner.
+On 12 December 2026 this mode found four pairs of open pull requests, two in
+prometheus, one in ollama and one in crush, that git merges without a
+conflict and that do not compile once both are merged, and two open pull
+requests (one in crush, one in prometheus) that no longer compile against
+their default branch. Each was run on a GitHub-hosted runner.
+
+The check ran on 261 pairs in twelve Go, TypeScript and Rust repositories
+and reported six. All six fail on a runner: four only with both pull requests
+merged, two already with one of them
+([every pair, commit and run](../bench/results/langs-pairs.md)).
 
 In [prometheus](https://github.com/prometheus/prometheus),
 [#20798](https://github.com/prometheus/prometheus/pull/20798) removes two
@@ -1905,6 +1910,18 @@ arguments where a call passes 7`. On a runner, compiling the tests of
 `storage/remote` exits 0 with either one merged alone and exits 1 with both:
 `storage/remote/write_handler_test.go:409:22: too many arguments in call to
 buildWriteRequest` ([run](https://github.com/unshDee/premise/actions/runs/48904348890)).
+
+Also in prometheus, [#20783](https://github.com/prometheus/prometheus/pull/20783)
+renames `mutateSampleLabels` to `MutateSampleLabels`, and
+[#20552](https://github.com/prometheus/prometheus/pull/20552) adds a test
+that calls the old name. `premise check` reports `mutateSampleLabels() in
+scrape/scrape.go was removed`. The tests of `scrape` compile with either one
+merged alone and not with both: `undefined: mutateSampleLabels`
+([run](https://github.com/unshDee/premise/actions/runs/48905113465)).
+And [#20770](https://github.com/prometheus/prometheus/pull/20770), merged
+into the default branch alone, leaves the tests of `cmd/promtool` calling a
+`checkConfig` that no longer exists
+([run](https://github.com/unshDee/premise/actions/runs/48905125522)).
 
 In [ollama](https://github.com/ollama/ollama),
 [#20386](https://github.com/ollama/ollama/pull/20386) adds a parameter to the

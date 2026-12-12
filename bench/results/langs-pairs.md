@@ -1,7 +1,9 @@
 # Pairs of open pull requests in Go, found with PREMISE_LANGS=1
 
-Found and run on 12 December 2026, between 00:35 and 01:20 CET, by a Claude session. Three pairs, in prometheus,
-ollama and crush, and one more open pull request in crush. The other-languages mode is
+Found and run on 12 December 2026, between 00:35 and 01:30 CET, by a Claude session. Four pairs (two in prometheus,
+one in ollama, one in crush) and two more open pull requests that fail against their default branch (one in crush,
+one in prometheus). The check reported six pairs in all, and all six fail on a GitHub runner: four only with both
+pull requests merged, two already with one of them. The other-languages mode is
 experimental and off by default ([docs](../../site/docs.md#other-languages-experimental)).
 
 ## prometheus: #20798 (A) and #20829 (B)
@@ -45,6 +47,30 @@ other checks.
 ```bash
 gh workflow run pairs-run.yml -R unshDee/premise -f repo=prometheus/prometheus -f base=d1b193ef81573662daefb7d03f52f08eb9f25d11 -f a=ae3940b792d71154d8974290f8ce28246d6f7484 -f b=c022b1ddf94384e1f04c7cc16253c3aacd987af6 -f a_pr=20798 -f b_pr=20829 -f setup='go version && go mod download' -f run="go test -count=1 -run '^\$' ./storage/remote/"
 ```
+
+## prometheus: #20783 (A) and #20552 (B)
+
+- Default branch at `d1b193ef81573662daefb7d03f52f08eb9f25d11`.
+- A, [#20783](https://github.com/prometheus/prometheus/pull/20783) at `4cbc48e688c3ff0871684b54fbc208757bae1a7b`,
+  renames `mutateSampleLabels` in `scrape/scrape.go` to `MutateSampleLabels` and updates every call that exists on
+  its branch.
+- B, [#20552](https://github.com/prometheus/prometheus/pull/20552) at `515f3bb0ef41ce2c1d709728a7e6c6f16c3c7de6`,
+  adds the test `TestScrapeLoopStalenessSliceEdgeCases` to `scrape/scrape_test.go`, which calls
+  `mutateSampleLabels`.
+- Git merges the two without a conflict, in either order, to the same tree. GitHub showed both as open and
+  mergeable.
+
+`premise check` on B against the default branch with A merged exits 1 and prints:
+
+```text
+mutateSampleLabels() in scrape/scrape.go was removed on main-with-20783
+  written against the old version on pr-20552-check:
+    scrape/scrape_test.go  TestScrapeLoopStalenessSliceEdgeCases()
+```
+
+On a GitHub-hosted runner, `go test -count=1 -run '^$' ./scrape/`
+([run 48905113465](https://github.com/unshDee/premise/actions/runs/48905113465)): exit 0 with A alone, exit 0 with
+B alone, exit 1 with both: `scrape/scrape_test.go:10952:12: undefined: mutateSampleLabels`.
 
 ## ollama: #20386 (A) and #20291 (B)
 
@@ -136,6 +162,17 @@ call to agent.preparePrompt`; in the same run it exits 0 with #4614 merged inste
 the second pull request of a pair with #4614, which changes `preparePrompt` again; the run shows #3905 fails without
 it, so it is listed here as one pull request and not as a pair.
 
+## prometheus: #20770 against the default branch
+
+[#20770](https://github.com/prometheus/prometheus/pull/20770) at `058c544d8d26de0d7d04cd46c282ed946be30040` turns
+`checkConfig` in `cmd/promtool/main.go` into a method with a fourth parameter. The default branch has since added
+tests that call `checkConfig(false, filename, true)`. Git merges #20770 into the default branch without a conflict,
+and GitHub showed it as mergeable. The check reported it as the first pull request of a pair with #20809, whose new
+tests also call the old function. On a runner, `go test -count=1 -run '^$' ./cmd/promtool/` exits 1 with #20770
+merged alone: `cmd/promtool/main_test.go:402:17: undefined: checkConfig`; it exits 0 with #20809 merged alone
+([run 48905125522](https://github.com/unshDee/premise/actions/runs/48905125522)). So it is listed here as one pull
+request and not as a pair.
+
 ## How the pairs were found
 
 [`bench/pairs_langs.py`](../pairs_langs.py) read each repository's open pull requests that target the default branch and
@@ -144,12 +181,21 @@ the other's added lines call that name. `PREMISE_LANGS=1 premise check --from-gi
 merges without a conflict.
 
 - prometheus: 164 pull requests with such a change or call, 110 pairs listed, of which the script took the 80
-  with the fewest shared names. The check reported the pair above.
+  with the fewest shared names; git merges 68 without a conflict. The check reported three: the two pairs above,
+  and #20770 with #20809, which the run showed to fail with #20770 alone.
 - ollama: 131 pull requests with such a change or call, 15 pairs listed, git merges 6 without a conflict. The
   check reported the pair above as breaking and the other five as not breaking.
 - crush: 183 pull requests, 214 pairs listed, of which the script took the 80 with the fewest shared names; git
   merges 2 of them without a conflict. The check reported both: #4614 with #4218 (above), and #4614 with #3905,
   which the run showed to fail with #3905 alone.
+
+The same script ran on these repositories too, and the check reported no pair in them: gemini-cli (57 pairs
+checked), typescript-sdk (52), ruff (31), excalidraw (18), vercel/ai (10, stopped early), goose (7), gin (4),
+nushell (4) and trpc (2). In hono, codex, cli and uv git merged none of the listed pairs without a conflict, and echo had no pair
+listed.
+
+In all: 261 pairs checked in twelve repositories (Go, TypeScript and Rust), six reported, and all six fail on a
+runner. Seven more checks did not finish in 150 seconds.
 
 Nothing of the scanned repositories was run on a local machine, and nothing was written to them or to their pull
 requests.
