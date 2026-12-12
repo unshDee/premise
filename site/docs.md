@@ -1886,10 +1886,15 @@ reported one pull request as breaking, echo #2834, whose new tests call three
 functions that the base branch has removed; git reports a conflict for that
 pull request. The other 156 were reported as not breaking.
 
-### A pair in ollama's open pull requests (Go)
+### Breaks found in open pull requests of two Go projects
 
-On 12 December 2026 this mode found a pair among the open pull requests of
-[ollama](https://github.com/ollama/ollama).
+On 12 December 2026 this mode found two pairs of open pull requests, in
+ollama and in crush, that git merges without a conflict and that do not
+compile once both are merged, and one open pull request in crush that no
+longer compiles against its default branch. Each was run on a GitHub-hosted
+runner.
+
+In [ollama](https://github.com/ollama/ollama),
 [#20386](https://github.com/ollama/ollama/pull/20386) adds a parameter to the
 test helper `testRunnerCheckpoints` and updates every call on its branch.
 [#20291](https://github.com/ollama/ollama/pull/20291) adds a test file that
@@ -1915,6 +1920,26 @@ commits, the command to repeat the run and how the pair was picked are in
 [`bench/pairs_langs.py`](../bench/pairs_langs.py) listed 15 pairs where one
 pull request changes a function another calls, git merges 6 of them without a
 conflict, and the check reported this one.
+
+In [crush](https://github.com/charmbracelet/crush),
+[#4614](https://github.com/charmbracelet/crush/pull/4614) adds the parameter
+`noTools` to `mergeCallOptions`, and
+[#4218](https://github.com/charmbracelet/crush/pull/4218) adds a second call,
+`mergeCallOptions(model, providerCfg)`, in the same file. Git merges both
+without a conflict, in either order. `premise check` on #4218, against the
+default branch with #4614 merged, exits 1 and reports that call. On a runner,
+`go build ./...` exits 0 with either one merged alone and exits 1 with both:
+`internal/agent/coordinator.go:2415:78: not enough arguments in call to
+mergeCallOptions` ([run](https://github.com/unshDee/premise/actions/runs/48901435288)).
+This call is in the program, not in a test.
+
+Also in crush, [#3905](https://github.com/charmbracelet/crush/pull/3905) adds
+a test that calls `preparePrompt` with two arguments, and the default branch
+has since added a third parameter. Git merges #3905 without a conflict.
+`premise check` on #3905 against the default branch exits 1 and names that
+test; with #3905 merged, `go vet ./internal/agent/` fails with `not enough
+arguments in call to agent.preparePrompt`
+([run](https://github.com/unshDee/premise/actions/runs/48901800327)).
 
 Limits of this mode:
 

@@ -546,9 +546,21 @@ go vet ./mlxrunner/ on a GitHub runner
   main + #20291            exit 0
   main + #20386 + #20291   exit 1
   mlxrunner/gpu_failure_test.go:226:34: not enough arguments in call to testRunnerCheckpoints</pre>
+        <p class="label" style="margin-top:22px">On two open pull requests of crush (Go) that git merges without a conflict</p>
+        <pre class="bare">mergeCallOptions() in internal/agent/coordinator.go changed: it now takes 3 arguments where a call passes 2
+  -func mergeCallOptions(model Model, cfg config.ProviderConfig) (fantasy.ProviderOptions, *float64, *float64, *int64, *float64, *float64) {
+  +func mergeCallOptions(model Model, cfg config.ProviderConfig, noTools bool) (fantasy.ProviderOptions, *float64, *float64, *int64, *float64, *float64) {
+  written against the old version:
+    internal/agent/coordinator.go  subAgentCall()
+
+go build ./... on a GitHub runner
+  main + #4614           exit 0
+  main + #4218           exit 0
+  main + #4614 + #4218   exit 1
+  internal/agent/coordinator.go:2415:78: not enough arguments in call to mergeCallOptions</pre>
       </div>
     </div>
-    <p class="small after rv">ollama <a href="https://github.com/ollama/ollama/pull/20386">#20386</a> adds a parameter to a test helper and <a href="https://github.com/ollama/ollama/pull/20291">#20291</a> adds a test that calls it with the old arguments. Each passes <code>go vet</code> alone; with both merged the test package does not compile. <a href="https://github.com/unshDee/premise/actions/runs/48899123951">The run</a> · <a href="https://github.com/unshDee/premise/blob/main/bench/results/langs-pairs.md">Commits and method</a></p>
+    <p class="small after rv">ollama <a href="https://github.com/ollama/ollama/pull/20386">#20386</a> adds a parameter to a test helper and <a href="https://github.com/ollama/ollama/pull/20291">#20291</a> adds a test that calls it with the old arguments. Each passes <code>go vet</code> alone; with both merged the test package does not compile (<a href="https://github.com/unshDee/premise/actions/runs/48899123951">run</a>). crush <a href="https://github.com/charmbracelet/crush/pull/4614">#4614</a> adds a parameter to a function and <a href="https://github.com/charmbracelet/crush/pull/4218">#4218</a> adds a second call with the old arguments. Each builds alone; with both merged <code>go build</code> fails (<a href="https://github.com/unshDee/premise/actions/runs/48901435288">run</a>). <a href="https://github.com/unshDee/premise/blob/main/bench/results/langs-pairs.md">Commits and method</a></p>
     <p class="small after uses rv"><span class="label">In the graph</span>The same <code>SymbolVersion</code> nodes, the same <code>WROTE</code>, <code>REPLACED</code>, <code>RESTS_ON</code> and <code>CALLS</code> relationships, and the same Cypher check. No query and no part of the graph model changed; only the code that reads a source file is new, <a href="https://github.com/unshDee/premise/blob/main/premise/langs.py"><code>premise/langs.py</code></a>. <a href="docs.html#other-languages-experimental">Docs: Other languages (experimental)</a></p>
       </div>
     </details>
