@@ -38,7 +38,6 @@
       <a class="pg" href="features.html">Features</a>
       <a class="pg" href="docs.html">Docs</a>
       <a class="pg" href="graph.html">Examples</a>
-      <a class="pg opt" href="judges.html">Judges</a>
       <a class="pg opt" href="https://github.com/unshDee/premise"><svg viewBox="0 0 16 16" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg>GitHub</a>
     </nav>
     <button class="theme-toggle" type="button" role="switch" aria-checked="false" aria-label="Switch to light theme" title="Switch to light theme"><span class="knob"><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5" fill="currentColor"/><path stroke="currentColor" stroke-width="2.4" stroke-linecap="round" d="M12 1.8v2.4M12 19.8v2.4M1.8 12h2.4M19.8 12h2.4M4.8 4.8l1.7 1.7M17.5 17.5l1.7 1.7M4.8 19.2l1.7-1.7M17.5 6.5l1.7-1.7"/></svg></span></button>
@@ -114,7 +113,7 @@ Built on those edits, so broken with them:
       <div><h3>The graph is kept</h3><p>Each run uploads the Relate store it built. I downloaded it and queried it with the Relate CLI; it returned the three edits.</p></div>
     </div>
     <p class="after rv"><a class="btn small" href="features.html#end-of-turn">See the warning an agent gets</a> <a class="btn small" href="features.html#tests">See a test that fails only in the merged code</a> <a class="btn small" href="docs.html#does-it-help">Read the evaluation</a></p>
-    <p class="small after rv"><a href="docs.html#on-pull-requests">Workflow file and details, in the docs</a></p>
+    <p class="small after rv"><a href="docs.html#github-action">Workflow file and details, in the docs</a></p>
   </div>
 </section>
 
@@ -271,7 +270,7 @@ RETURN w.path AS file, w.name AS function, [x IN m | x.name] AS through</code></
           <div class="feat-body glass" id="feat-01">
             <p>The recorder commits to Relate's fsync'd write-ahead log and exits without closing, which skips the checkpoint. Sessions in several worktrees write at once, and the single-writer lock is retried with jitter.</p>
             <p class="stat"><b>372 of 720</b> <span>hook processes from four sessions found the store locked and retried (892 retries in all); 0 writes lost</span></p>
-            <p class="src"><a href="docs.html#measurements">Measurements</a></p>
+            <p class="src"><a href="docs.html#latency-and-concurrent-writes">Measurements</a></p>
           </div>
         </div>
       </article>
@@ -446,7 +445,7 @@ edits written against the old version:
         <figcaption>The local page the last command opens, and two lines it prints: before and after agent b fixes its calls.</figcaption>
       </figure>
     </div>
-    <p class="try-note rv">The demo's sessions are replayed hook payloads, not live agents. Hooks ship for Claude Code, agy and Codex CLI: <a href="docs.html#using-it-on-your-own-repo">using it on your own repo</a>.</p>
+    <p class="try-note rv">The demo's sessions are replayed hook payloads, not live agents. Hooks ship for Claude Code, agy and Codex CLI: <a href="docs.html#agent-hooks">agent hooks</a>.</p>
   </div>
 </section>
 
@@ -472,8 +471,8 @@ edits written against the old version:
       <div><dt>Does it happen between open pull requests?</dt><dd>Yes. Among the open pull requests of eight Python repositories, 20 pairs merge into the default branch without a conflict in either order and leave a line that raises TypeError, AttributeError or NameError in the merged code. Claude sessions found and read them, then ran them on GitHub runners: in 16 the merged code raises the expected error at the recorded line with the projects' own tests and with neither pull request alone (<a href="https://github.com/unshDee/premise/blob/main/bench/results/pairs-run.md">runs</a>). <code>premise check</code> reported 16 of the 20 when first run, and reports all 20 after fixes written from the four it missed, when the pull request that changes the function merges first. On 271 open pull requests checked against their default branch it found one more break, in prefect #24160 (<a href="https://github.com/unshDee/premise/blob/main/bench/results/pairs-run.md#an-open-pull-request-against-the-default-branch">run</a>). In 35 more repositories <code>premise pairs</code> found 8 more pairs that fail in a run with both merged and with neither alone (<a href="docs.html#second-scan-on-other-repositories">second scan</a>). <a href="docs.html#pairs-of-open-pull-requests">The pairs</a></dd></div>
       <div><dt>Does Premise use a model?</dt><dd>No. The recorder and the check are deterministic code, so the graph holds only what happened. Premise tracks that a flagged call was rewritten; whether the rewrite is right is for your tests.</dd></div>
       <div><dt>Why not rely on tests or a merge queue?</dt><dd>They run after the work is done, and catch a break only where a test covers it. Premise tells the agent while it is still working, and names the function that changed and the calls that rest on it. It works alongside them.</dd></div>
-      <div><dt>Can it check a pull request?</dt><dd>Yes. <code>premise check --from-git</code> rebuilds the record from git and runs the same check; it exits 1 when the branch calls a function the base has since changed in a way that breaks the call. A GitHub Action wraps it. <a href="docs.html#on-pull-requests">On pull requests</a></dd></div>
-      <div><dt>Can it check several unmerged branches at once?</dt><dd>Yes. <code>premise pairs</code> lists the pairs of local branches that git merges without a conflict, in either order, and that leave a call that does not work. It reads committed code without running it, and writes only git objects and a temporary worktree that it removes. <code>premise pairs owner/repo</code> does the same for a GitHub repository's open pull requests. <a href="docs.html#pairs-of-unmerged-branches">Pairs of unmerged branches</a></dd></div>
+      <div><dt>Can it check a pull request?</dt><dd>Yes. <code>premise check --from-git</code> rebuilds the record from git and runs the same check; it exits 1 when the branch calls a function the base has since changed in a way that breaks the call. A GitHub Action wraps it. <a href="docs.html#github-action">GitHub Action</a></dd></div>
+      <div><dt>Can it check several unmerged branches at once?</dt><dd>Yes. <code>premise pairs</code> lists the pairs of local branches that git merges without a conflict, in either order, and that leave a call that does not work. It reads committed code without running it, and writes only git objects and a temporary worktree that it removes. <code>premise pairs owner/repo</code> does the same for a GitHub repository's open pull requests. <a href="docs.html#checking-pairs-of-branches">Checking pairs of branches</a></dd></div>
       <div><dt>What kinds of change does it name?</dt><dd>The ones that break callers without a git conflict: a function that gains or loses a parameter, or is renamed or removed, plus the literals and errors visible in its body. Three changes in a function's body are named when a caller visibly depends on them: different arguments passed to a function the caller's test asserts on through a mock, a different number of values unpacked from a parameter the caller fills with tuples, and a new attribute read from a parameter the caller fills with a stand-in object that lacks it. Any other change in what a function computes or returns is not named yet.</dd></div>
       <div><dt>Which languages does it support?</dt><dd>Python: functions, methods and classes. For each it checks the parameters, defaults, raised errors and returned values, the fields of a dataclass, and whether a function is async. Experimental, off by default: with <code>PREMISE_LANGS=1</code> the same record and the same Cypher check also cover JavaScript, TypeScript, Go, Rust and Java, read with each tree-sitter grammar's tags query. A removed function is reported in all five, and a changed one is graded on argument count in TypeScript, Go and Rust (<a href="docs.html#other-languages-experimental">other languages</a>). In four Go projects, prometheus, etcd, ollama and crush, it found six pairs of open pull requests that git merges without a conflict; each pull request compiles alone, and with both merged the code does not compile (<a href="features.html#other-languages">the six pairs</a>). Every other file is tracked as a whole-file hash.</dd></div>
     </dl>
@@ -483,7 +482,7 @@ edits written against the old version:
 <section class="notes" id="notes" aria-label="Footnotes">
   <div class="wrap">
     <ol>
-      <li>Relate, Neo4j and their logos are trademarks of Neo4j, Inc., used here only to identify the product. Premise is an independent hackathon entry and is not endorsed by Neo4j.</li>
+      <li>Relate, Neo4j and their logos are trademarks of Neo4j, Inc., used here only to identify the product. Premise is an independent project, first built for the <a href="https://relate.devpost.com/">Relate by Neo4j Hackathon</a>, and is not endorsed by Neo4j.</li>
     </ol>
   </div>
 </section>
@@ -493,7 +492,7 @@ edits written against the old version:
 <footer class="site-foot">
   <div class="wrap foot">
     <div>
-      <p>Built for the <a href="https://relate.devpost.com/">Relate by Neo4j Hackathon</a>. Co-written with Claude Code, directed and reviewed by <a href="https://github.com/unshDee">me</a>.</p>
+      <p>Co-written with Claude Code, directed and reviewed by <a href="https://github.com/unshDee">me</a>.</p>
       <h2 class="made-h">Made by</h2>
       <a class="made-by" href="https://anshdawda.me" aria-label="Ansh Dawda, anshdawda.me"><span class="made-mark" aria-hidden="true"></span><span class="made-name"><span class="made-first"><span>a</span><span>n</span><span>s</span><span>h</span></span><span class="made-sur">dawda</span></span></a>
     </div>
@@ -504,7 +503,6 @@ edits written against the old version:
         <li><a href="features.html">Features</a></li>
         <li><a href="docs.html">Docs</a></li>
         <li><a href="graph.html">Examples</a></li>
-        <li><a href="judges.html">For judges</a></li>
         <li><a href="https://github.com/unshDee/premise/blob/main/LICENSE">MIT license</a></li>
       </ul>
     </div>

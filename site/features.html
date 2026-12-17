@@ -114,7 +114,6 @@
       <a class="pg" href="features.html" aria-current="page">Features</a>
       <a class="pg" href="docs.html">Docs</a>
       <a class="pg" href="graph.html">Examples</a>
-      <a class="pg opt" href="judges.html">Judges</a>
       <a class="pg opt" href="https://github.com/unshDee/premise"><svg viewBox="0 0 16 16" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg>GitHub</a>
     </nav>
     <button class="theme-toggle" type="button" role="switch" aria-checked="false" aria-label="Switch to light theme" title="Switch to light theme"><span class="knob"><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5" fill="currentColor"/><path stroke="currentColor" stroke-width="2.4" stroke-linecap="round" d="M12 1.8v2.4M12 19.8v2.4M1.8 12h2.4M19.8 12h2.4M4.8 4.8l1.7 1.7M17.5 17.5l1.7 1.7M4.8 19.2l1.7-1.7M17.5 6.5l1.7-1.7"/></svg></span></button>
@@ -322,7 +321,7 @@
         </div>
       </div>
       <div class="msg glass">
-        <p class="label">When both branches changed the same function (docs, a <code>bench/checks.py</code> scenario)</p>
+        <p class="label">When both branches changed the same function (docs, a test in <code>tests/test_overlap.py</code>)</p>
         <div class="tm">
           <p class="sum">Premise: branch b has also changed <code>plan()</code> in <code>plan.py</code> since you both started from the same version.</p>
           <p class="sub">Git would merge the two changes without a conflict.</p>
@@ -369,7 +368,7 @@ jobs:
       </div>
     </div>
     <p class="small limits rv">The comment it posted on <a href="https://github.com/unshDee/premise/pull/1">pull request #1</a> is shown on the <a href="index.html#pr">landing page</a>.</p>
-    <p class="small after uses rv"><span class="label">In the graph</span>The Relate store built on the runner is uploaded as the <code>premise-graph</code> artifact, which <code>relate -d</code> can query. The artifact from pull request #1, queried that way, returned the three edits that rest on <code>convert_weights</code>. <a href="docs.html#on-pull-requests">Docs: On pull requests</a></p>
+    <p class="small after uses rv"><span class="label">In the graph</span>The Relate store built on the runner is uploaded as the <code>premise-graph</code> artifact, which <code>relate -d</code> can query. The artifact from pull request #1, queried that way, returned the three edits that rest on <code>convert_weights</code>. <a href="docs.html#github-action">Docs: GitHub Action</a></p>
       </div>
     </details>
     <details class="fx" id="blame">
@@ -602,14 +601,14 @@ go build ./... on a GitHub runner
       <div class="cmd"><code data-lang="bash">uv sync --python 3.12</code><button class="copy" type="button" title="Copy the command">Copy</button></div>
       <div class="cmd"><code data-lang="bash">uv run premise demo --watch</code><button class="copy" type="button" title="Copy the command">Copy</button></div>
     </div>
-    <p class="small after rv">The demo's sessions are replayed hook payloads, not live agents. <a href="docs.html#using-it-on-your-own-repo">Using it on your own repo</a></p>
+    <p class="small after rv">The demo's sessions are replayed hook payloads, not live agents. <a href="docs.html#agent-hooks">Agent hooks</a></p>
   </div>
 </section>
 
 <section class="notes" id="notes" aria-label="Notes">
   <div class="wrap">
     <ol>
-      <li>Relate, Neo4j and their logos are trademarks of Neo4j, Inc., used here only to identify the product. Premise is an independent hackathon entry and is not endorsed by Neo4j.</li>
+      <li>Relate, Neo4j and their logos are trademarks of Neo4j, Inc., used here only to identify the product. Premise is an independent project, first built for the <a href="https://relate.devpost.com/">Relate by Neo4j Hackathon</a>, and is not endorsed by Neo4j.</li>
     </ol>
   </div>
 </section>
@@ -619,7 +618,7 @@ go build ./... on a GitHub runner
 <footer class="site-foot">
   <div class="wrap foot">
     <div>
-      <p>Built for the <a href="https://relate.devpost.com/">Relate by Neo4j Hackathon</a>. Co-written with Claude Code, directed and reviewed by <a href="https://github.com/unshDee">me</a>.</p>
+      <p>Co-written with Claude Code, directed and reviewed by <a href="https://github.com/unshDee">me</a>.</p>
       <h2 class="made-h">Made by</h2>
       <a class="made-by" href="https://anshdawda.me" aria-label="Ansh Dawda, anshdawda.me"><span class="made-mark" aria-hidden="true"></span><span class="made-name"><span class="made-first"><span>a</span><span>n</span><span>s</span><span>h</span></span><span class="made-sur">dawda</span></span></a>
     </div>
@@ -630,7 +629,6 @@ go build ./... on a GitHub runner
         <li><a href="features.html">Features</a></li>
         <li><a href="docs.html">Docs</a></li>
         <li><a href="graph.html">Examples</a></li>
-        <li><a href="judges.html">For judges</a></li>
         <li><a href="https://github.com/unshDee/premise/blob/main/LICENSE">MIT license</a></li>
       </ul>
     </div>
