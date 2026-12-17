@@ -70,7 +70,7 @@ class Session:
 
     def bash(self, event):
         """One half of a Bash call: "PreToolUse", then, once the caller has changed
-        files itself, "PostToolUse". ponytail: not captured from a live session."""
+        files itself, "PostToolUse". Limit: not captured from a live session."""
         self.n += event == "PreToolUse"
         return hook(self._payload(event, tool_name="Bash", tool_input={"command": "true"},
                                   tool_use_id=f"{self.sid}_{self.n:02d}"), self.store)
@@ -121,7 +121,7 @@ def build(run, first="a"):
     default) lands on main; the others are left unmerged.
     Returns {"repo", "store", "a", "b", "c"} paths, and in "warned" the text
     the hook handed A right after its first edit.
-    ponytail: in the real case B also edited the function A changed; here it does not."""
+    Limit: in the real case B also edited the function A changed; here it does not."""
     shutil.rmtree(run, ignore_errors=True)
     repo, store = new_repo(run)
     call = 'convert_weights("cpu", layer["weights"], layer["scale"], input_dtype="bf16")'

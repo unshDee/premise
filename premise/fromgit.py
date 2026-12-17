@@ -9,7 +9,7 @@ it calls, as it does for a live agent. `premise check` then runs unchanged.
 
 The checkout must be at the branch's head, with the base ref fetched.
 
-ponytail: one edit per file, no prompts and no reads, so the report cannot say
+Limit: one edit per file, no prompts and no reads, so the report cannot say
 which prompt led to an edit. Python files only, as the recorder's parser.
 """
 import json

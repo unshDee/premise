@@ -161,7 +161,7 @@ class Repo:
 
     def _key(self, commit, path):
         key = (path, self.tree(commit).get(path))
-        if len(self.parses) > 3000:  # ponytail: drop the whole cache, an LRU if memory or speed matters
+        if len(self.parses) > 3000:  # Limit: drop the whole cache, an LRU if memory or speed matters
             self.parses.clear()
             self.callss.clear()
         return key

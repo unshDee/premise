@@ -68,7 +68,7 @@ def _leaf(e):
 def header(text):
     """The `def ...:` header of a function's source, on one line, even when it
     spans several or the body is cut short.
-    ponytail: counts brackets without reading strings, so a default like ")"
+    Limit: counts brackets without reading strings, so a default like ")"
     ends the header early."""
     out, depth = [], 0
     for line in (text or "").splitlines():
@@ -96,7 +96,8 @@ def _fields(cls):
     def flags(call):  # {keyword: value} of `dataclass(...)` or `field(...)`; None if `init` or `kw_only` is not a literal
         got = {k.arg: k.value for k in getattr(call, "keywords", [])}
         return None if any(k in got and not isinstance(got[k], ast.Constant) for k in ("init", "kw_only")) else got
-    lit = lambda got, k, d: got[k].value if k in got else d
+    def lit(got, k, d):
+        return got[k].value if k in got else d
     opts = flags(deco[0] if deco else None)
     if opts is None or not lit(opts, "init", True):
         return None
@@ -137,7 +138,7 @@ def of(text):
     for a generator, a decorator that could wrap it, or a return annotation
     that names an awaitable. `arity`: the lengths of the tuples it returns,
     when every explicit return is a tuple literal without a starred element.
-    ponytail: explicit returns only; falling off the end is not counted as
+    Limit: explicit returns only; falling off the end is not counted as
     returning None, and a raise caught inside the same function still counts."""
     tree = _tree(text)
     top = fn = tree.body[0] if tree and tree.body else None
@@ -151,7 +152,7 @@ def of(text):
     passes, unpacks, derived = {}, {}, {p: {p} for p in params}  # derived: local name -> params it was computed from
     own = list(_own(fn))
     # `request = q.get()`: what `request` holds was read from parameter q.
-    # ponytail: three passes over the body, so a chain of up to three names.
+    # Limit: three passes over the body, so a chain of up to three names.
     for n in own * 3:
         if isinstance(n, ast.Assign) and len(n.targets) == 1 and isinstance(n.targets[0], ast.Name):
             got = {p for m in ast.walk(n.value) if isinstance(m, ast.Name) for p in derived.get(m.id, ())}
@@ -309,10 +310,11 @@ def _built(own):
     """{shape (_bare): source} of what a function whose body nodes are `own`
     returns beyond literals: each returned expression, and for a returned name
     the statements that build it (`out = {}`, `out[k] = v`, `out.append(v)`).
-    ponytail: one name deep; `return {"w": packed}` does not follow `packed`."""
+    Limit: one name deep; `return {"w": packed}` does not follow `packed`."""
     rets = [n.value for n in own if isinstance(n, ast.Return) and n.value is not None and _lit(n.value) is None]
     names = {v.id for v in rets if isinstance(v, ast.Name)}
-    root = lambda t: root(t.value) if isinstance(t, (ast.Subscript, ast.Attribute)) else getattr(t, "id", None)
+    def root(t):
+        return root(t.value) if isinstance(t, (ast.Subscript, ast.Attribute)) else getattr(t, "id", None)
     return {_bare(n): ast.unparse(n) for n in [ast.Return(v) for v in rets] + [n for n in own if (
         isinstance(n, (ast.Assign, ast.AugAssign, ast.AnnAssign)) and n.value is not None
         and any(root(t) in names for t in getattr(n, "targets", [getattr(n, "target", None)]))
@@ -328,7 +330,7 @@ def returned(old, new):
     verdict, which is already told, so the agent hears the whole change to
     that function. Not to a `broken` one, whose call no longer fits and which
     shows both signatures.
-    ponytail: at most three statements each way, each cut at 100 characters."""
+    Limit: at most three statements each way, each cut at 100 characters."""
     was, now = _built(old["own"]), _built(new["own"])
     gained, lost = sorted(now[k] for k in now.keys() - was.keys()), sorted(was[k] for k in was.keys() - now.keys())
 
@@ -361,7 +363,8 @@ def takes(text):
     if not c:
         return None
     full = [c["first"]] * bool(c["first"]) + c["params"]
-    kind = lambda p: "keyword" if p in c["kwonly"] else "positional" if p in c["posonly"] else "either"
+    def kind(p):
+        return "keyword" if p in c["kwonly"] else "positional" if p in c["posonly"] else "either"
     return {"first": bool(c["first"]), "vararg": c["vararg"], "varkw": c["kwarg"],
             "params": [{"name": p, "pos": full.index(p) if p in full else None, "required": p not in c["defaults"],
                         "kind": kind(p)} for p in full + c["kwonly"]]}
@@ -719,187 +722,3 @@ def verdict(old_text, new_text, callers, leaf, helpers=(), written=None, plain=F
     if hit:  # told: also say what changed in what it returns, which no caller is graded on
         return "changed", hit + returned(old, new)
     return ("changed elsewhere", changes) if changes else ("touched", [])
-
-
-def demo():
-    old = "def classify(doc, floor=0.6):\n    if doc.score < floor:\n        raise LowConfidenceError(doc)\n    return doc.label\n"
-    new = "def classify(doc, floor=0.6):\n    if doc.score < floor:\n        return None\n    return doc.label\n"
-    catches = "def ingest(d):\n    try:\n        label = classify(d)\n    except LowConfidenceError:\n        review(d)\n"
-    derefs = "def ingest(d):\n    label = classify(d)\n    return label.upper()\n"
-    ignores = "def ingest(d):\n    store(classify(d))\n"
-    assert [c["text"] for c in diff(of(old), of(new))] == ["can now return None", "no longer raises LowConfidenceError"]
-    assert verdict(old, new, [catches], "classify")[0] == "changed"
-    assert verdict(old, new, [derefs], "classify")[0] == "changed"
-    assert verdict(old, new, [ignores], "classify")[0] == "changed elsewhere"
-    assert verdict(old, None, [ignores], "classify")[0] == "broken"
-    # formatting and comments only: silent
-    assert verdict(old, old.replace("floor=0.6", "floor = 0.6").replace("doc.label", "doc.label  # tuned"), [catches], "classify") == (None, [])
-    # body changed, nothing nameable
-    assert verdict(old, old.replace("doc.label", "doc.label.strip()"), [catches], "classify")[0] == "touched"
-    # default changed: only a caller that leaves it out relies on it
-    d = old.replace("0.6", "0.3")
-    assert verdict(old, d, [ignores], "classify")[0] == "changed"
-    assert verdict(old, d, ["def f(d):\n    classify(d, 0.5)\n"], "classify")[0] == "changed elsewhere"
-    # new required parameter: the old call no longer binds
-    v, ch = verdict(old, old.replace("doc, floor=0.6", "doc, queue, floor=0.6"), [ignores], "classify")
-    assert (v, ch[0]["text"]) == ("broken", "now requires `queue`")
-    # removed parameter that a call still passes (vllm #65542 against #63711)
-    v, ch = verdict(old, old.replace("doc, floor=0.6", "doc"), ["def f(d):\n    classify(d, floor=0.5)\n"], "classify")
-    assert (v, ch[0]["text"]) == ("broken", "no longer takes `floor`")
-    # found by a live run: the call still binds, but its 4th argument now lands on group_size
-    was, now = "def cw(b, w, s, dtype, group=128):\n    return b\n", "def cw(b, w, s, group=128):\n    return b\n"
-    v, ch = verdict(was, now, ["def f(l):\n    cw('cpu', l, 1, 'bf16')\n"], "cw")
-    assert (v, ch[0]["text"]) == ("broken", "no longer takes `dtype`")
-    assert verdict(was, now, ["def f(l):\n    cw('cpu', l, 1, dtype='bf16')\n"], "cw")[0] == "broken"
-    assert verdict(was, was.replace("dtype", "kind"), ["def f(l):\n    cw('cpu', l, 1, 'bf16')\n"], "cw")[0] != "broken"  # renamed in place
-    # In git's merge (vllm #63711): a call written against the new version by the side that changed cw(), and
-    # merged in, fits it; that its 4th argument lands elsewhere than in the old version does not count.
-    merged, mine = "def f(l):\n    cw('cpu', l, 1, 64)\n", "def f(l):\n    cw('cpu', l, 1, 'bf16', 64)\n    log(l)\n"
-    assert verdict(was, now, [merged], "cw")[0] == "broken"
-    assert verdict(was, now, [merged], "cw", written=[mine])[0] == "touched"
-    assert verdict(was, now, [merged], "cw", written=[merged])[0] == "broken"  # this side's own call shifts
-    # new optional parameter: still binds
-    assert verdict(old, old.replace("floor=0.6", "floor=0.6, queue=None"), [ignores], "classify")[0] == "touched"
-    # found on a real PR: None moved out of a conditional expression; nothing changed
-    assert verdict("def f(p):\n    return p.read() if p.ok else None\n",
-                   "def f(p):\n    if not p.ok:\n        return None\n    return p.read()\n", [derefs], "f")[0] == "touched"
-    # found on jentic #1746: a bare `await f()` statement crashed the grading of return changes
-    assert verdict(old, new, ["async def ingest(d):\n    await classify(d)\n"], "classify")[0] == "changed elsewhere"
-    # NeMo RL #3668 against #3391: setup now passes `tokenizer` to the function a test mocks and asserts on
-    was = "def setup(cfg, tok):\n    actor = spinup(env=cfg.env, name=cfg.name)\n    return actor\n"
-    now = was.replace("name=cfg.name)", "name=cfg.name, tokenizer=tok)")
-    mocked = "def test_setup(monkeypatch):\n    gym = MagicMock()\n    monkeypatch.setattr(mod, 'spinup', gym)\n    setup(cfg, tok)\n    gym.assert_called_once_with(env=cfg.env, name=cfg.name)\n"
-    v, ch = verdict(was, now, [mocked], "setup")
-    assert (v, [c["text"] for c in ch]) == ("changed", ["now passes `tokenizer` to `spinup`"])
-    assert verdict(was, now, ["def t():\n    with patch('pkg.mod.spinup') as m:\n        setup(1, 2)\n    m.assert_called_with(env=1, name=2)\n"], "setup")[0] == "changed"
-    assert verdict(was, now, [mocked.replace("name=cfg.name)", "name=cfg.name, tokenizer=tok)")], "setup")[0] == "touched"  # asserts the new call
-    assert verdict(was, now, [mocked.replace("gym.assert", "other.assert")], "setup")[0] == "touched"  # a mock of something else
-    assert verdict(was, now, ["def f(c):\n    return setup(c, None)\n"], "setup")[0] == "touched"  # no mock: nothing to tell
-    # LitServe #730 against #758: prefill unpacks 5 values from its queue; the test still puts 4-tuples in it
-    was = "async def prefill(self, pending, api, q):\n    request = await asyncio.to_thread(self.get_request, q)\n    rid, uid, ts, x = request\n    return pending\n"
-    now = was.replace("ts, x =", "ts, x, _ =")
-    fills = "async def test(t):\n    q = Queue()\n    q.put((0, 'u', 1.0, 'Hello'))\n    await loop.prefill([], api, q)\n"
-    v, ch = verdict(was, now, [fills], "prefill")
-    assert (v, [c["text"] for c in ch]) == ("changed", ["now unpacks what it reads from `q` into 5 values, not 4"])
-    assert verdict(was, now, [fills.replace("'Hello')", "'Hello', {})")], "prefill")[0] == "touched"
-    assert verdict(was, now, ["async def f(q):\n    await loop.prefill([], api, q=q)\n"], "prefill")[0] == "touched"
-    assert verdict(was, now, ["def f(api):\n    loop.prefill([(0, 'u', 1.0, 'x')], api, [])\n"], "prefill")[0] == "touched"  # 4-tuples, other parameter
-    # Live run (bench/results/live-contract/unpacks): drain() unpacks 3 values and now returns pairs. The
-    # notice for the unpacking also names the change in what it returns; that change alone tells no one.
-    was = ("def drain(q):\n    results = {}\n    while not q.empty():\n        job_id, payload = q.get()\n"
-           "        results[job_id] = run(payload)\n    return results\n")
-    now = was.replace("payload = q.get()\n", "payload, queued_at = q.get()\n        waited = time.time() - queued_at\n") \
-        .replace("= run(payload)", "= (run(payload), waited)")
-    test = "def test_two_jobs(self):\n    q = Queue()\n    q.put((1, 'a'))\n    self.assertEqual(drain(q), {1: 'A'})\n"
-    v, ch = verdict(was, now, [test], "drain")
-    assert (v, [c["text"] for c in ch]) == ("changed", [
-        "now unpacks what it reads from `q` into 3 values, not 2",
-        "changed how it builds what it returns: `results[job_id] = (run(payload), waited)` where it had "
-        "`results[job_id] = run(payload)`"]), ch
-    assert verdict(was, was.replace("= run(payload)", "= (run(payload), 0)"), [test], "drain")[0] == "touched"
-    # Second live run (bench/results/live-contract/second-run/unpacks): the test fills the queue through a
-    # helper in its own file, which puts each of its arguments on the queue it returns.
-    helper = "def make_queue(*items):\n    q = queue.Queue()\n    for item in items:\n        q.put(item)\n    return q\n"
-    test = "def test_two(self):\n    q = make_queue((1, 'a'), (2, 'b'))\n    self.assertEqual(drain(q), {1: 'A', 2: 'B'})\n"
-    v, ch = verdict(was, now, [test], "drain", [helper])
-    assert (v, [c["text"] for c in ch][:1]) == ("changed", ["now unpacks what it reads from `q` into 3 values, not 2"]), ch
-    assert verdict(was, now, [test.replace("'a')", "'a', 0.0)").replace("'b')", "'b', 0.0)")], "drain", [helper])[0] == "touched"
-    assert verdict(was, now, [test], "drain")[0] == "touched"  # the helper is not in the file
-    assert verdict(was, now, [test], "drain", [helper, helper.replace("q.put(item)", "q.put(item[0])")])[0] == "touched"  # two of them
-    for other in ("def make_queue(*items):\n    q = queue.Queue()\n    return q\n",  # puts nothing
-                  helper.replace("q.put(item)", "q.put((item, 0))"),  # puts something else
-                  helper.replace("q.put(item)", "q.put(item)\n        q.get()"),  # takes them off again
-                  helper.replace("    return q", "    q = queue.Queue()\n    return q"),  # returns another queue
-                  helper.replace("queue.Queue()", "JobQueue()"),  # its own put() could store something else
-                  helper.replace("def make", "@fixture\ndef make")):  # a decorator could return anything
-        assert verdict(was, now, [test], "drain", [other])[0] == "touched", other
-    for other, call in (("def make_queue(job):\n    q = queue.Queue()\n    q.put(job)\n    return q\n", "make_queue((1, 'a'))"),
-                        ("def make_queue(*jobs):\n    return list(jobs)\n", "make_queue((1, 'a'))"),
-                        ("def make_queue(*jobs):\n    return [*jobs]\n", "make_queue((1, 'a'))")):
-        assert verdict(was, now, [f"def t():\n    assert drain({call}) == {{1: 'A'}}\n"], "drain", [other])[0] == "changed", other
-    # cosmos-rl #707 against #709: shutdown now calls self.release_packers(); the
-    # test calls it through the class on a SimpleNamespace built by a helper, without one
-    was = "def shutdown(self):\n    self.signal.set()\n    self.unregister()\n"
-    now = was.replace("    self.signal", "    self.release_packers()\n    self.signal")
-    helper = "@staticmethod\ndef _worker(order):\n    return SimpleNamespace(signal=Event(), unregister=lambda: order.append('u'))\n"
-    test = "def test_order(self):\n    order = []\n    worker = self._worker(order)\n    Worker.shutdown(worker)\n    assert order == ['u']\n"
-    v, ch = verdict(was, now, [test], "shutdown", [helper])
-    assert (v, [c["text"] for c in ch]) == ("changed", ["now reads `self.release_packers`"])
-    assert verdict(was, now, [test], "shutdown")[0] == "touched"  # the helper is not read
-    assert verdict(was, now, [test], "shutdown", [helper.replace("signal=", "release_packers=print, signal=")])[0] == "touched"
-    assert verdict(was, now, [test.replace("    Worker.", "    worker.release_packers = print\n    Worker.")], "shutdown", [helper])[0] == "touched"
-    assert verdict(was, now, [test.replace("    Worker.", "    configure(worker)\n    Worker.")], "shutdown", [helper])[0] == "touched"  # handed on: could gain it
-    assert verdict(was, now, [test.replace("self._worker(order)", "MagicMock()")], "shutdown", [helper])[0] == "touched"
-    assert verdict(was, now, [test.replace("self._worker(order)", "SimpleNamespace(signal=Event(), unregister=print)")], "shutdown")[0] == "changed"
-    assert verdict(was, now, ["def f(w):\n    w.shutdown()\n"], "shutdown")[0] == "touched"  # a real object
-    assert verdict(was, was.replace("    self.signal", "    if hasattr(self, 'release_packers'):\n        self.release_packers()\n    self.signal"),
-                   [test], "shutdown", [helper])[0] == "touched"
-    assert verdict(was, was.replace("    self.signal", "    try:\n        self.release_packers()\n    except Exception:\n        pass\n    self.signal"),
-                   [test], "shutdown", [helper])[0] == "touched"
-    # any parameter, not only self; a method called through the class moves the others one place
-    was, now = "def run(self, cfg):\n    return cfg.a\n", "def run(self, cfg):\n    return cfg.a + cfg.b\n"
-    assert verdict(was, now, ["def t():\n    Job.run(job, SimpleNamespace(a=1))\n"], "run")[0] == "changed"
-    assert verdict(was, now, ["def t(job):\n    job.run(SimpleNamespace(a=1))\n"], "run")[0] == "changed"
-    assert verdict(was, now, ["def t(job):\n    job.run(cfg=SimpleNamespace(a=1, b=2))\n"], "run")[0] == "touched"
-    assert verdict("class A:\n    pass\n", "class A:\n    x = 1\n", [], "A")[0] == "unknown"
-    # a module-level function whose first parameter is named `cls`, called through its module
-    o, n, g = "def f(cls, x):\n    return x\n", "def f(cls):\n    return 1\n", ["def g():\n    return m.f(C, 1)\n"]
-    assert verdict(o, n, g, "f", plain=True)[0] == "broken" and verdict(o, n, g, "f")[0] != "broken"
-    # A dataclass is called through the __init__ its fields make: a ClassVar, a field(init=False) and
-    # what follows KW_ONLY are left out of the positional parameters
-    dc = ("@dataclass\nclass Order:\n    id: int\n    total: float\n    note: str = ''\n    tags: list = field(default_factory=list)\n"
-          "    n: ClassVar[int] = 0\n    seen: bool = field(init=False)\n    _: KW_ONLY\n    who: str = 'me'\n")
-    c = of(dc)
-    assert (c["params"], c["kwonly"], c["defaults"]) == (["id", "total", "note", "tags"], ["who"], {"note": "''", "tags": "list()", "who": "'me'"})
-    v, ch = verdict(dc, dc.replace("    total: float\n", ""), ["def f():\n    return Order(id=1, total=5)\n"], "Order")
-    assert (v, [c["text"] for c in ch]) == ("broken", ["no longer takes `total`"])
-    v, ch = verdict(dc, dc.replace("    note:", "    currency: str\n    note:"), ["def f():\n    return Order(1, 5)\n"], "Order")
-    assert (v, [c["text"] for c in ch]) == ("broken", ["now requires `currency`"])
-    assert verdict(dc, dc.replace("@dataclass", "@dataclasses.dataclass(kw_only=True)"), ["def f():\n    return Order(1, 5)\n"], "Order")[0] == "broken"
-    assert verdict(dc, dc.replace("    who", "    currency: str = field(default='EUR')\n    who"), ["def f():\n    return Order(1, 5)\n"], "Order")[0] == "touched"
-    assert verdict(dc, dc.replace("    n: ClassVar", "    m: ClassVar[int]\n    late: int = field(init=False)\n    n: ClassVar"),
-                   ["def f():\n    return Order(1, 5)\n"], "Order")[0] == "touched"
-    assert verdict(dc, dc.replace("    who", "    total: float\n    who").replace("    total: float\n    note", "    note"),
-                   ["def f():\n    return Order(id=1, total=5)\n"], "Order")[0] == "touched"  # total now keyword-only: still fits
-    inherits = dc.replace("class Order:", "class Order(Base):")  # Base's fields come first: cannot tell
-    assert verdict(inherits, inherits.replace("    total: float\n", ""), ["def f():\n    return Order(id=1, total=5)\n"], "Order")[0] == "unknown"
-    assert of(dc.replace("@dataclass", "@dataclass(init=False)")) is None and of("@dataclass\nclass A:\n    x: int = 0\n    y: int\n") is None
-    nt = "class Point(NamedTuple):\n    x: int\n    y: int = 0\n"
-    assert verdict(nt, nt.replace("    y: int = 0\n", ""), ["def f():\n    return Point(1, y=2)\n"], "Point")[0] == "broken"
-    # def to async def: a call that is not awaited now gets a coroutine
-    was, now = "def load(p):\n    data = read(p)\n    return parse(data)\n", "async def load(p):\n    data = await aread(p)\n    return parse(data)\n"
-    v, ch = verdict(was, now, ["def f(p):\n    load(p)\n"], "load")
-    assert (v, [c["text"] for c in ch]) == ("changed", ["is now `async def`: a call must be awaited"]), ch
-    assert verdict(was, now, ["def f(p):\n    cfg = load(p)\n    return cfg.x + cfg.y\n"], "load")[0] == "changed"
-    assert verdict(was, now, ["def f(p):\n    for k in load(p)['keys']:\n        print(k)\n"], "load")[0] == "changed"
-    for fine in ("async def f(p):\n    return (await load(p))['x']\n",
-                 "def f(p):\n    return asyncio.run(load(p))\n",
-                 "async def f(p):\n    t = asyncio.create_task(load(p))\n    return await t\n",
-                 "def f(p):\n    x = load(p)\n    print(x.y)\n    return x\n",  # handed back too: cannot tell
-                 "def f(p):\n    c = load(p)\n    c.close()\n"):
-        assert verdict(was, now, [fine], "load")[0] == "changed elsewhere", fine
-    v, ch = verdict(now, was, ["async def f(p):\n    return await load(p)\n"], "load")
-    assert (v, [c["text"] for c in ch]) == ("changed", ["is no longer `async def`: a call must not be awaited"]), ch
-    assert verdict(now, was, ["def f(p):\n    return load(p)\n"], "load")[0] == "changed elsewhere"
-    awaits = ["async def f():\n    return await load()\n"]
-    assert verdict("async def load():\n    return await self._aload()\n", "def load():\n    return self._aload()\n", awaits, "load")[0] == "touched"
-    assert verdict("async def load():\n    return 1\n", "@cache\ndef load():\n    return 1\n", awaits, "load")[0] == "touched"
-    assert verdict("async def load():\n    return 1\n", "def load() -> Awaitable[int]:\n    return 1\n", awaits, "load")[0] == "touched"
-    assert verdict("def load():\n    yield 1\n", "async def load():\n    yield 1\n", ["def f():\n    load()\n"], "load")[0] == "touched"
-    # how many values it returns, against a caller that unpacks them
-    was = "def split(s):\n    if not s:\n        return None, None\n    return s[0], s[1:]\n"
-    now = was.replace("None, None", "None, None, 0").replace("s[1:]\n", "s[1:], len(s)\n")
-    v, ch = verdict(was, now, ["def f(s):\n    head, rest = split(s)\n"], "split")
-    assert (v, [c["text"] for c in ch][:1]) == ("changed", ["now returns 3 values, not 2"]), ch
-    assert verdict(was, now, ["async def f(s):\n    head, rest = await split(s)\n"], "split")[0] == "changed"
-    for fine in ("def f(s):\n    head, *rest = split(s)\n", "def f(s):\n    r = split(s)\n    return r[0]\n",
-                 "def f(s):\n    a, b, n = split(s)\n"):
-        assert verdict(was, now, [fine], "split")[0] == "changed elsewhere", fine
-    assert "arity" not in [c["part"] for c in diff(of(was), of(now.replace("return None, None, 0", "return None")))]  # not all tuples
-    assert of("def f(x):\n    return (*x, 1)\n")["arity"] is None and of("def f(x):\n    yield 1\n    return 1, 2\n")["arity"] is None
-    assert header("@cache\nasync def f(\n    a,  # first\n    b=(1, 2),\n) -> int:\n    return a\n") == "async def f(a, b=(1, 2)) -> int:"
-    print("contract checks passed")
-
-
-if __name__ == "__main__":
-    demo()

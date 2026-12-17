@@ -94,7 +94,7 @@ uv run python bench/binds_agree.py inside --out DIR
 uv run python bench/binds_agree.py replay --out DIR
 uv run python bench/binds_agree.py seeded --out DIR
 uv run python bench/binds_agree.py report DIR [DIR ...]
-PREMISE_BIND=cypher uv run python bench/checks.py
+PREMISE_BIND=cypher uv run pytest
 ```
 
 The open pull requests were re-run with a script outside the repository (it reads a local scan of their

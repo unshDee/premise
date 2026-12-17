@@ -1,6 +1,6 @@
 """Does the graph (premise/binds.cypher, PREMISE_BIND=cypher) give the same verdict as Python does?
 
-    uv run python bench/binds_agree.py unit                     contract.py's own cases and 1,500 random ones
+    uv run python bench/binds_agree.py unit                     tests/test_contract.py's cases and 1,500 random ones
     uv run python bench/binds_agree.py inside --out DIR         bench/results/inside.json, every case
     uv run python bench/binds_agree.py replay --out DIR         the twelve replay cases (bench/cases.txt)
     uv run python bench/binds_agree.py seeded --out DIR [--repos owner/repo ...] [--seed N]
@@ -148,12 +148,15 @@ def random_case(rng):
 
 
 def unit(n=1500):
-    """contract.demo()'s cases, then `n` random ones (random_case, fixed seed), each verdict graded both ways."""
+    """tests/test_contract.py's cases, then `n` random ones (random_case, fixed seed), each verdict graded both ways."""
     import random
+
+    import pytest
     with tempfile.TemporaryDirectory() as d:
         s = Scratch(Path(d) / "store")
         both_verdict(s, "unit", lambda: "")
-        contract.demo()
+        # in this process, so the cases call the wrapped contract.verdict
+        assert pytest.main(["-q", "-p", "no:cacheprovider", str(BENCH.parent / "tests" / "test_contract.py")]) == 0
         rng = random.Random(20261211)
         for i in range(n):
             old, new, callers, plain = random_case(rng)

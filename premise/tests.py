@@ -12,7 +12,7 @@ from the test's version to the changed version it reaches.
 
     python -m premise.tests     self-check on a throwaway repository (needs uv, for pytest)
 
-ponytail: pytest only (node ids, and the FAILED/ERROR summary lines). The
+Limit: pytest only (node ids, and the FAILED/ERROR summary lines). The
 command runs in a plain copy of each tree with that copy first on PYTHONPATH;
 a package that must be built or installed to import is not handled. A test
 that reaches the changed function only through a fixture or a callback is not
@@ -110,7 +110,7 @@ def select(conn, root, show, ref, fork, sides, tree):
                 is_file=lambda p: str(p) in paths, cache=parsed)
             got = [p for p in got if p["callee"] in reached]
             # A method called on an object whose class is not known here: matched to a changed method by name.
-            # ponytail: every changed method of that name matches; this only adds tests to run.
+            # Limit: every changed method of that name matches; this only adds tests to run.
             leaf = {**{t["vkey"]: t["leaf"] for t in targets}, **{k: c["leaf"] for k, (c, _) in changed.items()}}
             for e in callers:
                 dotted = {r.rsplit(".", 1)[-1] for r in e["calls"] if "." in r} & set(methods)
@@ -131,7 +131,7 @@ def select(conn, root, show, ref, fork, sides, tree):
     heirs = {}  # class name -> [(test file, class in it that lists that class as a base)]
 
     def inherited(cls):
-        # ponytail: direct subclasses only, matched by the base's bare name; a suite inherited through two classes is not found.
+        # Limit: direct subclasses only, matched by the base's bare name; a suite inherited through two classes is not found.
         if cls not in heirs:
             heirs[cls] = [(x.partition(":")[2], e["name"])
                           for x in out("grep", "-lzE", rf"class +[A-Za-z0-9_]+\(.*{cls}", tree, "--", "*.py") if is_test(x.partition(":")[2])
@@ -247,48 +247,3 @@ def message(result, failed):
             lines.append(f"  reaches {x['symbol']}, changed on {who}" + (f", through {' -> '.join(x['through'])}" if x["through"] else ""))
     lines += ["", f"Bringing {base} into {branch} (git merge {base}) and then making the code listed above agree resolves it."]
     return "\n".join(lines)
-
-
-def demo():
-    """A body-only change on main, a new caller and its test on the branch: found only by the test."""
-    from . import check, demo as d
-    repo = Path(tempfile.mkdtemp(prefix="premise-tests-check-")) / "repo"
-    (repo / "shop").mkdir(parents=True)
-    (repo / "tests").mkdir()
-    (repo / "shop" / "__init__.py").write_text("")
-    (repo / "shop" / "price.py").write_text("def total(items):\n    return sum(items)\n")
-    (repo / "tests" / "test_price.py").write_text("from shop.price import total\n\n\ndef test_total():\n    assert total([1, 2]) > 0\n")
-    for a in (["init", "-q", "-b", "main"], ["add", "-A"], ["commit", "-qm", "start"], ["checkout", "-qb", "task"]):
-        assert d.git(*a, cwd=repo).returncode == 0
-    (repo / "shop" / "cart.py").write_text("from shop.price import total\n\n\ndef receipt(items):\n    return f'{total(items):.2f}'\n")
-    (repo / "tests" / "test_cart.py").write_text(
-        "from shop.cart import receipt\n\n\ndef test_receipt():\n    assert receipt([1.5, 2]) == '3.50'\n\n\ndef test_other():\n    assert True\n")
-    # A test method that a test class inherits from a suite in a file pytest does not collect.
-    (repo / "tests" / "suite.py").write_text(
-        "from shop.cart import receipt\n\n\nclass Suite:\n    def test_suite_receipt(self):\n        assert receipt([1.5, 2]) == '3.50'\n")
-    (repo / "tests" / "test_suite.py").write_text("from suite import Suite\n\n\nclass TestSuite(Suite):\n    pass\n")
-    for a in (["add", "-A"], ["commit", "-qm", "receipt"], ["checkout", "-q", "main"]):
-        assert d.git(*a, cwd=repo).returncode == 0
-    (repo / "shop" / "price.py").write_text("def total(items):\n    def cents(x):\n        return round(x * 100)\n    return cents(sum(items))\n")  # now in cents, through a nested def
-    for a in (["commit", "-qam", "cents"], ["checkout", "-q", "task"]):
-        assert d.git(*a, cwd=repo).returncode == 0
-    os.environ["PREMISE_STORE"] = str(repo.parent / "store")
-    command = "uv run --no-project --with pytest python -m pytest"
-    r = check.check(repo, tests=command, tell=True)
-    assert not r["findings"] and not r["breaks"], "nothing here is visible without running a test"
-    t = r["tests"]
-    assert t["ran"] == 2 and [f["id"] for f in t["failed"]] == [
-        "tests/test_cart.py::test_receipt", "tests/test_suite.py::TestSuite::test_suite_receipt"], t
-    f = t["failed"][0]
-    assert f["only_merged"] and {"symbol": "shop/price.py#total", "side": ["base"], "through": ["receipt"]}.items() <= f["reaches"][1].items(), f
-    assert t["untold"] and "test_receipt" in message(r, t["untold"])
-    assert not check.check(repo, tests=command, tell=True)["tests"]["untold"], "told once"
-    (repo / "shop" / "cart.py").write_text("from shop.price import total\n\n\ndef receipt(items):\n    return f'{total(items) / 100:.2f}'\n")
-    assert d.git("merge", "-q", "--no-edit", "main", cwd=repo).returncode == 0
-    assert not check.check(repo, tests=command)["tests"]["failed"], "fixed after merging main and updating receipt"
-    print(message(r, t["untold"]))
-    print("\nok")
-
-
-if __name__ == "__main__":
-    demo()

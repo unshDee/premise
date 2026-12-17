@@ -15,19 +15,14 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6
-      - name: Install
-        run: |
-          uv venv --python ${{ matrix.python }} .venv
-          uv pip install --python .venv/bin/python -e .
-      - name: Regression checks (recorder and check edge cases)
-        run: .venv/bin/python bench/checks.py
-      - name: premise pairs on throwaway repositories (and the repository is left untouched)
-        run: .venv/bin/python bench/pairs_check.py
-      - name: Scripted race (3 stale callers flagged, control clean)
-        run: .venv/bin/python bench/race.py
+      - run: uv sync --python ${{ matrix.python }}
+      - name: Lint
+        run: uv run ruff check
+      - name: Tests
+        run: uv run pytest -q
       - name: Example store opens and still holds the race
         run: |
-          .venv/bin/python - <<'PY'
+          uv run python - <<'PY'
           import relate
           conn = relate.connect("examples/demo.rl", read_only=True)
           n = conn.execute(
@@ -36,7 +31,7 @@ jobs:
           assert n == 3, n
           PY
 
-  # The commands the README gives a judge, on a fresh clone, on Linux and macOS.
+  # The commands the README gives, on a fresh clone, on Linux and macOS.
   readme-demo:
     strategy:
       matrix:

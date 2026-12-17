@@ -13,7 +13,7 @@ two-machine example), from the repository root:
     PYTHONPATH=$PWD uv run python examples/build.py          # stores and JSON
     PYTHONPATH=$PWD uv run python examples/build.py --json   # JSON only, after changing words or steps
 
-bench/checks.py builds each scenario again and fails if a committed store or
+tests/test_site.py builds each scenario again and fails if a committed store or
 its JSON copy differs from that fresh build. Times and commit ids differ on
 every run, so the store comparison only asks whether each is there (canon()
 below), the way bench/race.py leaves them out of its result.
@@ -131,7 +131,7 @@ def two_machines(run):
     """A on machine 1 and B on machine 2, each recording into its own store. At the end of each turn the Stop hook,
     with PREMISE_TEAM set, pushes that store into a shared store served by `relate serve` (premise/team.py) and asks
     it about the branch. Returns the shared store and what B was told.
-    ponytail: the two machines are two stores and two worktrees of one repository on this machine, as in bench/team.py."""
+    Limit: the two machines are two stores and two worktrees of one repository on this machine, as in bench/team.py."""
     import relate
     import socket
     import time

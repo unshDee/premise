@@ -8,7 +8,6 @@ the old way.
 """
 import ast
 import builtins
-import os
 import re
 import subprocess
 import sys
@@ -195,7 +194,7 @@ BRANCHES = "MATCH (t:ToolCall) RETURN t.branch AS branch, count(t) AS calls ORDE
 # edits replaced the version at the fork); another branch's change that
 # BREAKS this very version.
 # Newest edit first, this branch's before other branches'.
-# ponytail: the OPTIONAL MATCHes multiply rows before collect(DISTINCT); fine
+# Limit: the OPTIONAL MATCHes multiply rows before collect(DISTINCT); fine
 # for tens of callees and callers, aggregate each in its own WITH if not.
 BLAME = """
 UNWIND $versions AS x
@@ -250,7 +249,7 @@ def snapshot(conn, name, commit, show, paths):
     """Record which symbol versions `commit` holds for `paths` under Ref `name`.
     One version per symbol: a name defined twice in one scope (@overload stubs, a property's setter) holds the
     last definition, as resolve_calls() reads it, so an unchanged file never compares one overload with another.
-    ponytail: a change to an earlier overload alone is not seen."""
+    Limit: a change to an earlier overload alone is not seen."""
     syms = {}
     for path in paths:
         syms.update((s["skey"], s) for s in recorder.parse(show(commit, path), Path(path).suffix, path)[0])
@@ -343,7 +342,8 @@ def could_brief(was, sig, new):
     old, now = contract.of(was or ""), contract.of(new["text"] or "")
     if not old or not now:  # a class or a cut span: grade() may still read a call that stops fitting from the header
         return new["sig"] != sig
-    bind = lambda c: (c["params"], c["kwonly"], sorted(c["defaults"]), c["vararg"], c["kwarg"])
+    def bind(c):
+        return (c["params"], c["kwonly"], sorted(c["defaults"]), c["vararg"], c["kwarg"])
     return bind(old) != bind(now) or bool(contract.diff(old, now) or contract.deps(old, now))
 
 
@@ -467,7 +467,8 @@ def unbound(branch_src, merged, added, base_src=None):
                 spans.append((min([n.lineno] + [d.lineno for d in n.decorator_list]), n.end_lineno, prefix + n.name))
                 walk(n.body, prefix + n.name + ".")
     walk(merged.body, "")
-    where = lambda line: min(((e - s, q) for s, e, q in spans if s <= line <= e), default=(0, "<module>"))[1]
+    def where(line):
+        return min(((e - s, q) for s, e, q in spans if s <= line <= e), default=(0, "<module>"))[1]
     return {x: sorted({where(line) for line in read[x]}) for x in sorted(want - names_bound(ast.walk(merged))) if x in read}
 
 
@@ -496,7 +497,8 @@ def regrade(show, old, symbol, caller_file, callers, helpers=(), written=None, e
     reach when that is exactly one function."""
     path, _, name = symbol.partition("#")
     moved = getattr(show, "moved", {})
-    read = lambda p: show(moved.get(p, p))
+    def read(p):
+        return show(moved.get(p, p))
     if name.startswith("<"):  # a whole file or module code: no call to grade; in a file the base renamed, not removed
         return ("touched", []) if path in moved and read(path) is not None else None
     leaf = (name.rsplit(".", 1)[-1], *aliases(read(caller_file), name.rsplit(".", 1)[-1]))
@@ -590,10 +592,10 @@ def breaks(conn, root, show, branch, now, fork, base_commit, fork_commit, ts, me
     takes the old calls again. Each grading is then checked in git's merge of
     the base into the branch (confirm(), `merged`): a caller that fits there
     gets no BREAKS edge, and an edge it already has closes.
-    ponytail: only when the base still holds the function as it was at the
+    Limit: only when the base still holds the function as it was at the
     fork. If both sides changed it, nothing is reported here (git usually
     reports that one as a conflict).
-    ponytail: a candidate is any file the base changed that mentions one of
+    Limit: a candidate is any file the base changed that mentions one of
     those names at all, parsed at both commits and stored on every check. A
     common name (`__init__`) makes that most of what the base changed: ~190
     files and 30-40 s per check on two vllm PRs, nearly all parsing and
@@ -677,7 +679,7 @@ def warn(conn, root, edits, base):
 
     Left out: a branch that no longer exists, and a caller version `base`
     already holds (it has landed; `premise check` reports that from the base).
-    ponytail: only what was recorded. A caller rewritten or reverted by hand,
+    Limit: only what was recorded. A caller rewritten or reverted by hand,
     or by a Bash command the hook missed, still counts; an edit on a detached
     HEAD (its branch is a commit id) never does; there is no age limit.
     Grading comes first: git runs only for a row that would warn (one
@@ -815,7 +817,7 @@ def check(cwd, branch=None, base="main", tell=False, tests=None):
         for f in rows:
             # An edit made after the agent was told is not a stale premise: the agent knew.
             # A flagged caller rewritten after that counts as fixed, merged or not.
-            # ponytail: Premise cannot judge whether the rewrite is right, only that it happened.
+            # Limit: Premise cannot judge whether the rewrite is right, only that it happened.
             if f["ts"] > informed.get(f["target"], f["ts"]):
                 continue
             f["changed_by"] = [c for c in f["changed_by"] if c.get("edit")]
@@ -964,9 +966,9 @@ def blame(path, line=None, base="main", history=False):
     rested on with what `base` holds now, judged by stale.cypher's rule and
     graded like a finding. No match: `edit` is None and `latest` is the
     newest recorded version of the symbol, if any.
-    ponytail: method calls the recorder matched by name only (RESTS_ON via
+    Limit: method calls the recorder matched by name only (RESTS_ON via
     'name') carry no caller, so they are not listed under what it rests on.
-    ponytail: FLAGGED and BREAKS edges stay after a fix, and only `premise
+    Limit: FLAGGED and BREAKS edges stay after a fix, and only `premise
     check` (which writes) can tell open from fixed; blame reports that the
     edge exists and points there.
     """
@@ -991,7 +993,8 @@ def blame(path, line=None, base="main", history=False):
     for r in read(root, HISTORY, {"symbols": keys}):
         past.setdefault(r["symbol"], []).append(r)
 
-    commit = lambda ref: (git(root, "rev-parse", "--verify", "--quiet", f"{ref}^{{commit}}") or b"").decode().strip()
+    def commit(ref):
+        return (git(root, "rev-parse", "--verify", "--quiet", f"{ref}^{{commit}}") or b"").decode().strip()
     now, fork = commit(base), (git(root, "merge-base", base, "HEAD") or b"").decode().strip()
     parsed = {}
 

@@ -20,7 +20,7 @@ imports of a name that is gone.
     python bench/agents.py --git             the agent can also run git (merge, status, diff, log, show, add,
                                              commit) in its branch; rows go to results/agents-git.jsonl
 
-ponytail: the agent's earlier work is replayed into the graph as one write per
+Limit: the agent's earlier work is replayed into the graph as one write per
 file, not a real session, and the agent has file tools only (no shell; with
 --git, those git commands and nothing else), so it cannot run tests. Each side holds the PR as it really merged: in "author" cases
 the agent's branch changed the function and main gained callers of the old one,

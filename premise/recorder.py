@@ -27,7 +27,7 @@ RETRY_DEADLINE_S = 10.0
 TEXT_CAP = 8000
 # A function's text is kept up to this, so two branches' changes to it can be
 # merged from the graph (overlap.py). Classes and module code keep TEXT_CAP.
-# ponytail: a longer function is cut, and its merge preview says `unknown`.
+# Limit: a longer function is cut, and its merge preview says `unknown`.
 FUNCTION_CAP = 64000
 
 SCHEMA = [f"CREATE CONSTRAINT FOR (n:{label}) REQUIRE n.{key} IS UNIQUE" for label, key in (
@@ -56,7 +56,7 @@ MERGE (t)-[r:%s]->(v) SET r.via = y.via, r.callers = y.callers
 """
 # Fallback for method calls on objects whose type is unknown: match by name
 # against methods this session read earlier.
-# ponytail: name match only, no type inference; two classes with the same
+# Limit: name match only, no type inference; two classes with the same
 # method name both match.
 RESTS_ON_METHODS = """
 MATCH (s:Session)-[:MADE]->(t:ToolCall {id: $tid})
@@ -182,7 +182,7 @@ def parse(src, suffix, rel):
 
     def bind(binds, target, cls):
         """`x = Cls(...)`, `self.x = Cls(...)`, `x: Cls`: x holds a Cls.
-        ponytail: plain names only (no Optional[Cls], no `Cls | None`, no
+        Limit: plain names only (no Optional[Cls], no `Cls | None`, no
         strings), and a name bound to two classes in one span is dropped."""
         name = call_ref(target) if target is not None and target.type in ("identifier", "attribute") else None
         if cls is not None and cls.type == "type":
@@ -236,7 +236,7 @@ def parse(src, suffix, rel):
                 kept = c.text
                 if d.type == "class_definition" and len(kept) > TEXT_CAP:
                     # A class too long to keep whole keeps its header and its own __init__: that is what a
-                    # call to the class binds to (contract.of). ponytail: the rest of the body is not kept,
+                    # call to the class binds to (contract.of). Limit: the rest of the body is not kept,
                     # so a change elsewhere in such a class reads as no change to the class itself; its
                     # methods are symbols of their own.
                     init = next((m for m in body.children for f in [m.child_by_field_name("definition") or m]
@@ -268,7 +268,7 @@ def parse(src, suffix, rel):
 
 def module_file(module, level, importer, root, is_file=Path.is_file):
     """File a module name refers to, or None (third-party, stdlib, namespace package).
-    ponytail: looks in every directory from the importer up to the repo root
+    Limit: looks in every directory from the importer up to the repo root
     (nearest first) and in src/; no sys.path, no installed packages."""
     parts = module.split(".") if module else []
     if level:
@@ -293,7 +293,7 @@ def resolve_calls(written, here, imports, path, root, read=Path.read_bytes, is_f
     names bound to a class (`metrics = Metrics()` then `metrics.count()`);
     method_leafs are names of method calls on objects of unknown type; pairs
     are {caller, callee} version keys, one per resolved call.
-    ponytail: no scope analysis, so a local variable that shadows an import
+    Limit: no scope analysis, so a local variable that shadows an import
     still resolves to the import. Inherited methods are found through the
     bases a class statement names, when those resolve like any other name.
     `read` and `is_file` let `premise check` resolve against a commit's tree
@@ -343,7 +343,7 @@ def resolve_calls(written, here, imports, path, root, read=Path.read_bytes, is_f
     def method_of(c, m, hops=4):
         """Method `m` of class entry `c`, or of the first of its bases (in the
         order the class statement names them) that has one.
-        ponytail: depth first, not Python's C3 order; differs only when two
+        Limit: depth first, not Python's C3 order; differs only when two
         bases share an ancestor that also defines `m`."""
         g = root / c["path"]
         syms, imp = file_of(g)
@@ -384,7 +384,7 @@ def resolve_names(written, here, path, root, on_disk=True, most=20):
     A called name means the caller's own class's method of that name, else the only function
     of that name in the same file, else the only function of that name in the repository's
     other files of the same language (found with `git grep`, working tree, when `on_disk`).
-    ponytail: no imports, no types, no scopes. A name with two definitions, or one that
+    Limit: no imports, no types, no scopes. A name with two definitions, or one that
     occurs in more than `most` files, resolves to nothing."""
     from . import langs
     funcs = [e for e in here if e["kind"] == "symbol" and e["name"] != "<module>"]
@@ -631,7 +631,7 @@ def from_codex(p):
     Codex (0.169) sends Claude-shaped hook payloads but edits only through
     apply_patch, with the patch text and no pre-edit content. The content
     before is rebuilt by undoing each hunk in the file as it is now.
-    ponytail: a hunk whose new text is not unique in the file falls back to
+    Limit: a hunk whose new text is not unique in the file falls back to
     HEAD, like from_agy. Reads go through shell commands and are not recorded.
     """
     files = []
@@ -713,24 +713,24 @@ def from_bash(p, root):
     The snapshot goes through a private index, so the user's index is never
     touched, and it does not matter whether the command also committed.
     No saved snapshot means no baseline: nothing is recorded.
-    ponytail: one saved snapshot per worktree, taken under a file lock, so two
+    Limit: one saved snapshot per worktree, taken under a file lock, so two
     Bash calls running at once in one worktree are recorded as one or not at
     all; key it by tool_use_id if that matters.
-    ponytail: only the worktree the hook's cwd is in is snapshotted; a command
+    Limit: only the worktree the hook's cwd is in is snapshotted; a command
     that changes files in another worktree is missed.
-    ponytail: every snapshot leaves its blobs as unreachable objects until
+    Limit: every snapshot leaves its blobs as unreachable objects until
     `git gc`.
     A command that brings in other people's changes is not the session's edit,
     so HEAD (commit and branch) is saved with the snapshot and nothing is
     recorded when the call switched branch, moved HEAD anywhere but forward
     (reset, rebase), moved it onto commits another branch, remote or tag
     already has (merge, pull), or left a merge, rebase or cherry-pick open.
-    ponytail: all or nothing per call, so a command that merges and also makes
+    Limit: all or nothing per call, so a command that merges and also makes
     its own edits loses those edits, as does `sed && git commit && git push`
     (the pushed commit is on a remote ref by the time the hook looks) and any
     edit made while a merge is open; diff against the merged-in tree instead of
     the saved one if that matters.
-    ponytail: `git cherry-pick` and `git stash pop` are still recorded as the
+    Limit: `git cherry-pick` and `git stash pop` are still recorded as the
     session's edits: it chose to apply that change to its branch.
     """
     if not (root / ".git").exists():
@@ -783,7 +783,7 @@ def from_agy(p):
 
     agy does not send the file's content before an edit. For edit_file it is
     rebuilt by undoing the one replacement; otherwise it is taken from HEAD.
-    ponytail: HEAD is wrong for a file with earlier uncommitted changes, so that
+    Limit: HEAD is wrong for a file with earlier uncommitted changes, so that
     edit is credited with those changes too. Exact pre-edit state needs a
     PreToolUse hook that stashes the file.
     """

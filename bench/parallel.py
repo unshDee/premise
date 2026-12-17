@@ -68,7 +68,7 @@ recorded: a pair is flagged when either direction has `breaking` > 0 or a
 Left in bench/run/parallel/: the clone, worktrees, store, transcripts. Written to
 bench/results/parallel.json and parallel.md.
 
-ponytail: one run, one repository, eight tasks. A pilot, not a rate.
+Limit: one run, one repository, eight tasks. A pilot, not a rate.
 
 Extension, written on 4 December 2026 after the pilot above had run and before
 any of these agents ran. `--repo owner/name --n 16` runs the same rule on a

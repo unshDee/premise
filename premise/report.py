@@ -13,7 +13,7 @@ from rich.syntax import Syntax
 from rich.text import Text
 
 from . import contract, overlap
-from .check import BREAKING, BRIEFED, innermost
+from .check import BRIEFED, innermost
 
 LANES = ["bright_white", "cyan", "magenta", "blue", "yellow"]
 
@@ -86,7 +86,8 @@ def graph(result):
         events = [ev[:5] for ev in folded]
 
     step, cells = 4, {}  # cells[(row, col)] = (char, style); lane i is row 2i, captions on the row below
-    col = lambda i: 3 + step * i
+    def col(i):
+        return 3 + step * i
     row = {b: 2 * i for i, b in enumerate(lanes)}
     end = {b: 3 for b in lanes}
     for i, ev in enumerate(events):

@@ -10,7 +10,7 @@ data PREMISE_BIND=cypher records (TAKES, MAKES, PASSES), which examples/demo.rl
 was built without: it runs on the demo scenario recorded again with the flag on,
 in a temporary directory.
 
-ponytail: one small graph (the demo). The times say both are fast here, nothing
+Limit: one small graph (the demo). The times say both are fast here, nothing
 about large stores. A quantified path never repeats a relationship and the SQL
 does not check that, so on a call graph with cycles the SQL needs one more
 condition; the demo has none.

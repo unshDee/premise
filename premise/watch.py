@@ -20,7 +20,7 @@ from .contract import header
 from .report import short
 
 PAGE = Path(__file__).with_name("watch.html")
-# ponytail: the agent is guessed from the tool-call id each CLI uses; store it on the Session if this drifts.
+# Limit: the agent is guessed from the tool-call id each CLI uses; store it on the Session if this drifts.
 AGENTS = {"toolu_": "Claude Code", "exec-": "Codex", "call_": "agy", "sess-": "demo agent"}
 WHAT = {"signature": "changed its signature", "body": "changed its body", "removed": "was removed", "file": "changed"}
 CODE = """
@@ -51,7 +51,8 @@ def code(cwd, ids):
                 continue
             # Top-level statements are stored joined together, so their line numbers are not known.
             at = [x["start"] if x and name != "<module>" else None for x in (old, new)]
-            no = lambda side, i: at[side] + i if at[side] else None
+            def no(side, i):
+                return at[side] + i if at[side] else None
             rows = []
             for tag, i1, i2, j1, j2 in difflib.SequenceMatcher(None, a, b, autojunk=False).get_opcodes():
                 if tag == "equal":
@@ -85,7 +86,7 @@ def model(cwd, base="main"):
     events = [{"ts": e["ts"], "type": "edit", "lane": e["branch"], "id": e["id"], "file": e["file"], "tool": e["tool"],
                "wrote": [n.split(".")[-1] + "()" for n in e["wrote"] if n and not n.startswith("<")]}
               for e in edits.values() if e["branch"] in lanes]
-    # ponytail: every poll carries every edit's text; send it per edit on demand if a store makes /state heavy.
+    # Limit: every poll carries every edit's text; send it per edit on demand if a store makes /state heavy.
     texts = code(cwd, [e["id"] for e in events])
     for e in events:
         e["code"] = texts.get(e["id"], [])
@@ -102,7 +103,8 @@ def model(cwd, base="main"):
         del e["ts"]  # nanoseconds do not survive JSON numbers; the order is what matters
 
     fixes = {f["edit"]: f["fixes"] for f in flagged}
-    what = lambda f, changes: "; ".join(changes).replace("`", "") or WHAT[f["severity"]]
+    def what(f, changes):
+        return "; ".join(changes).replace("`", "") or WHAT[f["severity"]]
     links = [{"from": c["edit"], "to": f["edit"], "kind": "stale", "symbol": short(f["symbol"]), "fixed_by": f["fixes"],
               "what": what(f, f["changes"]), "callers": f["callers"] or []}
              # `from` is None when the base changed in a way nobody recorded (a commit made outside an agent session).

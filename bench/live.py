@@ -15,7 +15,7 @@ Left behind in the run directory: a-1.jsonl, b-1.jsonl, <other>-2.jsonl (the
 agents' stream-json transcripts) and repo/.premise/store (the graph). Copied to
 bench/results/live-<first>/: the transcripts as plain text and report.txt.
 
-ponytail: no retries and no judge. Read the transcripts; the agents are not scripted.
+Limit: no retries and no judge. Read the transcripts; the agents are not scripted.
 """
 import argparse
 import json

@@ -48,7 +48,7 @@ def functions(src, suffix):
     """[(name, node, header bytes, calls)] for the functions and methods of `src`, then
     ("<module>", None, the bytes outside every function and class, the calls made outside any function);
     None when the grammar package is missing. A method is named `Class.method`. Calls are bare names.
-    ponytail: a function defined inside another function is part of the outer one; of two
+    Limit: a function defined inside another function is part of the outer one; of two
     functions with the same name in one file only the first is kept."""
     try:
         import tree_sitter
@@ -160,7 +160,7 @@ def grade(suffix, severity, old, new, texts, leaf):
     on the base) under callers with source `texts`. "broken" when a caller calls `leaf` and it was removed,
     or passes it a number of arguments the old version took and the new one does not; "touched" otherwise,
     which includes a finding with no call to it in `texts` (the branch's own edit to the function).
-    ponytail: argument count only, in the languages of GRADED; no types, names or overloads."""
+    Limit: argument count only, in the languages of GRADED; no types, names or overloads."""
     try:
         counts = {n for t in texts for n in _passes(t, suffix, leaf)}
         if not counts or severity == "file":
@@ -183,6 +183,7 @@ def elsewhere(root, commit, path, name, most=20):
     does not follow. True too when the name occurs in more than `most` files (not read)."""
     import subprocess
     from pathlib import Path
+
     from . import recorder
     leaf = name.rsplit(".", 1)[-1]
     r = subprocess.run(["git", "grep", "-l", "-I", "-w", "-F", "-e", leaf, commit, "--", *[f"*{s}" for s in FAMILY[Path(path).suffix]]],

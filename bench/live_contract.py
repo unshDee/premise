@@ -30,7 +30,7 @@ Kept in bench/results/live-contract/<part>/ (with --dry, in the run directory on
 transcripts as plain text, with the hook output Claude Code reports (--include-hook-events), and
 report.txt.
 
-ponytail: one run per part, no retries, no judge. Read the transcripts; the agents are not scripted.
+Limit: one run per part, no retries, no judge. Read the transcripts; the agents are not scripted.
 """
 import argparse
 import json

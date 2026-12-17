@@ -13,7 +13,7 @@ Left in bench/run/live-team/: the transcripts, both stores and the shared store.
 bench/results/live-team/: the transcripts as plain text, the merge result, what the shared
 graph answers for each branch.
 
-ponytail: one run, no retries, no judge. Read the transcripts; the agents are not scripted.
+Limit: one run, no retries, no judge. Read the transcripts; the agents are not scripted.
 """
 import argparse
 import shutil

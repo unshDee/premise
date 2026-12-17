@@ -257,7 +257,7 @@ function at(k) {
   return {vis, landed, told, seq, role, links, lane, kind};
 }
 // The other direction, as of this step: callers on the base of what the branch changed, shown once the change is made.
-// ponytail: a caller resolved with no recorded fix (the function went back to the old way) shows as fixed from the start, and
+// Limit: a caller resolved with no recorded fix (the function went back to the old way) shows as fixed from the start, and
 // one fixed since shows as to re-check before its fix, since the check grades it against the fixed text only.
 const breaksAt = (p, S) => p.breaks.map(s => ({...s, callers: s.callers.filter(c => S.vis.has(c.edit))
   .map(c => ({...c, fixed: !c.open && (!c.fixed_by.length || c.fixed_by.some(id => S.vis.has(id)))}))})).filter(s => s.callers.length);
@@ -427,7 +427,7 @@ function list(S) {
   }).join('') || `<div class="none">${!k ? 'Nothing has happened yet.' : branch === M.base ? `No branch with recorded edits has been merged into ${esc(branch)} yet.` : `No edits recorded on ${esc(branch)} yet.`}</div>`);
 }
 
-// A few lines of Python colouring. ponytail: one line at a time, so the middle lines of a
+// A few lines of Python colouring. Limit: one line at a time, so the middle lines of a
 // multi-line string are not coloured; use a real lexer if that ever matters.
 const TOK = /(#.*$)|((?:\b[rbfuRBFU]{1,2})?(?:"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'))|\b(def|class|return|if|elif|else|for|while|in|not|and|or|is|import|from|as|with|try|except|finally|raise|pass|lambda|yield|async|await|assert|break|continue|None|True|False)\b|\b(\d[\w.]*)|\b([A-Za-z_]\w*)(?=\()/g;
 function tok(s) {
@@ -445,7 +445,7 @@ function notes(e, S) {
   for (const l of S.links) {
     if (l.to !== e.id) continue;
     const sym = l.kind === 'stale' ? l.symbol : l.through[0], root = M.links.find(x => x.kind === 'stale' && x.to === l.from);
-    // ponytail: a naive name match on the recorded text, not a parse. A call `name(` is preferred; with none, any line
+    // Limit: a naive name match on the recorded text, not a parse. A call `name(` is preferred; with none, any line
     // naming it is marked and labelled as a name match, so a string or another object's method of that name can be marked.
     const name = '(\\b' + sym.replace(/\(\)$/, '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b)', call = new RegExp(name + '(?=\\s*\\()');
     const called = e.code.some(b => b.rows.some(r => r[0] !== '-' && call.test(r[3])));

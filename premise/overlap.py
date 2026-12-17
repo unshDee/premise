@@ -122,7 +122,7 @@ def find(conn, root, branch, symbols=None, untold=False):
     `symbols` (right after an edit), or for every function the branch replaced.
     With `untold`, only versions this branch was not told about yet, and the
     merge is previewed only for those. `root` None skips the live-branch check.
-    ponytail: a merge done outside a recorded edit (git merge through Bash) is
+    Limit: a merge done outside a recorded edit (git merge through Bash) is
     not in the graph; it shows up only as a merge whose result is this
     branch's own version, which is left out."""
     anchor, params = BY_SYMBOLS if symbols is not None else BY_BRANCH, {"branch": branch, "symbols": symbols or []}
@@ -183,36 +183,3 @@ def message(rows):
                       "Make your change so that it also fits theirs, or tell the user the two changes need combining by hand."]
         out.append("\n".join(lines))
     return "\n\n".join(out)
-
-
-def demo():
-    base = "def plan(blocks):\n    free = blocks - 2\n    reserve = 1\n    pad = 0\n    left = free - reserve\n    return left"
-    mine = base.replace("blocks - 2", "blocks - 3")
-    theirs = base.replace("return left", "return max(left, 0)")
-    m = merge(base, mine, theirs, "b")
-    assert m["verdict"] == "merges" and "blocks - 3" in m["text"] and "max(left, 0)" in m["text"], m
-    c = merge(base, mine, base.replace("blocks - 2", "blocks - 4"), "b")
-    assert c["verdict"] == "conflicts" and len(c["conflicts"]) == 1, c
-    assert c["conflicts"][0].splitlines() == ["<<<<<<< this branch", "    free = blocks - 3", "||||||| where both started",
-                                              "    free = blocks - 2", "=======", "    free = blocks - 4", ">>>>>>> b"], c
-    assert merge(None, mine, theirs)["verdict"] == "unknown"
-    # Rows as QUERY returns them: a real combination, one side's own result, a class, no common start, a cut text.
-    def row(mine=mine, theirs=theirs, shared=True):
-        return {"edit": "e", "symbol": "w.py#plan", "file": "w.py", "name": "plan", "branch": "b", "other": "v",
-                "base": base, "mine": mine, "theirs": theirs, "shared": shared, "told": False,
-                "hashes": [recorder.sha(t.encode()) for t in (base, mine, theirs)]}
-    assert [r["verdict"] for r in judge([row()])] == ["merges"]
-    assert judge([row(theirs=mine.replace("return left", "return max(left, 0)"))]) == []  # theirs holds mine
-    assert judge([row(mine="class W:\n    " + mine.replace("\n", "\n    "))]) == []
-    assert [r["verdict"] for r in judge([row(shared=False)])] == ["unknown"]
-    assert [r["verdict"] for r in judge([{**row(), "theirs": theirs[:20]}])] == ["unknown"]
-    method = "def f(self):\n        x = 1\n        return x"
-    assert shown(method) == ["def f(self):", "    x = 1", "    return x"], shown(method)
-    assert shown("@d\n    def f(self):\n        return 1") == ["@d", "def f(self):", "    return 1"]
-    said = message([{**row(), **m}])
-    assert said.startswith("Premise: branch b has also changed plan() in w.py since") and "    def plan(blocks):" in said, said
-    print("overlap checks passed")
-
-
-if __name__ == "__main__":
-    demo()

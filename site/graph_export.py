@@ -2,11 +2,11 @@
 
 examples/build.py calls export() for every example after recording it; run that, not this file.
 The output is deterministic (store order, sorted keys), so a re-export of the same store gives the same bytes.
-bench/checks.py re-exports in memory and fails if a committed file differs.
+tests/test_site.py re-exports in memory and fails if a committed file differs.
 
 Run this file after editing site/graph.js: it stamps graph.html with version(), a hash of the script and the data,
 as graph.js?v=<hash>. The script reads that version from its own URL and asks for the data with it, so a new page
-never runs with a script or data a browser cached for an older one. bench/checks.py fails if the stamp is stale.
+never runs with a script or data a browser cached for an older one. tests/test_site.py fails if the stamp is stale.
 
 What it holds: every node (labels, properties) and relationship (type, start and end as node indexes, properties),
 the store's uniqueness constraints, the example's story (from examples/build.py, with each agent's prompt and code

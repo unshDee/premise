@@ -11,7 +11,7 @@ merges both into main as a person would, and runs the merged function.
 
 Kept in bench/results/live-overlap/: the transcripts as plain text and report.txt.
 
-ponytail: one run, no retries, no judge. Read the transcripts; the agents are not scripted.
+Limit: one run, no retries, no judge. Read the transcripts; the agents are not scripted.
 """
 import argparse
 import shutil

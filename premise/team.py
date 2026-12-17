@@ -20,7 +20,7 @@ Each caller a row names is graded with the contract code the local check uses
 (check.grade), from texts the shared graph returns: the version the caller was
 written against, the newest version the changing branch wrote in its place,
 and the caller's own text. Only callers graded `broken` or `changed` are told.
-ponytail: not graded again in git's merge, as `premise check` grades its
+Limit: not graded again in git's merge, as `premise check` grades its
 findings: the other branch may exist only on another machine. One shared graph per repository: symbol keys are paths.
 """
 import base64
@@ -195,7 +195,7 @@ def team(store, url, branch, timeout=120):
             r["verdict"], r["changes"] = check.grade(r["change"], r["symbol"], r["was"], r["now"],
                                                      [r["text"]] if r["text"] else [], r["helpers"])
     # Both branches edited the function itself: that row is the overlap, so it is said once, as the overlap.
-    # ponytail: matched by function, branch and file, so a caller in the same file is dropped with it.
+    # Limit: matched by function, branch and file, so a caller in the same file is dropped with it.
     both = {(o["symbol"], o["branch"]) for o in out["overlaps"]}
     for key in ("relies", "relied_on"):
         out[key] = [r for r in out[key] if not (r["file"] == r["defined_in"] and (r["symbol"], r["branch"]) in both)]
@@ -216,7 +216,7 @@ def untold(store, url, branch, known=()):
     still fits is left out here (`premise team` lists it as not affected) and is not recorded
     as said, so it is told once a later change on either side stops it fitting.
     `known` holds symbols ("path#name") the local check is already reporting this turn.
-    ponytail: what was said is a JSON list beside the store, not in the graph; the rows
+    Limit: what was said is a JSON list beside the store, not in the graph; the rows
     name edits from other machines, which the local graph does not hold."""
     result = team(store, url, branch, timeout=10)
     seen_file = Path(store).parent / "team-told.json"
