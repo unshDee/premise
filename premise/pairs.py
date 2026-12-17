@@ -1,7 +1,7 @@
 """premise pairs: which pairs of unmerged branches leave a call that does not work once both are merged.
 
     premise pairs [--base main] [--branch NAME ...] [--json]
-    premise pairs owner/repo [--days 30] [--limit 1000] [--out DIR] [--json]
+    premise pairs owner/repo [--days 30] [--limit 1000] [--out DIR] [--pr N] [--json]
 
 Where the branches come from is the only difference between the two forms:
 - With no repository named: the branches of the git repository in the current directory. Every local branch
@@ -11,7 +11,8 @@ Where the branches come from is the only difference between the two forms:
 - owner/repo: the open, non-draft pull requests into a GitHub repository's default branch, updated in the last
   --days days, most recently updated first, up to --limit. Needs git 2.38 or newer and the GitHub CLI `gh`,
   signed in. `gh` only lists pull requests; their heads (refs/pull/N/head) are fetched into Premise's own
-  blobless clone under --out.
+  blobless clone under --out. With --pr N, only the pairs that include pull request N are checked (N is read
+  even when it is a draft or older than --days); this is what the GitHub Action runs on each pull request.
 
 For each ordered pair (A, B) of branches: A changes a function so that an existing call may no longer bind (a
 parameter removed or renamed, a new required one, a default removed, a parameter moved or made keyword-only,
@@ -107,15 +108,15 @@ class Repo:
         if not oids or not self.clone:
             return 0
         r = self.run("git", "cat-file", "--batch-check", input="\n".join(oids) + "\n")
-        miss = [l.split()[0] for l in r.stdout.splitlines() if l.endswith("missing")]
+        miss = [line.split()[0] for line in r.stdout.splitlines() if line.endswith("missing")]
         for i in range(0, len(miss), 500):
             self.git("-c", "fetch.negotiationAlgorithm=noop", "fetch", "-q", "--no-tags", "--no-write-fetch-head",
                      "--recurse-submodules=no", "--filter=blob:none", "origin", *miss[i:i + 500], lazy=True)
         return len(miss)
 
     def tree_blobs(self, *revs, py=False):
-        return {l.split()[2] for rev in revs for l in self.git("ls-tree", "-r", rev).splitlines()
-                if l.split()[1] == "blob" and (not py or l.endswith(".py"))}
+        return {line.split()[2] for rev in revs for line in self.git("ls-tree", "-r", rev).splitlines()
+                if line.split()[1] == "blob" and (not py or line.endswith(".py"))}
 
 
 def need_git():
@@ -140,7 +141,7 @@ def local(cwd, base="main", names=None):
         if missing:
             raise RuntimeError(f"no branch named {', '.join(missing)} in {R.root}")
     else:
-        heads = dict(l.rsplit(" ", 1) for l in R.git("for-each-ref", "--format=%(refname:short) %(objectname)",
+        heads = dict(line.rsplit(" ", 1) for line in R.git("for-each-ref", "--format=%(refname:short) %(objectname)",
                                                       "refs/heads").splitlines())
         heads = {n: h for n, h in heads.items() if R.git("rev-list", "--count", f"{tip}..{h}") not in ("", "0")}
     items = [{"id": n, "name": n, "url": None, "title": None, "head": h} for n, h in heads.items()]
@@ -170,8 +171,9 @@ def list_prs(repo, base, days, limit):
     return prs[:limit], total, since
 
 
-def github(repo, out, days=30, limit=1000):
-    """(Repo, tip, pull requests, about) for a GitHub repository's open pull requests, in a clone under `out`."""
+def github(repo, out, days=30, limit=1000, pr=None):
+    """(Repo, tip, pull requests, about) for a GitHub repository's open pull requests, in a clone under `out`.
+    pr: a pull request number to include even if the search leaves it out (a draft, or not updated lately)."""
     if not re.fullmatch(r"[\w.-]+/[\w.-]+", repo):
         raise RuntimeError(f"'{repo}' is not a GitHub repository name of the form owner/name")
     need_git()
@@ -192,6 +194,15 @@ def github(repo, out, days=30, limit=1000):
         R.git("config", k, v)
     branch = R.git("symbolic-ref", "--short", "refs/remotes/origin/HEAD").split("/", 1)[1]
     prs, total, since = list_prs(repo, branch, days, limit)
+    if pr is not None and all(p["number"] != pr for p in prs):
+        r = subprocess.run(["gh", "api", f"repos/{repo}/pulls/{pr}", "--jq",
+                            "{number, title, url: .html_url, state, base: .base.ref}"], capture_output=True, text=True)
+        if r.returncode:
+            raise RuntimeError(f"could not read pull request #{pr} of {repo}: {r.stderr.strip()}")
+        p = json.loads(r.stdout)
+        if p["state"] != "open" or p["base"] != branch:
+            raise RuntimeError(f"pull request #{pr} is {p['state']}, into {p['base']}; only open pull requests into {branch} are compared")
+        prs.append({k: p[k] for k in ("number", "title", "url")})
     refs = [f"+refs/pull/{p['number']}/head:refs/pr/{p['number']}" for p in prs]
     R.git("fetch", "-q", "--filter=blob:none", "--no-tags", "--no-recurse-submodules", "origin",
           f"+refs/heads/{branch}:refs/remotes/origin/{branch}", lazy=True)
@@ -202,8 +213,8 @@ def github(repo, out, days=30, limit=1000):
     for p in prs:
         h = R.git("rev-parse", "-q", "--verify", f"refs/pr/{p['number']}^{{commit}}")
         f = h and R.git("merge-base", tip, h)
-        oids += [o for l in (R.git("diff", "--raw", "-M", "--no-abbrev", f, h, "--", "*.py").splitlines() if f else [])
-                 if l.startswith(":") for o in l.split()[2:4]]
+        oids += [o for line in (R.git("diff", "--raw", "-M", "--no-abbrev", f, h, "--", "*.py").splitlines() if f else [])
+                 if line.startswith(":") for o in line.split()[2:4]]
         items.append({"id": p["number"], "name": f"#{p['number']}", "url": p["url"], "title": p["title"], "head": h})
     R.fetch_blobs(oids)
     return R, tip, items, {"source": "github", "repository": repo, "base": branch, "total": total, "since": since}
@@ -338,7 +349,8 @@ def reaches(R, head, path, d, call):
             for a in n.names:
                 imp[a.asname or a.name.split(".")[0]].add(a.name if a.asname else a.name.split(".")[0])
     moda = d["path"].removesuffix(".py").removesuffix("/__init__").replace("/", ".").removeprefix("src.")
-    hit = lambda name: any(m == moda or moda.startswith(m + ".") or m.endswith("." + moda) for m in imp.get(name, ()))
+    def hit(name):
+        return any(m == moda or moda.startswith(m + ".") or m.endswith("." + moda) for m in imp.get(name, ()))
     top, method = d["q"].split(".")[0], "." in d["q"]
     root = call["text"].split(".")[0].split("(")[0]
     return hit(top) if method else hit(call["leaf"]) if call["bare"] else hit(root)
@@ -420,10 +432,12 @@ def independent(R, tree, cand):
         chain, body = [], mod.body
         while (n := next((x for x in body if isinstance(x, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef))
                           and x.lineno <= call.lineno <= x.end_lineno), None)):
-            chain.append(n); body = n.body
+            chain.append(n)
+            body = n.body
         cls = next((x for x in reversed(chain) if isinstance(x, ast.ClassDef)), None)
         if any(isinstance(a, ast.Starred) for a in call.args) or any(k.arg is None for k in call.keywords):
-            out.append(("cannot tell", "*args or **kwargs at the call")); continue
+            out.append(("cannot tell", "*args or **kwargs at the call"))
+            continue
         if isinstance(f, ast.Name):
             local = [x for fn in chain if not isinstance(fn, ast.ClassDef) for x in ast.walk(fn) if x not in chain
                      and (isinstance(x, (ast.arg, ast.FunctionDef, ast.AsyncFunctionDef)) and getattr(x, "arg", getattr(x, "name", None)) == f.id
@@ -439,17 +453,21 @@ def independent(R, tree, cand):
         else:
             r = ("cannot tell", "call through an expression")
         if r is None:
-            out.append(("does not fit", f"`{ast.unparse(f)}` is defined nowhere the merged file can reach")); continue
+            out.append(("does not fit", f"`{ast.unparse(f)}` is defined nowhere the merged file can reach"))
+            continue
         if r[0] in ("cannot tell", "value", "module", "unresolved", "alias"):
-            out.append(("cannot tell", str(r[1]))); continue
+            out.append(("cannot tell", str(r[1])))
+            continue
         if r[0] == "missing method":
-            out.append(("cannot tell", f"{r[1]} not found on the class or its bases in reach: check by hand")); continue
+            out.append(("cannot tell", f"{r[1]} not found on the class or its bases in reach: check by hand"))
+            continue
         path, qual, node = r
         same = path == d["path"] and qual == d["q"]
         if isinstance(node, ast.ClassDef):
             init = method(read, modpath, path, node, "__init__")
             if not init:
-                out.append(("cannot tell" if same else "other definition", f"{qual} has no readable __init__")); continue
+                out.append(("cannot tell" if same else "other definition", f"{qual} has no readable __init__"))
+                continue
             sig = signature(init[2], True)
         else:
             sig = signature(node, "." in qual and not isinstance(f, ast.Name)
@@ -470,8 +488,8 @@ def independent(R, tree, cand):
 def merge(R, ours, theirs):
     """(exit, tree) of `git merge-tree --write-tree ours theirs`, after fetching the blobs git needs for it."""
     mb = R.git("merge-base", ours, theirs)
-    sides = [{l.split("\t")[1]: l.split()[2:5] for l in R.git("diff", "--raw", "--no-abbrev", "--no-renames", mb, s).splitlines()
-              if l.startswith(":")} for s in (ours, theirs)]
+    sides = [{line.split("\t")[1]: line.split()[2:5] for line in R.git("diff", "--raw", "--no-abbrev", "--no-renames", mb, s).splitlines()
+              if line.startswith(":")} for s in (ours, theirs)]
     both = set(sides[0]) & set(sides[1])
     R.fetch_blobs(o for s in sides for p, (a, b, st) in s.items() if p in both or st[0] in "AD" for o in (a, b))
     r = R.run("git", "merge-tree", "--write-tree", ours, theirs)  # not --quiet: it can call a conflicting merge clean
@@ -540,8 +558,9 @@ def combine(p, i):
     return "cannot tell" if says <= {"cannot tell"} else "fits"
 
 
-def scan(R, tip, items, run_premise=True, log=None):
-    """Every candidate pair among `items` (from local() or github()), merged and checked.
+def scan(R, tip, items, run_premise=True, log=None, only=None):
+    """Every candidate pair among `items` (from local() or github()), merged and checked; with `only` (an item's
+    id), just the pairs that include that item.
     Returns {"rows": [one per candidate pair], "both": [...], "considered": n, "unparsed": [...]}.
     `log(row)` is called as each pair is done."""
     UNPARSED.clear()
@@ -554,7 +573,7 @@ def scan(R, tip, items, run_premise=True, log=None):
     for b in rows:
         for call in b["calls"]:
             for x, d in by_leaf.get(call["leaf"], ()):
-                if x["pr"] == b["pr"]:
+                if x["pr"] == b["pr"] or (only is not None and only not in (x["pr"], b["pr"])):
                     continue
                 ok = binds(call, d["old"]) is not False if d["new"] is None else (binds(call, d["old"]) is True and binds(call, d["new"]) is False)
                 if ok and reaches(R, b["head"], call["path"], d, call):
@@ -597,7 +616,7 @@ def scan(R, tip, items, run_premise=True, log=None):
         if log:
             log(row)
     # Functions both branches of a pair changed: one merge of the two heads per such pair.
-    # ponytail: one merge-tree per pair; with many pull requests touching one busy function this grows as its square.
+    # Limit: one merge-tree per pair; with many pull requests touching one busy function this grows as its square.
     by_def = defaultdict(list)
     for x in rows:
         for k in sorted(x["edited"]):
@@ -609,6 +628,8 @@ def scan(R, tip, items, run_premise=True, log=None):
                 shared[a, b].append(k)
     both = []
     for (a, b), ks in shared.items():
+        if only is not None and only not in (a, b):
+            continue
         e, _ = merge(R, info[a]["head"], info[b]["head"])
         both += [{"a": a, "b": b, "function": f"{p}#{q}", "merges_cleanly": {0: True, 1: False}.get(e)} for p, q in ks]
     return {"rows": results, "both": both, "considered": sum(bool(x["changed"] or x["calls"]) for x in rows),
@@ -625,7 +646,8 @@ def summary(about, tip, items, s):
                          "premise_check": c["premise"], "premise_check_detail": c["premise_detail"],
                          "independent": None if c["independent"] == "not checked" else c["independent"],
                          "detail": c["detail"], "reached_from": c.get("reached", [])} for c in r["calls"]]} for r in s["rows"]]
-    count = lambda v: sum(p["verdict"] == v for p in pairs)
+    def count(v):
+        return sum(p["verdict"] == v for p in pairs)
     return {"source": about["source"], "repository": about["repository"], "base": about["base"], "base_commit": tip,
             "branches": [{k: it[k] for k in ("name", "head", "url", "title")} for it in items],
             "pairs": pairs,
@@ -644,7 +666,8 @@ def render(r, about):
     from rich.text import Text
 
     from .report import chain, plural
-    short = lambda symbol: symbol.partition("#")[2] + "()"  # path#Class.name -> Class.name()
+    def short(symbol):
+        return symbol.partition("#")[2] + "()"  # path#Class.name -> Class.name()
     url = {b["name"]: b["url"] for b in r["branches"]}
     parts = []
 
@@ -728,7 +751,7 @@ def render(r, about):
                  + (f", for example {r['not_read'][0]}" if r["not_read"] else "") + ". Python only; the code is parsed, never run.",
                  style="dim")]
     if not parts:
-        parts = [Text(f"✓ No pair of these branches leaves a call that does not work once both are merged.", style="bold green")]
+        parts = [Text("✓ No pair of these branches leaves a call that does not work once both are merged.", style="bold green")]
     return Group(*parts, *tail)
 
 
@@ -750,6 +773,7 @@ def main(argv=None):
     ap.add_argument("--json", action="store_true", help="print the result as JSON (shape: pydoc premise.pairs)")
     ap.add_argument("--days", type=int, default=30, help="owner/repo: pull requests updated in the last DAYS days (default 30)")
     ap.add_argument("--limit", type=int, default=1000, help="owner/repo: at most LIMIT pull requests (default 1000)")
+    ap.add_argument("--pr", type=int, metavar="N", help="owner/repo: only the pairs that include pull request N")
     ap.add_argument("--out", type=Path, help="owner/repo: where its clone is kept (default: <temp>/premise-pairs/<owner>__<repo>)")
     a = ap.parse_args(argv)
     try:
@@ -757,10 +781,12 @@ def main(argv=None):
             if a.branch:
                 ap.error("--branch is for the branches of the repository here, not for owner/repo")
             out = a.out or Path(tempfile.gettempdir()) / "premise-pairs" / a.repo.replace("/", "__")
-            R, tip, items, about = github(a.repo, out.resolve(), a.days, a.limit)
+            R, tip, items, about = github(a.repo, out.resolve(), a.days, a.limit, a.pr)
         else:
+            if a.pr is not None:
+                ap.error("--pr is for owner/repo")
             R, tip, items, about = local(Path.cwd(), a.base, a.branch)
-        r = summary(about, tip, items, scan(R, tip, items))
+        r = summary(about, tip, items, scan(R, tip, items, only=a.pr))
     except (RuntimeError, OSError) as e:
         print(f"premise pairs: {e}", file=sys.stderr)
         return 2

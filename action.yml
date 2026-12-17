@@ -18,6 +18,13 @@ inputs:
       Experimental. "true" also checks JavaScript, TypeScript, Go, Rust and Java files
       (sets PREMISE_LANGS=1); see the docs section "Other languages".
     default: "false"
+  open-prs:
+    description: >-
+      Also check this pull request against the repository's other open pull requests into the default
+      branch: two pull requests that git merges without a conflict, where one changes a function and the
+      other adds a call that no longer fits it. "comment" (default) reports such a pair in the comment;
+      "fail" also fails the check; "off" skips it. Uses `premise pairs owner/repo --pr N`.
+    default: "comment"
   comment:
     description: >-
       Post the report as a comment on the pull request when the check fails.
@@ -52,6 +59,29 @@ runs:
         { echo '```'; cat "$RUNNER_TEMP/premise.txt"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
         echo $code > "$RUNNER_TEMP/premise.code"
         exit $code
+    - name: Check against the other open pull requests
+      if: always() && inputs.open-prs != 'off' && github.event.pull_request.number
+      shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+        PR: ${{ github.event.pull_request.number }}
+        MODE: ${{ inputs.open-prs }}
+      run: |
+        # Premise keeps its own blobless clone; setup-git lets it clone a private repository with the job's token.
+        gh auth setup-git
+        set +e
+        COLUMNS=110 NO_COLOR=1 "$RUNNER_TEMP/premise-venv/bin/premise" pairs "$GITHUB_REPOSITORY" --pr "$PR" \
+          --out "$RUNNER_TEMP/premise-pairs" > "$RUNNER_TEMP/premise-pairs.txt" 2> "$RUNNER_TEMP/premise-pairs.err"
+        code=$?
+        set -e
+        cat "$RUNNER_TEMP/premise-pairs.txt"
+        { echo '#### Against the other open pull requests'; echo '```'; cat "$RUNNER_TEMP/premise-pairs.txt"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+        echo $code > "$RUNNER_TEMP/premise-pairs.code"
+        if [ "$code" != 0 ] && [ "$code" != 1 ]; then
+          echo "::warning::Premise could not compare this pull request with the others: $(tail -1 "$RUNNER_TEMP/premise-pairs.err")"
+          exit 0
+        fi
+        if [ "$MODE" = fail ]; then exit $code; fi
     - name: Comment on the pull request
       if: always() && inputs.comment == 'true' && github.event.pull_request.number
       shell: bash
@@ -59,26 +89,35 @@ runs:
         GH_TOKEN: ${{ github.token }}
         PR: ${{ github.event.pull_request.number }}
       run: |
-        # Exit 1 is a call that breaks: post the report, in place of this Action's earlier comment
-        # (found by its first line). Exit 0 after an earlier failure: say so there. Else: no comment.
+        # A call that breaks, against the base (exit 1) or with another open pull request (pairs exit 1): post the
+        # reports, in place of this Action's earlier comment (found by its first line). Nothing breaks after an
+        # earlier comment: say so there. Else: no comment.
         code=$(cat "$RUNNER_TEMP/premise.code" 2>/dev/null || echo 2)
+        pairs=$(cat "$RUNNER_TEMP/premise-pairs.code" 2>/dev/null || echo 0)
         api="repos/$GITHUB_REPOSITORY/issues"
         old=$(gh api "$api/$PR/comments" --paginate \
           --jq '.[] | select(.body | startswith("<!-- premise -->")) | .id' 2>/dev/null | tail -1)
-        if [ "$code" = 1 ]; then
-          # A report line that starts with ✗ is what fails the check without --strict; with none, only `strict` failed it.
-          said="git merges this branch into \`$GITHUB_BASE_REF\` without a conflict, and these calls break after the merge."
-          if ! grep -q '^✗' "$RUNNER_TEMP/premise.txt"; then
-            said="code on this branch or on \`$GITHUB_BASE_REF\` rests on functions the other branch changed, and $(
-              grep -q '^  To fix: ' "$RUNNER_TEMP/premise.txt" && echo "no call is broken, but the code listed below may depend on what changed" \
-              || echo "the calls still fit"). The check failed because strict mode is on."
-          fi
+        if [ "$code" = 1 ] || [ "$pairs" = 1 ]; then
           { echo "<!-- premise -->"
-            echo "**Premise:** $said"
-            echo; echo '```'; cat "$RUNNER_TEMP/premise.txt"; echo '```'; } > "$RUNNER_TEMP/premise-comment.md"
+            if [ "$code" = 1 ]; then
+              # A report line that starts with ✗ is what fails the check without --strict; with none, only `strict` failed it.
+              said="git merges this branch into \`$GITHUB_BASE_REF\` without a conflict, and these calls break after the merge."
+              if ! grep -q '^✗' "$RUNNER_TEMP/premise.txt"; then
+                said="code on this branch or on \`$GITHUB_BASE_REF\` rests on functions the other branch changed, and $(
+                  grep -q '^  To fix: ' "$RUNNER_TEMP/premise.txt" && echo "no call is broken, but the code listed below may depend on what changed" \
+                  || echo "the calls still fit"). The check failed because strict mode is on."
+              fi
+              echo "**Premise:** $said"
+              echo; echo '```'; cat "$RUNNER_TEMP/premise.txt"; echo '```'
+            fi
+            if [ "$pairs" = 1 ]; then
+              [ "$code" = 1 ] && echo
+              echo "**Premise:** this pull request and another open pull request merge into \`$GITHUB_BASE_REF\` without a conflict, in either order, and together leave a call that does not work. Neither one's checks can see it. Whichever merges second has to change the call."
+              echo; echo '```'; cat "$RUNNER_TEMP/premise-pairs.txt"; echo '```'
+            fi; } > "$RUNNER_TEMP/premise-comment.md"
         elif [ "$code" = 0 ] && [ -n "$old" ]; then
           { echo "<!-- premise -->"
-            echo "**Premise:** no call on this branch breaks against \`$GITHUB_BASE_REF\` now."; } > "$RUNNER_TEMP/premise-comment.md"
+            echo "**Premise:** no call on this branch breaks against \`$GITHUB_BASE_REF\` or with another open pull request now."; } > "$RUNNER_TEMP/premise-comment.md"
         else
           exit 0
         fi
