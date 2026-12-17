@@ -1,0 +1,31 @@
+name: False flag or missed break
+description: Premise reported a call that works, or missed one that breaks
+labels: ["accuracy"]
+body:
+  - type: dropdown
+    id: kind
+    attributes:
+      label: Kind
+      options: ["False flag: reported, but the call works", "Missed break: the merged code fails, Premise said nothing"]
+    validations: {required: true}
+  - type: input
+    id: command
+    attributes:
+      label: Command
+      placeholder: premise pairs owner/repo --pr 123
+    validations: {required: true}
+  - type: textarea
+    id: pair
+    attributes:
+      label: The two branches or pull requests, and the call
+      description: Links to both pull requests, or the commits, and the file and line of the call.
+    validations: {required: true}
+  - type: textarea
+    id: output
+    attributes:
+      label: Premise's output
+      render: text
+  - type: input
+    id: version
+    attributes:
+      label: Premise version or commit

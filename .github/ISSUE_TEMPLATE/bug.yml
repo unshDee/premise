@@ -1,0 +1,23 @@
+name: Bug
+description: Premise crashed, hung, or did something else wrong
+labels: ["bug"]
+body:
+  - type: input
+    id: command
+    attributes:
+      label: Command
+    validations: {required: true}
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what you expected
+    validations: {required: true}
+  - type: textarea
+    id: output
+    attributes:
+      label: Output or traceback
+      render: text
+  - type: input
+    id: env
+    attributes:
+      label: OS, Python version, Premise version or commit
