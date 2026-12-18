@@ -553,8 +553,10 @@ def independent(R, tree, cand):
     return out[0]
 
 
+@functools.lru_cache(maxsize=None)
 def merge(R, ours, theirs):
-    """(exit, tree) of `git merge-tree --write-tree ours theirs`, after fetching the blobs git needs for it."""
+    """(exit, tree) of `git merge-tree --write-tree ours theirs`, after fetching the blobs git needs for it. Cached:
+    a pull request in many candidate pairs is merged onto the base once (10 to 20 seconds each on odoo)."""
     mb = R.git("merge-base", ours, theirs)
     # Limit: a submodule (mode 160000) is a commit of another repository, which origin refuses to send: left out.
     sides = [{line.split("\t")[1]: line.split()[2:5] for line in R.git("diff", "--raw", "--no-abbrev", "--no-renames", mb, s).splitlines()
