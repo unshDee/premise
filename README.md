@@ -49,25 +49,25 @@ You need git and [`uv`](https://docs.astral.sh/uv/). Nothing calls a model and n
 Check the branch you are on against `main`, in any Python repository:
 
 ```bash
-uvx --from git+https://github.com/unshDee/premise premise check --from-git --base main
+uvx --from premise-cli premise check --from-git --base main
 ```
 
 Find every pair of local branches that merges cleanly but leaves a broken call:
 
 ```bash
-uvx --from git+https://github.com/unshDee/premise premise pairs
+uvx --from premise-cli premise pairs
 ```
 
 Or the same for a GitHub repository's open pull requests (needs the `gh` CLI signed in; nothing is written to GitHub):
 
 ```bash
-uvx --from git+https://github.com/unshDee/premise premise pairs owner/repo
+uvx --from premise-cli premise pairs owner/repo
 ```
 
 To install it as a command instead of running it through `uvx`:
 
 ```bash
-uv tool install git+https://github.com/unshDee/premise
+uv tool install premise-cli
 ```
 
 Both commands exit 1 when something breaks, so they work in scripts. Premise keeps its graph in `.premise/` at the top of the repository; `rm -rf .premise` removes it. If `main` is not in your local history, use `--base origin/main`.
@@ -110,7 +110,7 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.head.sha }}
           fetch-depth: 0
-      - uses: unshDee/premise@main
+      - uses: unshDee/premise@v0.1.0
 ```
 
 On each pull request the Action runs two checks:
@@ -132,7 +132,7 @@ Inputs: `open-prs` (`comment`, `fail` or `off`), `strict` (also fail when code r
 
 The hooks run on macOS and Linux. In the main checkout of your repository:
 
-1. Install Premise into the repository's environment: `uv add --dev git+https://github.com/unshDee/premise` for a uv project, otherwise `uv venv` then `uv pip install git+https://github.com/unshDee/premise`. The hooks run the main checkout's `.venv`.
+1. Install Premise into the repository's environment: `uv add --dev premise-cli` for a uv project, otherwise `uv venv` then `uv pip install premise-cli`. The hooks run the main checkout's `.venv`.
 2. Copy the hook file for your agent from the table above.
 3. Work in as many worktrees and sessions as you like. They all share one graph.
 

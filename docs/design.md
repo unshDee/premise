@@ -64,7 +64,7 @@ In the demo, `warm_up()` never calls `convert_weights()`. It calls `log_width()`
 To check two open pull requests, Premise merges them with `git merge-tree --write-tree` in both orders. That writes git objects only: no checkout, no ref moved, no change to the index or working tree. A pair that merges cleanly both ways is checked in a temporary detached worktree, removed afterwards. The code is parsed, never imported or run.
 
 ```bash
-uvx --from git+https://github.com/unshDee/premise premise pairs owner/repo
+uvx --from premise-cli premise pairs owner/repo
 ```
 
 ## Why a graph database
@@ -126,7 +126,7 @@ Next:
 To try it on the branch you are on:
 
 ```bash
-uvx --from git+https://github.com/unshDee/premise premise check --from-git --base main
+uvx --from premise-cli premise check --from-git --base main
 ```
 
 Code: [github.com/unshDee/premise](https://github.com/unshDee/premise). Docs, with every measurement and its limits: [premise.anshdawda.me/docs](https://premise.anshdawda.me/docs). The graph and its queries in the browser: [premise.anshdawda.me/graph](https://premise.anshdawda.me/graph).

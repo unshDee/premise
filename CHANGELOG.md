@@ -4,15 +4,9 @@ All notable changes to Premise are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
-## [0.1.1]
-
-- The package is now `premise-cli` on PyPI: `uv tool install premise-cli`.
-  0.1.0 was published as `premise-merge`, a name that did not say what the
-  package is. The command is still `premise`. No change to the code.
-
 ## [0.1.0]
 
-First release, as the `premise-merge` package (the `premise` name on PyPI
+First release, as the `premise-cli` package (the `premise` name on PyPI
 belongs to another project). The command is `premise`. Requires Python 3.12 or newer.
 
 - `premise check`: the calls on a branch that will not fit the base branch
@@ -56,5 +50,4 @@ Fixed before the first release, found by scanning open pull requests:
   stored graph is reused only for the same base.
 - Experimental: JavaScript, TypeScript, Go, Rust and Java with `PREMISE_LANGS=1`.
 
-[0.1.1]: https://github.com/unshDee/premise/releases/tag/v0.1.1
 [0.1.0]: https://github.com/unshDee/premise/releases/tag/v0.1.0

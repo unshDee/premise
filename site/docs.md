@@ -38,13 +38,13 @@ Requirements:
 Run Premise without installing it:
 
 ```bash
-uvx --from git+https://github.com/unshDee/premise premise check --from-git --base main
+uvx --from premise-cli premise check --from-git --base main
 ```
 
 Install it as a command:
 
 ```bash
-uv tool install git+https://github.com/unshDee/premise
+uv tool install premise-cli
 ```
 
 Or work from a clone:
@@ -83,7 +83,7 @@ curl -sSfL https://relatedb.ai/install.sh | bash
 On an unmerged branch of any Python git repository, run:
 
 ```bash
-uvx --from git+https://github.com/unshDee/premise premise check --from-git --base main
+uvx --from premise-cli premise check --from-git --base main
 ```
 
 It compares the branch's changed `.py` files with `main` and lists the calls
@@ -97,13 +97,13 @@ To find every pair of local branches that git merges cleanly but that leaves
 a call that does not work:
 
 ```bash
-uvx --from git+https://github.com/unshDee/premise premise pairs
+uvx --from premise-cli premise pairs
 ```
 
 The same for a GitHub repository's open pull requests:
 
 ```bash
-uvx --from git+https://github.com/unshDee/premise premise pairs owner/repo
+uvx --from premise-cli premise pairs owner/repo
 ```
 
 See [Checking pairs of branches](#checking-pairs-of-branches).
@@ -283,7 +283,7 @@ merge the two without a conflict, in either order, and does the merged code
 then have a call that does not work?
 
 ```bash
-uvx --from git+https://github.com/unshDee/premise premise pairs
+uvx --from premise-cli premise pairs
 ```
 
 Run it anywhere in the repository. It reads every local branch that has
@@ -442,7 +442,7 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.head.sha }}
           fetch-depth: 0
-      - uses: unshDee/premise@main
+      - uses: unshDee/premise@v0.1.0
 ```
 
 The checkout must be the pull request's head with full history
@@ -552,7 +552,7 @@ In a uv project, add it as a dev dependency, because `uv sync` removes
 packages its lock file does not list:
 
 ```bash
-uv add --dev git+https://github.com/unshDee/premise
+uv add --dev premise-cli
 ```
 
 In any other repository:
@@ -562,7 +562,7 @@ uv venv --python 3.12
 ```
 
 ```bash
-uv pip install git+https://github.com/unshDee/premise
+uv pip install premise-cli
 ```
 
 A path to a clone of Premise works in place of the git URL.
@@ -1105,7 +1105,7 @@ environment, which is off by default, the same record and the same check also
 cover JavaScript, TypeScript, Go, Rust and Java:
 
 ```bash
-PREMISE_LANGS=1 uvx --from git+https://github.com/unshDee/premise premise check --from-git --base main
+PREMISE_LANGS=1 uvx --from premise-cli premise check --from-git --base main
 ```
 
 On a test repository where main adds a parameter to a TypeScript function and

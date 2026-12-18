@@ -364,7 +364,7 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.head.sha }}
           fetch-depth: 0
-      - uses: unshDee/premise@main</pre>
+      - uses: unshDee/premise@v0.1.0</pre>
       </div>
     </div>
     <p class="small limits rv">The comment it posted on <a href="https://github.com/unshDee/premise/pull/1">pull request #1</a> is shown on the <a href="index.html#pr">landing page</a>.</p>
@@ -519,7 +519,7 @@ NEO4J_USERNAME=team NEO4J_PASSWORD=secret uv run premise team http://127.0.0.1:7
       <div class="grain g-purple" aria-hidden="true"></div>
       <div class="msg glass">
         <p class="label">Command, on an unmerged branch (docs)</p>
-        <pre class="bare" data-lang="bash">PREMISE_LANGS=1 uvx --from git+https://github.com/unshDee/premise premise check --from-git --base main</pre>
+        <pre class="bare" data-lang="bash">PREMISE_LANGS=1 uvx --from premise-cli premise check --from-git --base main</pre>
         <p class="label" style="margin-top:22px">What it prints on a test repository where main adds a parameter to a TypeScript function and removes a Go function, and the branch calls both</p>
         <pre class="bare">✗ 2 edits on feature will break when it merges into main
   Git sees no conflict, so nothing else will catch this.
