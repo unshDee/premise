@@ -1768,6 +1768,10 @@ Found along the way on 1.0.1. Both are worked around in code:
   whether the merged function is correct, only that neither agent saw it.
 - A renamed or moved function is a different function to it, so a change on
   one side and a rename on the other is not reported.
+- A method moved from a class to a new base class of it is read as removed
+  by `premise check`. `premise pairs` reports such a pair as "cannot tell",
+  because its independent check finds the method on the base class
+  (yt-dlp #16303 with #17548 in the [third scan](../bench/results/third-scan.md)).
 - Only Python functions and methods. A class body or top-level code changed
   on both sides is not reported, and neither is a function removed on one
   side.
@@ -2497,6 +2501,17 @@ classified by one reading and one run; the 209 candidate pairs that conflict
 in git were not read. Every pair with its commits, the two checks' verdicts
 and the run is in [`bench/results/heldout.md`](../bench/results/heldout.md)
 and [`heldout.jsonl`](../bench/results/heldout.jsonl).
+
+### Third scan: 29 more repositories, no break
+
+On 18 December 2026, `premise pairs` read 4,728 open pull requests in 29 more
+Python repositories (crewAI, pytorch, sympy, numpy, scipy, dspy, xarray and
+others). 24 pairs were candidates: 21 conflict in git, 2 fit, and 1 is reported
+as "cannot tell" and is a false flag (yt-dlp #16303 with #17548, a method moved
+to a new base class in the same file). No real break. The scan also found a
+bug, now fixed: one open pull request with no head ref on GitHub made the fetch
+of its whole batch fail, and the scan read none of them while still exiting 0.
+Every count and the false flag: [`bench/results/third-scan.md`](../bench/results/third-scan.md).
 
 ### Breaks found in open pull requests of four Go projects
 
