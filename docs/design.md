@@ -120,8 +120,7 @@ Python is checked in full; Go, TypeScript, Rust, JavaScript and Java are experim
 
 Next:
 
-- **The open pull request check in the Action.** On each push, the Action now also checks the pull request against every other open pull request and comments with the pair, the function and the line. On huggingface/lerobot, with 333 open pull requests, a run took about 1.5 minutes on a laptop.
-- **A graph of open pull requests kept between runs**, so a run reads only the pull requests that changed.
+- **The open pull request check in the Action.** On each push, the Action now also checks the pull request against every other open pull request and comments with the pair, the function and the line. What each open pull request changes and calls is kept in a Relate file between runs, so a run reads only the pull requests whose head moved: on huggingface/lerobot, with 328 open pull requests, 278 seconds without it and 41 seconds with it. The same file can be queried with `relate` and served to an agent over MCP.
 - **Open pull requests in what agents are told.** The hooks tell an agent about the base and other branches in the same clone or team graph, not yet about an open pull request that changes a function it calls.
 
 To try it on the branch you are on:

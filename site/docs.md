@@ -341,6 +341,45 @@ blobless clone in the system temp directory (`--out` to choose), reused by the
 next run, and writes nothing to GitHub. It never imports or runs the code it
 reads.
 
+### The graph of open pull requests
+
+What each branch or pull request changes and calls is put in a Relate graph,
+and the candidate pairs are one Cypher join on the function's name:
+
+```
+(:PullRequest {id, head, fork})-[:CHANGES {path, q, why, was, now}]->(:Name {leaf})
+(:PullRequest)-[:ADDS_CALL {path, line, nargs, kw, text}]->(:Name {leaf})
+(:PullRequest)-[:EDITS]->(:Function {key: "path#qualname"})
+(:PullRequest)-[:MERGES {clean}]->(:PullRequest)
+```
+
+`CHANGES` is a definition the pull request changed so that a call may stop
+binding, `ADDS_CALL` a call on a line it added, `EDITS` every function it
+changed or removed, and `MERGES` whether git merges two pull requests that
+edit the same function. For `owner/repo` the graph is kept in the clone's
+folder as `open-prs.rl` (`--out`), so the next run reads only the pull
+requests whose head moved: a moved one is deleted with its relationships and
+read again. Local branches are read into an in-memory graph each time.
+
+On huggingface/lerobot, with 328 open pull requests, the first run took 278
+seconds on a laptop and a second run with no head moved took 41 seconds, with
+the same result.
+
+The file opens in the `relate` CLI as it is. Which functions do the most pairs
+of open pull requests both edit?
+
+```bash
+uv run relate -d open-prs.rl --read-only -c '
+  MATCH (a:PullRequest)-[:EDITS]->(f:Function)<-[:EDITS]-(b:PullRequest)
+  WHERE a.id < b.id
+  RETURN f.key AS function, count(*) AS pairs ORDER BY pairs DESC LIMIT 5'
+```
+
+On lerobot the top one was `src/lerobot/scripts/lerobot_train.py#train`, with
+45 pairs. `relate serve --database open-prs.rl --mcp stdio --read-only` serves
+the same graph to an agent over MCP (`read_cypher`, `get_schema`), so it can ask
+which open pull requests change a function before it calls it.
+
 "Reached from" lists, for each broken call, up to five chains of code the
 other branch adds that reaches the broken call through that branch's own
 functions (up to six of them), code before tests, from the same path query
@@ -371,6 +410,11 @@ annotated with it. It does not find every break: on 20 real pairs of open
 pull requests it reports 20 when the branch that changes the function is
 merged first, and 12 in the other order, where it skips a function both sides
 changed ([Pairs of open pull requests](#pairs-of-open-pull-requests)).
+The "Changed on both branches" list takes one `git merge-tree` per pair of
+pull requests that edit the same function: on odoo/odoo, 478 such pairs at 10
+to 20 seconds each, over two hours on a laptop. The graph keeps each result
+for later runs, and `--pr N` (as the Action runs it) merges only the pairs that
+include `N`.
 
 ## GitHub Action
 
@@ -467,9 +511,13 @@ When it runs: on each push to a pull request. A pair is reported on
 whichever of the two pull requests was pushed last, since that run sees the
 other one's current head.
 
-Cost: on huggingface/lerobot, with 333 open pull requests, one run took about
-1.5 minutes on a laptop, most of it reading each pull request's changed
-Python files. Python only.
+Cost: the Action keeps the [graph of open pull requests](#the-graph-of-open-pull-requests)
+in the Actions cache (`actions/cache`), so a run reads only the pull requests
+whose head moved since the last run on that pull request. On
+huggingface/lerobot, with 328 open pull requests, a run with no graph took
+278 seconds on a laptop and a run with one took 41 seconds. A pull request's
+first run can start from the graph of an earlier run on the base branch only;
+GitHub keeps caches of other pull requests apart. Python only.
 
 ## Agent hooks
 
@@ -1518,6 +1566,11 @@ the query.
 - Cypher 25 quantified path patterns: one finds edits on the branch built on
   a stale edit through a chain of up to six calls (`{1,6}`, `DOWNSTREAM` in
   [`premise/check.py`](../premise/check.py)).
+- A single-file `.rl` store for `premise pairs owner/repo`: the
+  [graph of open pull requests](#the-graph-of-open-pull-requests), kept
+  between runs (in the Action, in the Actions cache) and opened as it is by
+  `relate -d` and `relate serve`. `DETACH DELETE` of a pull request whose head
+  moved removes everything stored about it, its `MERGES` results included.
 
 ### Where the data lives
 
@@ -1679,9 +1732,9 @@ What Relate gives Premise that the SQL version would have to build:
 - **Stores merge.** `relate push` merges one store into another on its
   constraints, which is all of [One graph for a team](#one-graph-for-a-team).
 
-### Things found in Relate 1.0.1
+### Things found in Relate
 
-Found along the way on 1.0.1. Both are worked around in code:
+Found along the way, on 1.0.1 and 1.4.0. All are worked around in code:
 
 - Two processes creating the same directory store at once: the loser fails with
   `ambiguous legacy storage role`. Store creation is serialized with a file lock.
@@ -1689,6 +1742,15 @@ Found along the way on 1.0.1. Both are worked around in code:
 - The Python package reports a locked store as `OperationalError` with
   `retryable = False`; the recorder matches on the message. Still so in
   `relate-db` 1.4.0.
+- 1.4.0: in one pattern `(b {id: $b})-[:ADDS_CALL]->(n)<-[:CHANGES]-(a)`, the
+  expand walked every relationship of `n` for each row. On odoo, where
+  hundreds of pull requests call `write`, 28 rows took 4 seconds and 8.5
+  million walks; a `count(*)` of the same pattern was instant. Splitting the
+  pattern with `WITH` between the two hops reads only the `CHANGES` edges
+  (`CANDIDATES` in [`premise/openprs.py`](../premise/openprs.py)).
+- 1.4.0: one statement may build a value of at most 256 MB. Every pair of a
+  call and a change with the same name, as rows, passes that on odoo; the
+  query returns them grouped by name instead, and Python pairs them.
 
 ## Known limits
 
@@ -1768,10 +1830,9 @@ Found along the way on 1.0.1. Both are worked around in code:
   whether the merged function is correct, only that neither agent saw it.
 - A renamed or moved function is a different function to it, so a change on
   one side and a rename on the other is not reported.
-- A method moved from a class to a new base class of it is read as removed
-  by `premise check`. `premise pairs` reports such a pair as "cannot tell",
-  because its independent check finds the method on the base class
-  (yt-dlp #16303 with #17548 in the [third scan](../bench/results/third-scan.md)).
+- A method moved from a class to a new base class of it is found when the
+  base class is in the same file. A base class imported from another file is
+  not followed, so the method is read as removed.
 - Only Python functions and methods. A class body or top-level code changed
   on both sides is not reported, and neither is a function removed on one
   side.
@@ -2504,14 +2565,15 @@ and [`heldout.jsonl`](../bench/results/heldout.jsonl).
 
 ### Third scan: 29 more repositories, no break
 
-On 18 December 2026, `premise pairs` read 4,728 open pull requests in 29 more
-Python repositories (crewAI, pytorch, sympy, numpy, scipy, dspy, xarray and
-others). 24 pairs were candidates: 21 conflict in git, 2 fit, and 1 is reported
-as "cannot tell" and is a false flag (yt-dlp #16303 with #17548, a method moved
-to a new base class in the same file). No real break. The scan also found a
-bug, now fixed: one open pull request with no head ref on GitHub made the fetch
-of its whole batch fail, and the scan read none of them while still exiting 0.
-Every count and the false flag: [`bench/results/third-scan.md`](../bench/results/third-scan.md).
+On 18 December 2026, `premise pairs` read 4,669 open pull requests in 29 more
+Python repositories (crewAI, pytorch, sympy, numpy, scipy, dspy, odoo and
+others). 228 pairs were candidates: 225 conflict in git and 3 fit. No real
+break and no false flag. The first run that day found five bugs in Premise,
+fixed before this run: among them, a pull request that moves a file was read
+as changing nothing, which the first and second scans above also had, and a
+method moved with its callers to a new base class was graded removed (yt-dlp
+#16303 with #17548). Every count and each bug:
+[`bench/results/third-scan.md`](../bench/results/third-scan.md).
 
 ### Breaks found in open pull requests of four Go projects
 
