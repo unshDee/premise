@@ -1,6 +1,6 @@
 [project]
-name = "premise-merge"
-version = "0.1.0"
+name = "premise-cli"
+version = "0.1.1"
 description = "Finds the calls that break when two git branches merge without a conflict."
 readme = "README.md"
 requires-python = ">=3.12"

@@ -1,6 +1,6 @@
 name: release
 
-# Pushing a tag such as v0.1.0 builds the package and publishes it to PyPI as premise-merge.
+# Pushing a tag such as v0.1.1 builds the package and publishes it to PyPI as premise-cli.
 # Publishing uses PyPI trusted publishing: on pypi.org, add this repository and this workflow
 # (release.yml, environment "pypi") as a trusted publisher for the project. No token is stored here.
 on:
