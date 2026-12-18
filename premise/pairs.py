@@ -48,7 +48,8 @@ Exit status: 0 when no pair breaks, 1 when at least one does, 2 on a usage or en
         "premise_check", "premise_check_detail", "independent", "detail", "reached_from"}]}],
    "both_changed": [{"a", "b", "function", "merges_cleanly"}],
    "counts": {"branches", "pairs_checked", "breaks", "breaks_reached", "conflicts", "cannot_tell", "fits", "both_changed"},
-   "not_read": [Python files this interpreter could not parse]}
+   "not_read": [Python files this interpreter could not parse],
+   "no_head": [numbers of listed pull requests with no head ref on GitHub, left out; owner/repo only]}
 A pair's "a" changes the function and "b" adds the call. verdict: breaks | cannot tell | fits (neither check
 says a call does not fit) | conflicts (a merge in one order or the other conflicts; nothing else is checked). "function" is path#qualname, as
 premise check names it; "change" lists how the parameters changed; "was" and "now" are its def lines (now: null
@@ -71,6 +72,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import warnings
 from collections import defaultdict
 from pathlib import Path
 
@@ -171,6 +173,15 @@ def list_prs(repo, base, days, limit):
     return prs[:limit], total, since
 
 
+def remote_heads(R, numbers):
+    """The pull request numbers among `numbers` whose refs/pull/N/head exists on origin."""
+    have = set()
+    for i in range(0, len(numbers), 200):
+        out = R.git("ls-remote", "origin", *(f"refs/pull/{n}/head" for n in numbers[i:i + 200]), lazy=True)
+        have |= {int(line.split()[1].split("/")[2]) for line in out.splitlines()}
+    return have
+
+
 def github(repo, out, days=30, limit=1000, pr=None):
     """(Repo, tip, pull requests, about) for a GitHub repository's open pull requests, in a clone under `out`.
     pr: a pull request number to include even if the search leaves it out (a draft, or not updated lately)."""
@@ -203,11 +214,22 @@ def github(repo, out, days=30, limit=1000, pr=None):
         if p["state"] != "open" or p["base"] != branch:
             raise RuntimeError(f"pull request #{pr} is {p['state']}, into {p['base']}; only open pull requests into {branch} are compared")
         prs.append({k: p[k] for k in ("number", "title", "url")})
+    # A pull request can be listed with no head ref on GitHub (its source was deleted). One such ref fails the
+    # whole `git fetch` it is in, so ask which heads exist first and leave the others out, saying so.
+    have = remote_heads(R, [p["number"] for p in prs])
+    missing = [p["number"] for p in prs if p["number"] not in have]
+    if pr in missing:
+        raise RuntimeError(f"pull request #{pr} has no head ref on GitHub, so it cannot be read")
+    if missing:
+        print(f"premise pairs: {len(missing)} pull request(s) have no head ref on GitHub and are left out: "
+              + ", ".join(f"#{n}" for n in missing), file=sys.stderr)
+    prs = [p for p in prs if p["number"] not in missing]
     refs = [f"+refs/pull/{p['number']}/head:refs/pr/{p['number']}" for p in prs]
-    R.git("fetch", "-q", "--filter=blob:none", "--no-tags", "--no-recurse-submodules", "origin",
-          f"+refs/heads/{branch}:refs/remotes/origin/{branch}", lazy=True)
-    for i in range(0, len(refs), 100):
-        R.git("fetch", "-q", "--filter=blob:none", "--no-tags", "--no-recurse-submodules", "origin", *refs[i:i + 100], lazy=True)
+    for batch in [[f"+refs/heads/{branch}:refs/remotes/origin/{branch}"]] + [refs[i:i + 100] for i in range(0, len(refs), 100)]:
+        r = R.run("git", "-c", "core.hooksPath=/dev/null", "fetch", "-q", "--filter=blob:none", "--no-tags",
+                  "--no-recurse-submodules", "origin", *batch, lazy=True)
+        if r.returncode:  # an old refs/pr/N from an earlier run would otherwise be read as the current head
+            raise RuntimeError(f"git fetch from {repo} failed: {r.stderr.decode(errors='replace').strip()}")
     tip = R.git("rev-parse", f"origin/{branch}")
     items, oids = [], []
     for p in prs:
@@ -217,12 +239,15 @@ def github(repo, out, days=30, limit=1000, pr=None):
                  if line.startswith(":") for o in line.split()[2:4]]
         items.append({"id": p["number"], "name": f"#{p['number']}", "url": p["url"], "title": p["title"], "head": h})
     R.fetch_blobs(oids)
-    return R, tip, items, {"source": "github", "repository": repo, "base": branch, "total": total, "since": since}
+    return R, tip, items, {"source": "github", "repository": repo, "base": branch, "total": total, "since": since,
+                           "no_head": missing}
 
 
 def parse(src, path):
     try:
-        return ast.parse(src)
+        with warnings.catch_warnings():  # the scanned code's own warnings (invalid escapes) are not Premise's
+            warnings.simplefilter("ignore")
+            return ast.parse(src)
     except (SyntaxError, ValueError, RecursionError):
         UNPARSED.add(path)
         return None
@@ -657,7 +682,7 @@ def summary(about, tip, items, s):
                        "breaks_reached": sum(p["verdict"] == "breaks" and any(c["verdict"] == "breaks" and c["reached_from"]
                                                                               for c in p["calls"]) for p in pairs),
                        "both_changed": len(s["both"])},
-            "not_read": s["unparsed"]}
+            "not_read": s["unparsed"], "no_head": about.get("no_head", [])}
 
 
 def render(r, about):
@@ -748,7 +773,9 @@ def render(r, about):
                  + (f"; for {len(clean_both)}, git merges the two branches without a conflict" if k["both_changed"] else "")
                  + (" (listed above)." if clean_both else ".")),
             Text(f"Not read: {plural(len(r['not_read']), 'Python file')} this Python could not parse"
-                 + (f", for example {r['not_read'][0]}" if r["not_read"] else "") + ". Python only; the code is parsed, never run.",
+                 + (f", for example {r['not_read'][0]}" if r["not_read"] else "")
+                 + (f"; {plural(len(r['no_head']), 'pull request')} with no head ref on GitHub" if r.get("no_head") else "")
+                 + ". Python only; the code is parsed, never run.",
                  style="dim")]
     if not parts:
         parts = [Text("✓ No pair of these branches leaves a call that does not work once both are merged.", style="bold green")]

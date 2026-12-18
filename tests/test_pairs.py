@@ -89,7 +89,7 @@ def test_one_pair_json(one):
         ("mod.py#f", "report.py", 5, "does not fit", "does not fit"), c
     assert c["reached_from"] == [{"file": "report.py", "chain": ["report.py#summary", "report.py#total", "mod.py#f"]}], c
     # the documented JSON shape
-    assert set(r) == {"source", "repository", "base", "base_commit", "branches", "pairs", "both_changed", "counts", "not_read"}, r.keys()
+    assert set(r) == {"source", "repository", "base", "base_commit", "branches", "pairs", "both_changed", "counts", "not_read", "no_head"}, r.keys()
     assert set(r["pairs"][0]) == {"a", "b", "verdict", "merges_cleanly", "premise_check_exit", "calls"}
     assert set(c) == {"function", "change", "was", "now", "file", "line", "call", "verdict", "premise_check",
                       "premise_check_detail", "independent", "detail", "reached_from"}, c.keys()
@@ -179,3 +179,17 @@ def test_only_keeps_pairs_with_that_branch(tmp_path):
         R, tip, items, _ = pairs.local(repo)
         assert sorted((r["A"], r["B"], r["verdict"]) for r in pairs.scan(R, tip, items)["rows"]) == [("a", "b", "breaks"), ("a", "c", "breaks")]
         assert [(r["A"], r["B"]) for r in pairs.scan(R, tip, items, only="b")["rows"]] == [("a", "b")]
+
+
+def test_remote_heads_leaves_out_a_pull_request_with_no_head(tmp_path):
+    """aider #6141 is listed as open but has no refs/pull/N/head; one such ref used to fail the whole batch fetch."""
+    origin = tmp_path / "origin"
+    g = lambda *a, cwd=origin: subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", *a], cwd=cwd,  # noqa: E731
+                                              check=True, capture_output=True)
+    origin.mkdir()
+    g("init", "-q", "-b", "main")
+    g("commit", "-q", "--allow-empty", "-m", "base")
+    for n in (1, 3):
+        g("update-ref", f"refs/pull/{n}/head", "HEAD")
+    g("clone", "-q", str(origin), str(tmp_path / "clone"), cwd=tmp_path)
+    assert pairs.remote_heads(pairs.Repo(tmp_path / "clone"), [1, 2, 3]) == {1, 3}
