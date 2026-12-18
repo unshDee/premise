@@ -111,7 +111,7 @@ runs:
         # reports, in place of this Action's earlier comment (found by its first line). Nothing breaks after an
         # earlier comment: say so there. Else: no comment.
         code=$(cat "$RUNNER_TEMP/premise.code" 2>/dev/null || echo 2)
-        pairs=$(cat "$RUNNER_TEMP/premise-pairs.code" 2>/dev/null || echo 0)
+        pairs=$(cat "$RUNNER_TEMP/premise-pairs.code" 2>/dev/null || echo skipped)
         api="repos/$GITHUB_REPOSITORY/issues"
         old=$(gh api "$api/$PR/comments" --paginate \
           --jq '.[] | select(.body | startswith("<!-- premise -->")) | .id' 2>/dev/null | tail -1)
@@ -135,7 +135,8 @@ runs:
             fi; } > "$RUNNER_TEMP/premise-comment.md"
         elif [ "$code" = 0 ] && [ -n "$old" ]; then
           { echo "<!-- premise -->"
-            echo "**Premise:** no call on this branch breaks against \`$GITHUB_BASE_REF\` or with another open pull request now."; } > "$RUNNER_TEMP/premise-comment.md"
+            # pairs skipped (open-prs: off) or exit 2 (its warning says why): claim only the base.
+            echo "**Premise:** no call on this branch breaks against \`$GITHUB_BASE_REF\`$([ "$pairs" = 0 ] && echo ' or with another open pull request') now."; } > "$RUNNER_TEMP/premise-comment.md"
         else
           exit 0
         fi
