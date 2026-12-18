@@ -453,7 +453,7 @@ base.
 | --- | --- | --- |
 | `strict` | `"false"` | Also fail when code rests on a function the other branch changed, even if the calls still fit |
 | `tests` | `""` | A pytest command, such as `"uv run pytest"`. The tests the graph says reach both the base's changes and the pull request's are run in the code git's merge produces, and one that fails only there fails the check. See [Tests in the merged code](#tests-in-the-merged-code) |
-| `open-prs` | `"comment"` | Also compare the pull request with the other open pull requests into the default branch. `"comment"` reports a pair that breaks in the comment, `"fail"` also fails the check, `"off"` skips it. See [Against other open pull requests](#against-other-open-pull-requests) |
+| `open-prs` | `"comment"` | Also compare the pull request with the other open pull requests into the same base branch. `"comment"` reports a pair that breaks in the comment, `"fail"` also fails the check, `"off"` skips it. See [Against other open pull requests](#against-other-open-pull-requests) |
 | `comment` | `"true"` | Post the report as a comment on the pull request when the check fails. `"false"` posts nothing |
 | `other-languages` | `"false"` | Experimental. `"true"` also checks JavaScript, TypeScript, Go, Rust and Java files (sets `PREMISE_LANGS=1`). See [Other languages](#other-languages-experimental) |
 
@@ -490,8 +490,8 @@ this while both are still open:
 premise pairs owner/repo --pr N
 ```
 
-It lists the repository's open, non-draft pull requests into the default
-branch (and pull request `N` even if it is a draft), and checks only the
+It lists the repository's open, non-draft pull requests into the base branch
+of pull request `N` (and `N` itself even if it is a draft), and checks only the
 pairs that include `N`, in both directions: `N` changes a function another
 open pull request calls the old way, or `N` adds a call to a function another
 open pull request changes. Each candidate pair is merged with

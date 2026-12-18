@@ -225,16 +225,16 @@ def test_blobless_clone_reads_a_branch_that_moves_a_file(tmp_path):
 
 def test_graph_file_is_reused_and_a_moved_branch_is_read_again(one, tmp_path, monkeypatch):
     """With a graph file, a second scan reads no branch again and gives the same pairs; a branch whose head moved
-    is read again."""
+    is read again, and so is every branch when the graph was stored for another base branch."""
     graph = tmp_path / "open-prs.rl"
     read = []
     real = pairs.extract
     monkeypatch.setattr(pairs, "extract", lambda R, tip, it: read.append(it["id"]) or real(R, tip, it))
 
-    def scan():
+    def scan(base="main"):
         read.clear()
         R, tip, items, _ = pairs.local(one)
-        s = pairs.scan(R, tip, items, run_premise=False, graph=graph)
+        s = pairs.scan(R, tip, items, run_premise=False, graph=graph, base=base)
         return [(r["A"], r["B"], r["verdict"]) for r in s["rows"]], sorted(read)
 
     assert scan() == ([("a", "b", "breaks")], ["a", "b", "c"])
@@ -243,6 +243,7 @@ def test_graph_file_is_reused_and_a_moved_branch_is_read_again(one, tmp_path, mo
     (wt / "extra.py").write_text("def unrelated(n):\n    return n * 3\n")
     demo.commit(wt, "c: again")
     assert scan() == ([("a", "b", "breaks")], ["c"])
+    assert scan("release") == ([("a", "b", "breaks")], ["a", "b", "c"])
 
 
 COLLECTION = "\n\nclass CollectionIE:\n    def _build(self, cid, cursor, extra=None):\n        return [cid, cursor, extra]\n"

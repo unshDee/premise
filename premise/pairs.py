@@ -8,7 +8,8 @@ Where the branches come from is the only difference between the two forms:
   that has commits the base does not have, or the branches named with --branch. This is the case of several
   agents working in parallel, each on its own branch or worktree, nothing merged yet. Only commits are read:
   uncommitted edits in a worktree are not seen.
-- owner/repo: the open, non-draft pull requests into a GitHub repository's default branch, updated in the last
+- owner/repo: the open, non-draft pull requests into a GitHub repository's default branch (with --pr N: into
+  the base of pull request N), updated in the last
   --days days, most recently updated first, up to --limit. Needs git 2.38 or newer and the GitHub CLI `gh`,
   signed in. `gh` only lists pull requests; their heads (refs/pull/N/head) are fetched into Premise's own
   blobless clone under --out. With --pr N, only the pairs that include pull request N are checked (N is read
@@ -226,16 +227,18 @@ def github(repo, out, days=30, limit=1000, pr=None):
     for k, v in (("core.hooksPath", "/dev/null"), ("maintenance.auto", "false"), ("gc.auto", "0")):
         R.git("config", k, v)
     branch = R.git("symbolic-ref", "--short", "refs/remotes/origin/HEAD").split("/", 1)[1]
-    prs, total, since = list_prs(repo, branch, days, limit)
-    if pr is not None and all(p["number"] != pr for p in prs):
+    if pr is not None:  # compared with the other open pull requests into its own base, which may not be the default
         r = subprocess.run(["gh", "api", f"repos/{repo}/pulls/{pr}", "--jq",
                             "{number, title, url: .html_url, state, base: .base.ref, headRefOid: .head.sha}"], capture_output=True, text=True)
         if r.returncode:
             raise RuntimeError(f"could not read pull request #{pr} of {repo}: {r.stderr.strip()}")
-        p = json.loads(r.stdout)
-        if p["state"] != "open" or p["base"] != branch:
-            raise RuntimeError(f"pull request #{pr} is {p['state']}, into {p['base']}; only open pull requests into {branch} are compared")
-        prs.append({k: p[k] for k in ("number", "title", "url", "headRefOid")})
+        given = json.loads(r.stdout)
+        if given["state"] != "open":
+            raise RuntimeError(f"pull request #{pr} is {given['state']}; only open pull requests are compared")
+        branch = given["base"]
+    prs, total, since = list_prs(repo, branch, days, limit)
+    if pr is not None and all(p["number"] != pr for p in prs):
+        prs.append({k: given[k] for k in ("number", "title", "url", "headRefOid")})
     # A pull request can be listed with no head ref on GitHub (its source was deleted). One such ref fails the
     # whole `git fetch` it is in, so ask which heads exist first and leave the others out, saying so.
     have = remote_heads(R, [p["number"] for p in prs])
@@ -629,14 +632,14 @@ def combine(p, i):
     return "cannot tell" if says <= {"cannot tell"} else "fits"
 
 
-def scan(R, tip, items, run_premise=True, log=None, only=None, graph=None):
+def scan(R, tip, items, run_premise=True, log=None, only=None, graph=None, base=""):
     """Every candidate pair among `items` (from local() or github()), merged and checked; with `only` (an item's
     id), just the pairs that include that item. What each item changes and calls is kept in an openprs.Graph, at
-    `graph` (a file, reused between runs) or in memory.
+    `graph` (a file, reused between runs for the same `base` branch) or in memory.
     Returns {"rows": [one per candidate pair], "both": [...], "considered": n, "unparsed": [...]}.
     `log(row)` is called as each pair is done."""
     UNPARSED.clear()
-    g = openprs.Graph(graph or ":memory:")
+    g = openprs.Graph(graph or ":memory:", base)
     info = {it["id"]: it for it in items}
     stale = g.stale(items)
     R.prepare(stale)
@@ -856,7 +859,7 @@ def main(argv=None):
             if a.pr is not None:
                 ap.error("--pr is for owner/repo")
             R, tip, items, about = local(Path.cwd(), a.base, a.branch)
-        r = summary(about, tip, items, scan(R, tip, items, only=a.pr, graph=about.get("graph")))
+        r = summary(about, tip, items, scan(R, tip, items, only=a.pr, graph=about.get("graph"), base=about["base"]))
     except (RuntimeError, OSError) as e:
         print(f"premise pairs: {e}", file=sys.stderr)
         return 2

@@ -50,13 +50,14 @@ RETURN a.id AS first, b.id AS second, f.key AS key ORDER BY a.ord, b.ord, key"""
 
 
 class Graph:
-    def __init__(self, path=":memory:"):
+    def __init__(self, path=":memory:", base=""):
+        """base: the branch the pull requests are read against; a graph stored for another base is not reused."""
         self.conn = relate.connect(str(path))
         for s in SCHEMA:
             self.conn.execute(s)
-        if self.one("MATCH (m:Meta {key: 'version'}) RETURN m.value AS v") != VERSION:
+        if self.one("MATCH (m:Meta {key: 'version'}) RETURN m.value AS v") != f"{VERSION} {base}":
             self.conn.execute("MATCH (n) DETACH DELETE n")
-            self.conn.execute("CREATE (:Meta {key: 'version', value: $v})", {"v": VERSION})
+            self.conn.execute("CREATE (:Meta {key: 'version', value: $v})", {"v": f"{VERSION} {base}"})
 
     def one(self, q, params=None):
         return next((r for r in self.conn.execute(q, params or {})), {}).get("v")

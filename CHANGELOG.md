@@ -44,6 +44,10 @@ Fixed before the first release, found by scanning open pull requests:
 - A method moved, with its callers, to a new base class in the same file was
   graded as removed. `premise check` now looks for a method on the base
   classes the file defines.
+- `premise pairs owner/repo --pr N` stopped when pull request N was into a
+  branch other than the default one, so the Action compared nothing there. It
+  now compares N with the open pull requests into N's own base branch, and a
+  stored graph is reused only for the same base.
 - Experimental: JavaScript, TypeScript, Go, Rust and Java with `PREMISE_LANGS=1`.
 
 [0.1.0]: https://github.com/unshDee/premise/releases/tag/v0.1.0
