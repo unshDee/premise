@@ -517,13 +517,30 @@ def regrade(show, old, symbol, caller_file, callers, helpers=(), written=None, e
         mods = {m for m, _, level in recorder.parse(read(caller_file), Path(caller_file).suffix, caller_file)[1]["from"].values()
                 if not level}
         return any(m == mod or "." in m and mod.endswith("." + m) for m in mods)
+    def inherited(p, spans_, name):
+        """`name` as the merged file at `p` reaches it: a method `Class.m` it no longer defines is looked for on
+        the bases of Class that the file defines, in order, as Python looks it up. One side may have moved the
+        method to a new base class, and git put the other side's edits to it there."""
+        if name in spans_ or "." not in name:
+            return name
+        bases = recorder.parse(read(p), Path(p).suffix, p)[1]["bases"]
+        cls, m = name.rsplit(".", 1)
+        todo, seen = [cls], set()
+        while todo:
+            c = todo.pop(0)
+            if f"{c}.{m}" in spans_:
+                return f"{c}.{m}"
+            seen.add(c)
+            todo += [b for b in bases.get(c, []) if b not in seen]
+        return name
     here = spans(caller_file)
-    texts = [here[c] for c in callers or [] if c in here]
+    callers = [inherited(caller_file, here, c) for c in callers or []]
+    texts = [here[c] for c in callers if c in here]
     # A file the base renamed, called from another file, is read at its new path only when the merged caller
     # imports it from there (the base updated that import when it moved the file); else the import names the old path
     there = here if path == caller_file else spans(path) if path in moved and imports_from(moved[path]) \
         else {} if path in moved else spans(path)
-    new = there.get(name)
+    new = there.get(inherited(path if there is not here else caller_file, there, name))
     if new is None and "." not in name and there:
         to = rebound(read(path), name)
         new = there.get(to) if isinstance(to, str) else None

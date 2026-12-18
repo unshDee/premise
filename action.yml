@@ -59,6 +59,17 @@ runs:
         { echo '```'; cat "$RUNNER_TEMP/premise.txt"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
         echo $code > "$RUNNER_TEMP/premise.code"
         exit $code
+    # What each open pull request changes and calls is kept in a Relate file between runs, so a pull request
+    # whose head has not moved since the last run is not read again.
+    - name: Restore the graph of open pull requests
+      if: always() && inputs.open-prs != 'off' && github.event.pull_request.number
+      uses: actions/cache/restore@v4
+      with:
+        path: ${{ runner.temp }}/premise-pairs/open-prs.rl
+        key: premise-open-prs-${{ github.event.pull_request.number }}-${{ github.run_id }}-${{ github.run_attempt }}
+        restore-keys: |
+          premise-open-prs-${{ github.event.pull_request.number }}-
+          premise-open-prs-
     - name: Check against the other open pull requests
       if: always() && inputs.open-prs != 'off' && github.event.pull_request.number
       shell: bash
@@ -82,6 +93,13 @@ runs:
           exit 0
         fi
         if [ "$MODE" = fail ]; then exit $code; fi
+    - name: Save the graph of open pull requests
+      if: always() && inputs.open-prs != 'off' && github.event.pull_request.number
+      continue-on-error: true
+      uses: actions/cache/save@v4
+      with:
+        path: ${{ runner.temp }}/premise-pairs/open-prs.rl
+        key: premise-open-prs-${{ github.event.pull_request.number }}-${{ github.run_id }}-${{ github.run_attempt }}
     - name: Comment on the pull request
       if: always() && inputs.comment == 'true' && github.event.pull_request.number
       shell: bash

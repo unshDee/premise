@@ -63,6 +63,7 @@ the function a changed]}], code before tests. "breaks_reached": breaking pairs w
 """
 import argparse
 import ast
+import functools
 import inspect
 import json
 import os
@@ -72,11 +73,12 @@ import subprocess
 import sys
 import tempfile
 import time
+import traceback
 import warnings
 from collections import defaultdict
 from pathlib import Path
 
-from . import contract
+from . import contract, openprs
 from .check import rebound
 
 PACKAGE_PARENT = Path(__file__).resolve().parent.parent  # put on PYTHONPATH for the premise check it runs
@@ -91,6 +93,10 @@ class Repo:
     def __init__(self, root, clone=False):
         self.root, self.clone = Path(root), clone
 
+    def prepare(self, ids):
+        """Make the commits and Python blobs of these items readable. Local branches already are; github() replaces
+        this for its clone, which fetches pull requests only when they are read."""
+
     def run(self, *a, cwd=None, lazy=False, input=None):
         env = {**os.environ, "GIT_NO_LAZY_FETCH": "0" if lazy else "1", "GIT_LFS_SKIP_SMUDGE": "1",
                **{f"GIT_{w}_{k}": v for w in ("AUTHOR", "COMMITTER") for k, v in (("NAME", "pairs"), ("EMAIL", "pairs@localhost"))}}
@@ -99,6 +105,19 @@ class Repo:
     def git(self, *a, lazy=False):
         r = self.run("git", "-c", "core.hooksPath=/dev/null", *a, lazy=lazy)
         return r.stdout.decode(errors="replace").strip()
+
+    def must(self, *a):
+        """git's output, or RuntimeError: for reads where an empty answer would be taken as "nothing changed"."""
+        r = self.run("git", "-c", "core.hooksPath=/dev/null", *a)
+        if r.returncode:
+            raise RuntimeError(f"git {a[0]} failed in {self.root}: {r.stderr.decode(errors='replace').strip()}")
+        return r.stdout.decode(errors="replace").strip()
+
+    def diff_blobs(self, fork, head):
+        """The blobs of the Python files a branch adds, changes or deletes. --no-renames lists both sides of a
+        rename, which `diff -M` needs to read to find it: without them it fails in a blobless clone."""
+        return [o for line in self.must("diff", "--raw", "--no-renames", "--no-abbrev", fork, head, "--", "*.py").splitlines()
+                if line.startswith(":") for o in line.split()[2:4]]
 
     def blob(self, rev, path):
         r = self.run("git", "cat-file", "blob", f"{rev}:{path}")
@@ -112,8 +131,11 @@ class Repo:
         r = self.run("git", "cat-file", "--batch-check", input="\n".join(oids) + "\n")
         miss = [line.split()[0] for line in r.stdout.splitlines() if line.endswith("missing")]
         for i in range(0, len(miss), 500):
-            self.git("-c", "fetch.negotiationAlgorithm=noop", "fetch", "-q", "--no-tags", "--no-write-fetch-head",
-                     "--recurse-submodules=no", "--filter=blob:none", "origin", *miss[i:i + 500], lazy=True)
+            r = self.run("git", "-c", "core.hooksPath=/dev/null", "-c", "fetch.negotiationAlgorithm=noop", "fetch", "-q",
+                         "--no-tags", "--no-write-fetch-head", "--recurse-submodules=no", "--filter=blob:none", "origin",
+                         *miss[i:i + 500], lazy=True)
+            if r.returncode:
+                raise RuntimeError(f"could not fetch {len(miss[i:i + 500])} objects: {r.stderr.decode(errors='replace').strip()}")
         return len(miss)
 
     def tree_blobs(self, *revs, py=False):
@@ -207,13 +229,13 @@ def github(repo, out, days=30, limit=1000, pr=None):
     prs, total, since = list_prs(repo, branch, days, limit)
     if pr is not None and all(p["number"] != pr for p in prs):
         r = subprocess.run(["gh", "api", f"repos/{repo}/pulls/{pr}", "--jq",
-                            "{number, title, url: .html_url, state, base: .base.ref}"], capture_output=True, text=True)
+                            "{number, title, url: .html_url, state, base: .base.ref, headRefOid: .head.sha}"], capture_output=True, text=True)
         if r.returncode:
             raise RuntimeError(f"could not read pull request #{pr} of {repo}: {r.stderr.strip()}")
         p = json.loads(r.stdout)
         if p["state"] != "open" or p["base"] != branch:
             raise RuntimeError(f"pull request #{pr} is {p['state']}, into {p['base']}; only open pull requests into {branch} are compared")
-        prs.append({k: p[k] for k in ("number", "title", "url")})
+        prs.append({k: p[k] for k in ("number", "title", "url", "headRefOid")})
     # A pull request can be listed with no head ref on GitHub (its source was deleted). One such ref fails the
     # whole `git fetch` it is in, so ask which heads exist first and leave the others out, saying so.
     have = remote_heads(R, [p["number"] for p in prs])
@@ -224,23 +246,37 @@ def github(repo, out, days=30, limit=1000, pr=None):
         print(f"premise pairs: {len(missing)} pull request(s) have no head ref on GitHub and are left out: "
               + ", ".join(f"#{n}" for n in missing), file=sys.stderr)
     prs = [p for p in prs if p["number"] not in missing]
-    refs = [f"+refs/pull/{p['number']}/head:refs/pr/{p['number']}" for p in prs]
-    for batch in [[f"+refs/heads/{branch}:refs/remotes/origin/{branch}"]] + [refs[i:i + 100] for i in range(0, len(refs), 100)]:
-        r = R.run("git", "-c", "core.hooksPath=/dev/null", "fetch", "-q", "--filter=blob:none", "--no-tags",
-                  "--no-recurse-submodules", "origin", *batch, lazy=True)
-        if r.returncode:  # an old refs/pr/N from an earlier run would otherwise be read as the current head
-            raise RuntimeError(f"git fetch from {repo} failed: {r.stderr.decode(errors='replace').strip()}")
+
+    def fetch(*refspecs):
+        for i in range(0, len(refspecs), 100):
+            r = R.run("git", "-c", "core.hooksPath=/dev/null", "fetch", "-q", "--filter=blob:none", "--no-tags",
+                      "--no-recurse-submodules", "origin", *refspecs[i:i + 100], lazy=True)
+            if r.returncode:  # an old refs/pr/N from an earlier run would otherwise be read as the current head
+                raise RuntimeError(f"git fetch from {repo} failed: {r.stderr.decode(errors='replace').strip()}")
+
+    fetch(f"+refs/heads/{branch}:refs/remotes/origin/{branch}")
     tip = R.git("rev-parse", f"origin/{branch}")
-    items, oids = [], []
-    for p in prs:
-        h = R.git("rev-parse", "-q", "--verify", f"refs/pr/{p['number']}^{{commit}}")
-        f = h and R.git("merge-base", tip, h)
-        oids += [o for line in (R.git("diff", "--raw", "-M", "--no-abbrev", f, h, "--", "*.py").splitlines() if f else [])
-                 if line.startswith(":") for o in line.split()[2:4]]
-        items.append({"id": p["number"], "name": f"#{p['number']}", "url": p["url"], "title": p["title"], "head": h})
-    R.fetch_blobs(oids)
+    # Each item's head is the one GitHub lists. A pull request is fetched, with the blobs of the Python files it
+    # changes, only when the scan reads it: when it is not in the stored graph at that head, or is in a candidate pair.
+    items = [{"id": p["number"], "name": f"#{p['number']}", "url": p["url"], "title": p["title"], "head": p["headRefOid"]}
+             for p in prs]
+    by_id, done = {it["id"]: it for it in items}, set()
+
+    def prepare(ids):
+        todo = [n for n in dict.fromkeys(ids) if n not in done]
+        fetch(*(f"+refs/pull/{n}/head:refs/pr/{n}" for n in todo))
+        oids = []
+        for n in todo:
+            h = R.git("rev-parse", "-q", "--verify", f"refs/pr/{n}^{{commit}}")
+            by_id[n]["head"] = h  # pushed to since it was listed: read what was fetched
+            f = h and R.git("merge-base", tip, h)
+            oids += R.diff_blobs(f, h) if f else []
+        R.fetch_blobs(oids)
+        done.update(todo)
+
+    R.prepare = prepare
     return R, tip, items, {"source": "github", "repository": repo, "base": branch, "total": total, "since": since,
-                           "no_head": missing}
+                           "no_head": missing, "graph": out / "open-prs.rl"}
 
 
 def parse(src, path):
@@ -296,12 +332,12 @@ def extract(R, tip, item):
     if not fork:
         return None
     files = []
-    for line in R.git("diff", "--raw", "-M", "--no-abbrev", fork, head, "--", "*.py").splitlines():
+    for line in R.must("diff", "--raw", "-M", "--no-abbrev", fork, head, "--", "*.py").splitlines():
         if line.startswith(":"):
             meta, *paths = line.split("\t")
             files.append((meta.split()[-1][0], paths[0], paths[-1]))
     added, cur = defaultdict(set), None
-    for line in R.git("diff", "-U0", "--no-color", "-M", fork, head, "--", "*.py").splitlines():
+    for line in R.must("diff", "-U0", "--no-color", "-M", fork, head, "--", "*.py").splitlines():
         if line.startswith("+++ "):
             cur = line[6:] if line.startswith("+++ b/") else None
         elif line.startswith("@@") and cur:
@@ -363,8 +399,20 @@ def reaches(R, head, path, d, call):
     """Loose: B's file is A's file, or imports the name, its class or its module from A's module (or a package of it)."""
     if call["path"] == d["path"]:
         return True
-    tree = parse(R.blob(head, call["path"]) or "", call["path"])
-    pkg, imp = call["path"].rsplit("/", 1)[0].split("/") if "/" in call["path"] else [], defaultdict(set)
+    imp = imports(R, head, call["path"])
+    moda = d["path"].removesuffix(".py").removesuffix("/__init__").replace("/", ".").removeprefix("src.")
+    def hit(name):
+        return any(m == moda or moda.startswith(m + ".") or m.endswith("." + moda) for m in imp.get(name, ()))
+    top, method = d["q"].split(".")[0], "." in d["q"]
+    root = call["text"].split(".")[0].split("(")[0]
+    return hit(top) if method else hit(call["leaf"]) if call["bare"] else hit(root)
+
+
+@functools.lru_cache(maxsize=4096)
+def imports(R, head, path):
+    """{name bound by an import in `path` at `head`: {modules it may come from}}."""
+    tree = parse(R.blob(head, path) or "", path)
+    pkg, imp = path.rsplit("/", 1)[0].split("/") if "/" in path else [], defaultdict(set)
     for n in ast.walk(tree) if tree else ():
         if isinstance(n, ast.ImportFrom):
             mod = ".".join([*(pkg[:len(pkg) - n.level + 1] if n.level else []), *([n.module] if n.module else [])])
@@ -373,12 +421,7 @@ def reaches(R, head, path, d, call):
         elif isinstance(n, ast.Import):
             for a in n.names:
                 imp[a.asname or a.name.split(".")[0]].add(a.name if a.asname else a.name.split(".")[0])
-    moda = d["path"].removesuffix(".py").removesuffix("/__init__").replace("/", ".").removeprefix("src.")
-    def hit(name):
-        return any(m == moda or moda.startswith(m + ".") or m.endswith("." + moda) for m in imp.get(name, ()))
-    top, method = d["q"].split(".")[0], "." in d["q"]
-    root = call["text"].split(".")[0].split("(")[0]
-    return hit(top) if method else hit(call["leaf"]) if call["bare"] else hit(root)
+    return imp
 
 
 # --- the independent check: resolve B's call in the merged tree and bind it with inspect.Signature ---
@@ -513,8 +556,9 @@ def independent(R, tree, cand):
 def merge(R, ours, theirs):
     """(exit, tree) of `git merge-tree --write-tree ours theirs`, after fetching the blobs git needs for it."""
     mb = R.git("merge-base", ours, theirs)
+    # Limit: a submodule (mode 160000) is a commit of another repository, which origin refuses to send: left out.
     sides = [{line.split("\t")[1]: line.split()[2:5] for line in R.git("diff", "--raw", "--no-abbrev", "--no-renames", mb, s).splitlines()
-              if line.startswith(":")} for s in (ours, theirs)]
+              if line.startswith(":") and "160000" not in line[1:].split()[:2]} for s in (ours, theirs)]
     both = set(sides[0]) & set(sides[1])
     R.fetch_blobs(o for s in sides for p, (a, b, st) in s.items() if p in both or st[0] in "AD" for o in (a, b))
     r = R.run("git", "merge-tree", "--write-tree", ours, theirs)  # not --quiet: it can call a conflicting merge clean
@@ -583,27 +627,31 @@ def combine(p, i):
     return "cannot tell" if says <= {"cannot tell"} else "fits"
 
 
-def scan(R, tip, items, run_premise=True, log=None, only=None):
+def scan(R, tip, items, run_premise=True, log=None, only=None, graph=None):
     """Every candidate pair among `items` (from local() or github()), merged and checked; with `only` (an item's
-    id), just the pairs that include that item.
+    id), just the pairs that include that item. What each item changes and calls is kept in an openprs.Graph, at
+    `graph` (a file, reused between runs) or in memory.
     Returns {"rows": [one per candidate pair], "both": [...], "considered": n, "unparsed": [...]}.
     `log(row)` is called as each pair is done."""
     UNPARSED.clear()
-    rows = [x for x in (extract(R, tip, it) for it in items) if x]
-    by_leaf = defaultdict(list)
-    for x in rows:
-        for d in x["changed"]:
-            by_leaf[d["leaf"]].append((x, d))
+    g = openprs.Graph(graph or ":memory:")
+    info = {it["id"]: it for it in items}
+    stale = g.stale(items)
+    R.prepare(stale)
+    extracted, unparsed = {}, {}
+    for i in stale:
+        before = set(UNPARSED)
+        extracted[i] = extract(R, tip, info[i])
+        unparsed[i] = UNPARSED - before
+    g.update(items, extracted, unparsed)
+    found = [(A, B, d, call) for A, B, d, call in g.candidates(only)
+             if (binds(call, d["old"]) is not False if d["new"] is None
+                 else binds(call, d["old"]) is True and binds(call, d["new"]) is False)]
+    R.prepare([x for A, B, _, _ in found for x in (A, B)])
     cands = {}
-    for b in rows:
-        for call in b["calls"]:
-            for x, d in by_leaf.get(call["leaf"], ()):
-                if x["pr"] == b["pr"] or (only is not None and only not in (x["pr"], b["pr"])):
-                    continue
-                ok = binds(call, d["old"]) is not False if d["new"] is None else (binds(call, d["old"]) is True and binds(call, d["new"]) is False)
-                if ok and reaches(R, b["head"], call["path"], d, call):
-                    cands.setdefault((x["pr"], b["pr"]), []).append({"def": d, "call": call})
-    info = {x["pr"]: x["item"] for x in rows}
+    for A, B, d, call in found:
+        if reaches(R, info[B]["head"], call["path"], d, call):
+            cands.setdefault((A, B), []).append({"def": d, "call": call})
     results = []
     for (A, B), cs in cands.items():
         ah, bh = info[A]["head"], info[B]["head"]
@@ -642,23 +690,16 @@ def scan(R, tip, items, run_premise=True, log=None, only=None):
             log(row)
     # Functions both branches of a pair changed: one merge of the two heads per such pair.
     # Limit: one merge-tree per pair; with many pull requests touching one busy function this grows as its square.
-    by_def = defaultdict(list)
-    for x in rows:
-        for k in sorted(x["edited"]):
-            by_def[k].append(x["pr"])
-    shared = defaultdict(list)
-    for k, prs in by_def.items():
-        for i, a in enumerate(prs):
-            for b in prs[i + 1:]:
-                shared[a, b].append(k)
-    both = []
+    shared, known = g.both(only), g.merges()
+    R.prepare([x for pair in shared if pair not in known for x in pair])
+    both, new = [], {}
     for (a, b), ks in shared.items():
-        if only is not None and only not in (a, b):
-            continue
-        e, _ = merge(R, info[a]["head"], info[b]["head"])
-        both += [{"a": a, "b": b, "function": f"{p}#{q}", "merges_cleanly": {0: True, 1: False}.get(e)} for p, q in ks]
-    return {"rows": results, "both": both, "considered": sum(bool(x["changed"] or x["calls"]) for x in rows),
-            "unparsed": sorted(UNPARSED)}
+        if (a, b) not in known:
+            e, _ = merge(R, info[a]["head"], info[b]["head"])
+            known[a, b] = new[a, b] = {0: True, 1: False}.get(e)
+        both += [{"a": a, "b": b, "function": k, "merges_cleanly": known[a, b]} for k in ks]
+    g.put_merges({k: v for k, v in new.items() if v is not None})
+    return {"rows": results, "both": both, "considered": g.considered(), "unparsed": sorted(UNPARSED | g.unparsed())}
 
 
 def summary(about, tip, items, s):
@@ -813,9 +854,13 @@ def main(argv=None):
             if a.pr is not None:
                 ap.error("--pr is for owner/repo")
             R, tip, items, about = local(Path.cwd(), a.base, a.branch)
-        r = summary(about, tip, items, scan(R, tip, items, only=a.pr))
+        r = summary(about, tip, items, scan(R, tip, items, only=a.pr, graph=about.get("graph")))
     except (RuntimeError, OSError) as e:
         print(f"premise pairs: {e}", file=sys.stderr)
+        return 2
+    except Exception:  # 1 means a pair breaks; a crash must not read as one
+        traceback.print_exc()
+        print("premise pairs: stopped on an error; please report it: https://github.com/unshDee/premise/issues", file=sys.stderr)
         return 2
     if a.json:
         print(json.dumps(r, indent=2))

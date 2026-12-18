@@ -193,3 +193,107 @@ def test_remote_heads_leaves_out_a_pull_request_with_no_head(tmp_path):
         g("update-ref", f"refs/pull/{n}/head", "HEAD")
     g("clone", "-q", str(origin), str(tmp_path / "clone"), cwd=tmp_path)
     assert pairs.remote_heads(pairs.Repo(tmp_path / "clone"), [1, 2, 3]) == {1, 3}
+
+
+def test_blobless_clone_reads_a_branch_that_moves_a_file(tmp_path):
+    """lerobot #5216 moves files with edits. In a blobless clone `git diff -M` must read both sides of a move to
+    find it; it used to fail silently there, and the branch was read as changing nothing."""
+    origin = tmp_path / "origin"
+    g = lambda *a, cwd=origin: subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", *a], cwd=cwd,  # noqa: E731
+                                              check=True, capture_output=True, text=True).stdout.strip()
+    origin.mkdir()
+    g("init", "-q", "-b", "main")
+    g("config", "uploadpack.allowFilter", "true")
+    body = "".join(f"def helper_{i}(a):\n    return a + {i}\n\n\n" for i in range(20))
+    (origin / "old.py").write_text(body)
+    (origin / "mod.py").write_text("def f(a, x):\n    return a + x\n")
+    g("add", "-A")
+    g("commit", "-q", "-m", "base")
+    g("checkout", "-q", "-b", "pr")
+    g("mv", "old.py", "new.py")
+    (origin / "new.py").write_text(body + "def helper_extra(a):\n    return a\n")
+    (origin / "mod.py").write_text("def f(a):\n    return a\n")
+    g("add", "-A")
+    g("commit", "-q", "-m", "move and change")
+    g("clone", "-q", "--no-checkout", "--filter=blob:none", origin.as_uri(), str(tmp_path / "clone"), cwd=tmp_path)
+    R = pairs.Repo(tmp_path / "clone", clone=True)
+    tip, head = R.git("rev-parse", "origin/main"), R.git("rev-parse", "origin/pr")
+    R.fetch_blobs(R.diff_blobs(R.git("merge-base", tip, head), head))
+    x = pairs.extract(R, tip, {"id": 1, "head": head})
+    assert [(d["q"], d["why"]) for d in x["changed"]] == [("f", ["parameter `x` removed or renamed"])], x["changed"]
+
+
+def test_graph_file_is_reused_and_a_moved_branch_is_read_again(one, tmp_path, monkeypatch):
+    """With a graph file, a second scan reads no branch again and gives the same pairs; a branch whose head moved
+    is read again."""
+    graph = tmp_path / "open-prs.rl"
+    read = []
+    real = pairs.extract
+    monkeypatch.setattr(pairs, "extract", lambda R, tip, it: read.append(it["id"]) or real(R, tip, it))
+
+    def scan():
+        read.clear()
+        R, tip, items, _ = pairs.local(one)
+        s = pairs.scan(R, tip, items, run_premise=False, graph=graph)
+        return [(r["A"], r["B"], r["verdict"]) for r in s["rows"]], sorted(read)
+
+    assert scan() == ([("a", "b", "breaks")], ["a", "b", "c"])
+    assert scan() == ([("a", "b", "breaks")], [])
+    wt = one.parent / "wt-c"
+    (wt / "extra.py").write_text("def unrelated(n):\n    return n * 3\n")
+    demo.commit(wt, "c: again")
+    assert scan() == ([("a", "b", "breaks")], ["c"])
+
+
+COLLECTION = "\n\nclass CollectionIE:\n    def _build(self, cid, cursor, extra=None):\n        return [cid, cursor, extra]\n"
+FILLER = "".join(f"\n    def step_{i}(self):\n        return {i}\n" for i in range(8))
+RUN = "\n    def run(self, uid):\n        return self._build(uid, 0)\n"
+TIKTOK = "class UserIE:\n    def _build(self, uid, cursor):\n        return [uid, cursor]\n" + FILLER + RUN + COLLECTION
+
+
+def test_method_moved_to_a_new_base_class_fits(tmp_path):
+    """yt-dlp #16303 moves TikTokUserIE._build_web_query and _entries, which calls it, to a new base class in the
+    same file; #17548 edits _entries, and git puts the edit in the base class. The call binds to the base class's method: not a break. Another class of the file has a
+    method of the same name, so the method is not found again by its name alone."""
+    moved = TIKTOK.replace("class UserIE:", "class UserBaseIE:").replace(COLLECTION, "") \
+        + "\n\nclass UserIE(UserBaseIE):\n    pass\n" + COLLECTION
+    repo = repo_with(tmp_path / "mro", {"a": {"ie.py": moved},
+                                        "b": {"ie.py": TIKTOK.replace("self._build(uid, 0)", "self._build(uid, 1)")}},
+                     files={**FILES, "ie.py": TIKTOK})
+    code, js = run_pairs(repo, "--json")
+    r = json.loads(js)
+    assert code == 0 and [(p["a"], p["b"], p["verdict"]) for p in r["pairs"]] == [("a", "b", "fits")], r["pairs"]
+
+
+def test_merge_in_a_blobless_clone_leaves_out_a_submodule(tmp_path):
+    """pytorch's third_party/ideep is a submodule: its commit is in another repository, and origin refuses to send
+    it. Fetching it with the blobs a merge needs used to fail the whole batch."""
+    origin = tmp_path / "origin"
+    g = lambda *a, cwd=origin: subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", *a], cwd=cwd,  # noqa: E731
+                                              check=True, capture_output=True, text=True).stdout.strip()
+    origin.mkdir()
+    g("init", "-q", "-b", "main")
+    g("config", "uploadpack.allowFilter", "true")
+    g("config", "uploadpack.allowAnySHA1InWant", "true")
+    (origin / "mod.py").write_text("def f(a):\n    return a\n")
+    g("add", "-A")
+    g("commit", "-q", "-m", "base")
+    g("checkout", "-q", "-b", "pr")
+    g("update-index", "--add", "--cacheinfo", f"160000,{'1' * 40},third_party/sub")
+    (origin / "mod.py").write_text("def f(a):\n    return a + 1\n")
+    g("add", "mod.py")
+    g("commit", "-q", "-m", "submodule and change")
+    g("clone", "-q", "--no-checkout", "--filter=blob:none", origin.as_uri(), str(tmp_path / "clone"), cwd=tmp_path)
+    R = pairs.Repo(tmp_path / "clone", clone=True)
+    code, tree = pairs.merge(R, R.git("rev-parse", "origin/main"), R.git("rev-parse", "origin/pr"))
+    assert code == 0 and tree, (code, tree)
+
+
+def test_an_unexpected_error_exits_2_not_1(one, monkeypatch, capsys):
+    """1 means a pair breaks, and the Action comments on it; a crash must not read as one."""
+    def boom(*a, **k):
+        raise ValueError("boom")
+    monkeypatch.setattr(pairs, "scan", boom)
+    monkeypatch.chdir(one)
+    assert pairs.main(["--json"]) == 2
+    assert "ValueError: boom" in capsys.readouterr().err

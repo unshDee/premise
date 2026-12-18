@@ -16,6 +16,9 @@ belongs to another project). The command is `premise`. Requires Python 3.12 or n
 - `premise pairs`: pairs of unmerged branches, or of a GitHub repository's
   open pull requests, that merge without a conflict and leave a call that
   does not work.
+  For `owner/repo` what each pull request changes and calls is kept in a
+  Relate file, `open-prs.rl`, and a pull request whose head has not moved is
+  not read again; the Action keeps it in the Actions cache.
 - Hooks for Claude Code, agy and Codex CLI that record each edit in a Relate
   graph and tell the agent when code its edits rest on changed.
 - `premise team`, `premise blame`, `premise mcp`, `premise watch`, `premise demo`.
@@ -24,6 +27,23 @@ belongs to another project). The command is `premise`. Requires Python 3.12 or n
   breaks against the base, and comments with the report (`open-prs`:
   `comment`, `fail` or `off`). `premise pairs owner/repo --pr N` runs the
   second check on its own.
+
+Fixed before the first release, found by scanning open pull requests:
+
+- `premise pairs owner/repo` read a pull request that moves a file as
+  changing nothing on a new clone: `git diff -M` failed for lack of the file
+  contents, and the failure was read as an empty diff. Git reads that fail now
+  stop the run.
+- One open pull request with no head ref on GitHub made the fetch of up to
+  100 others fail, and the run reported no pair. Such pull requests are now
+  left out and named.
+- A submodule in a merged pull request made the fetch of the files the merge
+  needs fail. Submodules are left out of the fetch.
+- An unexpected error in `premise pairs` exited 1, which means a pair breaks.
+  It now exits 2.
+- A method moved, with its callers, to a new base class in the same file was
+  graded as removed. `premise check` now looks for a method on the base
+  classes the file defines.
 - Experimental: JavaScript, TypeScript, Go, Rust and Java with `PREMISE_LANGS=1`.
 
 [0.1.0]: https://github.com/unshDee/premise/releases/tag/v0.1.0
